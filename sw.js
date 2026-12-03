@@ -4,7 +4,7 @@
 // When online it asks the network first, so a new version shows up on the next launch.
 const CACHE = 'emberhollow';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'version.json', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/data.js', 'js/art.js', 'js/world.js', 'js/game.js', 'js/ui.js', 'js/main.js', 'js/render3d.js', 'lib/three.module.js', 'lib/three.core.js'];
+  'js/data.js', 'js/art.js', 'js/world.js', 'js/game.js', 'js/ui.js', 'js/main.js', 'js/splash.js', 'js/render3d.js', 'fonts/Tannenberg.ttf', 'lib/three.module.js', 'lib/three.core.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

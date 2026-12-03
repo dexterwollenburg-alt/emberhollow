@@ -13,8 +13,17 @@ const Sfx = {
     g.gain.setValueAtTime(vol || .05, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
     o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d);
   },
+  // a burst of hiss through a filter that slides from f0 to f1 (whooshes, crackles, rumbles)
+  noise(d, vol, f0, f1, at) {
+    const c = this.ctx, t = c.currentTime + (at || 0), n = Math.ceil(c.sampleRate * d), b = c.createBuffer(1, n, c.sampleRate), a = b.getChannelData(0);
+    for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = b; f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(.04, d / 4)); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + d);
+  },
   play(n) {
-    if (!this.on || G.fast) return;
+    if (!this.on || (typeof G !== 'undefined' && G.fast)) return;
     try {
       if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -32,6 +41,19 @@ const Sfx = {
       else if (n === 'equip') T(240, .06, 'square', .04);
       else if (n === 'death') [400, 320, 250, 180].forEach((f, i) => T(f, .2, 'sawtooth', .05, i * .15));
       else if (n === 'level') [523, 659, 784, 1047, 784, 1047].forEach((f, i) => T(f, .18, 'square', .05, i * .11));
+      // start-up cards
+      else if (n === 'clang') { T(1320, .5, 'triangle', .05); T(1980, .35, 'sine', .03); T(2640, .2, 'sine', .015); T(160, .08, 'square', .05); this.noise(.06, .08, 3000, 3000); }
+      else if (n === 'swoosh') this.noise(.32, .07, 400, 3000);
+      else if (n === 'stamp') { T(85, .14, 'square', .06); this.noise(.06, .06, 900, 300); }
+      else if (n === 'zap') { this.noise(.45, .12, 5000, 600); T(1800, .25, 'sawtooth', .03); T(60, .4, 'sine', .14); }
+      else if (n === 'crackle') this.noise(.03, .05, 4000, 4000);
+      else if (n === 'thud') { T(70, .18, 'sine', .14); this.noise(.08, .05, 300, 120); }
+      else if (n === 'rumble') this.noise(1.4, .06, 120, 80);
+      else if (n === 'whoosh') this.noise(.5, .05, 2500, 300);
+      else if (n === 'flame') this.noise(.6, .05, 700, 1800);
+      else if (n === 'chime') [1047, 1319, 1568].forEach((f, i) => T(f, .7, 'sine', .035, i * .07));
+      else if (n === 'fanfare') [392, 523, 659, 784, 1047].forEach((f, i) => { T(f, i === 4 ? .6 : .16, 'triangle', .05, i * .1); T(f / 2, i === 4 ? .6 : .16, 'square', .015, i * .1); });
+      else if (n === 'blip') T(880, .05, 'square', .03);
     } catch (e) { /* sound is optional */ }
   },
 };
