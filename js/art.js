@@ -52,14 +52,8 @@ const Art = (() => {
         // hilltop heath: low green with purple heather and the odd yellow gorse flower
         case 'heath': base('#5a7e3c', ['#527436', '#628842', '#6a7a3e'], 16); for (let i = 0; i < 6; i++) { const x = Math.floor(rand() * 15), y = Math.floor(rand() * 15); r(x, y, 2, 1, i % 3 ? '#9a6aa8' : '#b480c0'); } if (v % 2) r(10, 4, 1, 1, '#e8c83a'); break;
         case 'path': base('#b89a62', ['#a98b55', '#c6aa72', '#9c7f4c', '#bfa169'], 14); break;
-        case 'cobble': {
-          r(0, 0, 16, 16, '#6f685e');
-          for (let row = 0; row < 4; row++) for (let i = -1; i < 4; i++) {
-            const x = i * 5 + (row % 2) * 2 + 1 + Math.floor(rand() * 2), y = row * 4 + 1, c = ['#a59a88', '#988d7b', '#b0a592', '#9d917f'][Math.floor(rand() * 4)];
-            r(x, y, 4, 3, c); r(x, y, 4, 1, '#bcb19d'); r(x + 3, y + 1, 1, 2, '#857a69');
-          }
-          break;
-        }
+        // the bed of mortar and grit the 3D cobblestones are set in
+        case 'cobble': base('#5e574e', ['#57514a', '#665f55', '#524c44', '#6b6358'], 22); break;
         case 'sand': base('#dccb8c', ['#cfbd7c', '#e8d9a0', '#d3c283'], 10); break;
         case 'water': {
           r(0, 0, 16, 16, '#3b78c2'); speck(r, rand, 6, ['#3672ba', '#417fc9'], 0, 0, 16, 16);

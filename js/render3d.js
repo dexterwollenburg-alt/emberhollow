@@ -272,6 +272,53 @@ const Render = (() => {
     }
   }
 
+  // ---------- cobblestones ----------
+  // Every cobbled tile is paved with real stones: low blocks with bevelled tops, laid in staggered rows on a
+  // grid that runs across the whole square, so the courses line up from tile to tile. Merged per block of the map.
+  const COBBLE_COL = ['#a59a88', '#988d7b', '#b0a592', '#9d917f', '#8f8676', '#aa9f8a'];
+  function buildCobbles() {
+    const CX = 20, CZ = 16, ROWS = 4, SW = .3, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const isC = (x, y) => World.get(x, y) === T.COBBLE, c = new THREE.Color(), c2 = new THREE.Color();
+    for (let bz = 0; bz < World.H; bz += CZ) for (let bx = 0; bx < World.W; bx += CX) {
+      const pos = [], col = [];
+      const quad = (a, b2, c3, d, cc) => { pos.push(...a, ...b2, ...c3, ...a, ...c3, ...d); for (let i = 0; i < 6; i++) col.push(cc.r, cc.g, cc.b); };
+      for (let y = bz; y < Math.min(World.H, bz + CZ); y++) for (let x = bx; x < Math.min(World.W, bx + CX); x++) {
+        if (!isC(x, y)) continue;
+        const o = World.obj(x, y); if (o && SOLID.has(o.t)) continue;
+        // the tile's edges: stones stop short of grass and paths, and run on into the next cobbled tile
+        const x0 = x - .5 + (isC(x - 1, y) ? 0 : .04), x1 = x + .5 - (isC(x + 1, y) ? 0 : .04);
+        for (let r = 0; r < ROWS; r++) {
+          const gr = y * ROWS + r, z0 = y - .5 + r / ROWS + .018, z1 = y - .5 + (r + 1) / ROWS - .018;
+          if (r === 0 && !isC(x, y - 1) && z0 < y - .46) continue;
+          const off = (gr % 2) * SW / 2 + (hash(gr, 7) % 5) * .02;
+          for (let k = Math.floor((x - .5 - off) / SW); k * SW + off < x + .5; k++) {
+            const sx0 = k * SW + off, mid = sx0 + SW / 2;
+            if (mid < x - .5 || mid >= x + .5) continue; // each stone belongs to the tile its middle is in
+            const rnd = hash(k * 31 + 7, gr * 17 + 3);
+            if (rnd % 29 === 0) continue; // the odd stone is missing
+            let a0 = sx0 + .018 + (rnd % 3) * .008, a1 = sx0 + SW - .018 - ((rnd >> 3) % 3) * .008;
+            a0 = Math.max(a0, x0); a1 = Math.min(a1, x1); if (a1 - a0 < .07) continue;
+            const b0 = z0 + ((rnd >> 5) % 2) * .01, b1 = z1 - ((rnd >> 6) % 2) * .01;
+            const g0 = heightAt((a0 + a1) / 2, (b0 + b1) / 2) - .005, top = g0 + .035 + ((rnd >> 7) % 4) * .006, bv = .028;
+            c.set(COBBLE_COL[(rnd >> 9) % COBBLE_COL.length]).multiplyScalar(.94 + ((rnd >> 12) % 8) * .015);
+            const T0 = [a0 + bv, top, b0 + bv], T1 = [a1 - bv, top, b0 + bv], T2 = [a1 - bv, top, b1 - bv], T3 = [a0 + bv, top, b1 - bv];
+            const B0 = [a0, g0, b0], B1 = [a1, g0, b0], B2 = [a1, g0, b1], B3 = [a0, g0, b1];
+            quad(T3, T2, T1, T0, c2.copy(c).multiplyScalar(1.06));         // top, catching the light
+            quad(B3, B2, T2, T3, c2.copy(c).multiplyScalar(.9));           // south face, towards the camera
+            quad(B1, B0, T0, T1, c2.copy(c).multiplyScalar(.7));           // north face
+            quad(B2, B1, T1, T2, c2.copy(c).multiplyScalar(.8));           // east
+            quad(B0, B3, T3, T0, c2.copy(c).multiplyScalar(.8));           // west
+          }
+        }
+      }
+      if (!pos.length) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m);
+    }
+  }
+
   // ---------- walls, roofs and signs ----------
   const WALL_H = 1.45, CAVE_H = .85;
   function wallCanvas(kind, win) {
@@ -1967,7 +2014,7 @@ const Render = (() => {
   // ---------- input ----------
   let staticMesh;
   function init() {
-    buildHeights(); buildGround(); buildGrass(); World.buildings.forEach(buildHouse); buildCaveWalls(); buildTrees(); buildRocks(); staticMesh = buildStatics();
+    buildHeights(); buildGround(); buildGrass(); buildCobbles(); World.buildings.forEach(buildHouse); buildCaveWalls(); buildTrees(); buildRocks(); staticMesh = buildStatics();
     for (const set of treeSets) for (const o of set.trees) placeTree(o, 0);
     resize(); window.addEventListener('resize', () => { resize(); if (!$('#bigmap').hidden) drawMap(); });
     const label = $('#hover');
