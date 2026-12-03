@@ -98,11 +98,11 @@ const World = (() => {
     const smithy = building({ parts: [{ x: 61, y: 51, w: 8, h: 6 }], floor: T.STONE, door: [64, 51], roof: '#5a5560', sign: ['sword', '#cfd5dd'], chimney: [61, 55] });
     const inn = building({ parts: [{ x: 42, y: 51, w: 10, h: 7, ht: 2.3 }, { x: 42, y: 51, w: 5, h: 11, ht: 2.3 }], floor: T.WOOD, door: [48, 51], roof: '#a8463a', sign: ['meat', '#a5602f'], chimney: [42, 53], porch: { x: 47, y: 50, w: 3, h: 1 } });
     const tannery = building({ parts: [{ x: 71, y: 51, w: 6, h: 6, ridge: 'z' }], floor: T.WOOD, door: [73, 51], roof: '#8a5a2b', sign: ['hide', '#a8703c', '#8f5c2e'] });
-    const elder = building({ parts: [{ x: 34, y: 39, w: 7, h: 6 }, { cx: 34, cy: 39, r: 2.4, ht: 2.7, kind: 'stone' }], floor: T.WOOD, door: [38, 44], roof: '#c9a24f', sign: ['scroll'], chimney: [37, 39] });
+    const elder = building({ parts: [{ x: 34, y: 39, w: 7, h: 6 }, { cx: 33.5, cy: 41.5, r: 2.4, ht: 2.7 }], floor: T.WOOD, door: [38, 44], roof: '#c9a24f', sign: ['scroll'], chimney: [37, 39] });
     const chapel = building({ parts: [{ x: 46, y: 27, w: 6, h: 9, ridge: 'z' }, { x: 46, y: 33, w: 3, h: 3, ht: 3.6, roof: 'spire' }], floor: T.STONE, door: [50, 35], roof: '#4a4a5a', kind: 'stone' });
     const cot1 = building({ parts: [{ x: 66, y: 58, w: 5, h: 4 }], floor: T.WOOD, door: [67, 58], roof: '#9a6a3a', chimney: [70, 59] });
     const cot2 = building({ parts: [{ x: 62, y: 28, w: 5, h: 5, ridge: 'z' }, { x: 64, y: 31, w: 3, h: 3, ht: 2.2 }], floor: T.WOOD, door: [62, 30], roof: '#6a4a7a' });
-    const cot3 = building({ parts: [{ x: 44, y: 64, w: 5, h: 4 }, { cx: 48, cy: 64, r: 1.6, ht: 2, kind: 'stone' }], floor: T.WOOD, door: [46, 67], roof: '#7a6a3a' });
+    const cot3 = building({ parts: [{ x: 44, y: 64, w: 5, h: 4 }, { cx: 48.5, cy: 65.5, r: 1.6, ht: 2.3 }], floor: T.WOOD, door: [46, 67], roof: '#7a6a3a' });
     const hut = building({ parts: [{ x: 62, y: 65, w: 4, h: 4, ridge: 'z' }], floor: T.WOOD, door: [62, 67], roof: '#5a7a8a', sign: ['fish', '#8fa7b8'] });
     // little lanes from each door to the nearest road
     const lane = pts => road(pts, .55, true);
@@ -118,13 +118,13 @@ const World = (() => {
     furn(44, 58, 'table', 'candle'); furn(45, 58, 'chair', 'w'); furn(43, 60, 'fireplace'); furn(45, 60, 'pots'); furn(50, 56, 'shelf', 'jars');
     rugs.push([44, 55, 2, 3, '#4a5a2a']);
     put(72, 55, 'workbench'); furn(75, 52, 'crate'); furn(72, 52, 'hiderack'); deco_later.push([77, 53, 'hiderack'], [77, 55, 'hiderack']);
-    furn(33, 38, 'bed'); furn(35, 38, 'shelf', 'books'); furn(39, 40, 'table', 'map'); furn(38, 40, 'chair', 'e'); furn(35, 43, 'fireplace'); furn(39, 43, 'plant'); furn(36, 40, 'chest');
+    furn(32, 41, 'bed'); furn(33, 43, 'shelf', 'books'); furn(39, 40, 'table', 'map'); furn(38, 40, 'chair', 'e'); furn(35, 43, 'fireplace'); furn(39, 43, 'plant'); furn(36, 40, 'chest');
     rugs.push([36, 41, 3, 2, '#3a4a7a']);
     furn(48, 28, 'altar'); [[47, 30], [47, 32], [50, 30], [50, 32]].forEach(([x, y]) => furn(x, y, 'pew'));
     rugs.push([48, 29, 2, 6, '#7a2a2a']);
     furn(69, 59, 'bed'); furn(67, 60, 'table', 'food'); furn(68, 60, 'chair', 'w');
     furn(65, 29, 'bed'); furn(63, 31, 'table', 'candle'); furn(65, 32, 'shelf', 'jars');
-    furn(45, 65, 'bed'); furn(47, 65, 'table', 'books'); furn(48, 64, 'plant');
+    furn(45, 65, 'bed'); furn(47, 65, 'table', 'books'); furn(49, 66, 'plant');
     furn(64, 66, 'pots'); furn(64, 67, 'chest');
     put(56, 45, 'fountain');
     npcSpawns.push(['elder', 58, 45], ['banker', 48, 40], ['shopkeeper', 63, 39], ['smith', 64, 54], ['cook', 45, 53], ['tanner', 74, 54], ['fisher', 59, 69], ['captain', 59, 23]);

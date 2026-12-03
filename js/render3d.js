@@ -267,6 +267,7 @@ const Render = (() => {
       const outX = !isIn(x + 1, y) || !isIn(x - 1, y), outZ = !isIn(x, y + 1) || !isIn(x, y - 1), corner = outX && outZ;
       const win = !corner && hash(x, y) % 3 === 0 ? 1 : 0;
       mk(BOX, wallMat(kind, win), x, WALL_H / 2, y, g).scale.set(1, WALL_H, 1);
+      if (kind === 'wood') (fr ? FD : BD).box('#8b8a94', x, .14, y, 1.05, .28, 1.05);
       if (h > WALL_H) { mk(BOX, wallMat(kind + 'up', !corner && hash(y, x) % 3 === 0 ? 1 : 0), x, WALL_H + (h - WALL_H) / 2, y, g).scale.set(1, h - WALL_H, 1);
         (fr ? FD : BD).box('#4a2e18', x, WALL_H, y, 1.04, .08, 1.04); }
       // flower boxes under the windows of wooden houses
@@ -280,14 +281,20 @@ const Render = (() => {
     for (const p of b.parts) if (p.r) {
       const segs = Math.max(10, Math.round(2 * Math.PI * p.r)), R = p.r + .05, hh = p.ht || WALL_H, kind = p.kind || baseKind;
       const doorHere = partOf(b.dx, b.dy) === p, dA = Math.atan2(b.dx - p.cx, b.dy - p.cy);
+      const ring = (r, y, hgt, col, g) => mk(new THREE.CylinderGeometry(r, r, hgt, 20, 1, true), new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide }), p.cx, y, p.cy, g);
       for (let k = 0; k < segs; k++) {
         const t0 = k / segs * Math.PI * 2, mid = t0 + Math.PI / segs;
         let dd = Math.abs(mid - dA) % (Math.PI * 2); if (dd > Math.PI) dd = Math.PI * 2 - dd;
         if (doorHere && dd < Math.PI / segs * 1.2) continue;
-        const geo = new THREE.CylinderGeometry(R, R, hh, 2, 1, true, t0, Math.PI * 2 / segs);
-        mk(geo, cylMat(kind, k % 3 === 1 ? 1 : 0), p.cx, hh / 2, p.cy, Math.sin(mid) + Math.cos(mid) > 0 ? front : back);
+        const g = Math.sin(mid) + Math.cos(mid) > 0 ? front : back, slice = hgt => new THREE.CylinderGeometry(R, R, hgt, 2, 1, true, t0, Math.PI * 2 / segs);
+        // the same walls as the house it belongs to: the ground floor below, and a timber-framed upper floor above
+        mk(slice(Math.min(hh, WALL_H)), cylMat(kind, k % 3 === 1 ? 1 : 0), p.cx, Math.min(hh, WALL_H) / 2, p.cy, g);
+        if (hh > WALL_H) mk(slice(hh - WALL_H), cylMat(kind + 'up', k % 3 === 2 ? 1 : 0), p.cx, WALL_H + (hh - WALL_H) / 2, p.cy, g);
       }
-      mk(new THREE.CylinderGeometry(R + .06, R + .06, .12, 16, 1, true), new THREE.MeshLambertMaterial({ color: 0x6d6975, side: THREE.DoubleSide }), p.cx, hh, p.cy, back);
+      // a stone base and a beam at the eaves line run all the way round, matching the house
+      if (kind === 'wood') ring(R + .03, .14, .28, 0x8b8a94, back);
+      if (hh > WALL_H) ring(R + .03, WALL_H, .08, 0x4a2e18, back);
+      ring(R + .04, hh, .1, 0x5a3a1e, back);
     }
     // the door: a frame, a lintel above it and an open door leaf
     {
@@ -317,9 +324,10 @@ const Render = (() => {
     for (const p of b.parts) {
       const H0 = (p.ht || WALL_H) - .05;
       if (p.r) {
-        const rr = p.r + .75, cm = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true }); cm.map.repeat.set(8, 3);
-        const c = new THREE.Mesh(new THREE.ConeGeometry(rr, rr * 1.25, 14, 1, true), cm); c.position.set(p.cx, H0 + rr * .625, p.cy); c.castShadow = true; roof.add(c);
-        const tip = new THREE.Mesh(BOX, trim); tip.scale.set(.08, .4, .08); tip.position.set(p.cx, H0 + rr * 1.25 + .15, p.cy); roof.add(tip);
+        // a steep cone with a short eave, so the tower's walls stay in view and its point rises above the house roof
+        const rr = p.r + .35, ch = rr * 1.7, cm = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true }); cm.map.repeat.set(8, 3);
+        const c = new THREE.Mesh(new THREE.ConeGeometry(rr, ch, 16, 1, true), cm); c.position.set(p.cx, H0 + ch / 2, p.cy); c.castShadow = true; roof.add(c);
+        const tip = new THREE.Mesh(BOX, trim); tip.scale.set(.08, .45, .08); tip.position.set(p.cx, H0 + ch + .18, p.cy); roof.add(tip);
         continue;
       }
       const ov = .22, x0 = p.x - .5 - ov, x1 = p.x + p.w - .5 + ov, z0 = p.y - .5 - ov, z1 = p.y + p.h - .5 + ov;
