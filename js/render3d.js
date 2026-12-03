@@ -207,10 +207,24 @@ const Render = (() => {
   }
   function capCanvas(kind) {
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
+    const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    let n = kind.length * 977 + 13; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
     // wall tops are dark, so when the near walls are cut away the outline of the rooms (and the gaps of the doors) stands out
-    g.fillStyle = kind === 'wood' ? '#3e2814' : kind === 'stone' ? '#4c4854' : '#1c1820'; g.fillRect(0, 0, 16, 16);
-    g.fillStyle = kind === 'wood' ? '#33200f' : kind === 'stone' ? '#403c48' : '#16131a';
-    for (let i = 0; i < 16; i += 4) g.fillRect(0, i, 16, 1);
+    if (kind === 'wood') {
+      // the tops of timber beams: uneven wood grain, a knot or two and the odd crack, not straight stripes
+      r(0, 0, 16, 16, '#3e2814');
+      for (let i = 0; i < 14; i++) { const y = (rnd() * 16) | 0, x = (rnd() * 12) | 0; r(x, y, 2 + ((rnd() * 5) | 0), 1, rnd() < .5 ? '#352211' : '#47301a'); }
+      r(4, 5, 2, 2, '#2a1a0c'); r(4, 5, 1, 1, '#3a2512'); r(11, 11, 2, 2, '#2a1a0c');
+      r(0, 7, 3, 1, '#2a1a0c'); r(13, 2, 3, 1, '#2a1a0c');
+    } else {
+      // stone and dungeon tops: rough laid blocks with dark mortar, each block a slightly different shade
+      const base = kind === 'stone' ? ['#4c4854', '#46424e', '#524e5a'] : ['#1c1820', '#201c25', '#18151c'], mortar = kind === 'stone' ? '#34313b' : '#100e13';
+      r(0, 0, 16, 16, mortar);
+      const rows = [[0, 5, [0, 6, 11]], [5, 6, [3, 9]], [11, 5, [0, 5, 12]]];
+      for (const [y, h, xs] of rows) xs.forEach((x0, i) => { const x1 = i + 1 < xs.length ? xs[i + 1] : 16 + (xs[0] || 0);
+        r(x0 + 1, y + 1, x1 - x0 - 1, h - 1, base[(rnd() * 3) | 0]); if (x1 > 16) r(0, y + 1, x1 - 16 - 1, h - 1, base[(rnd() * 3) | 0]); });
+      for (let i = 0; i < 10; i++) r((rnd() * 16) | 0, (rnd() * 16) | 0, 1, 1, kind === 'stone' ? '#5a5664' : '#2a2530');
+    }
     return c;
   }
   const wallMats = {}, windowMats = [];
