@@ -1236,7 +1236,11 @@ const Render = (() => {
       else if (k === 'stir') { const t = now / 300; p.rx = -.7 + Math.sin(t) * .12; p.re = -.9; p.rz = -.15 + Math.cos(t) * .18; p.lx = -.3; p.le = -1.2; p.tx = .18; }
       else if (k === 'kneel') { const t = now / 240; p.sink = -.16; p.legs = .9; p.tx = .45; p.rx = -1 + Math.sin(t) * .15; p.lx = -.9 - Math.sin(t) * .12; p.re = p.le = -.6; p.rz = -.1; p.lz = .1; }
       else if (k === 'reach') { const u = (now % 1200) / 1200, r = u < .4 ? ease(u / .4) : 1 - ease((u - .4) / .6); p.rx = -.5 - r * .8; p.re = -.9 + r * .7; p.rz = -.15; p.lx = -.2; p.le = -.4; p.tx = .08 + r * .12; p.fwd = r * .06; }
-      else if (k === 'talk') { const t = now / 380 + seed; p.rx = -.45 + Math.sin(t) * .3; p.re = -1 + Math.sin(t * 1.4) * .25; p.rz = -.12; p.ty = Math.sin(t * .5) * .08; }
+      else if (k === 'talk') {
+        // whoever has just spoken talks with their hands; the other listens, one hand on the hip, nodding along
+        if (now - (e.sayAt || -1e9) < 2400) { const t = now / 210 + seed; p.rx = -1 + Math.sin(t) * .5; p.re = -1.2 + Math.sin(t * 1.7) * .35; p.rz = -.3 + Math.cos(t * .9) * .2; p.lx = -.6 + Math.sin(t * 1.3 + 1) * .4; p.le = -1 + Math.cos(t * 1.1) * .3; p.lz = .25; p.tx = .04 + Math.sin(t * .7) * .05; p.ty = Math.sin(t * .45) * .14; p.hx = Math.sin(t * .9) * .1; }
+        else { const t = now / 520 + seed; p.lz = .55; p.le = -1.5; p.lx = .1; p.rx = -.1; p.re = -.3; p.hx = Math.max(0, Math.sin(t)) * .22; p.ty = .06; }
+      }
       else if (k === 'smelt') { const t = (Math.sin(now / 420) + 1) / 2; p.rx = p.lx = -1.1 + t * .3; p.re = p.le = -.4 - t * .5; p.tx = .12 + t * .08; }
       else { const t = now / 260; p.rx = -.7 + Math.sin(t) * .14; p.lx = -.7 - Math.sin(t) * .14; p.re = p.le = -.9; p.rz = -.15; p.lz = .15; p.tx = .22; }
     }
@@ -1676,12 +1680,14 @@ const Render = (() => {
     document.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (KEYV[k] && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); keys.add(k); keyStick(); } });
     document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (keys.delete(k)) keyStick(); });
     window.addEventListener('blur', () => { keys.clear(); if (!stick) G.stick = null; });
-    cv.addEventListener('click', e => { if (performance.now() - pressed < 700) return; act(e.clientX, e.clientY); });
-    cv.addEventListener('contextmenu', e => { e.preventDefault(); if (performance.now() - pressed < 700) return; const [tx, ty] = tileAt(e.clientX, e.clientY); UI.menu(e.clientX, e.clientY, optionsAt(tx, ty)); });
+    // in joystick mode a tap on the world does nothing, so a stray touch never sends you off somewhere; a long press still opens the menu
+    cv.addEventListener('click', e => { if (UI.controls === 'stick' || performance.now() - pressed < 700) return; act(e.clientX, e.clientY); });
+    const menuOpts = (tx, ty) => optionsAt(tx, ty).filter(o => !(UI.controls === 'stick' && o.label === 'Walk here'));
+    cv.addEventListener('contextmenu', e => { e.preventDefault(); if (performance.now() - pressed < 700) return; const [tx, ty] = tileAt(e.clientX, e.clientY); const o = menuOpts(tx, ty); if (o.length) UI.menu(e.clientX, e.clientY, o); });
     cv.addEventListener('touchstart', e => {
       hover = null; const p = e.touches[0], x = p.clientX, y = p.clientY;
       if (inStickZone(x)) return;
-      timer = setTimeout(() => { pressed = performance.now(); const [tx, ty] = tileAt(x, y); UI.menu(x, y, optionsAt(tx, ty)); }, 450);
+      timer = setTimeout(() => { pressed = performance.now(); const [tx, ty] = tileAt(x, y), o = menuOpts(tx, ty); if (o.length) UI.menu(x, y, o); }, 450);
     }, { passive: true });
     ['touchend', 'touchmove', 'touchcancel'].forEach(n => cv.addEventListener(n, () => clearTimeout(timer), { passive: true }));
     cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });

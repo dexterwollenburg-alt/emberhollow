@@ -809,7 +809,7 @@ function npcArrive(n) {
   if (t.chat) {
     const m = t.chat; if (Math.max(Math.abs(m.x - n.x), Math.abs(m.y - n.y)) > 1 || m.chat) { n.wait = G.tick + 2; return; }
     const until = G.tick + rnd(10, 20); n.chat = { with: m, until }; m.chat = { with: n, until }; m.path = null; m.wait = until + 1; n.wait = until + 1;
-    face(n, m.x, m.y); face(m, n.x, n.y); n.work = m.work = { kind: 'talk' }; say(n, CHATTER[Math.floor(Math.random() * CHATTER.length)]); return;
+    face(n, m.x, m.y); face(m, n.x, n.y); n.work = { kind: 'talk', face: [m.x, m.y] }; m.work = { kind: 'talk', face: [n.x, n.y] }; say(n, CHATTER[Math.floor(Math.random() * CHATTER.length)]); return;
   }
   if (t.face) face(n, t.face[0], t.face[1]);
   n.work = t.work ? { kind: t.work } : null;
@@ -818,7 +818,8 @@ function npcArrive(n) {
 function lifeStep(n) {
   if (n.chat) {
     if (G.tick >= n.chat.until) { n.chat = null; n.work = null; return; }
-    if (Math.random() < .14) say(n, CHATTER[Math.floor(Math.random() * CHATTER.length)]);
+    const other = n.chat.with, quiet = now => now - (n.sayAt || -1e9) > 2600 && now - (other.sayAt || -1e9) > 2600;
+    if (quiet(performance.now()) && Math.random() < .3) say(n, CHATTER[Math.floor(Math.random() * CHATTER.length)]);
     return;
   }
   if (n.path && n.path.length) {
