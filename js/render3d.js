@@ -425,9 +425,26 @@ const Render = (() => {
     }
     grp.add(roof);
     if (b.sign) {
-      const [ox, oz] = b.out, sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(Art.sign(b.sign)), depthTest: false }));
-      sign.scale.set(.5, .53, 1); sign.renderOrder = 5;
-      sign.position.set(b.dx + ox * .6 + (oz ? .7 : 0), WALL_H + .15, b.dy + oz * .6 + (ox ? .7 : 0)); grp.add(sign);
+      // a shop sign hanging from an iron bracket fixed to the wall beside the door, facing out into the street. Where the door
+      // has a porch the sign goes just past the end of it, so the porch roof doesn't hide it.
+      const [ox, oz] = b.out, sx = oz ? 1 : 0, sz = ox ? 1 : 0, side = b.porch ? (Math.max(b.porch.w, b.porch.h) / 2 + .35) : .72;
+      const wx = b.dx + sx * side + ox * .5, wz = b.dy + sz * side + oz * .5, at = (d, s = 0) => [wx + ox * d + sx * s, wz + oz * d + sz * s];
+      const SB = new Builder(), iron = '#3a3a42', D = .62, Y = 1.2;
+      // wall plate, the arm reaching out, a curled brace under it, and a knob on the end
+      { const [cx, cz] = at(.02); SB.box(iron, cx, Y - .1, cz, ox ? .04 : .12, .3, oz ? .04 : .12); }
+      { const [cx, cz] = at(D / 2 + .02); SB.box(iron, cx, Y, cz, ox ? D + .06 : .04, .04, oz ? D + .06 : .04); }
+      { const [cx, cz] = at(.17); SB.box(iron, cx, Y - .12, cz, ox ? .34 : .025, .025, oz ? .34 : .025, 0, oz ? -.7 * oz : 0, ox ? .7 * ox : 0); }
+      { const [cx, cz] = at(D + .05); SB.add(ICO, iron, M(cx, Y, cz, .06, .06, .06)); }
+      // the board's own thickness, between its two painted faces
+      { const [cx, cz] = at(D); SB.box('#4a2e18', cx, Y - .34, cz, sx ? .4 : .02, .33, sz ? .4 : .02); }
+      // it belongs to the wall above the door, so it is hidden along with that wall while the house is cut away
+      lintel.add(SB.mesh());
+      const smat = new THREE.MeshLambertMaterial({ map: tex(Art.sign(b.sign)), transparent: true, alphaTest: .5 });
+      const [bx, bz] = at(D);
+      for (const f of [1, -1]) {
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry(.47, .5), smat), fx = ox * f, fz = oz * f;
+        pl.rotation.y = Math.atan2(fx, fz); pl.position.set(bx + fx * .013, Y - .26, bz + fz * .013); lintel.add(pl);
+      }
     }
     scene.add(grp);
     houses.push({ b, front, roof, lintel, fade: 1 });
