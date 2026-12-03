@@ -9,7 +9,7 @@ const Save = {
     if (a && a.kind === 'gather') resume = { k: 'g', x: a.obj.x, y: a.obj.y };
     else if (g && g.kind === 'obj' && g.auto) resume = { k: 'g', x: g.obj.x, y: g.obj.y };
     else if (a && a.kind === 'make') resume = { k: 'm', id: a.r.id, left: a.left, x: a.obj.x, y: a.obj.y };
-    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, pp: P.pp, prayers: P.prayers, ammo: P.ammo, resume, sound: Sfx.on, music: Music.on };
+    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, pp: P.pp, prayers: P.prayers, ammo: P.ammo, lessons: P.lessons, resume, sound: Sfx.on, music: Music.on };
     try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) { /* storage full or blocked */ }
   },
   load() {
@@ -21,7 +21,7 @@ const Save = {
     P.bank = (d.bank || []).filter(b => ok(b.id));
     P.equip = {}; for (const k in d.equip) if (ok(d.equip[k])) P.equip[k] = d.equip[k];
     P.style = d.style || 'accurate'; P.quests = d.quests || {}; P.flags = d.flags || {};
-    P.ammo = d.ammo || 0; if (!P.ammo) delete P.equip.ammo;
+    P.ammo = d.ammo || 0; if (!P.ammo) delete P.equip.ammo; P.lessons = d.lessons || {};
     P.pp = d.pp != null ? Math.min(d.pp, lvl('prayer')) : lvl('prayer'); P.prayers = (d.prayers || []).filter(id => PRAYERS.some(p => p.id === id));
     if (!World.blocked(d.x, d.y)) { P.x = d.x; P.y = d.y; P.trail = [[d.x, d.y]]; }
     P.hp = Math.max(1, Math.min(d.hp, maxHp())); Sfx.on = d.sound !== false; Music.on = d.music !== false;
@@ -55,6 +55,7 @@ function boot() {
     msg('Welcome to Emberhollow.', 'quest');
     msg('Click the ground to walk. Click things to use them. Right-click (or long-press) for more options.');
     msg('Elder Maren is standing just north-east of you. Talk to her to get started.');
+    msg('Guide Esk, beside you in the square, can tell you where to learn every skill on the island.');
   }
   G.lastTick = performance.now();
   drawTitleArt();

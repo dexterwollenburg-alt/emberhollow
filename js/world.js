@@ -131,6 +131,13 @@ const World = (() => {
     // folk to talk to (and, for the light-fingered, to rob): villagers in the square, farmers in the fields, guards on watch
     npcSpawns.push(['villager', 57, 49, 'villager'], ['villager', 54, 47, 'villager2'], ['villager', 60, 46, 'villager3'], ['villager', 55, 51, 'villager4'],
       ['farmer', 82, 40, 'farmer'], ['farmer', 86, 37, 'farmer2'], ['guard', 49, 45, 'guard'], ['guard', 70, 47, 'guard']);
+    // --- the island's teachers: one for every skill, each where that skill is learned ---
+    // a Woodsman's Camp cleared in the West Woods, for woodcutting, firemaking and fletching
+    ellipse(19, 44, 3.4, 2.4, (x, y, v) => { if (v < 1 && get(x, y) !== T.WATER) set(x, y, T.PATH); });
+    road([[19, 47], [19.5, 50.5]], .55);
+    put(19, 43, 'fire'); put(16, 42, 'tent', '#7a5a3a'); put(22, 42, 'woodpile'); put(23, 45, 'rack');
+    npcSpawns.push(['guide', 53, 48], ['forester', 21, 46], ['firekeeper', 17, 45], ['bowyer', 20, 41], ['instructor', 35, 57], ['archer', 38, 60],
+      ['miner', 54, 21], ['priest', 49, 29], ['thief', 59, 48]);
     npcSpawns.forEach(([, x, y]) => reserved.add(idx(x, y)));
     // --- farm ---
     for (let x = 72; x <= 90; x++) { put(x, 30, 'fence'); if (x !== 76 && x !== 85) put(x, 43, 'fence'); }
@@ -139,6 +146,7 @@ const World = (() => {
     mobs('chicken', [[74, 32], [77, 35], [75, 39], [79, 33], [78, 40]]);
     mobs('cow', [[83, 33], [87, 36], [84, 40], [88, 32]]);
     mobs('rat', [[50, 61], [54, 63], [60, 62], [66, 64]]);
+    mobs('dummy', [[33, 54], [35, 54], [33, 57]]); mobs('target', [[37, 54], [39, 54], [38, 56]]);
     put(90, 18, 'fire'); put(87, 16, 'crate'); put(93, 20, 'crate');
     mobs('goblin', [[87, 18], [92, 16], [89, 21], [93, 18], [86, 20], [91, 14]]);
     mobs('wolf', [[12, 14], [18, 18], [10, 24], [20, 28], [15, 32]]);
@@ -166,7 +174,10 @@ const World = (() => {
     }
     [[55, 21], [60, 20], [57, 33], [55, 58], [59, 66], [53, 38]].forEach(([x, y]) => deco(x, y, 'lamp'));
     for (const [x, y, t, k] of deco_later) deco(x, y, t, k);
-    deco(54, 51, 'sign'); deco(24, 52, 'sign'); deco(98, 50, 'sign'); deco(59, 35, 'sign');
+    deco(54, 51, 'sign'); deco(98, 50, 'sign'); deco(59, 35, 'sign');
+    deco(21, 49, 'sign', "Woodsman's Camp. Lessons in Woodcutting, Firemaking and Fletching."); deco(41, 55, 'sign', 'Practice Yard. Lessons in Attack, Strength, Defence, Hitpoints and Ranged.');
+    deco(53, 22, 'sign', 'The Mine. Mining lessons from Miner Dunn.'); deco(52, 36, 'sign', 'The Chapel. Prayer lessons from Brother Oswin.');
+    deco(60, 59, 'sign', 'Mirror Lake. Fishing lessons from Old Gil.');
     deco(54, 41, 'statue');
     put(53, 44, 'bench'); put(59, 43, 'bench'); put(52, 49, 'bench');
     deco(52, 41, 'woodpile'); deco(53, 53, 'woodpile'); deco(69, 57, 'woodpile'); deco(41, 43, 'woodpile');
@@ -179,7 +190,7 @@ const World = (() => {
     // an old ruined watchtower out in Wolf Run
     [[22, 19], [23, 19], [25, 19], [22, 20], [22, 22], [25, 21], [25, 22], [23, 22]].forEach(([x, y]) => deco(x, y, 'ruin'));
     // a practice yard west of the village, for learning to fight
-    deco(33, 54, 'dummy'); deco(35, 55, 'dummy'); deco(33, 57, 'dummy'); deco(37, 58, 'target'); deco(39, 58, 'target'); deco(36, 60, 'rack');
+    deco(36, 61, 'rack'); deco(32, 60, 'rack');
     // farm: a windmill, a vegetable patch with a scarecrow, hay, a trough, a hen house and beehives
     [[77, 25], [78, 25], [77, 26], [78, 26]].forEach(([x, y], i) => deco(x, y, 'windmill', i ? 'part' : ''));
     for (let x = 77; x <= 89; x++) if (x !== 80 && x !== 84 && x !== 85) { deco(x, 44, 'crop', 'cabbage'); deco(x, 45, 'crop', x % 2 ? 'pumpkin' : 'carrot'); }
@@ -206,7 +217,7 @@ const World = (() => {
     for (let y = 0; y < H; y++) for (let x = 0; x < 140; x++) {
       if (get(x, y) !== T.GRASS || objs[idx(x, y)] || reserved.has(idx(x, y)) || nearPath(x, y)) continue;
       const lake = ((x - 58) / 15) ** 2 + ((y - 78) / 7) ** 2, village = x > 32 && x < 82 && y > 24 && y < 70, farm = x >= 70 && x <= 92 && y >= 28 && y <= 45;
-      const camp = ((x - 17) / 7) ** 2 + ((y - 76) / 6) ** 2 < 1, yard = (x >= 31 && x <= 41 && y >= 52 && y <= 62) || ((x - 15) / 4.6) ** 2 + ((y - 9) / 4.2) ** 2 < 1, q = rand();
+      const camp = ((x - 17) / 7) ** 2 + ((y - 76) / 6) ** 2 < 1 || ((x - 19) / 5) ** 2 + ((y - 44) / 3.8) ** 2 < 1, yard = (x >= 31 && x <= 41 && y >= 52 && y <= 62) || ((x - 15) / 4.6) ** 2 + ((y - 9) / 4.2) ** 2 < 1, q = rand();
       if (lake < 2.1 && x < 52) { if (q < .3) put(x, y, 'tree', 'willow'); continue; }
       if (yard) continue;
       if (x < 40 && !camp) {
@@ -264,7 +275,7 @@ const World = (() => {
   }
 
   const REGIONS = {
-    surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Emberhollow', 56, 41], ['West Woods', 22, 50], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Goblin Camp', 90, 10], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Dock', 106, 44]] },
+    surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Goblin Camp', 90, 10], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Dock', 106, 44]] },
     depths: { x: 147, y: 12, w: 46, h: 76, labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63]] },
   };
   return { W, H, T, build, get, obj, blocked, findPath, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, get mini() { return mini; } };

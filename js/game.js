@@ -63,7 +63,7 @@ function newPlayer() {
   const xp = {}; SKILLS.forEach(s => xp[s.id] = 0); xp.hitpoints = XP_TABLE[10];
   const p = { x: SPAWN[0], y: SPAWN[1], trail: [[SPAWN[0], SPAWN[1]]], path: [], goal: null, action: null, hp: 10, xp,
     inv: new Array(INV_SIZE).fill(null), bank: [], equip: {}, style: 'accurate', atkCd: 0, eatAt: 0, quests: {}, flags: {}, dir: 2, anim: -9, lastHit: -99, swing: 0,
-    pp: 1, prayers: [], ammo: 0, stunUntil: 0, buryAt: 0 };
+    pp: 1, prayers: [], ammo: 0, stunUntil: 0, buryAt: 0, lessons: {} };
   p.inv[0] = { id: 'bronze_axe', n: 1 }; p.inv[1] = { id: 'bronze_pickaxe', n: 1 }; p.inv[2] = { id: 'bronze_dagger', n: 1 }; p.inv[3] = { id: 'coins', n: 25 };
   p.inv[4] = { id: 'tinderbox', n: 1 }; p.inv[5] = { id: 'knife', n: 1 };
   return p;
@@ -83,6 +83,7 @@ function addXp(skill, amt) {
   P.xp[skill] = Math.min(2e8, P.xp[skill] + amt);
   const after = lvl(skill);
   if (!G.fast) UI.xpDrop(skill, amt);
+  if (P.lessons[skill] === 1) lessonDone(skill);
   if (after > before) {
     if (skill === 'hitpoints') P.hp += after - before;
     msg(`Congratulations! Your ${SKILL_NAME[skill]} level is now ${after}.`, 'lvl');
@@ -217,6 +218,7 @@ function objDesc(o) {
   if (o.t === 'rock') return o.dead ? 'There is no ore left in this rock right now.' : `A rock containing ${ITEMS[ROCKS[o.k].item].name.toLowerCase()}. Needs Mining level ${ROCKS[o.k].lvl}.`;
   if (o.t === 'stall' && STALLS[o.k]) return o.dead ? OBJ_DESC.stall_empty : `A ${STALLS[o.k].name.toLowerCase()}. The stallholder is looking the other way. Needs Thieving level ${STALLS[o.k].lvl}.`;
   if (o.t === 'fire' && o.lit) return 'A fire you lit. You can cook on it.';
+  if (o.t === 'sign' && o.k) return o.k;
   return OBJ_DESC[o.t] || 'Nothing interesting.';
 }
 function optionsAt(tx, ty) {
@@ -368,18 +370,31 @@ function inRange(x, y, m) {
   const r = attackRange(), d = Math.max(Math.abs(x - m.x), Math.abs(y - m.y));
   return r === 1 ? adj(x, y, m.x, m.y) : d >= 1 && d <= r;
 }
+// training dummies and archery targets: the right kind of attack only, and no xp past their cap
+function practiceOk(m, ranged) {
+  const tr = m.def.train; if (!tr) return true;
+  if (tr === 'ranged' && !ranged) { msg('Archery targets are for bows. Wield a bow and some arrows, then shoot from a distance.'); P.goal = null; return false; }
+  if (tr === 'melee' && ranged) { msg('Training dummies are for close combat. Take your bow off and wield a weapon, or use your fists.'); P.goal = null; return false; }
+  return true;
+}
+const capped = (m, skill) => m.def.cap && lvl(skill) >= m.def.cap;
+function capNote(m) { if (!P.flags.capSeen) { P.flags.capSeen = 1; msg(`You can learn no more from the ${m.def.name.toLowerCase()}. Go and fight something real!`); } }
 function playerAttack(m) {
+  if (!practiceOk(m, false)) return;
   const b = bonuses(), st = P.style;
   const aRoll = (eff('attack', 'atk') + (st === 'accurate' ? 3 : 0) + 8) * (b.atk + 64), dRoll = (m.def.def + 9) * 64;
   const max = Math.floor(1.3 + (eff('strength', 'str') + (st === 'aggressive' ? 3 : 0) + 8) * (b.str + 64) / 640);
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
-  dmg = Math.min(dmg, m.hp); m.hp -= dmg; m.target = true; m.lastHit = G.tick; P.swing = performance.now(); if (dmg) m.hurtAt = performance.now(); else m.blockAt = performance.now();
+  dmg = Math.min(dmg, m.hp); m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = performance.now(); if (dmg) m.hurtAt = performance.now(); else m.blockAt = performance.now();
   splat(m, dmg); Sfx.play(dmg ? 'hit' : 'miss');
-  if (dmg) { addXp(st === 'accurate' ? 'attack' : st === 'aggressive' ? 'strength' : 'defence', dmg * 4); addXp('hitpoints', dmg * 1.33); }
+  const sk = st === 'accurate' ? 'attack' : st === 'aggressive' ? 'strength' : 'defence';
+  if (dmg) { if (capped(m, sk)) capNote(m); else { addXp(sk, dmg * 4); addXp('hitpoints', dmg * 1.33); } }
+  if (m.def.still) { if (m.hp <= 0) m.hp = m.def.hp; return; }
   if (m.hp <= 0) killMob(m);
 }
 // a bow shot: costs an arrow, flies for a moment, and most arrows can be picked up again where they land
 function shoot(m) {
+  if (!practiceOk(m, true)) return;
   const ammo = P.equip.ammo;
   if (!ammo || P.ammo <= 0) { msg('You have no arrows. Wield some arrows to fire your bow.'); P.goal = null; return; }
   if (--P.ammo <= 0) { delete P.equip.ammo; P.ammo = 0; msg('That was your last arrow.'); }
@@ -390,14 +405,16 @@ function shoot(m) {
   dmg = Math.min(dmg, m.hp);
   const now = performance.now(), delay = 140 + Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) * 70;
   if (!G.fast) G.shots.push({ a: P, b: m, t: now, dur: delay, col: ITEMS[ammo].col });
-  m.hp -= dmg; m.target = true; m.lastHit = G.tick; P.swing = now; if (dmg) m.hurtAt = now + delay; else m.blockAt = now + delay;
+  m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = now; if (dmg) m.hurtAt = now + delay; else m.blockAt = now + delay;
   splat(m, dmg, delay); Sfx.play('miss'); if (dmg) setTimeout(() => Sfx.play('hit'), delay);
   if (Math.random() < .75) dropGround(ammo, 1, m.x, m.y);
-  if (dmg) {
+  if (dmg && capped(m, 'ranged')) capNote(m);
+  else if (dmg) {
     if (st === 'defensive') { addXp('ranged', dmg * 2); addXp('defence', dmg * 2); } else addXp('ranged', dmg * 4);
     addXp('hitpoints', dmg * 1.33);
   }
   UI.dirty = true;
+  if (m.def.still) { if (m.hp <= 0) m.hp = m.def.hp; return; }
   if (m.hp <= 0) { killMob(m); m.diedAt += delay; }
 }
 function killMob(m) {
@@ -580,6 +597,7 @@ function mobsTick() {
   for (const m of G.mobs) {
     m.trail = [[m.x, m.y]];
     if (m.dead) { if (G.tick >= m.respawn) { m.dead = false; m.x = m.sx; m.y = m.sy; m.hp = m.def.hp; m.trail = [[m.x, m.y]]; } continue; }
+    if (m.def.still) { m.target = false; if (m.hp < m.def.hp && G.tick % 4 === 0) m.hp++; continue; }
     if (m.cd > 0) m.cd--;
     const dx = P.x - m.x, dy = P.y - m.y, d = Math.max(Math.abs(dx), Math.abs(dy));
     const home = Math.max(Math.abs(m.x - m.sx), Math.abs(m.y - m.sy));
@@ -673,6 +691,65 @@ function fastForward(n) {
   UI.dirty = true;
 }
 
+// ---------- island lessons: a teacher for every skill ----------
+// skill, teacher, where to find them, what to do to finish the lesson
+const LESSONS = [
+  ['woodcutting', 'forester', "Woodsman's Camp, West Woods", 'Chop down a tree.'],
+  ['firemaking', 'firekeeper', "Woodsman's Camp, West Woods", 'Light a fire with your tinderbox.'],
+  ['fletching', 'bowyer', "Woodsman's Camp, West Woods", 'Carve some arrow shafts with your knife.'],
+  ['attack', 'instructor', 'Practice Yard, west of the village', 'Hit a training dummy using the Accurate style.'],
+  ['strength', 'instructor', 'Practice Yard, west of the village', 'Hit a training dummy using the Aggressive style.'],
+  ['defence', 'instructor', 'Practice Yard, west of the village', 'Hit a training dummy using the Defensive style.'],
+  ['hitpoints', 'instructor', 'Practice Yard, west of the village', 'Land a hit on anything.'],
+  ['ranged', 'archer', 'Practice Yard, west of the village', 'Shoot an archery target.'],
+  ['mining', 'miner', 'The Mine, north of the village', 'Mine some copper or tin ore.'],
+  ['smithing', 'smith', 'The Smithy, south-east of the square', 'Smelt a bronze bar at the furnace.'],
+  ['fishing', 'fisher', 'Mirror Lake, south of the village', 'Net some shrimp.'],
+  ['cooking', 'cook', 'The Inn kitchen, south-west of the square', 'Cook something on the range or a fire.'],
+  ['crafting', 'tanner', 'The Tannery, east of the smithy', 'Stitch something from leather at the workbench.'],
+  ['prayer', 'priest', 'The Chapel, north of the bank', 'Bury some bones, or offer them at the altar.'],
+  ['thieving', 'thief', 'The village square', 'Steal from a market stall.'],
+];
+// what each teacher says, and the tools they hand you if you have none
+const TEACH = {
+  woodcutting: [['Trees give logs, and logs are the start of half the skills on this island.', 'Click a tree to chop it. A better axe, and a higher level, cut faster. Oaks need level 15, willows by the lake need 30.', 'Logs go in your pack. Burn them, carve them, or sell them.'], [['bronze_axe', 1]]],
+  firemaking: [['A fire keeps you warm and cooks your supper. Use your tinderbox on logs, or right-click the logs and choose Light.', 'You cannot light fires on floors, cobbles or bridges. Out here on the dirt is perfect.', 'After each fire you step aside, so you can lay a whole line of them. Better logs need a higher level and give more xp.'], [['tinderbox', 1], ['logs', 1]]],
+  fletching: [['Use a knife on logs to carve them. One log makes fifteen arrow shafts, or a bow if you are skilled enough.', 'Add feathers to shafts to make headless arrows, then add arrowtips. Brenna will tell you how to smith tips at the anvil.', 'Chickens on the farm drop feathers, and Odd sells them too.'], [['knife', 1], ['logs', 1]]],
+  attack: [['Welcome to the yard. Fighting trains four skills at once, and your combat style picks which.', 'Accurate trains Attack: you hit more often. Aggressive trains Strength: you hit harder. Defensive trains Defence: you get hit less.', 'Every hit also trains Hitpoints, your health. Change style on the Combat tab and try each one on a dummy.', 'The dummies stop teaching you at level 10. After that, the rats by the lake and the goblins east of the farm are fair game.'], [['bronze_dagger', 1]]],
+  ranged: [['A bow lets you fight from a distance. Wield the bow, then wield your arrows, and they go in your ammo slot.', 'Click a target to shoot it. Most arrows can be picked up from the ground afterwards.', 'On the Combat tab, Rapid shoots faster and Longrange lets you stand further back. The targets stop teaching you at level 10.'], [['shortbow', 1], ['bronze_arrow', 30]]],
+  mining: [['Rocks hold ore. Copper and tin, on the west side of the mine, are where everyone starts.', 'Click a rock to mine it. When it runs dry, it grows back in a little while. Iron needs level 15, coal 30.', 'Take your ore to Brenna at the smithy and she will show you how to smelt it.'], [['bronze_pickaxe', 1]]],
+  smithing: [['Smelt ore into bars at my furnace: one copper and one tin make bronze.', 'Then hammer bars into weapons, armour and arrowtips at the anvil. Better metals need more skill.'], []],
+  fishing: [['Shrimp bite right here on the north shore. Click the ripples with a small net in your pack.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.'], [['small_net', 1]]],
+  cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'At first you will burn plenty. The better you get, the less you burn. Cooked food heals you: click it in your pack to eat.'], [['raw_shrimp', 1]]],
+  crafting: [['Leather comes from cowhides. Bring me hides and I tan them for two coins each.', 'Then use a needle and thread at my workbench to stitch gloves, boots, and more. Here is some to practise on.'], [['needle', 1], ['leather', 1]]],
+  prayer: [['Bones of the fallen should be laid to rest. Bury them for prayer xp, or offer them at this altar for twice as much.', 'Your prayers are on the Prayer tab. They lend you strength, but use up prayer points. Kneel at the altar to recharge.'], [['bones', 2]]],
+  thieving: [['Psst. Those stallholders turn their backs, and a quick hand can take a little something. Try the fruit stall first.', 'Villagers have a few coins in their pockets too. Get caught and you will be stunned and slapped, so mind your health.', 'Farmers and guards carry more. Guards also hit harder.'], []],
+};
+TEACH.strength = TEACH.defence = TEACH.hitpoints = TEACH.attack;
+function teach(type) {
+  const ls = LESSONS.filter(l => l[1] === type), N = NPCS[type].name, [lines, kit] = TEACH[ls[0][0]];
+  UI.talk(N, lines, () => {
+    const got = [];
+    for (const [id, n] of kit) if (!invCount(id) && !P.bank.some(b => b.id === id) && !(P.equip.weapon === id || P.equip.ammo === id)) { giveItem(id, n); got.push((n > 1 ? n + ' ' : '') + ITEMS[id].name.toLowerCase()); }
+    if (got.length) msg(`${N} gives you ${got.join(' and ')}.`, 'quest');
+    for (const [sk] of ls) if (!P.lessons[sk]) { P.lessons[sk] = 1; questMsg(`Lesson started: ${SKILL_NAME[sk]}. ${LESSONS.find(l => l[0] === sk)[3]}`); }
+  });
+}
+function lessonDone(skill) {
+  P.lessons[skill] = 2; questMsg(`Lesson complete: ${SKILL_NAME[skill]}!`); if (!G.fast) Sfx.play('chime');
+  if (LESSONS.every(([sk]) => P.lessons[sk] === 2) && !P.flags.lessonsDone) {
+    P.flags.lessonsDone = 1; giveItem('coins', 500); questMsg('You have finished every lesson on the island! Guide Esk sends 500 coins with her congratulations.'); if (!G.fast) Sfx.play('level');
+  }
+}
+function guideTalk() {
+  const left = LESSONS.filter(([sk]) => P.lessons[sk] !== 2), next = left.find(([sk]) => !P.lessons[sk]) || left[0];
+  const lines = ['Welcome to Emberhollow! Every skill on this island has a teacher, and every teacher has a lesson for you.',
+    'Your Quests tab lists them all: who to see, where to find them, and what to do.'];
+  if (!left.length) lines.push('And you have done every one of them! The island has nothing left to teach you. Go and make your name.');
+  else lines.push(`If you are not sure where to begin, try ${NPCS[next[1]].name} at the ${next[2].split(',')[0]}. Signposts mark each place.`);
+  UI.talk('Guide Esk', lines);
+}
+
 // ---------- villagers and quests ----------
 const NPCS = {
   elder: { name: 'Elder Maren', opts: ['Talk-to'], act: [() => elderTalk()], desc: 'The village elder. She has seen a lot of winters.' },
@@ -680,15 +757,24 @@ const NPCS = {
     act: [() => UI.openBank(), () => UI.talk('Banker Tolly', ['Welcome to the Bank of Emberhollow. Anything you leave with me is kept safe, and it stays safe even if you get knocked out.', 'The chests behind me work too, if I look busy.'])] },
   shopkeeper: { name: 'Shopkeeper Odd', opts: ['Trade', 'Talk-to'], desc: 'Sells a bit of everything.',
     act: [() => UI.openShop('general'), () => UI.talk('Shopkeeper Odd', ['Nets, rods, needles, tools. If you can carry it, I probably sell it.', 'I buy things too. Not for much, mind.'])] },
-  smith: { name: 'Brenna the Smith', opts: ['Trade', 'Talk-to'], desc: 'Arms like tree trunks.',
-    act: [() => UI.openShop('smith'), () => UI.talk('Brenna the Smith', ['Smelt your ore into bars at my furnace, then hammer the bars into gear at the anvil. Help yourself.', 'Bronze needs one copper and one tin. Steel needs iron and two coal. Better metals need better smithing.'])] },
-  cook: { name: 'Cook Pim', opts: ['Talk-to'], desc: 'Smells faintly of onions.',
-    act: [() => UI.talk('Cook Pim', ['Use my range whenever you like. You will burn things at first. Everyone does.', 'Cooked food heals you. Click it in your inventory to eat, even in the middle of a fight.'])] },
-  tanner: { name: 'Tanner Wick', opts: ['Tan hides', 'Talk-to'], desc: 'His hands are stained brown.',
-    act: [() => tanHides(), () => UI.talk('Tanner Wick', ['Bring me cowhides and I will tan them into leather for 2 coins each.', 'With a needle and thread you can stitch leather into armour at my workbench.'])] },
-  fisher: { name: 'Old Gil', opts: ['Trade', 'Talk-to'], desc: 'He has been fishing here since before the lake was wet.',
-    act: [() => UI.openShop('fishing'), () => UI.talk('Old Gil', ['Shrimp bite right here on the north shore. All you need is a net.', 'Trout and salmon want a rod, over on the west bank by the willows. For lobster and swordfish, walk the road east to the dock.'])] },
+  smith: { name: 'Brenna the Smith', opts: ['Trade', 'Talk-to', 'Learn'], desc: 'Arms like tree trunks.',
+    act: [() => UI.openShop('smith'), () => UI.talk('Brenna the Smith', ['Smelt your ore into bars at my furnace, then hammer the bars into gear at the anvil. Help yourself.', 'Bronze needs one copper and one tin. Steel needs iron and two coal. Better metals need better smithing.']), () => teach('smith')] },
+  cook: { name: 'Cook Pim', opts: ['Talk-to', 'Learn'], desc: 'Smells faintly of onions.',
+    act: [() => UI.talk('Cook Pim', ['Use my range whenever you like. You will burn things at first. Everyone does.', 'Cooked food heals you. Click it in your inventory to eat, even in the middle of a fight.']), () => teach('cook')] },
+  tanner: { name: 'Tanner Wick', opts: ['Tan hides', 'Talk-to', 'Learn'], desc: 'His hands are stained brown.',
+    act: [() => tanHides(), () => UI.talk('Tanner Wick', ['Bring me cowhides and I will tan them into leather for 2 coins each.', 'With a needle and thread you can stitch leather into armour at my workbench.']), () => teach('tanner')] },
+  fisher: { name: 'Old Gil', opts: ['Trade', 'Talk-to', 'Learn'], desc: 'He has been fishing here since before the lake was wet.',
+    act: [() => UI.openShop('fishing'), () => UI.talk('Old Gil', ['Shrimp bite right here on the north shore. All you need is a net.', 'Trout and salmon want a rod, over on the west bank by the willows. For lobster and swordfish, walk the road east to the dock.']), () => teach('fisher')] },
   captain: { name: 'Captain Rhoswen', opts: ['Talk-to'], act: [() => captainTalk()], desc: 'She keeps one hand on her sword.' },
+  guide: { name: 'Guide Esk', opts: ['Talk-to', 'Lessons'], act: [() => guideTalk(), () => { UI.tab = 'quests'; UI.dirty = true; guideTalk(); }], desc: 'She knows every corner of the island.' },
+  forester: { name: 'Forester Hale', opts: ['Learn'], act: [() => teach('forester')], desc: 'Smells of sawdust and pine.' },
+  firekeeper: { name: 'Firekeeper Ash', opts: ['Learn'], act: [() => teach('firekeeper')], desc: 'Her eyebrows have been singed more than once.' },
+  bowyer: { name: 'Bowyer Fenn', opts: ['Learn'], act: [() => teach('bowyer')], desc: 'Always whittling something.' },
+  instructor: { name: 'Sergeant Bram', opts: ['Learn'], act: [() => teach('instructor')], desc: 'Teaches the village to fight. Loudly.' },
+  archer: { name: 'Archer Lin', opts: ['Learn'], act: [() => teach('archer')], desc: 'She never seems to miss.' },
+  miner: { name: 'Miner Dunn', opts: ['Learn'], act: [() => teach('miner')], desc: 'There is rock dust in his beard.' },
+  priest: { name: 'Brother Oswin', opts: ['Learn'], act: [() => teach('priest')], desc: 'Keeper of the chapel.' },
+  thief: { name: 'Nimble Nim', opts: ['Learn'], act: [() => teach('thief')], desc: 'Hands in pockets. Probably not his own.' },
   villager: { name: 'Villager', opts: ['Talk-to', 'Pickpocket'], desc: 'One of the good folk of Emberhollow.',
     act: [() => UI.talk('Villager', [['Lovely day for it, isn\'t it?', 'Mind the stalls. The stallholders turn their backs, but the guards do not.', 'Have you tried lighting a fire on the road? Warms the soul.', 'I buried my old dog\'s bones by the chapel. The altar there is said to be blessed.'][Math.floor(Math.random() * 4)]]), n => pickpocket(n)] },
   farmer: { name: 'Farmer', opts: ['Talk-to', 'Pickpocket'], desc: 'Strong hands, muddy boots.',

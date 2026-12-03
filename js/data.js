@@ -190,6 +190,9 @@ const MOBS = {
   bandit: { name: 'Bandit', lvl: 20, hp: 28, att: 22, def: 18, max: 5, speed: 4, wander: 4, respawn: 45, aggro: true, drops: [['bones', 1, 1, 1], ['coins', 10, 45, .9], ['iron_arrow', 5, 12, .12], ['oak_shortbow', 1, 1, .03], ['iron_dagger', 1, 1, .06], ['iron_sword', 1, 1, .03], ['cooked_trout', 1, 2, .25], ['iron_bar', 1, 1, .1]], desc: 'He would like your coins.' },
   skeleton: { name: 'Skeleton', lvl: 25, hp: 32, att: 28, def: 24, max: 6, speed: 4, wander: 4, respawn: 45, aggro: true, drops: [['bones', 1, 1, 1], ['coins', 10, 60, .8], ['iron_helm', 1, 1, .06], ['iron_shield', 1, 1, .05], ['steel_sword', 1, 1, .02], ['coal', 1, 2, .25]], desc: 'Rattling with malice.' },
   golem: { name: 'Stone golem', lvl: 42, hp: 55, att: 42, def: 46, max: 9, speed: 5, wander: 3, respawn: 60, aggro: true, drops: [['moonsilver_ore', 1, 2, .5], ['coal', 1, 3, .6], ['coins', 30, 120, .7], ['steel_bar', 1, 1, .1]], desc: 'Living rock, veined with moonsilver.' },
+  // practice yard: they never fight back, and they stop teaching you once you reach level 10
+  dummy: { name: 'Training dummy', lvl: 0, hp: 30, att: 0, def: 1, max: 0, speed: 99, wander: 0, respawn: 2, still: true, train: 'melee', cap: 10, drops: [], desc: 'Straw and sacking. It has taken a lot of punishment.' },
+  target: { name: 'Archery target', lvl: 0, hp: 30, att: 0, def: 1, max: 0, speed: 99, wander: 0, respawn: 2, still: true, train: 'ranged', cap: 10, drops: [], desc: 'Painted rings on a straw boss. Aim for the middle.' },
   king: { name: 'The Hollow King', lvl: 70, hp: 130, att: 58, def: 52, max: 14, speed: 4, wander: 2, respawn: 150, aggro: true, drops: [['big_bones', 1, 1, 1], ['coins', 300, 600, 1], ['moonsilver_bar', 2, 4, 1], ['hollow_crown', 1, 1, .25]], desc: 'A long-dead king who refuses to lie down.' },
 };
 

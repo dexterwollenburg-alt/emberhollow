@@ -432,6 +432,15 @@ const Art = (() => {
     villager4: { skin: '#b9825a', hair: '#8a8a8a', beard: '#9a9a9a', shirt: '#6a5a8a', pants: '#3a3028' },
     farmer: { skin: '#d9a57a', hair: '#8a4a2a', beard: '#8a4a2a', shirt: '#c9b98a', pants: '#3a5a7a', boots: '#4a3020' },
     farmer2: { skin: '#e3b58c', hair: '#3a2a1a', shirt: '#a8503e', pants: '#5a4630', boots: '#4a3020' },
+    guide: { skin: '#e3b58c', hair: '#c9a23a', shirt: '#2f7a6a', pants: '#3a3028', belt: '#e8b923', cape: '#2f5a8a' },
+    forester: { skin: '#c98f66', hair: '#5a3a20', beard: '#5a3a20', shirt: '#3f6a35', pants: '#4a3a28', boots: '#3a2818' },
+    firekeeper: { skin: '#d9a57a', hair: '#c0392b', shirt: '#a8463a', pants: '#3a3028', belt: '#e8a020' },
+    bowyer: { skin: '#e3b58c', hair: '#3a2a1a', shirt: '#7a6a3a', pants: '#4a5a3a', belt: '#6b4423' },
+    instructor: { skin: '#b9825a', hair: '#2a2018', helm: '#b87a3d', shirt: '#b87a3d', pants: '#5a4630', weapon: '#cfd5dd', shield: '#8a5a2b' },
+    archer: { skin: '#e3b58c', hair: '#6b4423', shirt: '#4a6a3a', pants: '#5a4630', cape: '#3a5a2a', bow: '#a06a34' },
+    miner: { skin: '#d9a57a', hair: '#8a8a8a', beard: '#9a9a9a', helm: '#c9a23a', shirt: '#6a5a4a', pants: '#3a3a48' },
+    priest: { skin: '#e3b58c', hair: '#dcdcdc', shirt: '#e8e4d8', pants: '#c9c1a8', belt: '#8ab4f0' },
+    thief: { skin: '#d9a57a', hair: '#2a2a33', shirt: '#4a3a5a', pants: '#2e2e38', cape: '#2a2a33' },
     guard: { skin: '#e3b58c', hair: '#5a3a20', helm: '#8b8f99', shirt: '#8b8f99', pants: '#3f6fb5', weapon: '#cfd5dd', shield: '#3f6fb5' },
   };
   // ---------- animals (drawn facing right) ----------

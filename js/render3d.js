@@ -854,12 +854,27 @@ const Render = (() => {
     const bm = new THREE.Mesh(b.geometry(), mat); bm.castShadow = true; root.add(bm); root.scale.setScalar(1.3); height *= 1.3; root.rotation.order = 'YXZ';
     return { root, mat, legs, arms: [], head: null, height, kind: 'animal', type };
   }
+  // practice yard: a straw dummy on a post, and an archery target on a stand
+  function practiceModel(type) {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), b = new Builder();
+    if (type === 'dummy') {
+      b.box('#6b4423', 0, .45, 0, .08, .9, .08).box('#6b4423', 0, .7, 0, .6, .07, .07).box('#d8c078', 0, .62, 0, .3, .36, .22).box('#c9a85a', 0, .62, .115, .22, .26, .01)
+        .box('#d8c078', 0, .92, 0, .2, .2, .2).box('#8a6a3a', 0, .78, 0, .32, .04, .24).box('#d8c078', -.3, .7, 0, .1, .1, .1).box('#d8c078', .3, .7, 0, .1, .1, .1).box('#5a4630', 0, .05, 0, .3, .1, .3);
+    } else {
+      for (const s of [-1, 1]) b.box('#6b4423', s * .22, .4, -.12, .06, .8, .06, 0, -.2);
+      b.box('#6b4423', 0, .2, -.32, .06, .5, .06, 0, .5).add(CYL12, '#d8c078', M(0, .6, 0, .7, .14, .7, 0, Math.PI / 2)).add(CYL12, '#f4f1e8', M(0, .6, .072, .56, .01, .56, 0, Math.PI / 2))
+        .add(CYL12, '#c0392b', M(0, .6, .078, .42, .01, .42, 0, Math.PI / 2)).add(CYL12, '#f4f1e8', M(0, .6, .084, .28, .01, .28, 0, Math.PI / 2)).add(CYL12, '#e8b923', M(0, .6, .09, .13, .01, .13, 0, Math.PI / 2));
+    }
+    const bm = new THREE.Mesh(b.geometry(), mat); bm.castShadow = true; root.add(bm); root.scale.setScalar(1.3); root.rotation.order = 'YXZ';
+    return { root, mat, legs: [], arms: [], head: null, height: 1.25, kind: 'animal', type };
+  }
   const GOLEM = { skin: '#8f8996', hair: '#6f6a74', shirt: '#807a86', pants: '#6f6a74', boots: '#55505a', belt: '#7fd8ea' };
   function modelFor(e) {
     if (e === P) return humanModel(playerLook());
     if (e.def) {
       if (e.type === 'golem') { const m = humanModel(GOLEM, 1.85); m.mat.emissive = new THREE.Color(0x10181a); return m; }
       if (e.type === 'king') return humanModel(Art.LOOKS.king, 1.7);
+      if (e.def.still) return practiceModel(e.type);
       if (Art.LOOKS[e.type]) return humanModel(Art.LOOKS[e.type]);
       return animalModel(e.type);
     }

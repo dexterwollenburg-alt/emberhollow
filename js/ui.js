@@ -205,6 +205,15 @@ const UI = {
     p.appendChild(el('div', 'hint', 'Click a prayer to turn it on or off. Prayers drain your points while they are on; pray at the chapel altar to recharge. Bury bones (or offer them at the altar) to raise your Prayer level.'));
   },
   tab_quests(p) {
+    const done = LESSONS.filter(([sk]) => P.lessons[sk] === 2).length;
+    p.appendChild(el('div', 'sub', `Island lessons <small>${done} / ${LESSONS.length} done</small>`));
+    const ll = el('div', 'lessons');
+    LESSONS.forEach(([sk, who, where, what]) => {
+      const st = P.lessons[sk] || 0, d = el('div', 'lesson l' + st, `${img(SKILL_ICON[sk])}<div><b>${SKILL_NAME[sk]}</b> <small>${st === 2 ? 'Done' : st ? 'In progress' : ''}</small><br><span>${st === 1 ? what : `${NPCS[who].name} · ${where}`}</span></div>`);
+      d.title = `${NPCS[who].name}, ${where}. ${what}`; ll.appendChild(d);
+    });
+    p.appendChild(ll);
+    p.appendChild(el('div', 'sub', 'Quests'));
     QUESTS.forEach(q => {
       const st = P.quests[q.id] || 0, cls = st === 0 ? 'q0' : st >= q.done ? 'q2' : 'q1';
       p.appendChild(el('div', 'quest ' + cls, `<b>${q.name}</b><small>${st === 0 ? 'Not started' : st >= q.done ? 'Complete' : 'In progress'}</small><p>${q.text[st]}</p>`));
