@@ -142,7 +142,7 @@ const World = (() => {
     road([[19, 47], [19.5, 50.5]], .55);
     put(19, 43, 'fire'); put(16, 42, 'tent', '#7a5a3a'); put(22, 42, 'woodpile'); put(23, 45, 'rack');
     npcSpawns.push(['guide', 53, 48], ['forester', 21, 46], ['firekeeper', 17, 45], ['bowyer', 20, 41], ['instructor', 35, 57], ['archer', 38, 60],
-      ['miner', 54, 21], ['priest', 49, 29], ['thief', 59, 48], ['gemtrader', 66, 46], ['forager', 17, 58]);
+      ['miner', 54, 21], ['priest', 49, 29], ['thief', 59, 48], ['forager', 17, 58]);
     npcSpawns.forEach(([, x, y]) => reserved.add(idx(x, y)));
     // --- farm ---
     for (let x = 72; x <= 90; x++) { put(x, 30, 'fence'); if (x !== 76 && x !== 85) put(x, 43, 'fence'); }
@@ -214,9 +214,18 @@ const World = (() => {
     deco(53, 22, 'sign', 'The Mine. Mining lessons from Miner Dunn.'); deco(52, 36, 'sign', 'The Chapel. Prayer lessons from Brother Oswin.');
     deco(60, 59, 'sign', 'Mirror Lake. Fishing lessons from Old Gil.');
     deco(54, 41, 'statue');
-    put(53, 44, 'bench'); put(59, 43, 'bench'); put(52, 49, 'bench');
+    put(59, 43, 'bench'); put(52, 49, 'bench');
     deco(52, 41, 'woodpile'); deco(53, 53, 'woodpile'); deco(69, 57, 'woodpile'); deco(41, 43, 'woodpile');
-    put(60, 50, 'stall', '#b8433a'); put(62, 48, 'stall', '#3f6aa8'); put(46, 49, 'stall', '#3f7a5a'); put(65, 45, 'stall', '#7a3a8a');
+    // the market: four stalls in a ring around the fountain, their counters turned in to the square,
+    // each with its stallholder standing behind it on the outside
+    const SQ = [56.5, 46.5];
+    [[53, 44, '#3f7a5a', 'stall1'], [60, 44, '#3f6aa8', 'stall2'], [53, 50, '#7a3a8a', null], [60, 50, '#b8433a', 'stall3']].forEach(([x, y, k, look]) => {
+      objs[idx(x, y)] = null; put(x, y, 'stall', k);
+      const ax = x - SQ[0], ay = y - SQ[1], al = Math.hypot(ax, ay);
+      let best = null, bs = -9;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const tx = x + a, ty = y + b; if ((a || b) && !blocked(tx, ty) && !reserved.has(idx(tx, ty))) { const sc = (a * ax + b * ay) / al / Math.hypot(a, b); if (sc > bs) { bs = sc; best = [tx, ty]; } } }
+      if (best) { reserved.add(idx(...best)); npcSpawns.push(look ? ['stallholder', best[0], best[1], look] : ['gemtrader', best[0], best[1]]); }
+    });
     // --- more life in the village ---
     put(61, 44, 'noticeboard');
     // banners around the square, and barrels and crates outside the shops

@@ -755,6 +755,7 @@ function lifeInit() {
       n.role = 'trader'; n.bld = b; n.stations = stations; n.wait = G.tick + rnd(5, 30);
       n.work = stations[0].work; continue;
     }
+    if (n.type === 'stallholder' || n.type === 'gemtrader') { n.role = 'seller'; const o = stallOf(n); face(n, o ? 2 * o.x - n.x : 56, o ? 2 * o.y - n.y : 46); continue; }
     if (n.type === 'villager') { n.role = 'folk'; n.homeB = B[homes[vill.length % homes.length]]; vill.push(n); n.wait = G.tick + rnd(2, 20); }
     else if (n.type === 'farmer') { n.role = 'farmer'; n.wait = G.tick + rnd(2, 20); }
     else if (n.type === 'guard') { n.role = 'guard'; n.leg = Math.floor(Math.random() * PATROL.length); n.wait = G.tick + rnd(2, 10); }
@@ -798,7 +799,8 @@ function nextErrand(n) {
     }
   }
   if (r < .6) { const b = G.shopsB[Math.floor(Math.random() * G.shopsB.length)], tr = G.npcs.find(t => t.bld === b); n.target = { linger: [8, 24] }; if (goTo(n, spotIn(b, n, tr && tr.hx, tr && tr.hy))) return; }
-  if (r < .7) { const st = shuffle([[60, 50], [62, 48], [46, 49], [65, 45]])[0]; n.target = { linger: [5, 12], face: st }; if (goTo(n, spotNear(st[0], st[1], 1, n))) return; }
+  if (r < .7) { const stalls = G.npcs.filter(m => m.role === 'seller').map(stallOf).filter(Boolean), o = stalls[Math.floor(Math.random() * stalls.length)];
+    if (o) { const f = stallFront(o); n.target = { linger: [5, 12], face: [o.x, o.y] }; if (goTo(n, standable(f[0], f[1], n) ? f : spotNear(f[0], f[1], 1, n))) return; } }
   if (r < .85) { n.target = { linger: [25, 60] }; if (goTo(n, spotIn(n.homeB, n))) return; }
   n.target = { linger: [4, 12] }; if (!goTo(n, spotNear(56, 48, 9, n))) n.wait = G.tick + 4;
 }
@@ -815,6 +817,10 @@ function npcArrive(n) {
   n.work = t.work ? { kind: t.work } : null;
   n.wait = G.tick + rnd(...(t.linger || [4, 10]));
 }
+// the stall a stallholder stands behind
+function stallOf(n) { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const o = World.obj(n.hx + a, n.hy + b); if (o && o.t === 'stall') return o; } return null; }
+// the customer's side of a stall: the tile in front of it, towards the middle of the square
+function stallFront(o) { const ax = 56.5 - o.x, ay = 46.5 - o.y, l = Math.hypot(ax, ay); return [o.x + Math.round(ax / l), o.y + Math.round(ay / l)]; }
 function lifeStep(n) {
   if (n.chat) {
     if (G.tick >= n.chat.until) { n.chat = null; n.work = null; return; }
@@ -839,6 +845,7 @@ function npcsTick() {
   for (const n of G.npcs) {
     n.trail = [[n.x, n.y]];
     const busy = (P.goal && P.goal.npc === n) || (P.action && P.action.npc === n) || (UI.dlg && UI.dlg.npc === n) || n.still > G.tick;
+    if (n.role === 'seller') { if (!busy) { const o = stallOf(n); if (o) face(n, 2 * o.x - n.x, 2 * o.y - n.y); } continue; }
     if (n.role) { if (!busy) lifeStep(n); else if (n.chat) { n.chat.with.chat = null; n.chat = null; n.work = null; } continue; }
     if (NPC_WORK[n.type]) continue;
     if (busy || Math.random() > .04) continue;
@@ -1096,6 +1103,8 @@ const NPCS = {
   forager: { name: 'Forager Wren', opts: ['Learn', 'Talk-to'], act: [() => teach('forager'), () => UI.talk('Forager Wren', ['Everything in this glade can be picked: brambles, toadstools, herbs, hazel. Try them all as you get better.', 'Seeds? Hold on to them. The farmers on the east road buy them, and they say one day you will grow your own.'])], desc: 'Her pockets are full of seeds and her hair is full of leaves.' },
   gemtrader: { name: 'Della the Gem Trader', opts: ['Trade', 'Talk-to'], desc: 'She squints at everything through a little glass.',
     act: [() => UI.openShop('gems'), () => UI.talk('Della the Gem Trader', ['Gems! Sapphires, emeralds, rubies, and once in a blue moon a diamond. The mine gives them up now and then, and so do birds\' nests and old caskets.', 'Bring me a chisel and a workbench and you can cut them yourself. Cut gems sell for twice as much. I buy either.', 'And keep your fingers off my stall. The guards know me.'])] },
+  stallholder: { name: 'Stallholder', opts: ['Talk-to'], desc: 'Minding the stall, and its takings.',
+    act: [n => { const o = stallOf(n), st = o && STALLS[o.k]; UI.talk(st ? st.name.replace(' stall', '') + ' seller' : 'Stallholder', [['Fresh today! Have a look.', 'Best prices in the square, I promise you.', 'Keep your hands where I can see them, mind. Someone has been helping themselves.'][Math.floor(Math.random() * 3)]]); }] },
   villager: { name: 'Villager', opts: ['Talk-to', 'Pickpocket'], desc: 'One of the good folk of Emberhollow.',
     act: [() => UI.talk('Villager', [['Lovely day for it, isn\'t it?', 'Mind the stalls. The stallholders turn their backs, but the guards do not.', 'Have you tried lighting a fire on the road? Warms the soul.', 'I buried my old dog\'s bones by the chapel. The altar there is said to be blessed.'][Math.floor(Math.random() * 4)]]), n => pickpocket(n)] },
   farmer: { name: 'Farmer', opts: ['Talk-to', 'Pickpocket', 'Sell-seeds'], desc: 'Strong hands, muddy boots.',

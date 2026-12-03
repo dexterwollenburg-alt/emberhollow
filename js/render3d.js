@@ -647,13 +647,16 @@ const Render = (() => {
           for (let r = 0; r < 3; r++) for (let i = 0; i < 3 - r; i++) B.add(CYL, (i + r) % 2 ? '#7d5230' : '#8a5a2b', M(x, y + .1 + r * .17, z - .2 + i * .2 + r * .1, .19, .86, .19, 0, 0, Math.PI / 2)).add(CYL, '#d6b27a', M(x + .431, y + .1 + r * .17, z - .2 + i * .2 + r * .1, .15, .01, .15, 0, 0, Math.PI / 2));
           B.box(woodD, x - .47, y + .28, z, .05, .56, .62).box(woodD, x + .47, y + .28, z, .05, .56, .62); break;
         case 'stall': {
-          const c = o.k || '#b8433a';
-          B.box('#a8733a', x, y + .32, z - .1, .96, .5, .44).box('#c9965a', x, y + .59, z - .1, 1, .05, .48);
-          for (const [a, b] of [[-.46, -.3], [.46, -.3], [-.46, .38], [.46, .38]]) B.box(woodD, x + a, y + .7, z + b, .06, 1.4, .06);
-          for (let i = 0; i < 5; i++) B.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.38, z + .04, .2, .04, .92, 0, -.22);
-          for (let i = 0; i < 5; i++) B.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.22, z - .44, .2, .18, .03);
-          ['#d33b3b', '#e8a020', '#6fb04f', '#c9a26b', '#e8d24a'].forEach((col, i) => B.add(ICO, col, M(x - .36 + i * .18, y + .66, z - .12 + (i % 2) * .1, .13, .11, .13, i)));
-          B.box('#7d5230', x + .25, y + .64, z + .05, .22, .06, .16); break;
+          // built facing -z, then turned so the counter and awning face the middle of the market square
+          const c = o.k || '#b8433a', rot = Math.atan2(-(56.5 - o.x), -(46.5 - o.y));
+          const R = new THREE.Matrix4().makeTranslation(x, 0, z).multiply(new THREE.Matrix4().makeRotationY(rot)).multiply(new THREE.Matrix4().makeTranslation(-x, 0, -z));
+          const S = { box(col, ...a) { B.add(BOX, col, R.clone().multiply(M(...a))); return S; }, add(g, col, m) { B.add(g, col, R.clone().multiply(m)); return S; } };
+          S.box('#a8733a', x, y + .32, z - .1, .96, .5, .44).box('#c9965a', x, y + .59, z - .1, 1, .05, .48);
+          for (const [a, b] of [[-.46, -.3], [.46, -.3], [-.46, .38], [.46, .38]]) S.box(woodD, x + a, y + .7, z + b, .06, 1.4, .06);
+          for (let i = 0; i < 5; i++) S.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.38, z + .04, .2, .04, .92, 0, -.22);
+          for (let i = 0; i < 5; i++) S.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.22, z - .44, .2, .18, .03);
+          ['#d33b3b', '#e8a020', '#6fb04f', '#c9a26b', '#e8d24a'].forEach((col, i) => S.add(ICO, col, M(x - .36 + i * .18, y + .66, z - .12 + (i % 2) * .1, .13, .11, .13, i)));
+          S.box('#7d5230', x + .25, y + .64, z + .05, .22, .06, .16); break;
         }
         case 'cart': {
           const mine = o.k === 'mine', body = mine ? '#5e5e6b' : '#a8733a';
