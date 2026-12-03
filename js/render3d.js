@@ -1592,8 +1592,17 @@ const Render = (() => {
     bctx.setTransform(1, 0, 0, 1, 0, 0);
     const ic = Math.max(10, Math.round(k * 2.4)), drawn = new Set();
     const icon = (spec, x, y) => { const key = spec.join() + Math.round(x / 6) + ',' + Math.round(y / 6); if (drawn.has(key)) return; drawn.add(key); const [px, py] = at(x + .5, y + .5); bctx.drawImage(Art.icon(spec), px - ic / 2, py - ic / 2, ic, ic); };
-    for (let y = R.y; y < R.y + R.h; y++) for (let x = R.x; x < R.x + R.w; x++) { const o = World.obj(x, y); if (o && MAPICON[o.t]) icon(MAPICON[o.t], x, y); }
-    for (const n of G.npcs) if (NPCICON[n.type]) icon(NPCICON[n.type], n.x, n.y);
+    // each trader's sign sits on top of their building, larger than the other icons; what is inside those buildings needs no icon of its own
+    const signed = World.buildings.filter(b => b.sign && b.x >= R.x && b.x < R.x + R.w && b.y >= R.y && b.y < R.y + R.h);
+    const inSigned = (x, y) => signed.some(b => b.tiles.has(y * World.W + x));
+    for (let y = R.y; y < R.y + R.h; y++) for (let x = R.x; x < R.x + R.w; x++) { const o = World.obj(x, y); if (o && MAPICON[o.t] && !inSigned(x, y)) icon(MAPICON[o.t], x, y); }
+    for (const n of G.npcs) if (NPCICON[n.type] && !signed.some(b => b.sign.join() === NPCICON[n.type].join())) icon(NPCICON[n.type], n.x, n.y);
+    const sz = Math.max(24, Math.round(ic * 2.2));
+    for (const b of signed) {
+      let sx = 0, sy = 0; for (const i of b.tiles) { sx += i % World.W; sy += (i / World.W) | 0; }
+      const [px, py] = at(sx / b.tiles.size + .5, sy / b.tiles.size + .5), img = Art.sign(b.sign);
+      bctx.drawImage(img, px - sz / 2, py - sz * img.height / img.width / 2, sz, sz * img.height / img.width);
+    }
     bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.font = `bold ${Math.round(Math.max(11, k * 3))}px "Trebuchet MS", Verdana, sans-serif`;
     bctx.lineJoin = 'round'; bctx.lineWidth = Math.max(3, k * .9);
     for (const [name, x, y] of R.labels) { const [px, py] = at(x, y); bctx.strokeStyle = 'rgba(0,0,0,.85)'; bctx.strokeText(name, px, py); bctx.fillStyle = '#ffe9a8'; bctx.fillText(name, px, py); }
