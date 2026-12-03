@@ -491,6 +491,37 @@ const Render = (() => {
       }
     }
   }
+  // The same shingles on a pointed roof (a tower's cone or a spire): each flat facet, from a base edge up to the
+  // apex, is tiled in courses that narrow as they climb, staggered course to course.
+  function shinglePoly(S, color, corners, y0, apex) {
+    const base = new THREE.Color(color), c = new THREE.Color(), V = (a, b2, t) => [a[0] + (b2[0] - a[0]) * t, a[1] + (b2[1] - a[1]) * t, a[2] + (b2[2] - a[2]) * t];
+    const tri = (A, B, C, col, n) => {
+      const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+      if ((uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0) { const t = B; B = C; C = t; }
+      S.p.push(...A, ...B, ...C); for (let i = 0; i < 3; i++) S.c.push(col.r, col.g, col.b);
+    };
+    const quad = (A, B, C, D, col, n) => { tri(A, B, C, col, n); tri(A, C, D, col, n); };
+    for (let k = 0; k < corners.length; k++) {
+      const C0 = [corners[k][0], y0, corners[k][1]], C1 = [corners[(k + 1) % corners.length][0], y0, corners[(k + 1) % corners.length][1]];
+      const ex = C1[0] - C0[0], ez = C1[2] - C0[2], ax = apex[0] - C0[0], ay = apex[1] - C0[1], az = apex[2] - C0[2];
+      let n = [-ez * ay, ez * ax - ex * az, ex * ay]; if (n[1] < 0) n = n.map(v => -v); const nl = Math.hypot(...n); n = n.map(v => v / nl);
+      const mid = V(C0, C1, .5), Ls = Math.hypot(apex[0] - mid[0], apex[1] - mid[1], apex[2] - mid[2]), EL = Math.hypot(ex, ez);
+      const P = (sv, f, lift) => { const q = V(V(C0, C1, sv), apex, f); return [q[0] + n[0] * lift, q[1] + n[1] * lift, q[2] + n[2] * lift]; };
+      const down = [mid[0] - apex[0], mid[1] - apex[1], mid[2] - apex[2]].map(v => v / Ls), lip = down.map((v, i) => v + n[i] * .6);
+      for (let r = 0, f0 = 0; f0 < 1; r++, f0 += .25 / Ls) {
+        const len = EL * (1 - f0); if (len < .09) break;
+        const f1 = Math.min(1 - .02, f0 + .3 / Ls), cnt = Math.max(1, Math.round(len / .3)), off = (r % 2) * .5 / cnt, g = .009 / Math.max(.05, len) * 2;
+        for (let j = -1; j < cnt; j++) {
+          const s0 = Math.max(0, (j + off) / cnt + g), s1 = Math.min(1, (j + 1 + off) / cnt - g); if (s1 - s0 < .04 / len) continue;
+          const hv = hash(k * 31 + j * 7 + 5, r * 13 + Math.round(y0 * 10));
+          c.copy(base).multiplyScalar(.86 + (hv % 7) * .035);
+          const lb = .034 + (hv >> 4) % 3 * .005, lt = .008;
+          quad(P(s0, f0, lb), P(s1, f0, lb), P(s1, f1, lt), P(s0, f1, lt), c, n);
+          quad(P(s0, f0, 0), P(s1, f0, 0), P(s1, f0, lb), P(s0, f0, lb), c.multiplyScalar(.62), lip);
+        }
+      }
+    }
+  }
   // Walls get the same treatment as the ground: real relief over the painted texture. Stone walls are laid in
   // raised blocks, coursed so the joints carry on from tile to tile; timber houses get posts, rails, a top plate
   // and braces standing proud of the plaster. Built on every face that looks into a room or out of doors.
@@ -651,6 +682,8 @@ const Render = (() => {
         // a steep cone with a short eave, so the tower's walls stay in view and its point rises above the house roof
         const rr = p.r + .35, ch = rr * 1.7, cm = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true }); cm.map.repeat.set(8, 3);
         const c = new THREE.Mesh(new THREE.ConeGeometry(rr, ch, 16, 1, true), cm); c.position.set(p.cx, H0 + ch / 2, p.cy); c.castShadow = true; roof.add(c);
+        cm.color.setScalar(.62);
+        shinglePoly(S, b.roof, Array.from({ length: 16 }, (_, k) => [p.cx + Math.sin(k / 16 * Math.PI * 2) * rr, p.cy + Math.cos(k / 16 * Math.PI * 2) * rr]), H0, [p.cx, H0 + ch, p.cy]);
         const tip = new THREE.Mesh(BOX, trim); tip.scale.set(.08, .45, .08); tip.position.set(p.cx, H0 + ch + .18, p.cy); roof.add(tip);
         continue;
       }
@@ -658,6 +691,9 @@ const Render = (() => {
       if (p.roof === 'spire') {
         const rr = Math.hypot(x1 - x0, z1 - z0) / 2, cm = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true }); cm.map.repeat.set(4, 3);
         const c = new THREE.Mesh(new THREE.ConeGeometry(rr, rr * 2.2, 4, 1, true), cm); c.rotation.y = Math.PI / 4; c.position.set((x0 + x1) / 2, H0 + rr * 1.1, (z0 + z1) / 2); c.castShadow = true; roof.add(c);
+        cm.color.setScalar(.62);
+        const sx = (x0 + x1) / 2, sz = (z0 + z1) / 2;
+        shinglePoly(S, b.roof, [0, 1, 2, 3].map(k => [sx + Math.sin(k * Math.PI / 2 + Math.PI / 4) * rr, sz + Math.cos(k * Math.PI / 2 + Math.PI / 4) * rr]), H0, [sx, H0 + rr * 2.2, sz]);
         const tip = new THREE.Mesh(BOX, trim); tip.scale.set(.06, .5, .06); tip.position.set((x0 + x1) / 2, H0 + rr * 2.2 + .2, (z0 + z1) / 2); roof.add(tip);
         continue;
       }
