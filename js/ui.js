@@ -192,7 +192,8 @@ const UI = {
   },
   tab_opts(p) {
     const btn = (label, fn) => { const b = el('button', 'wide', label); b.onclick = fn; p.appendChild(b); return b; };
-    btn('Sound: ' + (Sfx.on ? 'On' : 'Off'), () => { Sfx.on = !Sfx.on; this.dirty = true; Save.save(); });
+    btn('Sound effects: ' + (Sfx.on ? 'On' : 'Off'), () => { Sfx.on = !Sfx.on; this.dirty = true; Save.save(); });
+    btn('Music: ' + (Music.on ? 'On' : 'Off'), () => { Music.on = !Music.on; if (Music.on) Music.start(); this.dirty = true; Save.save(); });
     btn('Zoom in', () => Render.setZoom(Render.zoom + 1));
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
     btn('Pixel look: ' + (Render.pixel ? 'On' : 'Off'), () => { Render.setPixel(!Render.pixel); this.dirty = true; });

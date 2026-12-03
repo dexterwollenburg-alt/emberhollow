@@ -9,7 +9,7 @@ const Save = {
     if (a && a.kind === 'gather') resume = { k: 'g', x: a.obj.x, y: a.obj.y };
     else if (g && g.kind === 'obj' && g.auto) resume = { k: 'g', x: g.obj.x, y: g.obj.y };
     else if (a && a.kind === 'make') resume = { k: 'm', id: a.r.id, left: a.left, x: a.obj.x, y: a.obj.y };
-    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, resume, sound: Sfx.on };
+    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, resume, sound: Sfx.on, music: Music.on };
     try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) { /* storage full or blocked */ }
   },
   load() {
@@ -22,7 +22,7 @@ const Save = {
     P.equip = {}; for (const k in d.equip) if (ok(d.equip[k])) P.equip[k] = d.equip[k];
     P.style = d.style || 'accurate'; P.quests = d.quests || {}; P.flags = d.flags || {};
     if (!World.blocked(d.x, d.y)) { P.x = d.x; P.y = d.y; P.trail = [[d.x, d.y]]; }
-    P.hp = Math.max(1, Math.min(d.hp, maxHp())); Sfx.on = d.sound !== false;
+    P.hp = Math.max(1, Math.min(d.hp, maxHp())); Sfx.on = d.sound !== false; Music.on = d.music !== false;
     const r = d.resume;
     if (r) {
       const o = World.obj(r.x, r.y);
@@ -52,7 +52,7 @@ function boot() {
   G.lastTick = performance.now();
   drawTitleArt();
   $('#play').textContent = had ? 'Continue' : 'Begin your adventure';
-  $('#play').onclick = () => { $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 700); G.paused = false; Sfx.play('get'); };
+  $('#play').onclick = () => { $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 700); G.paused = false; Sfx.play('get'); Music.start(); };
   G.paused = true;
   setInterval(() => Save.save(), 8000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) Save.save(); });

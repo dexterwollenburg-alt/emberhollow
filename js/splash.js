@@ -329,6 +329,7 @@
   function finish() {
     if (finished) return; finished = true; cancelAnimationFrame(raf);
     root.classList.add('out'); setTimeout(() => root.remove(), 700);
+    if (Sfx.ctx && Sfx.ctx.state === 'running') Music.start();
   }
   // phones only allow sound after a touch, so with sound on the cards wait for one tap first
   function drawStart(s) {
@@ -347,7 +348,7 @@
   }
   root.addEventListener('pointerdown', e => { e.preventDefault(); if (phase === -1) Sfx.play('blip'); next(); });
   // the sound setting lives in the save, which loads later, so read it here
-  let soundOn = true; try { soundOn = JSON.parse(localStorage.getItem('emberhollow-save-v1') || '{}').sound !== false; } catch (e) { /* no save yet */ }
+  let soundOn = true; try { const d = JSON.parse(localStorage.getItem('emberhollow-save-v1') || '{}'); soundOn = d.sound !== false; Music.on = d.music !== false; } catch (e) { /* no save yet */ }
   Sfx.on = soundOn;
   if (soundOn) phase = -1;
   window.addEventListener('resize', () => { fitArt(); land = null; if (phase === 1) fitStudio(); });
