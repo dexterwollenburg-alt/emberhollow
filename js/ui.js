@@ -199,9 +199,12 @@ const UI = {
     btn('Pixel look: ' + (Render.pixel ? 'On' : 'Off'), () => { Render.setPixel(!Render.pixel); this.dirty = true; });
     btn('Save now', () => { Save.save(); msg('Game saved.'); });
     btn(this.resetArmed ? 'Really erase everything? Click again' : 'Start over (erase save)', () => { if (this.resetArmed) Save.reset(); else { this.resetArmed = true; this.dirty = true; } }).classList.toggle('danger', this.resetArmed);
+    if (isApp()) p.appendChild(el('div', 'hint', 'Running as an installed app.'));
+    else if (installEvt) btn('Install as an app', () => installApp());
+    else p.appendChild(el('div', 'hint', 'To install it as an app: open this page in Chrome, tap the ⋮ menu, then "Install app". If Chrome only offers "Add to home screen", choose Install, not Create shortcut.'));
     p.appendChild(el('div', 'dev', `<b>Developer</b><br>Version: build <b>${BUILD.build || '?'}</b>${BUILD.date ? ' (' + BUILD.date + ')' : ''}. The button saves your game, asks for the newest version, and reloads into it if there is one.`));
     const up = btn('Check for update', () => checkUpdate(up));
-    p.appendChild(el('div', 'hint', 'The game saves by itself every few seconds, on this device. To install it, use your browser\'s "Install app" or "Add to Home Screen" option. Once installed it works with no internet connection.'));
+    p.appendChild(el('div', 'hint', 'The game saves by itself every few seconds, on this device. Once installed as an app it works with no internet connection.'));
   },
 };
 

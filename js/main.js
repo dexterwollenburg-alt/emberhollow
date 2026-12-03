@@ -76,6 +76,29 @@ function frame(now) {
   if (UI.dirty && !UI.held) UI.refresh();
   requestAnimationFrame(frame);
 }
+// Installing as an app. Chrome says when it can install the game (beforeinstallprompt); the title screen and the
+// Menu tab then offer a button that opens Chrome's own install box, which makes a real app with its own icon,
+// not a home-screen shortcut that opens in a Chrome tab.
+let installEvt = null;
+const isApp = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone), (display-mode: minimal-ui)').matches || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); installEvt = e;
+  const b = document.getElementById('install'); if (b) b.hidden = false;
+  if (typeof UI !== 'undefined') UI.dirty = true;
+});
+window.addEventListener('appinstalled', () => {
+  installEvt = null; const b = document.getElementById('install'); if (b) b.hidden = true;
+  if (typeof P !== 'undefined' && P) msg('Emberhollow is installed. Open it from its own icon on your home screen.', 'quest');
+});
+async function installApp() {
+  if (!installEvt) return;
+  installEvt.prompt();
+  const r = await installEvt.userChoice.catch(() => null);
+  if (r && r.outcome === 'accepted') installEvt = null;
+  if (typeof UI !== 'undefined') UI.dirty = true;
+}
+document.addEventListener('click', e => { if (e.target && e.target.id === 'install') { e.stopPropagation(); installApp(); } }, true);
+
 // Full screen on phones held sideways: hides the status bar and the navigation buttons. A swipe in from the
 // edge shows them over the game for a moment. Browsers only allow this after a tap, so it is asked for on the
 // first tap, and again on a later tap if the player left full screen.
