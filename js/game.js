@@ -764,7 +764,7 @@ function lifeInit() {
 }
 // pick a free floor tile inside a building, near (x, y) if given
 function spotIn(b, n, x, y) {
-  const c = []; for (const i of b.tiles) { const tx = i % World.W, ty = (i / World.W) | 0; if (floorAt(tx, ty) && standable(tx, ty, n) && (x == null || Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= 3)) c.push([tx, ty]); }
+  const c = []; for (const i of b.tiles) { const tx = i % World.W, ty = (i / World.W) | 0; if (floorAt(tx, ty) && standable(tx, ty, n) && Math.max(Math.abs(tx - b.dx), Math.abs(ty - b.dy)) > 1 && (x == null || Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= 3)) c.push([tx, ty]); }
   if (!c.length && x != null) return spotIn(b, n);
   return c.length ? c[Math.floor(Math.random() * c.length)] : null;
 }
@@ -807,6 +807,7 @@ function nextErrand(n) {
 // reached the end of the walk: settle in to whatever comes next
 function npcArrive(n) {
   const t = n.target || {}; n.path = null;
+  if (t.sleep) { const s = t.sleep; n.sleep = s; n.work = { kind: 'sleep', bed: s.bed ? [s.bed.x, s.bed.y] : null }; n.wait = 1e9; return; }
   if (n.role === 'trader') { n.work = t.work || null; if (!t.work) face(n, t.face[0], t.face[1]); n.wait = G.tick + (t.home ? rnd(25, 60) : rnd(8, 18)); return; }
   if (t.chat) {
     const m = t.chat; if (Math.max(Math.abs(m.x - n.x), Math.abs(m.y - n.y)) > 1 || m.chat) { n.wait = G.tick + 2; return; }
@@ -821,7 +822,40 @@ function npcArrive(n) {
 function stallOf(n) { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const o = World.obj(n.hx + a, n.hy + b); if (o && o.t === 'stall') return o; } return null; }
 // the customer's side of a stall: the tile in front of it, towards the middle of the square
 function stallFront(o) { const ax = 56.5 - o.x, ay = 46.5 - o.y, l = Math.hypot(ax, ay); return [o.x + Math.round(ax / l), o.y + Math.round(ay / l)]; }
+// ---------- night: townsfolk go home to bed ----------
+// Villagers sleep in their own cottages, farmers and guards bed down at the inn. The first to bed gets the bed;
+// anyone else rolls out a bedroll on the floor. They get up again in the morning.
+function bedFor(n) {
+  const b = n.role === 'folk' ? n.homeB : World.buildings[3];
+  G.beds = G.beds || new Map();
+  for (const i of b.tiles) {
+    const o = World.objs[i]; if (!o || o.t !== 'bed' || G.beds.has(o)) continue;
+    for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const x = o.x + a, y = o.y + c; if (b.tiles.has(World.idx(x, y)) && floorAt(x, y) && standable(x, y, n)) { G.beds.set(o, n); return { stand: [x, y], bed: o }; }
+    }
+  }
+  const t = spotIn(b, n) || spotIn(World.buildings[3], n); return t ? { stand: t } : null; // a full cottage: a bedroll at the inn
+}
+function goToBed(n) {
+  n.chat && n.chat.with && (n.chat.with.chat = null); n.chat = null; n.work = null;
+  const s = bedFor(n); if (!s) { n.wait = G.tick + 10; return; }
+  n.target = { sleep: s }; if (n.x === s.stand[0] && n.y === s.stand[1]) { npcArrive(n); return; }
+  if (goTo(n, s.stand)) return;
+  // no way to that spot (furniture in the way): find a corner at the inn instead
+  if (s.bed) G.beds.delete(s.bed);
+  for (let k = 0; k < 6; k++) { const t = spotIn(World.buildings[3], n); if (t && goTo(n, t)) { n.target = { sleep: { stand: t } }; return; } }
+  n.target = null; n.wait = G.tick + 10;
+}
+function wakeUp(n) {
+  if (n.sleep && n.sleep.bed) G.beds.delete(n.sleep.bed);
+  n.sleep = null; n.work = null; n.target = null; n.wait = G.tick + rnd(1, 12);
+}
 function lifeStep(n) {
+  if (n.role !== 'trader') {
+    if (G.isNight && !n.sleep && !(n.target && n.target.sleep)) { goToBed(n); return; }
+    if (!G.isNight && (n.sleep || (n.target && n.target.sleep))) { if (n.target && n.target.sleep && n.target.sleep.bed && !n.sleep) G.beds.delete(n.target.sleep.bed); n.path = null; wakeUp(n); return; }
+    if (n.sleep) return;
+  }
   if (n.chat) {
     if (G.tick >= n.chat.until) { n.chat = null; n.work = null; return; }
     const other = n.chat.with, quiet = now => now - (n.sayAt || -1e9) > 2600 && now - (other.sayAt || -1e9) > 2600;
@@ -831,10 +865,12 @@ function lifeStep(n) {
   if (n.path && n.path.length) {
     const [x, y] = n.path[0], a = x - n.x, b = y - n.y;
     if (Math.abs(a) > 1 || Math.abs(b) > 1) { n.path = null; return; }
-    if (mobFree(n, x, y) && !(a && b && (World.blocked(n.x + a, n.y) || World.blocked(n.x, n.y + b)))) {
+    // if someone has been in the way for a while, squeeze past them rather than stand there all day
+    const free = mobFree(n, x, y) || (n.stuck > 5 && !World.blocked(x, y));
+    if (free && !(a && b && (World.blocked(n.x + a, n.y) || World.blocked(n.x, n.y + b)))) {
       n.x = x; n.y = y; n.trail.push([x, y]); n.dir = dirOf(a, b, n.dir); n.path.shift(); n.stuck = 0;
       if (!n.path.length) npcArrive(n);
-    } else if (++n.stuck > 3) { if (n.path.length <= 2) npcArrive(n); else { const end = n.path[n.path.length - 1]; if (!goTo(n, end)) npcArrive(n); } }
+    } else if (++n.stuck === 4) { if (n.path.length <= 2 && !(n.target && n.target.sleep)) npcArrive(n); else { const end = n.path[n.path.length - 1], st = n.stuck; if (!goTo(n, end)) npcArrive(n); else n.stuck = st; } }
     return;
   }
   if (G.tick >= n.wait) nextErrand(n);
@@ -842,6 +878,9 @@ function lifeStep(n) {
 // Villagers potter about near their spot, and stop to face you when you come to talk.
 function npcsTick() {
   if (!G.lifeInit) lifeInit();
+  // night falls when the sky is well dark, and ends once it is getting light (a little either way, so nobody dithers at dusk)
+  const nv = typeof Render !== 'undefined' ? Render.night : 0;
+  if (nv > .6) G.isNight = true; else if (nv < .3) G.isNight = false;
   for (const n of G.npcs) {
     n.trail = [[n.x, n.y]];
     const busy = (P.goal && P.goal.npc === n) || (P.action && P.action.npc === n) || (UI.dlg && UI.dlg.npc === n) || n.still > G.tick;

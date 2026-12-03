@@ -1239,6 +1239,7 @@ const Render = (() => {
       else if (k === 'stir') { const t = now / 300; p.rx = -.7 + Math.sin(t) * .12; p.re = -.9; p.rz = -.15 + Math.cos(t) * .18; p.lx = -.3; p.le = -1.2; p.tx = .18; }
       else if (k === 'kneel') { const t = now / 240; p.sink = -.16; p.legs = .9; p.tx = .45; p.rx = -1 + Math.sin(t) * .15; p.lx = -.9 - Math.sin(t) * .12; p.re = p.le = -.6; p.rz = -.1; p.lz = .1; }
       else if (k === 'reach') { const u = (now % 1200) / 1200, r = u < .4 ? ease(u / .4) : 1 - ease((u - .4) / .6); p.rx = -.5 - r * .8; p.re = -.9 + r * .7; p.rz = -.15; p.lx = -.2; p.le = -.4; p.tx = .08 + r * .12; p.fwd = r * .06; }
+      else if (k === 'sleep') { p.lx = p.rx = .05; p.le = p.re = -.1; p.lz = -.05; p.rz = .05; p.legs = 0; p.bob = 0; p.hx = -.1; }
       else if (k === 'talk') {
         // whoever has just spoken talks with their hands; the other listens, one hand on the hip, nodding along
         if (now - (e.sayAt || -1e9) < 2400) { const t = now / 210 + seed; p.rx = -1 + Math.sin(t) * .5; p.re = -1.2 + Math.sin(t * 1.7) * .35; p.rz = -.3 + Math.cos(t * .9) * .2; p.lx = -.6 + Math.sin(t * 1.3 + 1) * .4; p.le = -1 + Math.cos(t * 1.1) * .3; p.lz = .25; p.tx = .04 + Math.sin(t * .7) * .05; p.ty = Math.sin(t * .45) * .14; p.hx = Math.sin(t * .9) * .1; }
@@ -1376,6 +1377,15 @@ const Render = (() => {
       const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
       m.root.rotation.set(p.pitch || 0, m.yaw, p.roll || 0);
       m.root.position.set(x + Math.sin(m.yaw) * p.fwd, y + p.bob + (p.sink || 0), z + Math.cos(m.yaw) * p.fwd);
+      // asleep: lying on their back, in bed (head on the pillow) or on a bedroll on the floor
+      const asleep = work && work.kind === 'sleep';
+      if (asleep) {
+        const [cx, cz] = work.bed || [x, z], yaw = work.bed ? 0 : m.yaw, top = work.bed ? .5 : .2;
+        m.root.rotation.order = 'YXZ'; m.root.rotation.set(-Math.PI / 2, yaw, 0);
+        m.root.position.set(cx + Math.sin(yaw) * .62, heightAt(cx, cz) + top + Math.sin(now / 900) * .008, cz + Math.cos(yaw) * .62);
+        if (!work.bed) { if (!m.roll) { m.roll = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({ color: 0x6a4a8a })); m.roll.scale.set(.62, 1.5, .06); m.roll.position.set(0, .62, -.2); m.root.add(m.roll); } m.roll.visible = true; }
+        else if (m.roll) m.roll.visible = false;
+      } else if (m.root.rotation.order !== 'XYZ') { m.root.rotation.order = 'XYZ'; m.root.rotation.set(p.pitch || 0, m.yaw, p.roll || 0); if (m.roll) m.roll.visible = false; }
       if (e === P) {
         const it = work && work.tool, key = it ? (it.id || it) : '';
         if (key !== m.toolKey) { m.tool.clear(); if (it === 'hammer') m.tool.add(HAMMER()); else if (it) m.tool.add(it.tool ? toolMesh(it) : ROD()); markSeen(m.tool); m.toolKey = key; m.weapon.visible = !it; }
@@ -1387,7 +1397,12 @@ const Render = (() => {
     };
     const R2 = 26 * 26;
     for (const m of G.mobs) { if (m.dead && !(now - (m.diedAt || -1e9) < 650)) continue; const [x, z] = entPos(m, t); if ((x - px) ** 2 + (z - pz) ** 2 < R2) show(m, x, z); }
-    for (const n of G.npcs) { const [x, z] = entPos(n, t); if ((x - px) ** 2 + (z - pz) ** 2 < R2) show(n, x, z); }
+    for (const n of G.npcs) {
+      let [x, z] = entPos(n, t);
+      // stallholders stand right at the back of their stall, not a whole tile away
+      if (n.role === 'seller' && n.trail.length < 2) { const o = stallOf(n); if (o) { const d = Math.hypot(o.x - x, o.y - z), u = Math.max(0, 1 - .6 / d); x += (o.x - x) * u; z += (o.y - z) * u; } }
+      if ((x - px) ** 2 + (z - pz) ** 2 < R2) show(n, x, z);
+    }
     show(P, px, pz);
     for (const [e, m] of models) if (!seen.has(e)) { if (e.dead) burstAt(e.x, heightAt(e.x, e.y), e.y, 'puff', 0); scene.remove(m.root); models.delete(e); }
 
