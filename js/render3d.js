@@ -115,7 +115,7 @@ const Render = (() => {
     });
   }
   // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
-  const SOLID = new Set(['table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'shrine', 'berrybush']);
+  const SOLID = new Set(['table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'shrine', 'berrybush', 'nutbush', 'crabtree']);
   function ao(i, j) {
     let n = 0;
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
@@ -443,6 +443,8 @@ const Render = (() => {
   }
 
   // ---------- everything else that stands still ----------
+  const fruitMat = VC(), emberMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x7a2a08 }), fruits = [];
+  function fruit(o, mat) { const F = new Builder(); fruits.push({ o, F, mat: mat || fruitMat }); return F; }
   const anim = { fires: [], spots: [], glows: [], sails: [], boats: null, fountains: [] }, LIGHT_SRC = [];
   // lamp glass and lit windows of the lighthouse: plain by day, glowing after dark
   const glowMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0xffb050, emissiveIntensity: 0 });
@@ -798,13 +800,53 @@ const Render = (() => {
           B.add(CYL, BARK, M(x, y + .14, z, .42, .28, .42)).add(CYL, '#c9a26b', M(x, y + .285, z, .38, .02, .38)).add(CYL, '#a8834a', M(x, y + .29, z, .2, .02, .2));
           for (let i = 0; i < 3; i++) B.box(BARK, x + Math.cos(i * 2.1 + h) * .24, y + .05, z + Math.sin(i * 2.1 + h) * .24, .12, .08, .08, i * 2.1 + h);
           if (h % 3 === 0) B.add(CYL, '#ece4d4', M(x + .18, y + .1, z + .14, .04, .1, .04)).add(CONE, '#c8382e', M(x + .18, y + .17, z + .14, .12, .06, .12)); break;
-        case 'mushrooms':
+        // things you can forage: what you pick is built apart, so it can vanish while the plant regrows
+        case 'mushrooms': {
+          const F = fruit(o); B.add(CYL12, '#3f6a2e', M(x, y + .01, z, .9, .02, .9));
           for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283, r = .32, mx = x + Math.cos(a) * r, mz = z + Math.sin(a) * r, s2 = .7 + (h >> i) % 4 * .15;
-            B.add(CYL, '#ece4d4', M(mx, y + .05 * s2, mz, .04 * s2, .1 * s2, .04 * s2)).add(CONE, h % 2 ? '#c8382e' : '#b8864a', M(mx, y + .12 * s2, mz, .14 * s2, .07 * s2, .14 * s2)); }
+            F.add(CYL, '#ece4d4', M(mx, y + .05 * s2, mz, .04 * s2, .1 * s2, .04 * s2)).add(CONE, h % 2 ? '#c8382e' : '#b8864a', M(mx, y + .12 * s2, mz, .14 * s2, .07 * s2, .14 * s2)); }
           break;
-        case 'berrybush':
+        }
+        case 'berrybush': {
+          const F = fruit(o);
           B.add(ICO, '#2f5e2a', M(x, y + .28, z, .8, .6, .8, h)).add(ICO, '#3f7a35', M(x + .12, y + .42, z - .05, .5, .4, .5)).add(ICO, '#356e2e', M(x - .2, y + .36, z + .14, .4, .34, .4));
-          for (let i = 0; i < 8; i++) B.box(i % 3 ? '#3a1a4a' : '#5a2a6a', x + Math.cos(i * 1.3 + h) * .34, y + .3 + (i % 3) * .1, z + Math.sin(i * 1.3 + h) * .34, .07, .07, .07); break;
+          for (let i = 0; i < 8; i++) F.box(i % 3 ? '#3a1a4a' : '#5a2a6a', x + Math.cos(i * 1.3 + h) * .34, y + .3 + (i % 3) * .1, z + Math.sin(i * 1.3 + h) * .34, .07, .07, .07); break;
+        }
+        case 'herbpatch': {
+          const F = fruit(o); B.add(CYL12, '#5a4026', M(x, y + .02, z, .7, .04, .7));
+          for (let i = 0; i < 9; i++) { const a = i * 2.4 + h % 5, r = .1 + (i % 3) * .1; B.box('#3f7a30', x + Math.cos(a) * r, y + .08, z + Math.sin(a) * r, .03, .14, .03);
+            F.add(ICO, i % 2 ? '#5fae48' : '#4c9a3a', M(x + Math.cos(a) * r, y + .18, z + Math.sin(a) * r, .14, .08, .14, a)); }
+          break;
+        }
+        case 'nutbush': {
+          const F = fruit(o);
+          B.box(BARK, x, y + .25, z, .08, .5, .08).add(ICO, '#5a8a3a', M(x, y + .55, z, .9, .62, .9, h)).add(ICO, '#4a7a30', M(x + .16, y + .42, z + .1, .56, .44, .56)).add(ICO, '#6a9a48', M(x - .15, y + .7, z - .1, .44, .34, .44));
+          for (let i = 0; i < 7; i++) { const a = i * 1.7 + h; F.add(ICO, '#a8733a', M(x + Math.cos(a) * .38, y + .45 + (i % 3) * .12, z + Math.sin(a) * .38, .08, .1, .08)).box('#5f8a3a', x + Math.cos(a) * .38, y + .52 + (i % 3) * .12, z + Math.sin(a) * .38, .09, .03, .09); }
+          break;
+        }
+        case 'flowerpatch': {
+          const F = fruit(o);
+          for (let i = 0; i < 10; i++) { const a = i * 2.2 + h % 7, r = .08 + (i % 4) * .1, fx = x + Math.cos(a) * r, fz = z + Math.sin(a) * r, hh = .18 + (i % 3) * .06;
+            B.box('#3f7a30', fx, y + hh / 2, fz, .025, hh, .025); F.box(i % 3 ? '#f0c040' : '#f8d860', fx, y + hh + .02, fz, .1, .05, .1, a).box('#c86a20', fx, y + hh + .05, fz, .04, .02, .04); }
+          break;
+        }
+        case 'crabtree': {
+          const F = fruit(o);
+          B.add(CYL, BARK, M(x, y + .35, z, .14, .7, .14)).add(ICO, '#4c8a3a', M(x, y + .9, z, 1.1, .8, 1.1, h)).add(ICO, '#3f7a30', M(x + .2, y + .78, z + .15, .6, .5, .6)).add(ICO, '#5a9a45', M(x - .18, y + 1.12, z - .1, .55, .42, .55));
+          for (let i = 0; i < 9; i++) { const a = i * 1.9 + h; F.add(ICO, i % 3 ? '#c8302a' : '#d8a030', M(x + Math.cos(a) * .48, y + .72 + (i % 3) * .16, z + Math.sin(a) * .48, .1, .1, .1)); }
+          break;
+        }
+        case 'emberroot': {
+          const F = fruit(o, emberMat);
+          B.add(CYL12, '#3a2a20', M(x, y + .015, z, .5, .03, .5));
+          for (let i = 0; i < 5; i++) { const a = i * 1.26 + h; B.box(i % 2 ? '#3f7a30' : '#58a548', x + Math.cos(a) * .08, y + .16, z + Math.sin(a) * .08, .05, .3, .1, a, Math.cos(a) * .4, Math.sin(a) * .4); }
+          F.add(CONE, '#ff8a3a', M(x, y + .06, z, .2, .14, .2, 0, Math.PI)).add(ICO, '#ffb040', M(x + .14, y + .04, z + .1, .08, .06, .08));
+          LIGHT_SRC.push([x, y + .5, z, 0xff8a3a, 1.2, 1]); break;
+        }
+        case 'basket':
+          B.add(CYL12, '#a8834a', M(x, y + .14, z, .5, .28, .5)).add(CYL12, '#8a6a3a', M(x, y + .28, z, .54, .03, .54)).box('#8a6a3a', x, y + .42, z, .04, .03, .5, 0, 0, 0)
+            .box('#8a6a3a', x, y + .35, z - .24, .04, .16, .03).box('#8a6a3a', x, y + .35, z + .24, .04, .16, .03)
+            .box('#5a2a6a', x - .1, y + .3, z, .08, .06, .08).add(ICO, '#d8a030', M(x + .1, y + .31, z + .05, .1, .1, .1)).box('#4c9a3a', x, y + .32, z - .1, .14, .04, .06); break;
         case 'hunterhut':
           B.box(woodD, x - .45, y + .5, z + .4, .07, 1, .07).box(woodD, x + .45, y + .5, z + .4, .07, 1, .07).box(woodD, x, y + 1, z + .4, 1.1, .07, .07)
             .box('#8a6a40', x, y + .55, z - .05, 1.1, .06, 1.1, 0, -.85).box('#a8834a', x + .2, y + .6, z - .02, .3, .3, .02, 0, -.85).box('#e9e4da', x - .2, y + .45, z + .2, .26, .2, .02, 0, -.85)
@@ -876,6 +918,7 @@ const Render = (() => {
       else if (z < 30 && h % 9 === 2) for (let i = 0; i < 3; i++) C.add(CONE, i % 2 ? '#7fd8ea' : '#a8ecf6', M(x - .2 + i * .15, .14 + i % 2 * .04, z - .25, .1, .28 + i % 2 * .12, .1, 0, (i - 1) * .3, (i - 1) * .3));
     }
     for (const [x, z, w, d, col] of World.rugs) B.box(Art.shade(col, -.25), x + (w - 1) / 2, .012, z + (d - 1) / 2, w - .1, .02, d - .1).box(col, x + (w - 1) / 2, .02, z + (d - 1) / 2, w - .3, .02, d - .3).box(Art.shade(col, .3), x + (w - 1) / 2, .025, z + (d - 1) / 2, w - .7, .02, .06);
+    for (const f of fruits) { if (f.F.p.length) { f.m = f.F.mesh(f.mat); scene.add(f.m); } }
     if (L.p.length) { const lm = L.mesh(glowMat); scene.add(lm); }
     if (C.p.length) { const cm = C.mesh(crystalMat); scene.add(cm); }
     if (BT.p.length) { anim.boats = BT.mesh(); scene.add(anim.boats); }
@@ -1117,6 +1160,7 @@ const Render = (() => {
   function playerWork() {
     if (performance.now() - (P.kneel || -1e9) < 900) return { kind: 'kneel' };
     const a = P.action; if (!a || G.tick - P.anim >= 2) return null;
+    if (a.kind === 'gather' && FORAGE[a.obj.t]) return { kind: FORAGE[a.obj.t].pose, face: [a.obj.x, a.obj.y] };
     if (a.kind === 'gather') { const o = a.obj; return { kind: o.t === 'tree' ? 'chop' : o.t === 'rock' ? 'mine' : o.k === 'harpoon' ? 'harpoon' : o.k === 'rod' ? 'rod' : 'net', tool: a.tool, face: [o.x, o.y] }; }
     if (a.kind === 'make') { const st = a.r.station; return { kind: st === 'anvil' ? 'smith' : st === 'furnace' ? 'smelt' : st === 'range' ? 'stir' : 'craft', tool: st === 'anvil' ? 'hammer' : null, face: a.obj.x != null ? [a.obj.x, a.obj.y] : null }; }
     if (a.kind === 'fire') return { kind: 'kneel' };
@@ -1285,6 +1329,7 @@ const Render = (() => {
     if (now - (anim.sprayAt || 0) > 120) { anim.sprayAt = now; for (const [x, y, z] of anim.fountains) if (Math.abs(x - px) < 14 && Math.abs(z - pz) < 14) burstAt(x, y + .95, z, 'water', 1); }
     if (anim.boats) anim.boats.position.y = Math.sin(now / 900) * .025;
     for (const g of anim.glows) g.material.color.setHSL(.07, 1, .5 + Math.sin(now / 120) * .05);
+    for (const f of fruits) if (f.m) f.m.visible = !f.o.dead;
     for (const s of anim.spots) { const u = ((now / 1400 + s.seed / 100) % 1); s.ring.scale.setScalar(.6 + u * 1.4); s.ring.material.opacity = .75 * (1 - u); s.ring.position.x = s.o.x; s.ring.position.z = s.o.y; }
 
     // characters

@@ -277,3 +277,33 @@ Object.assign(OBJ_DESC, {
 Object.assign(OBJ_NAME, { stake: 'Stake wall', gobtower: 'Lookout tower', totem: 'Goblin totem', spit: 'Roasting spit', cage: 'Cage', gobhut: "Chief's hut", gob_chest: 'Loot chest', banner: 'Banner', bonepile: 'Bone pile', drum: 'War drum',
   hedge: 'Hedge', planter: 'Flower box', washline: 'Washing line', noticeboard: 'Notice board', bunting: 'Bunting', pond: 'Pond', den: 'Wolf den', shrine: 'Grove shrine', stump: 'Tree stump', mushrooms: 'Toadstools', berrybush: 'Bramble', hunterhut: "Hunter's lean-to", trap: 'Old snare', rockpile: 'Rock pile', wagon: 'Covered wagon' });
 def('berries', 'Berries', ['apple', '#5a2a6a'], 3, { heal: 2, desc: 'Sweet, dark and a little squashed.' });
+
+// ---------- Foraging ----------
+// Pick what grows wild: berries, mushrooms, herbs, nuts, flowers, and the rare glowing emberroot of the Old Grove.
+// Now and then a seed comes away too. Seeds keep for planting.
+SKILLS.push({ id: 'foraging', name: 'Foraging' }); SKILL_NAME.foraging = 'Foraging'; SKILL_ICON.foraging = ['apple', '#5a2a6a'];
+def('wild_mushroom', 'Wild mushroom', ['shroom', '#b8864a'], 6, { heal: 1, desc: 'Edible, probably. Better cooked.' });
+def('cooked_mushroom', 'Cooked mushroom', ['shroom', '#8a5a2b'], 14, { heal: 4 });
+RECIPES.push({ id: 'cook_mushroom', station: 'range', skill: 'cooking', lvl: 5, xp: 25, in: [['wild_mushroom', 1]], out: ['cooked_mushroom', 1], ticks: 4, stop: 35, verb: 'cook' });
+def('wild_herb', 'Wild herb', ['herb', '#4c9a3a'], 18, { desc: 'A fragrant green herb. Healers and cooks pay well for it.' });
+def('hazelnuts', 'Hazelnuts', ['nuts'], 10, { heal: 3, desc: 'A handful of hazelnuts.' });
+def('honeybloom', 'Honeybloom', ['bloom', '#f0c040'], 40, { desc: 'A golden flower that smells of honey. Valued by perfumers.' });
+def('crab_apple', 'Crab apple', ['apple', null], 8, { heal: 4, desc: 'Small and sour, but filling.' });
+def('ember_root', 'Emberroot', ['root'], 150, { heal: 8, desc: 'A root that glows faintly from within. Chewing it warms you right through.' });
+const SEEDS = [['berry_seed', 'Bramble seed', '#5a2a6a'], ['spore_cap', 'Mushroom spores', '#b8864a'], ['herb_seed', 'Herb seed', '#4c9a3a'], ['hazel_seed', 'Hazel seed', '#8a5a2b'],
+               ['flower_seed', 'Honeybloom seed', '#f0c040'], ['apple_seed', 'Apple seed', '#c8302a'], ['ember_seed', 'Emberroot seed', '#ff8a3a']];
+SEEDS.forEach(([id, n, c], i) => def(id, n, ['seed', c], 3 + i * i * 4, { stack: true, desc: 'A seed for planting. The farmers say a patch of your own is coming one day.' }));
+// object type: name, level, xp, what you get, chance per try, chance it is picked clean, regrow ticks, seed, verb, pose
+const FORAGE = {
+  berrybush: { name: 'Bramble', lvl: 1, xp: 12, item: 'berries', base: .45, fell: .3, respawn: 30, seed: 'berry_seed', act: 'Pick', pose: 'reach', msg: 'You pick a handful of berries.' },
+  mushrooms: { name: 'Toadstool ring', lvl: 5, xp: 18, item: 'wild_mushroom', base: .4, fell: .35, respawn: 40, seed: 'spore_cap', act: 'Pick', pose: 'kneel', msg: 'You pick a wild mushroom.' },
+  herbpatch: { name: 'Wild herbs', lvl: 12, xp: 27, item: 'wild_herb', base: .36, fell: .3, respawn: 45, seed: 'herb_seed', act: 'Gather', pose: 'kneel', msg: 'You gather a bunch of herbs.' },
+  nutbush: { name: 'Hazel bush', lvl: 20, xp: 36, item: 'hazelnuts', base: .32, fell: .25, respawn: 55, seed: 'hazel_seed', act: 'Pick', pose: 'reach', msg: 'You pick some hazelnuts.' },
+  flowerpatch: { name: 'Honeyblooms', lvl: 28, xp: 48, item: 'honeybloom', base: .3, fell: .3, respawn: 60, seed: 'flower_seed', act: 'Gather', pose: 'kneel', msg: 'You gather a honeybloom.' },
+  crabtree: { name: 'Crab apple tree', lvl: 36, xp: 62, item: 'crab_apple', base: .28, fell: .2, respawn: 70, seed: 'apple_seed', act: 'Pick', pose: 'reach', msg: 'You pick a crab apple.' },
+  emberroot: { name: 'Emberroot', lvl: 45, xp: 85, item: 'ember_root', base: .22, fell: .5, respawn: 120, seed: 'ember_seed', act: 'Dig-up', pose: 'kneel', msg: 'You ease an emberroot out of the soil. It is warm in your hand.' },
+};
+Object.assign(OBJ_NAME, { herbpatch: 'Wild herbs', nutbush: 'Hazel bush', flowerpatch: 'Honeyblooms', crabtree: 'Crab apple tree', emberroot: 'Emberroot' });
+Object.assign(OBJ_DESC, { herbpatch: 'A patch of wild herbs.', nutbush: 'A hazel bush, hung with nuts.', flowerpatch: 'Golden honeyblooms. Bees love them.', crabtree: 'A small, crooked crab apple tree.',
+  emberroot: 'Something glows warmly in the soil here.', basket: "Forager Wren's basket, piled with the day's finds.", mushrooms: 'A ring of wild mushrooms.' });
+OBJ_NAME.basket = 'Basket';

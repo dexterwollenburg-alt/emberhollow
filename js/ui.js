@@ -171,6 +171,7 @@ const UI = {
       case 'prayer': return 'Bury bones for xp, or offer them at the chapel altar for double. Turn prayers on in the Combat tab: they use prayer points, which you recharge by praying at an altar. ' + nx(PRAYERS.map(p => [p.lvl, p.name]));
       case 'firemaking': return 'Use a tinderbox on logs to light a fire on open ground. You can cook on fires you light. ' + nx(Object.entries(FIRE_LOGS).map(([id, f]) => [f[0], ITEMS[id].name]));
       case 'fletching': return 'Use a knife on logs to carve arrow shafts and bows. Add feathers to shafts, then arrowtips smithed at an anvil. ' + nx(rec('fletch'));
+      case 'foraging': return 'Pick what grows wild: berries, mushrooms, herbs, nuts and flowers. Plants are picked clean and grow back, and now and then a seed comes away for planting. ' + nx(Object.values(FORAGE).map(f => [f.lvl, f.name]));
       case 'thieving': return 'Steal from the market stalls in the square, or pick the pockets of villagers, farmers and guards. Get caught and you will be stunned and hurt. ' + nx([...Object.values(STALLS).map(t => [t.lvl, t.name]), ...Object.entries(POCKETS).map(([k, t]) => [t.lvl, 'pickpocketing ' + NPCS[k].name.toLowerCase() + 's'])]);
     }
     return '';

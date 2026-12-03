@@ -202,15 +202,16 @@ function teleport(x, y) { P.x = x; P.y = y; P.trail = [[x, y]]; P.path = []; P.g
 
 // ---------- what you can do to things ----------
 const cap = s => s[0].toUpperCase() + s.slice(1);
-function objName(o) { return o.t === 'tree' ? TREES[o.k].name : o.t === 'rock' ? ROCKS[o.k].name : o.t === 'stall' && STALLS[o.k] ? STALLS[o.k].name : OBJ_NAME[o.t] || cap(o.t); }
+function objName(o) { return FORAGE[o.t] ? FORAGE[o.t].name : o.t === 'tree' ? TREES[o.k].name : o.t === 'rock' ? ROCKS[o.k].name : o.t === 'stall' && STALLS[o.k] ? STALLS[o.k].name : OBJ_NAME[o.t] || cap(o.t); }
 function objVerb(o) {
+  if (FORAGE[o.t]) return FORAGE[o.t].act;
   switch (o.t) {
     case 'tree': return 'Chop down'; case 'rock': return 'Mine'; case 'fish': return FISHING[o.k].act;
     case 'furnace': return 'Smelt'; case 'anvil': return 'Smith'; case 'range': return 'Cook'; case 'workbench': return 'Craft';
     case 'bank': return 'Open'; case 'ladder': return 'Climb-' + o.k;
     case 'fire': return 'Cook'; case 'altar': return 'Pray'; case 'fletch': return 'Fletch';
     case 'stall': return STALLS[o.k] ? 'Steal-from' : null;
-    case 'gob_chest': return 'Picklock'; case 'shrine': return 'Pray'; case 'noticeboard': return 'Read'; case 'berrybush': return 'Pick';
+    case 'gob_chest': return 'Picklock'; case 'shrine': return 'Pray'; case 'noticeboard': return 'Read';
   }
   return null;
 }
@@ -220,7 +221,7 @@ function objDesc(o) {
   if (o.t === 'stall' && STALLS[o.k]) return o.dead ? OBJ_DESC.stall_empty : `A ${STALLS[o.k].name.toLowerCase()}. The stallholder is looking the other way. Needs Thieving level ${STALLS[o.k].lvl}.`;
   if (o.t === 'fire' && o.lit) return 'A fire you lit. You can cook on it, or add more logs to keep it burning.';
   if (o.t === 'gob_chest' && o.dead) return 'The chest is empty for now.';
-  if (o.t === 'berrybush' && o.dead) return 'A bramble, picked clean for now.';
+  if (FORAGE[o.t]) return o.dead ? `${FORAGE[o.t].name}, picked clean for now. It will grow back.` : `${OBJ_DESC[o.t] || FORAGE[o.t].name + '.'} Needs Foraging level ${FORAGE[o.t].lvl}.`;
   if (o.t === 'sign' && o.k) return o.k;
   return OBJ_DESC[o.t] || 'Nothing interesting.';
 }
@@ -283,13 +284,14 @@ function bestTool(type, skill) {
   return best;
 }
 function startGather(o) {
-  const tree = o.t === 'tree', rock = o.t === 'rock';
-  const skill = tree ? 'woodcutting' : rock ? 'mining' : 'fishing', res = tree ? TREES[o.k] : rock ? ROCKS[o.k] : FISHING[o.k];
-  if (o.dead) { msg(tree ? 'This tree has been cut down. It will grow back soon.' : 'There is no ore left in this rock right now.'); return; }
+  const tree = o.t === 'tree', rock = o.t === 'rock', forage = FORAGE[o.t];
+  const skill = forage ? 'foraging' : tree ? 'woodcutting' : rock ? 'mining' : 'fishing', res = forage || (tree ? TREES[o.k] : rock ? ROCKS[o.k] : FISHING[o.k]);
+  if (o.dead) { msg(forage ? 'There is nothing left to pick here right now. It will grow back.' : tree ? 'This tree has been cut down. It will grow back soon.' : 'There is no ore left in this rock right now.'); return; }
   const need = res.lvl || res.fish[0][1];
   if (lvl(skill) < need) { msg(`You need ${an(SKILL_NAME[skill])} level of ${need} to do that.`); return; }
   let mult = 1, toolItem;
-  if (o.t === 'fish') { if (!invCount(res.tool)) { msg(`You need ${an(ITEMS[res.tool].name.toLowerCase())} to fish here.`); return; } toolItem = ITEMS[res.tool]; }
+  if (forage) toolItem = null;
+  else if (o.t === 'fish') { if (!invCount(res.tool)) { msg(`You need ${an(ITEMS[res.tool].name.toLowerCase())} to fish here.`); return; } toolItem = ITEMS[res.tool]; }
   else {
     toolItem = bestTool(tree ? 'axe' : 'pickaxe', skill);
     if (!toolItem) { msg(`You need ${tree ? 'an axe' : 'a pickaxe'} that you have the level to use.`); return; }
@@ -298,15 +300,15 @@ function startGather(o) {
   if (invFree() === 0) { msg('Your inventory is too full to hold any more.'); return; }
   face(P, o.x, o.y);
   // Like the classic game, you only get a chance at a resource every few ticks (one tick = 0.6 seconds).
-  P.action = { kind: 'gather', obj: o, skill, res, mult, tool: toolItem, start: G.tick, every: tree ? 4 : rock ? 4 : 5 };
-  msg(tree ? 'You swing your axe at the tree.' : rock ? 'You swing your pickaxe at the rock.' : 'You start fishing.');
+  P.action = { kind: 'gather', obj: o, skill, res, mult, tool: toolItem, start: G.tick, every: forage ? 3 : tree ? 4 : rock ? 4 : 5 };
+  msg(forage ? `You start searching the ${res.name.toLowerCase()}.` : tree ? 'You swing your axe at the tree.' : rock ? 'You swing your pickaxe at the rock.' : 'You start fishing.');
 }
 function gatherTick(a) {
   const o = a.obj, R = a.res, L = lvl(a.skill);
   if (o.dead) { nextResource(a); return; }
   if (invFree() === 0) { msg('Your inventory is too full to hold any more.'); P.action = null; return; }
   P.anim = G.tick;
-  const kind = o.t === 'tree' ? 'wood' : o.t === 'rock' ? 'rock' : 'water', col = o.t === 'rock' ? ROCKS[o.k].col : null;
+  const kind = R.act ? 'leaf' : o.t === 'tree' ? 'wood' : o.t === 'rock' ? 'rock' : 'water', col = o.t === 'rock' ? ROCKS[o.k].col : null;
   if ((G.tick - a.start) % 2 === 0) { Sfx.play(o.t === 'tree' ? 'chop' : o.t === 'rock' ? 'mine' : ''); fx(o.x, o.y, kind, 3, col); }
   if ((G.tick - a.start) % a.every !== a.every - 1) return;
   const need = R.lvl || R.fish[0][1];
@@ -314,14 +316,19 @@ function gatherTick(a) {
   let item = R.item, xp = R.xp;
   if (R.fish) { const ok = R.fish.filter(f => L >= f[1]), f = ok[Math.floor(Math.random() * ok.length)]; item = f[0]; xp = f[2]; }
   addItem(item, 1); addXp(a.skill, xp); Sfx.play(o.t === 'fish' ? 'fish' : 'get'); fx(o.x, o.y, kind, 8, col); if (o.t === 'tree') fx(o.x, o.y, 'leaf', 4);
-  msg(o.t === 'fish' ? `You catch ${an(ITEMS[item].name.toLowerCase().replace('raw ', ''))}.` : `You get some ${ITEMS[item].name.toLowerCase()}.`, 'dim');
+  msg(R.act ? R.msg : o.t === 'fish' ? `You catch ${an(ITEMS[item].name.toLowerCase().replace('raw ', ''))}.` : `You get some ${ITEMS[item].name.toLowerCase()}.`, 'dim');
   gatherBonus(o, a.skill, xp);
-  if (o.t === 'rock' || (o.t === 'tree' && Math.random() < R.fell)) { o.dead = G.tick + R.respawn; G.depleted.push(o); nextResource(a); }
+  if (o.t === 'rock' || ((o.t === 'tree' || R.act) && Math.random() < R.fell)) { o.dead = G.tick + R.respawn; G.depleted.push(o); nextResource(a); }
 }
 // Now and then a little extra turns up: a nest falls from the tree, a gem from the rock, a casket in the net.
 function gatherBonus(o, skill, xp) {
   if (o.t === 'tree' && Math.random() < 1 / 120) { dropGround('bird_nest', 1, P.x, P.y); msg("A bird's nest falls out of the tree!", 'quest'); Sfx.play('coin'); fx(P.x, P.y, 'leaf', 10); }
   if (o.t === 'rock' && Math.random() < 1 / 110) { const g = rollGem(); giveItem(g); msg(`You find ${an(ITEMS[g].name.toLowerCase())} in the rock!`, 'quest'); Sfx.play('coin'); fx(o.x, o.y, 'level', 10); }
+  if (FORAGE[o.t]) {
+    const F = FORAGE[o.t];
+    if (Math.random() < 1 / 12) { giveItem(F.seed); msg(`You find ${an(ITEMS[F.seed].name.toLowerCase())}.`, 'dim'); }
+    if (F.pose === 'reach' && Math.random() < 1 / 150) { dropGround('bird_nest', 1, P.x, P.y); msg("A bird's nest tumbles out of the branches!", 'quest'); Sfx.play('coin'); }
+  }
   if (o.t === 'fish' && Math.random() < (o.k === 'net' ? 1 / 300 : 1 / 150)) { giveItem('casket'); msg('Something heavy comes up with your catch: a casket!', 'quest'); Sfx.play('coin'); }
   maybeMote(skill, xp);
 }
@@ -658,13 +665,6 @@ function lockTick(a) {
   if (n) msg('Goblin: Thief! THIEF! Get the pinkskin!', 'bad');
   P.action = null;
 }
-function pickBerries(o) {
-  if (o.dead) { msg('There are no ripe berries left. Come back later.'); return; }
-  if (!canHold('berries')) { msg('Your inventory is too full to hold any more.'); return; }
-  P.anim = G.tick; addItem('berries', 1); Sfx.play('get'); fx(o.x, o.y, 'leaf', 5);
-  msg('You pick a handful of berries. Ouch, thorns.', 'dim');
-  if (Math.random() < .35) { o.dead = G.tick + 60; G.depleted.push(o); }
-}
 const NOTICES = [
   'WANTED: brave souls to clear the goblin camps east of the farm and down by the south-east shore. The chief wears a tin crown. Reward: whatever he is carrying.',
   'LOST: one lockpick, somewhere near the goblin camp. If found, do NOT use it on the goblins\' loot chests. - N.',
@@ -773,12 +773,12 @@ function arrive(g) {
   const o = g.obj;
   switch (o.t) {
     case 'tree': case 'rock': case 'fish': startGather(o); break;
+    case 'berrybush': case 'mushrooms': case 'herbpatch': case 'nutbush': case 'flowerpatch': case 'crabtree': case 'emberroot': startGather(o); break;
     case 'fire': if (g.opt === 'feed') startFeed(o); else UI.openMake(o); break;
     case 'furnace': case 'anvil': case 'range': case 'workbench': UI.openMake(o); break;
     case 'altar': case 'shrine': prayAt(o, g.opt); break;
     case 'gob_chest': startPicklock(o); break;
     case 'noticeboard': readNotices(); break;
-    case 'berrybush': pickBerries(o); break;
     case 'stall': startSteal(o); break;
     case 'bank': UI.openBank(); break;
     case 'ladder':
@@ -853,6 +853,7 @@ const LESSONS = [
   ['crafting', 'tanner', 'The Tannery, east of the smithy', 'Stitch something from leather at the workbench.'],
   ['prayer', 'priest', 'The Chapel, north of the bank', 'Bury some bones, or offer them at the altar.'],
   ['thieving', 'thief', 'The village square', 'Steal from a market stall.'],
+  ['foraging', 'forager', "Forager's Glade, south-west woods", 'Pick some berries from a bramble.'],
 ];
 // what each teacher says, and the tools they hand you if you have none
 const TEACH = {
@@ -869,6 +870,7 @@ const TEACH = {
   prayer: [['Bones of the fallen should be laid to rest. Bury them for prayer xp, or offer them at this altar for twice as much.', 'Your prayers are on the Prayer tab. They lend you strength, but use up prayer points. Kneel at the altar to recharge.'], [['bones', 2]]],
   thieving: [['Psst. Those stallholders turn their backs, and a quick hand can take a little something. Try the fruit stall first.', 'Villagers have a few coins in their pockets too. Get caught and you will be stunned and slapped, so mind your health.', 'Farmers and guards carry more. Guards also hit harder.', 'And watch the guards! If one is standing near a stall, wait for him to wander off before you reach for it.', 'When you are good enough, the goblin camps have loot chests. Cheap locks. Very angry goblins.'], []],
 };
+TEACH.foraging = [['The woods feed anyone who knows where to look. Brambles give berries, and toadstool rings give mushrooms to cook.', 'Higher up you will find wild herbs, hazel bushes, golden honeyblooms and crab apple trees. Every plant is picked clean in time, then grows back.', 'Keep the seeds that come away in your hand. Seeds are for planting, and the farmers are always glad of them.', 'And if you ever reach the Old Grove with real skill, look for emberroot glowing among the standing stones.'], []];
 TEACH.strength = TEACH.defence = TEACH.hitpoints = TEACH.attack;
 function teach(type) {
   const ls = LESSONS.filter(l => l[1] === type), N = NPCS[type].name, [lines, kit] = TEACH[ls[0][0]];
@@ -920,15 +922,23 @@ const NPCS = {
   miner: { name: 'Miner Dunn', opts: ['Learn'], act: [() => teach('miner')], desc: 'There is rock dust in his beard.' },
   priest: { name: 'Brother Oswin', opts: ['Learn'], act: [() => teach('priest')], desc: 'Keeper of the chapel.' },
   thief: { name: 'Nimble Nim', opts: ['Learn'], act: [() => teach('thief')], desc: 'Hands in pockets. Probably not his own.' },
+  forager: { name: 'Forager Wren', opts: ['Learn', 'Talk-to'], act: [() => teach('forager'), () => UI.talk('Forager Wren', ['Everything in this glade can be picked: brambles, toadstools, herbs, hazel. Try them all as you get better.', 'Seeds? Hold on to them. The farmers on the east road buy them, and they say one day you will grow your own.'])], desc: 'Her pockets are full of seeds and her hair is full of leaves.' },
   gemtrader: { name: 'Della the Gem Trader', opts: ['Trade', 'Talk-to'], desc: 'She squints at everything through a little glass.',
     act: [() => UI.openShop('gems'), () => UI.talk('Della the Gem Trader', ['Gems! Sapphires, emeralds, rubies, and once in a blue moon a diamond. The mine gives them up now and then, and so do birds\' nests and old caskets.', 'Bring me a chisel and a workbench and you can cut them yourself. Cut gems sell for twice as much. I buy either.', 'And keep your fingers off my stall. The guards know me.'])] },
   villager: { name: 'Villager', opts: ['Talk-to', 'Pickpocket'], desc: 'One of the good folk of Emberhollow.',
     act: [() => UI.talk('Villager', [['Lovely day for it, isn\'t it?', 'Mind the stalls. The stallholders turn their backs, but the guards do not.', 'Have you tried lighting a fire on the road? Warms the soul.', 'I buried my old dog\'s bones by the chapel. The altar there is said to be blessed.'][Math.floor(Math.random() * 4)]]), n => pickpocket(n)] },
-  farmer: { name: 'Farmer', opts: ['Talk-to', 'Pickpocket'], desc: 'Strong hands, muddy boots.',
-    act: [() => UI.talk('Farmer', ['The chickens lay well this year. Their feathers make good fletching, if you have a knife and some logs for shafts.']), n => pickpocket(n)] },
+  farmer: { name: 'Farmer', opts: ['Talk-to', 'Pickpocket', 'Sell-seeds'], desc: 'Strong hands, muddy boots.',
+    act: [() => UI.talk('Farmer', [['The chickens lay well this year. Their feathers make good fletching, if you have a knife and some logs for shafts.', 'Found any seeds in the woods? Bring them here. Good seed is worth more than you would think.'][Math.floor(Math.random() * 2)]]), n => pickpocket(n), () => sellSeeds()] },
   guard: { name: 'Guard', opts: ['Talk-to', 'Pickpocket'], desc: 'Keeps the peace. Mostly.',
     act: [() => UI.talk('Guard', ['Move along, citizen. And keep your hands where I can see them.']), n => pickpocket(n)] },
 };
+// farmers buy any seeds you forage, at a better price than the shop
+function sellSeeds() {
+  let coins = 0, n = 0;
+  for (const [id] of SEEDS) { const k = invCount(id); if (k) { removeItem(id, k); coins += k * ITEMS[id].value; n += k; } }
+  if (!n) { UI.talk('Farmer', ['You have no seeds for me. Forage the brambles and herb patches in the woods, and seeds come away now and then.']); return; }
+  giveItem('coins', coins); Sfx.play('coin'); msg(`The farmer buys your ${n} seed${n > 1 ? 's' : ''} for ${coins} coins.`, 'quest');
+}
 function tanHides() {
   const n = Math.min(invCount('cowhide'), Math.floor(invCount('coins') / 2));
   if (!invCount('cowhide')) { UI.talk('Tanner Wick', ['You have no cowhides for me to tan. The cows are in the farm, north-east of here.']); return; }

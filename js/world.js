@@ -7,7 +7,7 @@ const World = (() => {
   const MINI = ['#0d0b10', '#4c8a3a', '#57963f', '#b89a62', '#dccb8c', '#3b78c2', '#9b6b3c', '#8b8a94', '#3a3840', '#8c8475', '#5a5262', '#8f6238', '#a59a88'];
   // decorations show on the minimap only when they are big
   const MINI_OBJ = { stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
-  const DECOR = new Set(['stake', 'gobtower', 'totem', 'cage', 'gobhut', 'banner', 'bonepile', 'drum', 'hedge', 'washline', 'den', 'stump', 'mushrooms', 'hunterhut', 'trap', 'rockpile', 'wagon', 'table', 'chair', 'shelf', 'cupboard', 'fireplace', 'pots', 'plant', 'chest', 'altar', 'counter', 'hiderack', 'grindstone', 'grave', 'pew', 'ruin', 'fountain', 'lamp', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
+  const DECOR = new Set(['basket', 'stake', 'gobtower', 'totem', 'cage', 'gobhut', 'banner', 'bonepile', 'drum', 'hedge', 'washline', 'den', 'stump', 'mushrooms', 'hunterhut', 'trap', 'rockpile', 'wagon', 'table', 'chair', 'shelf', 'cupboard', 'fireplace', 'pots', 'plant', 'chest', 'altar', 'counter', 'hiderack', 'grindstone', 'grave', 'pew', 'ruin', 'fountain', 'lamp', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
   const ter = new Uint8Array(W * H), objs = new Array(W * H).fill(null);
   const mobSpawns = [], npcSpawns = [], reserved = new Set();
   let mini = null;
@@ -142,7 +142,7 @@ const World = (() => {
     road([[19, 47], [19.5, 50.5]], .55);
     put(19, 43, 'fire'); put(16, 42, 'tent', '#7a5a3a'); put(22, 42, 'woodpile'); put(23, 45, 'rack');
     npcSpawns.push(['guide', 53, 48], ['forester', 21, 46], ['firekeeper', 17, 45], ['bowyer', 20, 41], ['instructor', 35, 57], ['archer', 38, 60],
-      ['miner', 54, 21], ['priest', 49, 29], ['thief', 59, 48], ['gemtrader', 66, 46]);
+      ['miner', 54, 21], ['priest', 49, 29], ['thief', 59, 48], ['gemtrader', 66, 46], ['forager', 17, 58]);
     npcSpawns.forEach(([, x, y]) => reserved.add(idx(x, y)));
     // --- farm ---
     for (let x = 72; x <= 90; x++) { put(x, 30, 'fence'); if (x !== 76 && x !== 85) put(x, 43, 'fence'); }
@@ -283,7 +283,17 @@ const World = (() => {
       if (!wild(x, y) || get(x, y) !== T.GRASS) continue;
       const q = wrand();
       if (q < .006) deco(x, y, 'berrybush'); else if (q < .010 && x < 45) deco(x, y, 'stump'); else if (q < .013) deco(x, y, 'mushrooms'); else if (q < .016) deco(x, y, 'rockpile');
+      else if (q < .0185) deco(x, y, 'herbpatch'); else if (q < .0205) deco(x, y, 'nutbush'); else if (q < .0222) deco(x, y, 'flowerpatch'); else if (q < .0236 && (x > 60 || y > 60)) deco(x, y, 'crabtree');
     }
+    // Forager's Glade: a clearing in the south-west woods with one of everything a beginner can pick
+    ellipse(14, 58, 4.2, 3.2, (x, y, v) => { if (v < 1) clear(x, y); });
+    [[12, 56, 'berrybush'], [15, 55, 'berrybush'], [11, 59, 'berrybush'], [15, 60, 'mushrooms'], [16, 61, 'mushrooms'], [10, 57, 'herbpatch'], [14, 57, 'herbpatch'], [12, 59, 'nutbush'], [17, 55, 'flowerpatch']]
+      .forEach(([x, y, t]) => { clear(x, y); deco(x, y, t); });
+    clear(18, 59); deco(18, 59, 'sign', "Forager's Glade. Foraging lessons from Forager Wren."); clear(16, 57); deco(16, 57, 'basket');
+    // wild crab apple trees out on the eastern meadows and the northern hills
+    [[83, 56], [94, 56], [96, 63], [81, 66], [93, 66], [76, 9], [84, 7], [70, 11], [42, 86], [30, 84]].forEach(([x, y]) => { clear(x, y); deco(x, y, 'crabtree'); });
+    // emberroot grows only among the standing stones of the Old Grove
+    [[12, 7], [18, 8], [13, 11], [17, 11], [15, 6]].forEach(([x, y]) => { clear(x, y); if (!objs[idx(x, y)]) put(x, y, 'emberroot'); });
     // Wolf Run: the wolves' den under a heap of rocks, with gnawed bones about it
     deco(9, 18, 'den'); deco(11, 19, 'bonepile'); deco(8, 21, 'bonepile'); deco(13, 17, 'rockpile'); deco(7, 16, 'rockpile');
     // an old hunter's lean-to in the West Woods, with snares set around it
@@ -346,7 +356,7 @@ const World = (() => {
   }
 
   const REGIONS = {
-    surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Dock', 106, 44]] },
+    surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Dock', 106, 44]] },
     depths: { x: 147, y: 12, w: 46, h: 76, labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63]] },
   };
   return { W, H, T, build, get, obj, blocked, findPath, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, get mini() { return mini; } };
