@@ -272,10 +272,15 @@ Object.assign(OBJ_DESC, {
   bunting: 'Strings of little flags, left up from the last festival.', pond: 'A still woodland pond.', den: 'A wolf den, dug in under the rocks. It smells awful.',
   shrine: 'An old stone shrine in the heart of the grove. It feels peaceful here.', stump: 'An old tree stump.', mushrooms: 'A ring of toadstools.', berrybush: 'A bramble heavy with dark berries.',
   hunterhut: 'An old hunter\'s lean-to of branches and hide.', trap: 'A rusty old snare. Best not to step in it.', rockpile: 'A pile of loose rocks.', wagon: 'A covered wagon, its wheels sunk in the mud.',
+  sacks: 'Sacks of grain and flour, tied off with twine.', bucket: 'A wooden bucket of water.', chopblock: 'A chopping block. Somebody left their axe in it.',
+  sawhorse: 'A sawhorse with a log half sawn through.', orepile: 'A heap of ore, waiting to be carted to the furnace.', picks: 'Old pickaxes, leant against a crate.',
+  minelamp: 'A lantern on a post, to see the rock face by.', quench: 'A trough of water for cooling hot metal. It hisses when the smith uses it.',
+  fishcrate: 'A crate of the morning catch, packed on wet straw.', lobsterpot: 'A wicker pot for catching lobsters.', candles: 'Candles left burning for the dead.',
   beehives: 'Beehives.', gemstall: 'A stall of glittering stones.', well: 'The village well.', flowerbed: 'A bed of flowers.',
 });
 Object.assign(OBJ_NAME, { stake: 'Stake wall', gobtower: 'Lookout tower', totem: 'Goblin totem', spit: 'Roasting spit', cage: 'Cage', gobhut: "Chief's hut", gob_chest: 'Loot chest', banner: 'Banner', bonepile: 'Bone pile', drum: 'War drum',
-  hedge: 'Hedge', planter: 'Flower box', washline: 'Washing line', noticeboard: 'Notice board', bunting: 'Bunting', pond: 'Pond', den: 'Wolf den', shrine: 'Grove shrine', stump: 'Tree stump', mushrooms: 'Toadstools', berrybush: 'Bramble', hunterhut: "Hunter's lean-to", trap: 'Old snare', rockpile: 'Rock pile', wagon: 'Covered wagon' });
+  hedge: 'Hedge', planter: 'Flower box', washline: 'Washing line', noticeboard: 'Notice board', bunting: 'Bunting', pond: 'Pond', den: 'Wolf den', shrine: 'Grove shrine', stump: 'Tree stump', mushrooms: 'Toadstools', berrybush: 'Bramble', hunterhut: "Hunter's lean-to", trap: 'Old snare', rockpile: 'Rock pile', wagon: 'Covered wagon',
+  sacks: 'Grain sacks', bucket: 'Bucket', chopblock: 'Chopping block', sawhorse: 'Sawhorse', orepile: 'Ore heap', picks: 'Pickaxes', minelamp: 'Mine lantern', quench: 'Quenching trough', fishcrate: 'Fish crate', lobsterpot: 'Lobster pot', candles: 'Candles' });
 def('berries', 'Berries', ['apple', '#5a2a6a'], 3, { heal: 2, desc: 'Sweet, dark and a little squashed.' });
 
 // ---------- Foraging ----------

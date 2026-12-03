@@ -264,6 +264,27 @@ const World = (() => {
     deco(98, 42, 'lighthouse'); deco(60, 65, 'netrack'); deco(60, 19, 'cart', 'mine');
     // camps
     deco(12, 75, 'tent', '#6a3a3a'); deco(18, 80, 'tent', '#4a4a5a'); deco(22, 75, 'rack');
+    // --- detail pass: the village and the places each skill is learned ---
+    // `place` may also stand on a path or a camp clearing (but never on a road's centre, a door or a reserved spot)
+    const place = (x, y, t, k) => (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || [T.WATER, T.VOID, T.WALL, T.BRIDGE, T.COBBLE].includes(get(x, y))) ? null : put(x, y, t, k);
+    // flower tubs round the edge of the market square, and sacks of grain and flour outside the shops and the mill
+    [[51, 48], [50, 49], [62, 49], [63, 49], [59, 42], [54, 42], [64, 45], [61, 43], [52, 43], [65, 48], [47, 47], [49, 48]].forEach(([x, y]) => deco(x, y, 'planter'));
+    [[69, 43], [66, 43], [79, 26], [76, 27], [79, 25], [70, 50], [41, 51]].forEach(([x, y]) => deco(x, y, 'sacks'));
+    deco(74, 63, 'bucket'); deco(72, 41, 'bucket'); deco(53, 52, 'bucket');
+    // the Woodsman's Camp: a chopping block with the axe left in it, sawn rounds, a sawhorse
+    place(21, 43, 'chopblock'); place(17, 46, 'sawhorse'); place(23, 43, 'stump'); place(15, 44, 'woodpile');
+    // the mine: heaps of each kind of ore by the shaft, picks left against a crate, lanterns on posts, a rail line
+    [[56, 11, 'copper'], [60, 11, 'iron'], [55, 13, 'tin'], [61, 13, 'coal']].forEach(([x, y, k]) => place(x, y, 'orepile', k));
+    place(57, 12, 'picks'); [[54, 10], [62, 10], [52, 17], [64, 17], [58, 18]].forEach(([x, y]) => place(x, y, 'minelamp'));
+    // the smithy: a quenching trough by the furnace and ore waiting to be smelted
+    furn(63, 55, 'quench'); furn(67, 53, 'orepile', 'iron');
+    // Mirror Lake and the dock: crates of the day's catch, buckets, creels and lobster pots
+    [[56, 70], [61, 70], [63, 71], [52, 71]].forEach(([x, y], i) => deco(x, y, i === 1 ? 'bucket' : i === 3 ? 'lobsterpot' : 'fishcrate'));
+    [[99, 46], [99, 49], [98, 47], [99, 45]].forEach(([x, y], i) => place(x, y, i % 2 ? 'lobsterpot' : (i ? 'fishcrate' : 'lobsterpot')));
+    // the Practice Yard: hay stacked behind the targets to catch stray arrows
+    [[31, 62], [32, 63], [39, 62], [33, 58]].forEach(([x, y]) => deco(x, y, 'haybale'));
+    // the farm and the chapel: a seed sack by the scarecrow, candles left at the graves
+    deco(81, 45, 'sacks'); [[42, 29], [42, 33]].forEach(([x, y]) => deco(x, y, 'candles'));
     // a ring of old standing stones in the Old Grove
     for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; deco(Math.round(15 + Math.cos(a) * 3.4), Math.round(9 + Math.sin(a) * 3), 'menhir'); }
     // boulders and fallen logs out in the wilds (their own dice, so the trees stay where they were)
@@ -446,5 +467,5 @@ const World = (() => {
     surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Dock', 106, 44]] },
     depths: { x: 147, y: 12, w: 46, h: 76, labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63]] },
   };
-  return { W, H, T, build, get, obj, blocked, findPath, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
+  return { bunting: [[53, 44, 60, 44], [53, 50, 60, 50], [53, 44, 53, 50], [60, 44, 60, 50]], W, H, T, build, get, obj, blocked, findPath, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
 })();

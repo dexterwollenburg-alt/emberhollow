@@ -95,7 +95,7 @@ const UI = {
 
   // ----- dialogue -----
   talk(name, lines, done) { this.closeModal(); this.dlg = { name, lines, i: 0, done }; this.showLine(); },
-  showLine() { const d = this.dlg, box = $('#dialog'); box.hidden = false; box.innerHTML = `<b>${d.name}</b><p>${d.lines[d.i]}</p><i>Click here to continue</i>`; },
+  showLine() { const d = this.dlg, box = $('#dialog'); box.hidden = false; box.innerHTML = `<b>${d.name}</b><p>${d.lines[d.i]}</p><i>${d.i < d.lines.length - 1 ? 'Click here to continue' : 'Click here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`; },
   nextLine() {
     const d = this.dlg; if (!d) return;
     if (++d.i < d.lines.length) { this.showLine(); return; }
@@ -184,7 +184,8 @@ const UI = {
   tab_skills(p) {
     const grid = el('div', 'skills');
     SKILLS.forEach(s => {
-      const L = lvl(s.id), d = el('div', 'skill' + (this.selSkill === s.id ? ' on' : ''), `${img(SKILL_ICON[s.id])}<span>${s.name}</span><b>${L}</b>`);
+      const L = lvl(s.id), xa = XP_TABLE[L], xb = XP_TABLE[L + 1], pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (P.xp[s.id] - xa) / (xb - xa)));
+      const d = el('div', 'skill' + (this.selSkill === s.id ? ' on' : '') + (L >= 99 ? ' max' : ''), `${img(SKILL_ICON[s.id])}<span>${s.name}</span><b>${L}</b><i style="width:${pc}%"></i>`);
       d.onclick = () => { this.selSkill = s.id; this.dirty = true; }; grid.appendChild(d);
     });
     p.appendChild(grid);

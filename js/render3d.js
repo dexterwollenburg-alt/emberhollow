@@ -503,7 +503,7 @@ const Render = (() => {
   function slopeAt(x, z, r = .4) { return [(heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r), (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r)]; }
   // Tall upright things (posts, poles, towers) stay plumb and are set down to the low side so they never float;
   // everything else is tipped to lie flat against the hillside.
-  const UPRIGHT = new Set(['lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon']);
+  const UPRIGHT = new Set(['lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
   function slopeMatrix(t, x, y, z) {
     const [sx, sz] = slopeAt(x, z); if (Math.abs(sx) + Math.abs(sz) < .03) return null;
     if (UPRIGHT.has(t)) { const low = Math.min(heightAt(x - .35, z - .35), heightAt(x + .35, z - .35), heightAt(x - .35, z + .35), heightAt(x + .35, z + .35)); return new THREE.Matrix4().makeTranslation(0, low - y, 0); }
@@ -570,7 +570,7 @@ const Render = (() => {
           break;
         }
         case 'ladder':
-          if (o.k === 'down') { B.add(CYL12, '#0d0a10', M(x, y + .01, z, .8, .02, .8)); for (const a of [-.17, .17]) B.box(wood, x + a, y + .15, z, .05, .3, .05); B.box('#a8733a', x, y + .25, z, .4, .04, .04); }
+          if (o.k === 'down') { B.add(CYL12, '#0d0a10', M(x, y + .01, z, .8, .02, .8)); for (const a of [-.48, .48]) B.box(woodD, x + a, y + .55, z - .1, .12, 1.1, .12).box(woodD, x + a, y + .55, z + .2, .1, 1.1, .1, 0, -.2); B.box('#8a5a2b', x, y + 1.08, z - .1, 1.1, .12, .14).add(CYL12, '#6b4423', M(x, y + 1.2, z - .1, .22, .14, .22, 0, 0, Math.PI / 2)).box('#c9b98a', x, y + .65, z - .1, .02, .9, .02); for (let i = 0; i < 4; i++) B.box(i % 2 ? '#7d5230' : '#8a5a2b', x - .45 + i * .3, y + .03, z + .5, .28, .05, .3); for (const a of [-.17, .17]) B.box(wood, x + a, y + .15, z, .05, .3, .05); B.box('#a8733a', x, y + .25, z, .4, .04, .04); }
           else { for (const a of [-.17, .17]) B.box(wood, x + a, y + .7, z - .3, .06, 1.5, .06, 0, -.25); for (let i = 0; i < 5; i++) B.box('#a8733a', x, y + .2 + i * .28, z - .18 - i * .07, .38, .04, .05); }
           break;
         case 'fire':
@@ -702,7 +702,7 @@ const Render = (() => {
           for (let i = 0; i < 5; i++) S.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.38, z + .04, .2, .04, .92, 0, -.22);
           for (let i = 0; i < 5; i++) S.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.22, z - .44, .2, .18, .03);
           ['#d33b3b', '#e8a020', '#6fb04f', '#c9a26b', '#e8d24a'].forEach((col, i) => S.add(ICO, col, M(x - .36 + i * .18, y + .66, z - .12 + (i % 2) * .1, .13, .11, .13, i)));
-          S.box('#7d5230', x + .25, y + .64, z + .05, .22, .06, .16); break;
+          S.box('#7d5230', x + .25, y + .64, z + .05, .22, .06, .16).box(woodD, x, y + 1.8, z, .05, .7, .05).add(CONE, '#e8b923', M(x, y + 2.2, z, .08, .1, .08)); break;
         }
         case 'cart': {
           const mine = o.k === 'mine', body = mine ? '#5e5e6b' : '#a8733a';
@@ -927,12 +927,80 @@ const Render = (() => {
           for (const a of [-.38, .38]) for (const b of [-.4, .4]) B.add(CYL12, '#5a3a1e', M(x + a, y + .25, z + b, .46, .06, .46, 0, Math.PI / 2)).add(CYL, iron, M(x + a, y + .25, z + b * 1.1, .1, .04, .1, 0, Math.PI / 2));
           B.add(CYL12, '#e4dccb', M(x, y + .62, z, .72, 1.06, .72, 0, 0, Math.PI / 2)).box('#c9b98a', x - .53, y + .7, z, .02, .32, .6).box(woodD, x + .8, y + .4, z - .14, .5, .04, .04, 0, 0, .3).box(woodD, x + .8, y + .4, z + .14, .5, .04, .04, 0, 0, .3); break;
         }
+        // ---- detail pass props ----
+        case 'planter': {
+          B.add(CYL12, '#7d5230', M(x, y + .17, z, .62, .34, .62)).add(CYL12, iron, M(x, y + .08, z, .64, .04, .64)).add(CYL12, iron, M(x, y + .28, z, .64, .04, .64)).add(CYL12, '#4a3524', M(x, y + .34, z, .54, .02, .54));
+          for (let i = 0; i < 7; i++) { const a = i * 2.4 + h % 5, r = i ? .16 : 0, fx = x + Math.cos(a) * r, fz = z + Math.sin(a) * r;
+            B.add(ICO, i % 2 ? '#3f7a30' : '#4f8f3a', M(fx, y + .42, fz, .18, .14, .18, a)).box(BFC[(h + i) % 5], fx, y + .5 + (i % 3) * .03, fz, .08, .06, .08, a); }
+          break;
+        }
+        case 'sacks':
+          for (const [a, b, c, r] of [[-.17, -.08, '#d8c89a', .2], [.17, -.05, '#cdbb88', -.15], [0, .18, '#e2d4a8', .5]]) {
+            B.add(ICO, c, M(x + a, y + .2, z + b, .34, .4, .3, r)).box(Art.shade(c, -.25), x + a, y + .41, z + b, .1, .06, .1, r).box(c, x + a, y + .45, z + b, .07, .06, .07, r);
+          }
+          B.add(ICO, '#d8c89a', M(x + .05, y + .5, z - .02, .32, .22, .36, .9)).box('#8a6a3a', x + .05, y + .47, z - .2, .05, .05, .06); break;
+        case 'bucket':
+          B.add(CYL12, '#8a5a2b', M(x, y + .13, z, .3, .26, .3)).add(CYL12, iron, M(x, y + .06, z, .31, .03, .31)).add(CYL12, iron, M(x, y + .21, z, .31, .03, .31)).add(CYL12, '#3b78c2', M(x, y + .25, z, .25, .01, .25))
+            .box(iron, x, y + .34, z, .3, .02, .02, 0, 0, 0).box(iron, x - .15, y + .3, z, .02, .08, .02).box(iron, x + .15, y + .3, z, .02, .08, .02); break;
+        case 'chopblock':
+          B.add(CYL12, '#7d5230', M(x, y + .2, z, .62, .4, .62)).add(CYL12, '#d6b27a', M(x, y + .405, z, .54, .01, .54)).add(CYL12, '#b8945e', M(x, y + .41, z, .3, .01, .3))
+            .box('#8a5a2b', x + .14, y + .62, z + .05, .05, .5, .05, 0, -.5, .35).box('#9a9aa5', x + .02, y + .44, z - .02, .2, .14, .03, 0, 0, .35).box('#c9cdd6', x - .08, y + .42, z - .02, .04, .14, .035, 0, 0, .35);
+          for (let i = 0; i < 6; i++) { const a = i * 1.1 + h % 4; B.box(i % 2 ? '#d6b27a' : '#c9a26b', x + Math.cos(a) * .4, y + .02, z + Math.sin(a) * .4, .1, .02, .05, a); }
+          B.add(CYL12, '#8a5a2b', M(x + .35, y + .1, z + .32, .3, .2, .3)).add(CYL12, '#d6b27a', M(x + .35, y + .205, z + .32, .26, .01, .26)); break;
+        case 'sawhorse':
+          for (const a of [-.3, .3]) B.box(woodD, x + a, y + .25, z - .1, .05, .52, .05, 0, .3).box(woodD, x + a, y + .25, z + .1, .05, .52, .05, 0, -.3);
+          B.box('#8a5a2b', x, y + .48, z, .8, .06, .08).add(CYL, '#8a5a2b', M(x, y + .6, z, .2, .9, .2, 0, 0, Math.PI / 2)).add(CYL, '#d6b27a', M(x + .451, y + .6, z, .16, .01, .16, 0, 0, Math.PI / 2))
+            .box('#9a9aa5', x + .12, y + .64, z + .06, .34, .1, .01, 0, 0, -.6).box('#8a5a2b', x - .05, y + .74, z + .06, .1, .06, .03, 0, 0, -.6); break;
+        case 'orepile': {
+          const ORE = { copper: '#c87a3d', tin: '#c9c9cf', iron: '#a8603c', coal: '#2a2628' }, oc = ORE[o.k] || '#a8603c', base = o.k === 'coal' ? '#3a3638' : '#6f6a66';
+          for (let i = 0; i < 9; i++) { const a = i * 1.3 + h % 5, r = i ? .3 : 0; B.add(DODE, i % 2 ? base : oc, M(x + Math.cos(a) * r, y + (i ? .1 : .26), z + Math.sin(a) * r, i ? .3 : .56, i ? .22 : .42, i ? .3 : .52, a)); }
+          for (let i = 0; i < 6; i++) { const a = i * 1.1 + 1; B.add(DODE, oc, M(x + Math.cos(a) * .2, y + .42 - (i % 3) * .06, z + Math.sin(a) * .2, .16, .12, .16, a)); }
+          break;
+        }
+        case 'picks':
+          B.box('#a8733a', x, y + .25, z - .1, .5, .5, .44).box('#7d5230', x, y + .25, z + .121, .52, .08, .01).box('#7d5230', x, y + .501, z - .1, .52, .01, .08);
+          for (const [a, r] of [[-.12, .25], [.14, -.2]]) B.box('#8a5a2b', x + a, y + .38, z + .2, .05, .72, .05, 0, .3, r).box('#7d7a80', x + a - r * .7, y + .72, z + .3, .38, .06, .06, 0, .3, r);
+          B.add(CYL12, '#8a5a2b', M(x + .28, y + .55, z - .2, .1, .1, .1)); break;
+        case 'minelamp':
+          B.box(woodD, x, y + .7, z, .1, 1.4, .1).box(woodD, x + .2, y + 1.34, z, .44, .07, .07).box(iron, x + .38, y + 1.24, z, .02, .14, .02)
+            .box(iron, x + .38, y + 1.04, z, .16, .03, .16).box(iron, x + .38, y + 1.2, z, .17, .03, .17);
+          L.box('#ffcf80', x + .38, y + 1.11, z, .12, .14, .12); LIGHT_SRC.push([x + .38, y + 1.1, z, 0xffb060, 1.8, 1]); break;
+        case 'quench':
+          B.box(stone, x, y + .2, z, .86, .4, .5).box('#6f6e78', x, y + .41, z, .9, .04, .54).box('#2e5a8a', x, y + .39, z, .74, .02, .36)
+            .box(iron, x + .3, y + .46, z, .04, .03, .4, .3).box(iron, x + .22, y + .46, z, .04, .03, .38, -.25); break;
+        case 'fishcrate':
+          B.box('#a8733a', x, y + .16, z, .64, .32, .46).box('#7d5230', x, y + .16, z + .231, .66, .06, .01).box('#7d5230', x, y + .16, z - .231, .66, .06, .01).box('#e8f0f4', x, y + .3, z, .58, .02, .4);
+          for (let i = 0; i < 4; i++) { const fx = x - .18 + i * .12, fz = z + (i % 2 - .5) * .14, r = (i % 2 - .5) * .5;
+            B.box(['#9fb4c4', '#b8c8d4', '#8aa0b0', '#c8a0a0'][i], fx, y + .35, fz, .08, .06, .26, r).box('#7d8f9c', fx + Math.sin(r) * .15, y + .35, fz + Math.cos(r) * .15, .1, .03, .06, r); }
+          break;
+        case 'lobsterpot':
+          B.box('#7d5230', x, y + .03, z, .62, .06, .44);
+          for (let i = 0; i < 5; i++) { const a = Math.PI * (i / 4); B.box('#a8834a', x + Math.cos(a) * .28, y + .03 + Math.sin(a) * .28, z, .04, .04, .44, 0, 0, a + Math.PI / 2); }
+          B.box('#a8834a', x, y + .31, z, .04, .03, .46).box('#c9b98a', x, y + .17, z - .2, .5, .3, .01).box('#c9b98a', x, y + .17, z + .2, .5, .3, .01)
+            .add(CYL12, '#c9b98a', M(x + .45, y + .05, z + .2, .3, .08, .3)); break;
+        case 'candles':
+          for (let i = 0; i < 3; i++) { const cx = x - .12 + i * .12, ch = .12 + (i % 2) * .06; B.add(CYL, '#f1ede4', M(cx, y + ch / 2, z + .1, .06, ch, .06)); L.box('#ffd890', cx, y + ch + .03, z + .1, .03, .05, .03); }
+          B.add(ICO, '#e8e4d0', M(x, y + .02, z + .1, .4, .03, .2)); LIGHT_SRC.push([x, y + .4, z, 0xffb060, .9, 1]); break;
         case 'fish': {
           const ring = new THREE.Mesh(new THREE.RingGeometry(.18, .24, 16), new THREE.MeshBasicMaterial({ color: 0xdff0ff, transparent: true, opacity: .7, side: THREE.DoubleSide }));
           ring.rotation.x = -Math.PI / 2; ring.position.set(x, -.12, z); scene.add(ring); anim.spots.push({ ring, seed: h % 100, o });
           break;
         }
       }
+    }
+    // strings of little flags between the market stalls' poles, sagging a little in the middle
+    for (const [x0, z0, x1, z1] of World.bunting || []) {
+      const y0 = heightAt(x0, z0) + 2.1, y1 = heightAt(x1, z1) + 2.1, len = Math.hypot(x1 - x0, z1 - z0), ry = -Math.atan2(z1 - z0, x1 - x0), n = Math.round(len / .42);
+      const at = u => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * .45, z0 + (z1 - z0) * u];
+      for (let i = 0; i < n; i++) { const [ax, ay, az] = at(i / n), [bx, by, bz] = at((i + 1) / n), l = Math.hypot(bx - ax, by - ay, bz - az);
+        B.box('#e8e4d8', (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, l, .015, .015, ry, 0, Math.atan2(by - ay, Math.hypot(bx - ax, bz - az)) * (Math.abs(ry) > 1.5 ? 0 : 1));
+        if (i) { const c = ['#c8382e', '#e8b923', '#3f6aa8', '#3f8a35', '#f1ede4', '#a84a9a'][(i + x0) % 6]; B.box(c, ax, ay - .09, az, .15, .14, .012, ry).box(c, ax, ay - .19, az, .07, .07, .012, ry); } }
+    }
+    // a lantern on a bracket beside every front door, lit after dark
+    for (const b of World.buildings) {
+      if (!b.out) continue; const [ox, oz] = b.out, sx = oz ? -.72 : 0, sz = ox ? -.72 : 0, lx = b.dx + ox * .58 + sx, lz = b.dy + oz * .58 + sz, ly = heightAt(b.dx + ox, b.dy + oz) + 1.45;
+      B.box(iron, lx - ox * .1, ly + .22, lz - oz * .1, ox ? .22 : .03, .03, oz ? .22 : .03).box(iron, lx, ly + .14, lz, .02, .12, .02).box(iron, lx, ly + .07, lz, .17, .03, .17).box(iron, lx, ly - .1, lz, .15, .03, .15).add(CONE, iron, M(lx, ly + .12, lz, .16, .08, .16));
+      L.box('#ffd890', lx, ly - .02, lz, .11, .14, .11); LIGHT_SRC.push([lx + ox * .3, ly, lz + oz * .3, 0xffc070, 1.5, 1]);
     }
     // small ground details: grass tufts, mushrooms in the woods, reeds and lilies on the lake
     for (let z = 0; z < World.H; z++) for (let x = 0; x < 140; x++) {
