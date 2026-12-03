@@ -207,8 +207,9 @@ const Render = (() => {
   }
   function capCanvas(kind) {
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
-    g.fillStyle = kind === 'wood' ? '#8a5a2b' : kind === 'stone' ? '#b3aeb8' : '#2a2530'; g.fillRect(0, 0, 16, 16);
-    g.fillStyle = kind === 'wood' ? '#7d5230' : kind === 'stone' ? '#9b96a2' : '#231f28';
+    // wall tops are dark, so when the near walls are cut away the outline of the rooms (and the gaps of the doors) stands out
+    g.fillStyle = kind === 'wood' ? '#3e2814' : kind === 'stone' ? '#4c4854' : '#1c1820'; g.fillRect(0, 0, 16, 16);
+    g.fillStyle = kind === 'wood' ? '#33200f' : kind === 'stone' ? '#403c48' : '#16131a';
     for (let i = 0; i < 16; i += 4) g.fillRect(0, i, 16, 1);
     return c;
   }
@@ -240,7 +241,7 @@ const Render = (() => {
       m.position.set(x, h / 2, y); m.castShadow = m.receiveShadow = true; parent.add(m);
     }
   }
-  const houses = [];
+  const houses = [], lintelMat = new THREE.MeshLambertMaterial({ color: 0x5a3a1e });
   function roofTex(color) {
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), rand = Art.rng(color.length * 31);
     g.fillStyle = color; g.fillRect(0, 0, 16, 16);
@@ -252,7 +253,7 @@ const Render = (() => {
   // timber-framed upper floor on wooden houses), round towers as curved walls, a roof for each part, a door,
   // window boxes, porches and chimneys. Walls facing the camera go in their own group so they can be lowered.
   function buildHouse(b) {
-    const grp = new THREE.Group(), back = new THREE.Group(), front = new THREE.Group(), roof = new THREE.Group();
+    const grp = new THREE.Group(), back = new THREE.Group(), front = new THREE.Group(), roof = new THREE.Group(), lintel = new THREE.Group();
     const baseKind = b.kind || (b.floor === T.STONE ? 'stone' : 'wood'), isIn = (x, y) => b.tiles.has(y * World.W + x);
     const inPart = (p, x, y) => p.r ? (x - p.cx) ** 2 + (y - p.cy) ** 2 <= (p.r + .5) ** 2 : x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h;
     const partOf = (x, y) => { let best = null; for (const p of b.parts) if (inPart(p, x, y) && (!best || (p.ht || WALL_H) > (best.ht || WALL_H))) best = p; return best; };
@@ -301,10 +302,12 @@ const Render = (() => {
       const p = partOf(b.dx, b.dy), kind = p.kind || baseKind, h = p.ht || WALL_H;
       const [ox, oz] = !isIn(b.dx + 1, b.dy) ? [1, 0] : !isIn(b.dx, b.dy + 1) ? [0, 1] : !isIn(b.dx - 1, b.dy) ? [-1, 0] : [0, -1];
       const fr = ox > 0 || oz > 0, g = fr ? front : back, D = fr ? FD : BD;
-      if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, 1.1 + (WALL_H - 1.1) / 2, b.dy, g).scale.set(1, WALL_H - 1.1, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, g).scale.set(1, h - WALL_H, 1); }
+      // the wall over the door and its lintel go in a group of their own: when the house is cut away they vanish,
+      // so the doorway shows as an open gap between the walls
+      if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, 1.1 + (WALL_H - 1.1) / 2, b.dy, lintel).scale.set(1, WALL_H - 1.1, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, lintel).scale.set(1, h - WALL_H, 1); }
       const sx = oz ? 1 : 0, sz = ox ? 1 : 0;
       for (const s of [-1, 1]) D.box('#5a3a1e', b.dx + sx * s * .42 + ox * .5, .55, b.dy + sz * s * .42 + oz * .5, ox ? .08 : .1, 1.1, oz ? .08 : .1);
-      D.box('#5a3a1e', b.dx + ox * .5, 1.12, b.dy + oz * .5, oz ? .96 : .1, .1, ox ? .96 : .1);
+      mk(BOX, lintelMat, b.dx + ox * .5, 1.12, b.dy + oz * .5, lintel).scale.set(oz ? .96 : .1, .1, ox ? .96 : .1);
       D.box('#7d5230', b.dx - ox * .1 + sx * .4, .54, b.dy - oz * .1 + sz * .4, ox ? .7 : .06, 1.04, oz ? .7 : .06);
       b.out = [ox, oz];
     }
@@ -313,7 +316,7 @@ const Render = (() => {
       BD.box('#8b8a94', cx, top / 2, cz, .5, top, .5).box('#6d6975', cx, top + .04, cz, .58, .1, .58);
       b.smoke = new V3(cx, top + .2, cz);
     }
-    grp.add(back, front);
+    grp.add(back, front, lintel);
     if (FD.p.length) front.add(FD.mesh()); if (BD.p.length) back.add(BD.mesh());
     // roofs
     const mat = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true, side: THREE.DoubleSide });
@@ -367,7 +370,7 @@ const Render = (() => {
       sign.position.set(b.dx + ox * .6 + (oz ? .7 : 0), WALL_H + .15, b.dy + oz * .6 + (ox ? .7 : 0)); grp.add(sign);
     }
     scene.add(grp);
-    houses.push({ b, front, roof, fade: 1 });
+    houses.push({ b, front, roof, lintel, fade: 1 });
   }
   // dungeon walls: any empty space beside a cave floor becomes a rock wall
   function buildCaveWalls() {
@@ -1324,7 +1327,7 @@ const Render = (() => {
       const b = hs.b, near = px >= b.x - 2 && px <= b.x + b.w + 1 && pz >= b.y - 3 && pz <= b.y + b.h + 1;
       hs.fade += ((near ? 0 : 1) - hs.fade) * Math.min(1, dt * 7);
       hs.roof.visible = hs.fade > .02; hs.roof.traverse(o => { if (o.material) o.material.opacity = hs.fade; });
-      hs.front.scale.y = .18 + .82 * hs.fade;
+      hs.front.scale.y = .18 + .82 * hs.fade; hs.lintel.visible = hs.fade > .6;
       if (b.smoke && now - smokeAt > 260 && Math.random() < .6) burstAt(b.smoke.x, b.smoke.y, b.smoke.z, 'smoke', 1);
     }
     if (now - smokeAt > 260) smokeAt = now;

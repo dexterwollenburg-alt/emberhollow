@@ -220,7 +220,7 @@ const World = (() => {
     // --- more life in the village ---
     put(61, 44, 'noticeboard');
     // banners around the square, and barrels and crates outside the shops
-    [[50, 44], [62, 45], [51, 50], [61, 52]].forEach(([x, y], i) => { if (!objs[idx(x, y)] && !reserved.has(idx(x, y))) put(x, y, 'banner', ['#a83c3c', '#3f6aa8', '#c9a23a', '#3f7a5a'][i]); });
+    [[52, 45], [62, 45], [51, 50], [61, 52]].forEach(([x, y], i) => { if (!objs[idx(x, y)] && !reserved.has(idx(x, y))) put(x, y, 'banner', ['#a83c3c', '#3f6aa8', '#c9a23a', '#3f7a5a'][i]); });
     [[67, 43, 'barrel'], [68, 43, 'crate'], [60, 41, 'barrel'], [60, 57, 'crate'], [69, 50, 'barrel'], [52, 37, 'barrel'], [41, 50, 'barrel']].forEach(([x, y, t]) => deco(x, y, t));
     // cottage gardens: vegetable beds behind clipped hedges, and washing hung out to dry
     const garden = (x0, y0, w, h, gate) => {
@@ -317,6 +317,34 @@ const World = (() => {
     mobs('rat', [[158, 46], [160, 50]]); mobs('spider', [[172, 43], [175, 53], [182, 45]]);
     mobs('skeleton', [[178, 48], [181, 52], [174, 48], [182, 42], [172, 72], [184, 80]]);
     mobs('golem', [[172, 20], [180, 24], [185, 19]]); mobs('king', [[178, 76]]);
+    // --- doorways: nothing may stand in or in front of a door, and every door gets a path to the nearest road ---
+    for (const b of buildings) {
+      const ins = (x, y) => b.tiles.has(idx(x, y));
+      const [ox, oy] = !ins(b.dx + 1, b.dy) ? [1, 0] : !ins(b.dx, b.dy + 1) ? [0, 1] : !ins(b.dx - 1, b.dy) ? [-1, 0] : [0, -1];
+      const fx = b.dx + ox, fy = b.dy + oy;
+      objs[idx(b.dx, b.dy)] = null; objs[idx(fx, fy)] = null;
+      // the tiles beside and beyond the doorstep are kept clear of clutter too
+      for (const [x, y] of [[fx + ox, fy + oy], [fx + oy, fy + ox], [fx - oy, fy - ox], [fx + ox + oy, fy + oy + ox], [fx + ox - oy, fy + oy - ox]]) { const o = objs[idx(x, y)]; if (o && (DECOR.has(o.t) || o.t === 'tree' || o.t === 'bush' || o.t === 'barrel' || o.t === 'crate')) objs[idx(x, y)] = null; }
+      // walk out from the doorstep to the nearest road, then pave the way back
+      const isRoad = t => t === T.PATH || t === T.COBBLE || t === T.BRIDGE, soft = t => t === T.GRASS || t === T.FLOWER || t === T.SAND || isRoad(t);
+      const from = new Map([[idx(fx, fy), -1]]), q = [idx(fx, fy)]; let hit = -1;
+      for (let h = 0; h < q.length && hit < 0; h++) {
+        const c = q[h], cx = c % W, cy = (c / W) | 0;
+        if (c !== q[0] && isRoad(get(cx, cy))) { hit = c; break; }
+        if (Math.abs(cx - fx) + Math.abs(cy - fy) > 30) continue;
+        for (const [ax, ay] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+          const nx = cx + ax, ny = cy + ay, n = idx(nx, ny);
+          if (!inb(nx, ny) || from.has(n) || !soft(get(nx, ny)) || objs[n] && !DECOR.has(objs[n].t)) continue;
+          from.set(n, c); q.push(n);
+        }
+      }
+      if (isRoad(get(fx, fy)) && hit < 0) continue;
+      for (let c = hit < 0 ? idx(fx, fy) : from.get(hit); c >= 0; c = from.get(c)) {
+        const x = c % W, y = (c / W) | 0;
+        if (!isRoad(get(x, y))) set(x, y, Math.hypot(x - 56, y - 47) < 13 ? T.COBBLE : T.PATH);
+        const o = objs[c]; if (o && DECOR.has(o.t)) objs[c] = null;
+      }
+    }
     // --- minimap picture ---
     mini = document.createElement('canvas'); mini.width = W; mini.height = H;
     const g = mini.getContext('2d');
