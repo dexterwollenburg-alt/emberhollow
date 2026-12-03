@@ -761,6 +761,23 @@ function lifeInit() {
     else if (n.type === 'guard') { n.role = 'guard'; n.leg = Math.floor(Math.random() * PATROL.length); n.wait = G.tick + rnd(2, 10); }
   }
   G.shopsB = shops.map(i => B[i]);
+  // spread everyone out over the village, so they are not all standing in the square when you arrive:
+  // some at home, some in the shops, some out on the streets; at night they are already in bed
+  for (const n of G.npcs) {
+    if (!n.role || n.role === 'trader' || n.role === 'seller') continue;
+    let t = null;
+    if (G.isNight) { const s = bedFor(n); if (s) { n.x = s.stand[0]; n.y = s.stand[1]; n.trail = [[n.x, n.y]]; n.target = { sleep: s }; npcArrive(n); continue; } }
+    const r = Math.random();
+    if (n.role === 'guard') { const [x, y] = PATROL[n.leg]; t = spotNear(x, y, 1, n); }
+    else if (n.role === 'farmer') t = spotNear(n.hx, n.hy, 6, n, (x, y) => World.get(x, y) !== World.T.WATER);
+    else if (r < .3) t = spotIn(n.homeB, n);
+    else if (r < .55) t = spotIn(G.shopsB[Math.floor(Math.random() * G.shopsB.length)], n);
+    else t = spotNear(56, 48, 13, n, (x, y) => World.get(x, y) === World.T.COBBLE || World.get(x, y) === World.T.PATH);
+    const street = () => spotNear(56, 48, 13, n, (x, y) => World.get(x, y) === World.T.COBBLE || World.get(x, y) === World.T.PATH);
+    for (let k = 0; k < 4 && !(t && World.findPath(t[0], t[1], (x, y) => Math.abs(x - 56) + Math.abs(y - 48) < 3)); k++) t = n.role === 'folk' ? street() : null;
+    if (t) { n.x = t[0]; n.y = t[1]; n.trail = [[n.x, n.y]]; }
+    n.wait = G.tick + rnd(3, 25);
+  }
 }
 // pick a free floor tile inside a building, near (x, y) if given
 function spotIn(b, n, x, y) {
@@ -877,10 +894,10 @@ function lifeStep(n) {
 }
 // Villagers potter about near their spot, and stop to face you when you come to talk.
 function npcsTick() {
-  if (!G.lifeInit) lifeInit();
   // night falls when the sky is well dark, and ends once it is getting light (a little either way, so nobody dithers at dusk)
   const nv = typeof Render !== 'undefined' ? Render.night : 0;
-  if (nv > .6) G.isNight = true; else if (nv < .3) G.isNight = false;
+  if (nv > .6) G.isNight = true; else if (nv < .3 || G.isNight === undefined) G.isNight = nv > .45;
+  if (!G.lifeInit) lifeInit();
   for (const n of G.npcs) {
     n.trail = [[n.x, n.y]];
     const busy = (P.goal && P.goal.npc === n) || (P.action && P.action.npc === n) || (UI.dlg && UI.dlg.npc === n) || n.still > G.tick;
