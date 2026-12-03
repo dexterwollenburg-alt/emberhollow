@@ -2,12 +2,12 @@
 // Emberhollow - the map: terrain, objects, spawn points and pathfinding.
 const World = (() => {
   const W = 200, H = 96;
-  const T = { VOID: 0, GRASS: 1, FLOWER: 2, PATH: 3, SAND: 4, WATER: 5, WOOD: 6, STONE: 7, WALL: 8, ROCKY: 9, CAVE: 10, BRIDGE: 11 };
-  const WALK = [0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1];
-  const MINI = ['#0d0b10', '#4c8a3a', '#57963f', '#b89a62', '#dccb8c', '#3b78c2', '#9b6b3c', '#8b8a94', '#3a3840', '#8c8475', '#5a5262', '#8f6238'];
+  const T = { VOID: 0, GRASS: 1, FLOWER: 2, PATH: 3, SAND: 4, WATER: 5, WOOD: 6, STONE: 7, WALL: 8, ROCKY: 9, CAVE: 10, BRIDGE: 11, COBBLE: 12 };
+  const WALK = [0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1];
+  const MINI = ['#0d0b10', '#4c8a3a', '#57963f', '#b89a62', '#dccb8c', '#3b78c2', '#9b6b3c', '#8b8a94', '#3a3840', '#8c8475', '#5a5262', '#8f6238', '#a59a88'];
   // decorations show on the minimap only when they are big
-  const MINI_OBJ = { boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
-  const DECOR = new Set(['lamp', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
+  const MINI_OBJ = { ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
+  const DECOR = new Set(['table', 'chair', 'shelf', 'cupboard', 'fireplace', 'pots', 'plant', 'chest', 'altar', 'counter', 'hiderack', 'grindstone', 'grave', 'pew', 'ruin', 'fountain', 'lamp', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
   const ter = new Uint8Array(W * H), objs = new Array(W * H).fill(null);
   const mobSpawns = [], npcSpawns = [], reserved = new Set();
   let mini = null;
@@ -20,7 +20,45 @@ const World = (() => {
   function ellipse(cx, cy, rx, ry, fn) { for (let y = Math.floor(cy - ry * 1.6); y <= cy + ry * 1.6; y++) for (let x = Math.floor(cx - rx * 1.6); x <= cx + rx * 1.6; x++) { const v = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; fn(x, y, v); } }
   function put(x, y, t, k) { const o = { x, y, t, k, dead: 0 }; objs[idx(x, y)] = o; return o; }
   const buildings = [];
-  function building(x, y, w, h, floor, dx, dy, roof, sign, chimney) { rect(x, y, w, h, T.WALL); rect(x + 1, y + 1, w - 2, h - 2, floor); set(dx, dy, floor); buildings.push({ x, y, w, h, dx, dy, roof, sign, chimney, alpha: 1 }); }
+  // A building is made of parts: rectangles {x, y, w, h} or round towers {cx, cy, r}. Its outline becomes walls,
+  // the inside becomes floor, and each part gets its own roof. A part can be taller (ht) or have its own roof shape.
+  function building(spec) {
+    const tiles = new Set();
+    for (const p of spec.parts) {
+      if (p.r) { for (let y = Math.floor(p.cy - p.r - 1); y <= p.cy + p.r + 1; y++) for (let x = Math.floor(p.cx - p.r - 1); x <= p.cx + p.r + 1; x++) if ((x - p.cx) ** 2 + (y - p.cy) ** 2 <= (p.r + .5) ** 2) tiles.add(idx(x, y)); }
+      else for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) tiles.add(idx(x, y));
+    }
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (const i of tiles) {
+      const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      let edge = false; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (!tiles.has(idx(x + a, y + b))) edge = true;
+      set(x, y, edge ? T.WALL : spec.floor);
+    }
+    const [dx, dy] = spec.door; set(dx, dy, spec.floor);
+    const b = { ...spec, tiles, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, dx, dy, alpha: 1 };
+    buildings.push(b); return b;
+  }
+  const inside = (b, x, y) => b.tiles.has(idx(x, y));
+  // furniture goes only on a building's floor
+  function furn(x, y, t, k) { const g = get(x, y); if ((g === T.WOOD || g === T.STONE) && !objs[idx(x, y)] && !reserved.has(idx(x, y))) return put(x, y, t, k); return null; }
+  // Roads are drawn as a soft brush along a line of points; in the middle of the village they are cobbled,
+  // and where they cross water they become a bridge.
+  function road(pts, r, cobble) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 4);
+      for (let k = 0; k <= n; k++) {
+        const px = ax + (bx - ax) * k / n, py = ay + (by - ay) * k / n;
+        for (let y = Math.floor(py - r); y <= py + r; y++) for (let x = Math.floor(px - r); x <= px + r; x++) {
+          if ((x - px) ** 2 + (y - py) ** 2 > r * r) continue;
+          const t = get(x, y);
+          if (t === T.VOID || t === T.WALL || t === T.WOOD || t === T.STONE || t === T.BRIDGE) continue;
+          if (t === T.WATER) { if (r > .7) set(x, y, T.BRIDGE); continue; }
+          set(x, y, cobble && Math.hypot(x - 56, y - 47) < 13 ? T.COBBLE : T.PATH);
+        }
+      }
+    }
+  }
+  const rugs = [], deco_later = [];
   function mobs(type, list) { list.forEach(([x, y]) => { mobSpawns.push({ type, x, y }); reserved.add(idx(x, y)); }); }
 
   function build() {
@@ -37,22 +75,59 @@ const World = (() => {
     // camps
     ellipse(90, 18, 6, 5, (x, y, v) => { if (v < 1) set(x, y, T.PATH); });
     ellipse(17, 76, 5, 4, (x, y, v) => { if (v < 1) set(x, y, T.PATH); });
-    // roads and the dock
-    rect(28, 47, 74, 2, T.PATH); rect(56, 20, 2, 50, T.PATH); rect(100, 47, 10, 2, T.BRIDGE);
-    // --- village ---
-    building(46, 38, 7, 7, T.STONE, 49, 44, '#56688c', ['coins']); rect(49, 45, 1, 2, T.PATH);   // bank
-    building(60, 38, 7, 7, T.WOOD, 63, 44, '#3f7a5a', ['bag']); rect(63, 45, 1, 2, T.PATH);    // general store
-    building(60, 51, 8, 7, T.STONE, 63, 51, '#5a5560', ['sword', '#cfd5dd'], 66); rect(63, 49, 1, 2, T.PATH);   // smithy
-    building(45, 51, 8, 7, T.WOOD, 49, 51, '#a8463a', ['meat', '#a5602f'], 46); rect(49, 49, 1, 2, T.PATH);    // kitchen
-    building(71, 51, 6, 6, T.WOOD, 73, 51, '#8a5a2b', ['hide', '#a8703c', '#8f5c2e']); rect(73, 49, 1, 2, T.PATH);    // tannery
-    building(36, 38, 7, 7, T.WOOD, 39, 44, '#c9a24f', ['scroll'], 41); rect(39, 45, 1, 2, T.PATH);    // elder's house
-    put(47, 39, 'bank'); put(51, 39, 'bank');
-    put(61, 39, 'crate'); put(65, 39, 'crate'); put(61, 42, 'barrel'); put(65, 42, 'barrel');
-    put(61, 55, 'furnace'); put(66, 55, 'anvil'); put(66, 52, 'barrel');
-    put(46, 55, 'range'); put(51, 55, 'barrel'); put(51, 52, 'crate');
-    put(72, 55, 'workbench'); put(75, 52, 'crate');
-    put(37, 39, 'bed'); put(41, 39, 'crate'); put(53, 45, 'well');
-    npcSpawns.push(['elder', 58, 45], ['banker', 49, 40], ['shopkeeper', 63, 40], ['smith', 63, 54], ['cook', 49, 54], ['tanner', 74, 54], ['fisher', 59, 69], ['captain', 59, 23]);
+    // --- a creek runs down from the hills through the West Woods into the lake ---
+        const CREEK = [[24, 27], [26, 35], [25, 43], [27, 50], [28, 57], [32, 64], [38, 69], [44, 72]];
+    for (let i = 0; i < CREEK.length - 1; i++) {
+      const [ax, ay] = CREEK[i], [bx, by] = CREEK[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 4);
+      for (let k = 0; k <= n; k++) { const px = ax + (bx - ax) * k / n + Math.sin((ay + (by - ay) * k / n) * .7) * .6, py = ay + (by - ay) * k / n; ellipse(px, py, .9, .9, (x, y, v) => { if (v < 1) set(x, y, T.WATER); }); }
+    }
+    // --- roads: they wander a little, like real ones ---
+    const MAIN = [[16, 51], [22, 50.5], [28, 49.5], [34, 48], [41, 46.5], [48, 46.5], [56, 47], [64, 47.5], [72, 48.5], [81, 48.5], [90, 48], [99, 47.5]];
+    road(MAIN, 1, true);
+    road([[57, 19], [56, 27], [58, 34], [56, 41], [56, 47]], 1, true);
+    road([[56, 47], [58, 55], [56, 62], [58, 70]], 1, true);
+    road([[74, 48.5], [76, 45], [76, 43.5]], .6); road([[84, 48.5], [85, 44], [85, 43.5]], .6);
+    road([[57, 26], [66, 25], [72, 22], [80, 20], [86, 19]], .6);
+    road([[20, 51], [19, 60], [18, 70]], .6);
+    rect(100, 47, 10, 2, T.BRIDGE);
+    // the village square: a cobbled green with ragged edges
+    ellipse(56, 47, 6.5, 4.5, (x, y, v) => { if (v < 1 - (Math.sin(x * 1.7) + Math.sin(y * 2.3)) * .08) set(x, y, T.COBBLE); });
+    // --- village buildings ---
+    const bank = building({ parts: [{ x: 44, y: 38, w: 9, h: 6 }, { x: 44, y: 38, w: 5, h: 9 }], floor: T.STONE, door: [50, 43], roof: '#56688c', sign: ['coins'] });
+    const shop = building({ parts: [{ x: 60, y: 37, w: 7, h: 6 }, { x: 65, y: 38, w: 4, h: 4, ridge: 'z' }], floor: T.WOOD, door: [63, 42], roof: '#3f7a5a', sign: ['bag'], porch: { x: 62, y: 43, w: 3, h: 1 } });
+    const smithy = building({ parts: [{ x: 61, y: 51, w: 8, h: 6 }], floor: T.STONE, door: [64, 51], roof: '#5a5560', sign: ['sword', '#cfd5dd'], chimney: [61, 55] });
+    const inn = building({ parts: [{ x: 42, y: 51, w: 10, h: 7, ht: 2.3 }, { x: 42, y: 51, w: 5, h: 11, ht: 2.3 }], floor: T.WOOD, door: [48, 51], roof: '#a8463a', sign: ['meat', '#a5602f'], chimney: [42, 53], porch: { x: 47, y: 50, w: 3, h: 1 } });
+    const tannery = building({ parts: [{ x: 71, y: 51, w: 6, h: 6, ridge: 'z' }], floor: T.WOOD, door: [73, 51], roof: '#8a5a2b', sign: ['hide', '#a8703c', '#8f5c2e'] });
+    const elder = building({ parts: [{ x: 34, y: 39, w: 7, h: 6 }, { cx: 34, cy: 39, r: 2.4, ht: 2.7, kind: 'stone' }], floor: T.WOOD, door: [38, 44], roof: '#c9a24f', sign: ['scroll'], chimney: [37, 39] });
+    const chapel = building({ parts: [{ x: 46, y: 27, w: 6, h: 9, ridge: 'z' }, { x: 46, y: 33, w: 3, h: 3, ht: 3.6, roof: 'spire' }], floor: T.STONE, door: [50, 35], roof: '#4a4a5a', kind: 'stone' });
+    const cot1 = building({ parts: [{ x: 66, y: 58, w: 5, h: 4 }], floor: T.WOOD, door: [67, 58], roof: '#9a6a3a', chimney: [70, 59] });
+    const cot2 = building({ parts: [{ x: 62, y: 28, w: 5, h: 5, ridge: 'z' }, { x: 64, y: 31, w: 3, h: 3, ht: 2.2 }], floor: T.WOOD, door: [62, 30], roof: '#6a4a7a' });
+    const cot3 = building({ parts: [{ x: 44, y: 64, w: 5, h: 4 }, { cx: 48, cy: 64, r: 1.6, ht: 2, kind: 'stone' }], floor: T.WOOD, door: [46, 67], roof: '#7a6a3a' });
+    const hut = building({ parts: [{ x: 62, y: 65, w: 4, h: 4, ridge: 'z' }], floor: T.WOOD, door: [62, 67], roof: '#5a7a8a', sign: ['fish', '#8fa7b8'] });
+    // little lanes from each door to the nearest road
+    const lane = pts => road(pts, .55, true);
+    lane([[50, 44], [51, 45.5]]); lane([[63, 45], [62, 46]]); lane([[48, 50], [48, 48]]); lane([[73, 50], [73, 49]]);
+    lane([[38, 45], [38, 46.5]]); lane([[50, 36], [53, 37], [57, 36]]); lane([[67, 57], [62, 57.5], [58, 57]]); lane([[61, 30], [57, 30.5]]);
+    lane([[46, 68], [50, 66], [56, 64]]); lane([[61, 67], [58, 68]]);
+    // --- furniture ---
+    put(46, 39, 'bank'); put(50, 39, 'bank'); furn(51, 42, 'plant'); furn(45, 44, 'cupboard'); furn(45, 45, 'chest'); furn(47, 45, 'shelf', 'books'); furn(44 + 1, 39, 'shelf', 'coins');
+    rugs.push([46, 40, 4, 2, '#7a2a2a']);
+    furn(62, 38, 'shelf', 'jars'); furn(64, 38, 'shelf', 'bolts'); furn(62, 39, 'counter'); furn(64, 39, 'counter'); furn(61, 41, 'barrel'); furn(65, 41, 'barrel'); furn(67, 40, 'crate'); furn(66, 39, 'crate'); furn(61, 38, 'pots');
+    put(62, 55, 'furnace'); put(66, 54, 'anvil'); furn(67, 52, 'barrel'); furn(67, 55, 'rack'); furn(62, 52, 'chest'); deco_later.push([69, 53, 'grindstone']);
+    put(43, 52, 'range'); furn(50, 52, 'barrel'); furn(50, 53, 'barrel'); furn(44, 52, 'counter'); furn(48, 55, 'table', 'food'); furn(47, 55, 'chair', 'e'); furn(49, 55, 'chair', 'w');
+    furn(44, 58, 'table', 'candle'); furn(45, 58, 'chair', 'w'); furn(43, 60, 'fireplace'); furn(45, 60, 'pots'); furn(50, 56, 'shelf', 'jars');
+    rugs.push([44, 55, 2, 3, '#4a5a2a']);
+    put(72, 55, 'workbench'); furn(75, 52, 'crate'); furn(72, 52, 'hiderack'); deco_later.push([77, 53, 'hiderack'], [77, 55, 'hiderack']);
+    furn(33, 38, 'bed'); furn(35, 38, 'shelf', 'books'); furn(39, 40, 'table', 'map'); furn(38, 40, 'chair', 'e'); furn(35, 43, 'fireplace'); furn(39, 43, 'plant'); furn(36, 40, 'chest');
+    rugs.push([36, 41, 3, 2, '#3a4a7a']);
+    furn(48, 28, 'altar'); [[47, 30], [47, 32], [50, 30], [50, 32]].forEach(([x, y]) => furn(x, y, 'pew'));
+    rugs.push([48, 29, 2, 6, '#7a2a2a']);
+    furn(69, 59, 'bed'); furn(67, 60, 'table', 'food'); furn(68, 60, 'chair', 'w');
+    furn(65, 29, 'bed'); furn(63, 31, 'table', 'candle'); furn(65, 32, 'shelf', 'jars');
+    furn(45, 65, 'bed'); furn(47, 65, 'table', 'books'); furn(48, 64, 'plant');
+    furn(64, 66, 'pots'); furn(64, 67, 'chest');
+    put(56, 45, 'fountain');
+    npcSpawns.push(['elder', 58, 45], ['banker', 48, 40], ['shopkeeper', 63, 39], ['smith', 64, 54], ['cook', 45, 53], ['tanner', 74, 54], ['fisher', 59, 69], ['captain', 59, 23]);
     npcSpawns.forEach(([, x, y]) => reserved.add(idx(x, y)));
     // --- farm ---
     for (let x = 72; x <= 90; x++) { put(x, 30, 'fence'); if (x !== 76 && x !== 85) put(x, 43, 'fence'); }
@@ -60,7 +135,7 @@ const World = (() => {
     for (let y = 30; y <= 43; y++) for (let x = 72; x <= 90; x++) if (get(x, y) === T.FLOWER) set(x, y, T.GRASS);
     mobs('chicken', [[74, 32], [77, 35], [75, 39], [79, 33], [78, 40]]);
     mobs('cow', [[83, 33], [87, 36], [84, 40], [88, 32]]);
-    mobs('rat', [[50, 61], [54, 64], [60, 62], [63, 65]]);
+    mobs('rat', [[50, 61], [54, 63], [60, 62], [66, 64]]);
     put(90, 18, 'fire'); put(87, 16, 'crate'); put(93, 20, 'crate');
     mobs('goblin', [[87, 18], [92, 16], [89, 21], [93, 18], [86, 20], [91, 14]]);
     mobs('wolf', [[12, 14], [18, 18], [10, 24], [20, 28], [15, 32]]);
@@ -77,16 +152,29 @@ const World = (() => {
     [75, 78, 81].forEach(y => { for (let x = 36; x < 60; x++) if (get(x, y) === T.WATER) { put(x, y, 'fish', 'rod'); break; } });
     put(105, 46, 'fish', 'cage'); put(107, 49, 'fish', 'cage'); put(110, 47, 'fish', 'harpoon'); put(110, 48, 'fish', 'harpoon');
     // --- decorations: things that make the island feel lived in (most can only be examined) ---
-    const NO_DECO = new Set([T.PATH, T.BRIDGE, T.WOOD, T.STONE, T.WALL, T.WATER, T.VOID]);
+    const NO_DECO = new Set([T.PATH, T.COBBLE, T.BRIDGE, T.WOOD, T.STONE, T.WALL, T.WATER, T.VOID]);
     const deco = (x, y, t, k) => (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || NO_DECO.has(get(x, y))) ? null : put(x, y, t, k);
-    // village: lamp posts that light up at night, a statue on the green, a market, benches and log piles
-    [[45, 46], [55, 45], [59, 49], [68, 46], [34, 49], [78, 49], [55, 58], [55, 33], [97, 46], [54, 20], [60, 21], [70, 50]].forEach(([x, y]) => deco(x, y, 'lamp'));
-    deco(55, 49, 'sign'); deco(30, 46, 'sign'); deco(99, 49, 'sign');
+    // village: lamp posts along the roads that light up at night, signposts, benches, a market and log piles
+    for (let i = 0, d = 0; i < MAIN.length - 1; i++) {
+      const [ax, ay] = MAIN[i], [bx, by] = MAIN[i + 1], L = Math.hypot(bx - ax, by - ay);
+      for (let u = 0; u < L; u += 1) { d++; if (d % 8 || ax + (bx - ax) * u / L < 30 || ax + (bx - ax) * u / L > 96) continue;
+        const px = ax + (bx - ax) * u / L, py = ay + (by - ay) * u / L, side = (d / 8) % 2 ? 1 : -1, nx = -(by - ay) / L * side, ny = (bx - ax) / L * side;
+        for (const off of [2, 2.6, 3.2]) if (deco(Math.round(px + nx * off), Math.round(py + ny * off), 'lamp')) break; }
+    }
+    [[55, 21], [60, 20], [57, 33], [55, 58], [59, 66], [53, 38]].forEach(([x, y]) => deco(x, y, 'lamp'));
+    for (const [x, y, t, k] of deco_later) deco(x, y, t, k);
+    deco(54, 51, 'sign'); deco(24, 52, 'sign'); deco(98, 50, 'sign'); deco(59, 35, 'sign');
     deco(54, 41, 'statue');
-    deco(59, 45, 'bench'); deco(52, 46, 'bench'); deco(54, 43, 'bench');
-    deco(44, 41, 'woodpile'); deco(53, 54, 'woodpile'); deco(68, 56, 'woodpile');
-    deco(37, 51, 'stall', '#b8433a'); deco(40, 51, 'stall', '#3f6aa8'); deco(43, 51, 'stall', '#3f7a5a');
-    deco(36, 53, 'crate'); deco(39, 53, 'barrel'); deco(42, 54, 'crate'); deco(69, 52, 'cart');
+    put(53, 44, 'bench'); put(59, 43, 'bench'); put(52, 49, 'bench');
+    deco(52, 41, 'woodpile'); deco(53, 53, 'woodpile'); deco(69, 57, 'woodpile'); deco(41, 43, 'woodpile');
+    put(60, 50, 'stall', '#b8433a'); put(62, 48, 'stall', '#3f6aa8'); put(51, 47, 'stall', '#3f7a5a');
+    deco(61, 51 - 1, 'crate'); deco(70, 52, 'cart'); deco(60, 33, 'cart');
+    // a small graveyard beside the chapel, behind a fence
+    for (let x = 40; x <= 44; x++) { put(x, 27, 'fence'); if (x !== 42) put(x, 35, 'fence'); }
+    for (let y = 28; y < 35; y++) put(40, y, 'fence').v = 1;
+    [[41, 29], [43, 29], [41, 31], [43, 31], [41, 33], [43, 33]].forEach(([x, y]) => deco(x, y, 'grave'));
+    // an old ruined watchtower out in Wolf Run
+    [[22, 19], [23, 19], [25, 19], [22, 20], [22, 22], [25, 21], [25, 22], [23, 22]].forEach(([x, y]) => deco(x, y, 'ruin'));
     // a practice yard west of the village, for learning to fight
     deco(33, 54, 'dummy'); deco(35, 55, 'dummy'); deco(33, 57, 'dummy'); deco(37, 58, 'target'); deco(39, 58, 'target'); deco(36, 60, 'rack');
     // farm: a windmill, a vegetable patch with a scarecrow, hay, a trough, a hen house and beehives
@@ -94,9 +182,9 @@ const World = (() => {
     for (let x = 77; x <= 89; x++) if (x !== 80 && x !== 84 && x !== 85) { deco(x, 44, 'crop', 'cabbage'); deco(x, 45, 'crop', x % 2 ? 'pumpkin' : 'carrot'); }
     deco(80, 44, 'scarecrow');
     deco(88, 42, 'haybale'); deco(89, 41, 'haybale'); deco(86, 42, 'haybale'); deco(86, 34, 'trough'); deco(73, 31, 'coop');
-    deco(70, 35, 'hive'); deco(70, 38, 'hive'); deco(69, 36, 'hive');
+    deco(70, 35, 'hive'); deco(70, 38, 'hive'); deco(69, 36, 'hive'); deco(71, 41, 'well');
     // the coast: a lighthouse above the dock, a net drying by the lake, a cart at the mine
-    deco(98, 42, 'lighthouse'); deco(62, 68, 'netrack'); deco(60, 19, 'cart', 'mine');
+    deco(98, 42, 'lighthouse'); deco(60, 65, 'netrack'); deco(60, 19, 'cart', 'mine');
     // camps
     deco(88, 14, 'tent', '#6a7a3a'); deco(95, 18, 'tent', '#7a6a3a'); deco(84, 19, 'rack');
     deco(12, 75, 'tent', '#6a3a3a'); deco(18, 80, 'tent', '#4a4a5a'); deco(22, 75, 'rack');
@@ -105,16 +193,16 @@ const World = (() => {
     // boulders and fallen logs out in the wilds (their own dice, so the trees stay where they were)
     const drand = Art.rng(4242);
     for (let y = 0; y < H; y++) for (let x = 0; x < 140; x++) {
-      const village = x > 30 && x < 82 && y > 30 && y < 62, farm = x >= 66 && x <= 92 && y >= 22 && y <= 46;
+      const village = x > 30 && x < 82 && y > 24 && y < 70, farm = x >= 66 && x <= 92 && y >= 22 && y <= 46;
       if (village || farm || get(x, y) !== T.GRASS) continue;
       const q = drand();
       if (q < .005) deco(x, y, 'boulder'); else if (q < .008 && x < 44) deco(x, y, 'log');
     }
     // --- trees and bushes ---
-    const nearPath = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const t = get(x + a, y + b); return t === T.PATH || t === T.BRIDGE || t === T.WOOD || t === T.STONE; });
+    const nearPath = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const t = get(x + a, y + b); return t === T.PATH || t === T.COBBLE || t === T.BRIDGE || t === T.WOOD || t === T.STONE || t === T.WALL; });
     for (let y = 0; y < H; y++) for (let x = 0; x < 140; x++) {
       if (get(x, y) !== T.GRASS || objs[idx(x, y)] || reserved.has(idx(x, y)) || nearPath(x, y)) continue;
-      const lake = ((x - 58) / 15) ** 2 + ((y - 78) / 7) ** 2, village = x > 32 && x < 80 && y > 34 && y < 60, farm = x >= 70 && x <= 92 && y >= 28 && y <= 45;
+      const lake = ((x - 58) / 15) ** 2 + ((y - 78) / 7) ** 2, village = x > 32 && x < 82 && y > 24 && y < 70, farm = x >= 70 && x <= 92 && y >= 28 && y <= 45;
       const camp = ((x - 17) / 7) ** 2 + ((y - 76) / 6) ** 2 < 1, yard = (x >= 31 && x <= 41 && y >= 52 && y <= 62) || ((x - 15) / 4.6) ** 2 + ((y - 9) / 4.2) ** 2 < 1, q = rand();
       if (lake < 2.1 && x < 52) { if (q < .3) put(x, y, 'tree', 'willow'); continue; }
       if (yard) continue;
@@ -173,8 +261,8 @@ const World = (() => {
   }
 
   const REGIONS = {
-    surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Emberhollow', 56, 36], ['West Woods', 22, 50], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Goblin Camp', 90, 10], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Dock', 106, 44]] },
+    surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Emberhollow', 56, 41], ['West Woods', 22, 50], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Goblin Camp', 90, 10], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Dock', 106, 44]] },
     depths: { x: 147, y: 12, w: 46, h: 76, labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63]] },
   };
-  return { W, H, T, build, get, obj, blocked, findPath, REGIONS, buildings, mobSpawns, npcSpawns, objs, idx, get mini() { return mini; } };
+  return { W, H, T, build, get, obj, blocked, findPath, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, get mini() { return mini; } };
 })();

@@ -171,6 +171,10 @@ const OBJ_DESC = {
   windmill: 'The farm windmill, grinding grain into flour.', crop: 'Vegetables, growing nicely.', scarecrow: 'He keeps the crows off the cabbages.',
   haybale: 'A bale of hay.', trough: 'A water trough for the cows.', coop: 'A hen house.', hive: 'A beehive. It hums gently.',
   lighthouse: 'The lighthouse keeps ships off the rocks at night.', netrack: 'Fishing nets, hung out to dry.', tent: 'A rough canvas tent.',
+  table: 'A sturdy wooden table.', chair: 'A wooden chair.', shelf: 'Shelves, neatly stocked.', cupboard: 'A cupboard full of crockery.', fireplace: 'A warm, crackling fireplace.',
+  pots: 'Clay pots of all sizes.', plant: 'A potted plant. Someone waters it every day.', chest: 'A heavy wooden chest. It is locked.', altar: 'A simple stone altar, lit by candles.',
+  counter: 'A shop counter, worn smooth by years of trade.', hiderack: 'Hides stretched out to dry.', grindstone: 'For putting an edge on blades.', grave: 'Here lies a settler of Emberhollow. Rest well.',
+  pew: 'A wooden pew.', ruin: 'What is left of an old watchtower.', fountain: 'The village fountain. Coins glint at the bottom.',
   menhir: 'An ancient standing stone, carved with worn spirals.', boulder: 'A big mossy boulder.', log: 'A fallen tree, slowly turning back into earth.',
 };
-const OBJ_NAME = { bank: 'Bank chest', fish: 'Fishing spot', lamp: 'Lamp post', sign: 'Signpost', woodpile: 'Log pile', stall: 'Market stall', dummy: 'Training dummy', target: 'Archery target', rack: 'Weapon rack', crop: 'Vegetable patch', haybale: 'Hay bale', coop: 'Hen house', hive: 'Beehive', netrack: 'Drying nets', menhir: 'Standing stone', log: 'Fallen log' };
+const OBJ_NAME = { hiderack: 'Drying rack', ruin: 'Ruined wall', grave: 'Gravestone', bank: 'Bank chest', fish: 'Fishing spot', lamp: 'Lamp post', sign: 'Signpost', woodpile: 'Log pile', stall: 'Market stall', dummy: 'Training dummy', target: 'Archery target', rack: 'Weapon rack', crop: 'Vegetable patch', haybale: 'Hay bale', coop: 'Hen house', hive: 'Beehive', netrack: 'Drying nets', menhir: 'Standing stone', log: 'Fallen log' };

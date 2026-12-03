@@ -46,6 +46,14 @@ const Art = (() => {
           break;
         }
         case 'path': base('#b89a62', ['#a98b55', '#c6aa72', '#9c7f4c', '#bfa169'], 14); break;
+        case 'cobble': {
+          r(0, 0, 16, 16, '#6f685e');
+          for (let row = 0; row < 4; row++) for (let i = -1; i < 4; i++) {
+            const x = i * 5 + (row % 2) * 2 + 1 + Math.floor(rand() * 2), y = row * 4 + 1, c = ['#a59a88', '#988d7b', '#b0a592', '#9d917f'][Math.floor(rand() * 4)];
+            r(x, y, 4, 3, c); r(x, y, 4, 1, '#bcb19d'); r(x + 3, y + 1, 1, 2, '#857a69');
+          }
+          break;
+        }
         case 'sand': base('#dccb8c', ['#cfbd7c', '#e8d9a0', '#d3c283'], 10); break;
         case 'water': {
           r(0, 0, 16, 16, '#3b78c2'); speck(r, rand, 6, ['#3672ba', '#417fc9'], 0, 0, 16, 16);

@@ -75,10 +75,13 @@ const Render = (() => {
   const corner = new Float32Array((World.W + 1) * (World.H + 1));
   function tileH(x, y) { const t = World.get(x, y); return t === T.WATER ? -.28 - depth(x, y) * .1 : 0; }
   function buildHeights() {
+    // the ground stays flat around buildings
+    const flat = new Uint8Array((World.W + 1) * (World.H + 1));
+    for (const b of World.buildings) for (let j = b.y - 2; j <= b.y + b.h + 2; j++) for (let i = b.x - 2; i <= b.x + b.w + 2; i++) if (i >= 0 && j >= 0 && i <= World.W && j <= World.H) flat[j * (World.W + 1) + i] = 1;
     for (let j = 0; j <= World.H; j++) for (let i = 0; i <= World.W; i++) {
       let h = 0, any = false, grass = true;
       for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b); if (t === T.WATER) any = true; if (!GRASSY(t) || World.obj(a, b) && World.obj(a, b).t === 'fence') grass = false; h = Math.min(h, tileH(a, b)); }
-      if (!any && grass && (i < 44 || i > 76 || j < 32 || j > 62)) h += Math.max(0, Math.sin(i * .23) + Math.sin(j * .19 + 1) + Math.sin((i + j) * .11)) * .09;
+      if (!any && grass && !flat[j * (World.W + 1) + i]) h += Math.max(0, Math.sin(i * .23) + Math.sin(j * .19 + 1) + Math.sin((i + j) * .11)) * .09;
       corner[j * (World.W + 1) + i] = h;
     }
   }
@@ -98,12 +101,12 @@ const Render = (() => {
     draw(actx, x, y); return (slots[key] = n);
   }
   const TER = []; TER[T.GRASS] = 'grass'; TER[T.FLOWER] = 'flower'; TER[T.PATH] = 'path'; TER[T.SAND] = 'sand'; TER[T.WATER] = 'sand';
-  TER[T.WOOD] = 'wood'; TER[T.STONE] = 'stone'; TER[T.ROCKY] = 'rocky'; TER[T.CAVE] = 'cave'; TER[T.BRIDGE] = 'bridge'; TER[T.WALL] = 'stone';
+  TER[T.WOOD] = 'wood'; TER[T.STONE] = 'stone'; TER[T.ROCKY] = 'rocky'; TER[T.CAVE] = 'cave'; TER[T.BRIDGE] = 'bridge'; TER[T.WALL] = 'stone'; TER[T.COBBLE] = 'cobble';
   const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
   function tileSlot(x, y) {
     const t = World.get(x, y), name = TER[t], v = hash(x, y) % 4;
     let mask = 0;
-    if (t === T.PATH || t === T.SAND || t === T.ROCKY) for (let d = 0; d < 4; d++) if (GRASSY(World.get(x + DX[d], y + DY[d]))) mask |= 1 << d;
+    if (t === T.PATH || t === T.SAND || t === T.ROCKY || t === T.COBBLE) for (let d = 0; d < 4; d++) if (GRASSY(World.get(x + DX[d], y + DY[d]))) mask |= 1 << d;
     const deco = GRASSY(t) && !World.obj(x, y) && hash(x, y) % 61 === 3 ? 'p' : '';
     return slot(name + v + 'm' + mask + deco, (g, px, py) => {
       g.drawImage(Art.terrain(name, v), px, py);
@@ -112,7 +115,7 @@ const Render = (() => {
     });
   }
   // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
-  const SOLID = new Set(['tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough']);
+  const SOLID = new Set(['table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough']);
   function ao(i, j) {
     let n = 0;
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
@@ -182,12 +185,24 @@ const Render = (() => {
     } else if (kind === 'wood') {
       r(0, 0, 16, 24, '#e4d6b2'); for (let i = 0; i < 20; i++) r(Math.floor(rand() * 16), Math.floor(rand() * 24), 1, 1, '#d6c6a0');
       r(0, 0, 16, 2, '#7d5230'); r(0, 21, 16, 3, '#6b4423'); r(0, 0, 2, 24, '#7d5230'); r(14, 0, 2, 24, '#6b4423'); r(0, 11, 16, 1, '#8a5a2b');
+    } else if (kind === 'woodup') {
+      // the upper floor: whitewashed plaster between dark timber beams
+      r(0, 0, 16, 24, '#efe6cf'); for (let i = 0; i < 18; i++) r(Math.floor(rand() * 16), Math.floor(rand() * 24), 1, 1, '#e2d7bc');
+      r(0, 0, 16, 2, '#5a3a1e'); r(0, 21, 16, 3, '#4a2e18'); r(0, 0, 2, 24, '#5a3a1e'); r(14, 0, 2, 24, '#5a3a1e');
+      if (!win) for (let i = 0; i < 19; i++) { r(2 + Math.floor(i * 12 / 19), 2 + i, 2, 1, '#5a3a1e'); }
+    } else if (kind === 'stoneup') {
+      r(0, 0, 16, 24, '#a29da9');
+      for (let y = 0; y < 24; y++) for (let x = 0; x < 16; x++) if (rand() < .07) r(x, y, 1, 1, rand() < .5 ? '#aca7b3' : '#948f9b');
+      for (let y = 5; y < 24; y += 6) r(0, y, 16, 1, '#76727e');
+      for (let row = 0; row < 4; row++) for (let x = (row % 2) * 4 + 2; x < 16; x += 8) r(x, row * 6, 1, 5, '#76727e');
+      r(0, 0, 16, 2, '#6d6975');
     } else {
       r(0, 0, 16, 24, '#4f4659');
       for (let y = 0; y < 24; y++) for (let x = 0; x < 16; x++) if (rand() < .22) r(x, y, 1, 1, rand() < .5 ? '#5d5368' : '#3e3747');
       r(3, 4, 1, 6, '#2c2733'); r(10, 12, 1, 7, '#2c2733'); r(6, 18, 4, 1, '#2c2733');
     }
-    if (win) { r(4, 6, 8, 9, '#5a3a1e'); r(5, 7, 6, 7, '#3a4a6a'); r(5, 7, 3, 3, '#9fc0e8'); r(7, 7, 1, 7, '#5a3a1e'); r(5, 10, 6, 1, '#5a3a1e'); r(3, 15, 10, 1, '#8a5a2b'); }
+    if (win && kind.endsWith('up')) { r(5, 7, 6, 8, '#5a3a1e'); r(6, 8, 4, 6, '#3a4a6a'); r(6, 8, 2, 2, '#9fc0e8'); r(7, 8, 1, 6, '#5a3a1e'); r(6, 10, 4, 1, '#5a3a1e'); }
+    else if (win) { r(4, 6, 8, 9, '#5a3a1e'); r(5, 7, 6, 7, '#3a4a6a'); r(5, 7, 3, 3, '#9fc0e8'); r(7, 7, 1, 7, '#5a3a1e'); r(5, 10, 6, 1, '#5a3a1e'); r(3, 15, 10, 1, '#8a5a2b'); }
     return c;
   }
   function capCanvas(kind) {
@@ -199,18 +214,25 @@ const Render = (() => {
   }
   const wallMats = {}, windowMats = [];
   // the window panes on their own, to light them up at night
-  function windowGlow() {
+  function windowGlow(up) {
     const c = document.createElement('canvas'); c.width = 16; c.height = 24; const g = c.getContext('2d');
-    g.fillStyle = '#000'; g.fillRect(0, 0, 16, 24); g.fillStyle = '#fff'; g.fillRect(5, 7, 2, 3); g.fillRect(8, 7, 3, 3); g.fillRect(5, 11, 2, 3); g.fillRect(8, 11, 3, 3);
+    g.fillStyle = '#000'; g.fillRect(0, 0, 16, 24); g.fillStyle = '#fff';
+    if (up) { g.fillRect(6, 8, 1, 2); g.fillRect(8, 8, 2, 2); g.fillRect(6, 11, 1, 3); g.fillRect(8, 11, 2, 3); }
+    else { g.fillRect(5, 7, 2, 3); g.fillRect(8, 7, 3, 3); g.fillRect(5, 11, 2, 3); g.fillRect(8, 11, 3, 3); }
     return c;
+  }
+  function sideMat(kind, win, double) {
+    const side = new THREE.MeshLambertMaterial({ map: tex(wallCanvas(kind, win)), side: double ? THREE.DoubleSide : THREE.FrontSide });
+    if (win) { side.emissiveMap = tex(windowGlow(kind.endsWith('up'))); side.emissive = new THREE.Color(0xffb050); side.emissiveIntensity = 0; windowMats.push(side); }
+    return side;
   }
   function wallMat(kind, win) {
     const k = kind + win;
-    if (!wallMats[k]) { const side = new THREE.MeshLambertMaterial({ map: tex(wallCanvas(kind, win)) });
-      if (win) { side.emissiveMap = tex(windowGlow()); side.emissive = new THREE.Color(0xffb050); side.emissiveIntensity = 0; windowMats.push(side); }
-      const cap = new THREE.MeshLambertMaterial({ map: tex(capCanvas(kind)) }); wallMats[k] = [side, side, cap, cap, side, side]; }
+    if (!wallMats[k]) { const side = sideMat(kind, win), cap = new THREE.MeshLambertMaterial({ map: tex(capCanvas(kind.replace('up', ''))) }); wallMats[k] = [side, side, cap, cap, side, side]; }
     return wallMats[k];
   }
+  const cylMats = {};
+  const cylMat = (kind, win) => cylMats[kind + win] || (cylMats[kind + win] = sideMat(kind, win, true));
   // Each wall tile is a box. Walls facing the camera are kept in their own group so they can be cut away.
   function wallBoxes(list, h, kind, parent) {
     for (const [x, y, win] of list) {
@@ -226,45 +248,118 @@ const Render = (() => {
     for (let i = 0; i < 18; i++) { g.fillStyle = rand() < .5 ? Art.shade(color, .18) : Art.shade(color, -.12); g.fillRect(Math.floor(rand() * 16), Math.floor(rand() * 16), 2, 1); }
     return tex(c, true);
   }
+  // Houses are built tile by tile from the building's outline: walls (taller where a part is taller, with a
+  // timber-framed upper floor on wooden houses), round towers as curved walls, a roof for each part, a door,
+  // window boxes, porches and chimneys. Walls facing the camera go in their own group so they can be lowered.
   function buildHouse(b) {
-    const grp = new THREE.Group(), back = new THREE.Group(), front = new THREE.Group(), kind = World.get(b.x + 1, b.y + 1) === T.STONE ? 'stone' : 'wood';
-    const fl = [], bl = [];
-    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+    const grp = new THREE.Group(), back = new THREE.Group(), front = new THREE.Group(), roof = new THREE.Group();
+    const baseKind = b.kind || (b.floor === T.STONE ? 'stone' : 'wood'), isIn = (x, y) => b.tiles.has(y * World.W + x);
+    const inPart = (p, x, y) => p.r ? (x - p.cx) ** 2 + (y - p.cy) ** 2 <= (p.r + .5) ** 2 : x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h;
+    const partOf = (x, y) => { let best = null; for (const p of b.parts) if (inPart(p, x, y) && (!best || (p.ht || WALL_H) > (best.ht || WALL_H))) best = p; return best; };
+    const isFront = (x, y) => !isIn(x + 1, y) || !isIn(x, y + 1) || !isIn(x + 1, y + 1);
+    const FD = new Builder(), BD = new Builder();
+    const mk = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+    for (const i of b.tiles) {
+      const x = i % World.W, y = (i / World.W) | 0;
       if (World.get(x, y) !== T.WALL) continue;
-      const corner = (x === b.x || x === b.x + b.w - 1) && (y === b.y || y === b.y + b.h - 1), win = !corner && hash(x, y) % 3 === 0 ? 1 : 0;
-      (x === b.x + b.w - 1 || y === b.y + b.h - 1 ? fl : bl).push([x, y, win]);
+      const p = partOf(x, y); if (p.r) continue; // round towers get curved walls below
+      const kind = p.kind || baseKind, h = p.ht || WALL_H, fr = isFront(x, y), g = fr ? front : back;
+      const outX = !isIn(x + 1, y) || !isIn(x - 1, y), outZ = !isIn(x, y + 1) || !isIn(x, y - 1), corner = outX && outZ;
+      const win = !corner && hash(x, y) % 3 === 0 ? 1 : 0;
+      mk(BOX, wallMat(kind, win), x, WALL_H / 2, y, g).scale.set(1, WALL_H, 1);
+      if (h > WALL_H) { mk(BOX, wallMat(kind + 'up', !corner && hash(y, x) % 3 === 0 ? 1 : 0), x, WALL_H + (h - WALL_H) / 2, y, g).scale.set(1, h - WALL_H, 1);
+        (fr ? FD : BD).box('#4a2e18', x, WALL_H, y, 1.04, .08, 1.04); }
+      // flower boxes under the windows of wooden houses
+      if (win && fr && kind === 'wood') {
+        const [ox, oz] = !isIn(x + 1, y) ? [1, 0] : !isIn(x, y + 1) ? [0, 1] : [0, 0];
+        if (ox || oz) { FD.box('#6b4423', x + ox * .56, .5, y + oz * .56, oz ? .62 : .14, .12, ox ? .62 : .14);
+          for (let k = 0; k < 3; k++) FD.box(['#e85a6a', '#f2e15a', '#f08ab0'][(x + k) % 3], x + ox * .56 + oz * (k - 1) * .18, .6, y + oz * .56 + ox * (k - 1) * .18, .1, .08, .1); }
+      }
     }
-    wallBoxes(bl, WALL_H, kind, back); wallBoxes(fl, WALL_H, kind, front);
-    grp.add(back, front);
-    // a gable roof: two shingled slopes, plastered gable ends, a ridge cap and maybe a chimney
-    const roof = new THREE.Group(), ov = .2, x0 = b.x - .5 - ov, x1 = b.x + b.w - .5 + ov, z0 = b.y - .5 - ov, z1 = b.y + b.h - .5 + ov, zm = (z0 + z1) / 2, H0 = WALL_H - .05, H1 = H0 + (z1 - z0) * .42;
-    const mat = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true, side: THREE.DoubleSide });
-    const slope = (za, zb, ha, hb) => {
-      const g = new THREE.BufferGeometry(), L = Math.hypot(zb - za, hb - ha);
-      g.setAttribute('position', new THREE.Float32BufferAttribute([x0, ha, za, x1, ha, za, x0, hb, zb, x1, hb, zb], 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, x1 - x0, 0, 0, L, x1 - x0, L], 2)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; return m;
-    };
-    roof.add(slope(z0, zm, H0, H1), slope(z1, zm, H0, H1));
-    const gmat = new THREE.MeshLambertMaterial({ color: kind === 'stone' ? 0x9b96a2 : 0xe4d6b2, transparent: true, side: THREE.DoubleSide });
-    for (const x of [x0 + ov, x1 - ov]) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([x, H0, z0 + ov, x, H0, z1 - ov, x, H1 - .05, zm], 3)); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, gmat); m.castShadow = true; roof.add(m);
+    // round towers: curved stone walls in narrow slices, with a gap for the door
+    for (const p of b.parts) if (p.r) {
+      const segs = Math.max(10, Math.round(2 * Math.PI * p.r)), R = p.r + .05, hh = p.ht || WALL_H, kind = p.kind || baseKind;
+      const doorHere = partOf(b.dx, b.dy) === p, dA = Math.atan2(b.dx - p.cx, b.dy - p.cy);
+      for (let k = 0; k < segs; k++) {
+        const t0 = k / segs * Math.PI * 2, mid = t0 + Math.PI / segs;
+        let dd = Math.abs(mid - dA) % (Math.PI * 2); if (dd > Math.PI) dd = Math.PI * 2 - dd;
+        if (doorHere && dd < Math.PI / segs * 1.2) continue;
+        const geo = new THREE.CylinderGeometry(R, R, hh, 2, 1, true, t0, Math.PI * 2 / segs);
+        mk(geo, cylMat(kind, k % 3 === 1 ? 1 : 0), p.cx, hh / 2, p.cy, Math.sin(mid) + Math.cos(mid) > 0 ? front : back);
+      }
+      mk(new THREE.CylinderGeometry(R + .06, R + .06, .12, 16, 1, true), new THREE.MeshLambertMaterial({ color: 0x6d6975, side: THREE.DoubleSide }), p.cx, hh, p.cy, back);
     }
-    const trim = new THREE.MeshLambertMaterial({ color: 0x5a3a1e, transparent: true });
-    const ridge = new THREE.Mesh(BOX, trim); ridge.scale.set(x1 - x0 + .06, .1, .14); ridge.position.set((x0 + x1) / 2, H1 + .02, zm); roof.add(ridge);
+    // the door: a frame, a lintel above it and an open door leaf
+    {
+      const p = partOf(b.dx, b.dy), kind = p.kind || baseKind, h = p.ht || WALL_H;
+      const [ox, oz] = !isIn(b.dx + 1, b.dy) ? [1, 0] : !isIn(b.dx, b.dy + 1) ? [0, 1] : !isIn(b.dx - 1, b.dy) ? [-1, 0] : [0, -1];
+      const fr = ox > 0 || oz > 0, g = fr ? front : back, D = fr ? FD : BD;
+      if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, 1.1 + (WALL_H - 1.1) / 2, b.dy, g).scale.set(1, WALL_H - 1.1, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, g).scale.set(1, h - WALL_H, 1); }
+      const sx = oz ? 1 : 0, sz = ox ? 1 : 0;
+      for (const s of [-1, 1]) D.box('#5a3a1e', b.dx + sx * s * .42 + ox * .5, .55, b.dy + sz * s * .42 + oz * .5, ox ? .08 : .1, 1.1, oz ? .08 : .1);
+      D.box('#5a3a1e', b.dx + ox * .5, 1.12, b.dy + oz * .5, oz ? .96 : .1, .1, ox ? .96 : .1);
+      D.box('#7d5230', b.dx - ox * .1 + sx * .4, .54, b.dy - oz * .1 + sz * .4, ox ? .7 : .06, 1.04, oz ? .7 : .06);
+      b.out = [ox, oz];
+    }
     if (b.chimney) {
-      const cm = new THREE.MeshLambertMaterial({ color: 0x8b8a94, transparent: true }), c = new THREE.Mesh(BOX, cm);
-      c.scale.set(.32, .7, .32); c.position.set(b.chimney, (H0 + H1) / 2 + .35, (z0 + zm) / 2); c.castShadow = true; roof.add(c);
-      b.smoke = new V3(b.chimney, (H0 + H1) / 2 + .75, (z0 + zm) / 2);
+      const [cx, cz] = b.chimney, p = partOf(cx, cz), top = (p.ht || WALL_H) + 1.5 + Math.min(p.w || 4, p.h || 4) * .2;
+      BD.box('#8b8a94', cx, top / 2, cz, .5, top, .5).box('#6d6975', cx, top + .04, cz, .58, .1, .58);
+      b.smoke = new V3(cx, top + .2, cz);
+    }
+    grp.add(back, front);
+    if (FD.p.length) front.add(FD.mesh()); if (BD.p.length) back.add(BD.mesh());
+    // roofs
+    const mat = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true, side: THREE.DoubleSide });
+    const gmat = new THREE.MeshLambertMaterial({ color: baseKind === 'stone' ? 0x9b96a2 : 0xe4d6b2, transparent: true, side: THREE.DoubleSide });
+    const trim = new THREE.MeshLambertMaterial({ color: 0x5a3a1e, transparent: true });
+    const quad = (pts, uv) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; roof.add(m); };
+    const tri = pts => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, gmat); m.castShadow = true; roof.add(m); };
+    for (const p of b.parts) {
+      const H0 = (p.ht || WALL_H) - .05;
+      if (p.r) {
+        const rr = p.r + .75, cm = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true }); cm.map.repeat.set(8, 3);
+        const c = new THREE.Mesh(new THREE.ConeGeometry(rr, rr * 1.25, 14, 1, true), cm); c.position.set(p.cx, H0 + rr * .625, p.cy); c.castShadow = true; roof.add(c);
+        const tip = new THREE.Mesh(BOX, trim); tip.scale.set(.08, .4, .08); tip.position.set(p.cx, H0 + rr * 1.25 + .15, p.cy); roof.add(tip);
+        continue;
+      }
+      const ov = .22, x0 = p.x - .5 - ov, x1 = p.x + p.w - .5 + ov, z0 = p.y - .5 - ov, z1 = p.y + p.h - .5 + ov;
+      if (p.roof === 'spire') {
+        const rr = Math.hypot(x1 - x0, z1 - z0) / 2, cm = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true }); cm.map.repeat.set(4, 3);
+        const c = new THREE.Mesh(new THREE.ConeGeometry(rr, rr * 2.2, 4, 1, true), cm); c.rotation.y = Math.PI / 4; c.position.set((x0 + x1) / 2, H0 + rr * 1.1, (z0 + z1) / 2); c.castShadow = true; roof.add(c);
+        const tip = new THREE.Mesh(BOX, trim); tip.scale.set(.06, .5, .06); tip.position.set((x0 + x1) / 2, H0 + rr * 2.2 + .2, (z0 + z1) / 2); roof.add(tip);
+        continue;
+      }
+      const alongX = (p.ridge || (p.w >= p.h ? 'x' : 'z')) === 'x';
+      if (alongX) {
+        const zm = (z0 + z1) / 2, H1 = H0 + (z1 - z0) * .42, L = Math.hypot(zm - z0, H1 - H0);
+        quad([x0, H0, z0, x1, H0, z0, x0, H1, zm, x1, H1, zm], [0, 0, x1 - x0, 0, 0, L, x1 - x0, L]);
+        quad([x0, H0, z1, x1, H0, z1, x0, H1, zm, x1, H1, zm], [0, 0, x1 - x0, 0, 0, L, x1 - x0, L]);
+        for (const x of [x0 + ov, x1 - ov]) tri([x, H0, z0 + ov, x, H0, z1 - ov, x, H1 - .05, zm]);
+        const r = new THREE.Mesh(BOX, trim); r.scale.set(x1 - x0 + .06, .1, .14); r.position.set((x0 + x1) / 2, H1 + .02, zm); roof.add(r);
+      } else {
+        const xm = (x0 + x1) / 2, H1 = H0 + (x1 - x0) * .42, L = Math.hypot(xm - x0, H1 - H0);
+        quad([x0, H0, z0, x0, H0, z1, xm, H1, z0, xm, H1, z1], [0, 0, z1 - z0, 0, 0, L, z1 - z0, L]);
+        quad([x1, H0, z0, x1, H0, z1, xm, H1, z0, xm, H1, z1], [0, 0, z1 - z0, 0, 0, L, z1 - z0, L]);
+        for (const z of [z0 + ov, z1 - ov]) tri([x0 + ov, H0, z, x1 - ov, H0, z, xm, H1 - .05, z]);
+        const r = new THREE.Mesh(BOX, trim); r.scale.set(.14, .1, z1 - z0 + .06); r.position.set(xm, H1 + .02, (z0 + z1) / 2); roof.add(r);
+      }
+    }
+    // a porch: two posts and a sloping roof over the door
+    if (b.porch) {
+      const q = b.porch, [ox, oz] = b.out, x0 = q.x - .5, x1 = q.x + q.w - .5, z0 = q.y - .5, z1 = q.y + q.h - .5, PB = new Builder();
+      const outer = oz > 0 ? z1 : oz < 0 ? z0 : ox > 0 ? x1 : x0;
+      if (oz) { for (const x of [x0 + .08, x1 - .08]) PB.box('#6b4423', x, .6, outer - oz * .08, .1, 1.2, .1); quad([x0 - .1, WALL_H - .1, outer - oz * (q.h + .1), x1 + .1, WALL_H - .1, outer - oz * (q.h + .1), x0 - .1, 1.15, outer + oz * .12, x1 + .1, 1.15, outer + oz * .12], [0, 0, x1 - x0, 0, 0, 1, x1 - x0, 1]); }
+      else { for (const z of [z0 + .08, z1 - .08]) PB.box('#6b4423', outer - ox * .08, .6, z, .1, 1.2, .1); quad([outer - ox * (q.w + .1), WALL_H - .1, z0 - .1, outer - ox * (q.w + .1), WALL_H - .1, z1 + .1, outer + ox * .12, 1.15, z0 - .1, outer + ox * .12, 1.15, z1 + .1], [0, 0, z1 - z0, 0, 0, 1, z1 - z0, 1]); }
+      const pm = PB.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true })); roof.add(pm);
     }
     grp.add(roof);
-    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(Art.sign(b.sign)), depthTest: false }));
-    sign.scale.set(.5, .53, 1); sign.renderOrder = 5;
-    sign.position.set(b.dx + (b.dy === b.y ? 0 : .7), WALL_H + .1, b.dy === b.y ? b.y - .55 : b.dy + .55);
-    grp.add(sign);
+    if (b.sign) {
+      const [ox, oz] = b.out, sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(Art.sign(b.sign)), depthTest: false }));
+      sign.scale.set(.5, .53, 1); sign.renderOrder = 5;
+      sign.position.set(b.dx + ox * .6 + (oz ? .7 : 0), WALL_H + .15, b.dy + oz * .6 + (ox ? .7 : 0)); grp.add(sign);
+    }
     scene.add(grp);
-    houses.push({ b, front, roof, mats: [mat, gmat, trim, ...roof.children.filter(c => c.material !== mat && c.material !== gmat && c.material !== trim).map(c => c.material)], fade: 1 });
+    houses.push({ b, front, roof, fade: 1 });
   }
   // dungeon walls: any empty space beside a cave floor becomes a rock wall
   function buildCaveWalls() {
@@ -340,7 +435,7 @@ const Render = (() => {
   }
 
   // ---------- everything else that stands still ----------
-  const anim = { fires: [], spots: [], glows: [], sails: [], boats: null }, LIGHT_SRC = [];
+  const anim = { fires: [], spots: [], glows: [], sails: [], boats: null, fountains: [] }, LIGHT_SRC = [];
   // lamp glass and lit windows of the lighthouse: plain by day, glowing after dark
   const glowMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0xffb050, emissiveIntensity: 0 });
   const crystalMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a8090 });
@@ -350,6 +445,19 @@ const Render = (() => {
     a.scale.set(.22 * k, .4 * k, .22 * k); b.scale.set(.12 * k, .26 * k, .12 * k); a.position.set(x, y + .2 * k, z); b.position.set(x, y + .14 * k, z);
     scene.add(a, b); anim.fires.push({ a, b, k, y, seed: x * 7 + z });
   }
+  // furniture is built facing +z, then turned to face away from the wall it stands against
+  function facing(x, z) {
+    const w = (a, b) => World.get(a, b) === T.WALL;
+    return w(x, z - 1) ? 0 : w(x - 1, z) ? Math.PI / 2 : w(x + 1, z) ? -Math.PI / 2 : w(x, z + 1) ? Math.PI : 0;
+  }
+  function turned(B, x, y, z, a) {
+    const c = Math.cos(a), s = Math.sin(a), P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    return {
+      box(col, lx, ly, lz, w, h, d, ry = 0, rx = 0, rz = 0) { const [px, pz] = P(lx, lz); B.box(col, px, y + ly, pz, w, h, d, a + ry, rx, rz); return this; },
+      add(g, col, lx, ly, lz, sx, sy, sz, ry = 0, rx = 0, rz = 0) { const [px, pz] = P(lx, lz); B.add(g, col, M(px, y + ly, pz, sx, sy, sz, a + ry, rx, rz)); return this; },
+    };
+  }
+  const CHAIR_A = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 };
   function buildStatics() {
     const B = new Builder(), L = new Builder(), C = new Builder(), BT = new Builder(), wood = '#8a5a2b', woodD = '#6b4423', stone = '#8b8a94', iron = '#4a4a55';
     World.objs.forEach(o => {
@@ -399,6 +507,91 @@ const Render = (() => {
         case 'torch':
           B.box(woodD, x, y + .62, z + .52, .06, .3, .06).box(iron, x, y + .78, z + .52, .1, .05, .1);
           addFlame(x, y + .78, z + .52, .55); LIGHT_SRC.push([x, y + .9, z + .8, 0xffa050, 2.8]); break;
+        case 'table': {
+          B.box('#a8733a', x, y + .52, z, .86, .06, .66).box('#8a5a2b', x, y + .47, z, .8, .05, .6);
+          for (const [a, b] of [[-.36, -.26], [.36, -.26], [-.36, .26], [.36, .26]]) B.box(woodD, x + a, y + .24, z + b, .07, .48, .07);
+          const ty = y + .55;
+          if (o.k === 'food') B.add(CYL12, '#e8e2d0', M(x - .15, ty + .01, z, .26, .02, .26)).add(ICO, '#c98a3a', M(x - .15, ty + .06, z, .16, .08, .12)).add(CYL, '#8a5a2b', M(x + .2, ty + .07, z + .1, .1, .14, .1)).add(ICO, '#d33b3b', M(x + .15, ty + .04, z - .15, .07, .07, .07));
+          else if (o.k === 'books') B.box('#7a2a2a', x - .1, ty + .03, z, .22, .06, .16, .2).box('#2a4a7a', x - .1, ty + .09, z, .2, .05, .15, -.1).box('#f1ede4', x + .2, ty + .01, z + .05, .22, .01, .3, .3);
+          else if (o.k === 'map') B.box('#e8dcb0', x, ty + .01, z, .5, .01, .36, .15).box('#6a8a3a', x - .05, ty + .015, z, .2, .01, .14, .15).box('#3b78c2', x + .12, ty + .015, z + .05, .1, .01, .1).add(CYL, '#d8c890', M(x + .3, ty + .03, z - .2, .06, .3, .06, 0, 0, Math.PI / 2));
+          else { B.add(CYL, '#f1ede4', M(x, ty + .08, z, .06, .16, .06)).add(CYL12, '#c9a23a', M(x, ty + .01, z, .14, .02, .14)); L.box('#ffd890', x, ty + .2, z, .03, .06, .03); LIGHT_SRC.push([x, y + 1, z, 0xffb060, .8, 1]); }
+          break;
+        }
+        case 'chair': {
+          const R = turned(B, x, y, z, CHAIR_A[o.k] || 0);
+          R.box('#a8733a', 0, .3, 0, .36, .05, .36); for (const [a, b] of [[-.15, -.15], [.15, -.15], [-.15, .15], [.15, .15]]) R.box(woodD, a, .14, b, .05, .28, .05);
+          R.box('#8a5a2b', 0, .55, -.16, .36, .44, .05); break;
+        }
+        case 'shelf': {
+          const R = turned(B, x, y, z, facing(x, z));
+          R.box(woodD, -.44, .7, -.3, .06, 1.4, .3).box(woodD, .44, .7, -.3, .06, 1.4, .3).box('#5a3a1e', 0, .7, -.43, .9, 1.4, .03);
+          for (let i = 0; i < 4; i++) R.box('#8a5a2b', 0, .06 + i * .44, -.3, .9, .05, .3);
+          for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) {
+            const lx = -.33 + i * .165, ly = .1 + r * .44 + .02, k = (i + r + h) % 5;
+            if (o.k === 'books') R.box(['#7a2a2a', '#2a4a7a', '#3f6a3a', '#8a6a2a', '#5a3a6a'][k], lx, ly + .14, -.3, .11, .26 + (k % 2) * .04, .2);
+            else if (o.k === 'bolts') R.box(['#c8382e', '#3b5fc2', '#e8d24a', '#f1ede4', '#6fb04f'][k], lx, ly + .08, -.28, .14, .14, .22);
+            else if (o.k === 'coins') R.add(CYL12, k % 2 ? '#e8b923' : '#c9a23a', lx, ly + .05, -.28, .12, .08 + k * .02, .12);
+            else R.add(CYL12, ['#5f8a9a', '#8a5a3a', '#c9a26b', '#6a8a4a', '#a87a5a'][k], lx, ly + .1, -.3, .12, .2, .12);
+          }
+          break;
+        }
+        case 'cupboard': {
+          const R = turned(B, x, y, z, facing(x, z));
+          R.box('#8a5a2b', 0, .6, -.22, .86, 1.2, .46).box('#7d5230', 0, 1.22, -.22, .92, .06, .5).box('#6b4423', -.2, .62, .02, .36, .9, .02).box('#6b4423', .2, .62, .02, .36, .9, .02).box('#e8b923', -.04, .65, .04, .04, .08, .02).box('#e8b923', .04, .65, .04, .04, .08, .02)
+            .add(CYL12, '#e8e2d0', -.2, 1.3, -.25, .2, .1, .2).add(CYL12, '#5f8a9a', .2, 1.33, -.25, .14, .16, .14);
+          break;
+        }
+        case 'fireplace': {
+          const a = facing(x, z), R = turned(B, x, y, z, a);
+          R.box('#8b8a94', 0, .55, -.3, 1, 1.1, .4).box('#6d6975', 0, 1.12, -.25, 1.06, .1, .5).box('#1d181c', 0, .34, -.1, .56, .5, .02).box('#5a3a1e', 0, .9, -.08, .7, .06, .08)
+            .add(CYL, woodD, -.08, .1, -.12, .08, .4, .08, 0, Math.PI / 2, .6).add(CYL, woodD, .08, .1, -.12, .08, .4, .08, 0, Math.PI / 2, -.6);
+          const fx = x + Math.sin(a) * -.12, fz = z + Math.cos(a) * -.12;
+          addFlame(fx, y + .08, fz, .7); LIGHT_SRC.push([x + Math.sin(a) * .5, y + .6, z + Math.cos(a) * .5, 0xff9040, 1.8]); break;
+        }
+        case 'pots':
+          B.add(CYL12, '#a8603a', M(x - .18, y + .17, z - .1, .3, .34, .3)).add(CYL12, '#c87a4a', M(x + .17, y + .13, z + .05, .26, .26, .26)).add(CYL12, '#8a4a2a', M(x - .05, y + .1, z + .22, .2, .2, .2))
+            .add(CYL12, '#6a3a1a', M(x - .18, y + .35, z - .1, .2, .02, .2)).add(CYL12, '#6a3a1a', M(x + .17, y + .27, z + .05, .16, .02, .16)); break;
+        case 'plant':
+          B.add(CYL12, '#a8603a', M(x, y + .14, z, .32, .28, .32)).add(ICO, '#3f8a35', M(x, y + .42, z, .44, .36, .44, h)).add(ICO, '#58a548', M(x + .08, y + .56, z - .05, .26, .22, .26)).box('#e85a6a', x - .1, y + .55, z + .12, .06, .06, .06); break;
+        case 'chest': {
+          const R = turned(B, x, y, z, facing(x, z));
+          R.box('#8a5a2b', 0, .2, -.1, .7, .36, .44).box('#a8733a', 0, .42, -.1, .72, .1, .46).box(iron, -.28, .24, -.1, .06, .44, .48).box(iron, .28, .24, -.1, .06, .44, .48).box('#e8b923', 0, .3, .13, .08, .1, .02); break;
+        }
+        case 'altar': {
+          B.box('#b3b0b8', x, y + .32, z, 1, .64, .56).box('#f1ede4', x, y + .66, z, 1.04, .04, .6).box('#c8382e', x, y + .5, z + .29, .3, .3, .02).box('#9b96a2', x, y + .02, z, 1.1, .04, .66);
+          for (const a of [-.36, .36]) { B.add(CYL12, '#e8b923', M(x + a, y + .72, z - .1, .1, .1, .1)).add(CYL, '#f1ede4', M(x + a, y + .84, z - .1, .05, .16, .05)); L.box('#ffd890', x + a, y + .95, z - .1, .03, .06, .03); }
+          LIGHT_SRC.push([x, y + 1.1, z + .4, 0xffc880, 1.4]); break;
+        }
+        case 'counter': {
+          const R = turned(B, x, y, z, facing(x, z) + Math.PI);
+          R.box('#8a5a2b', 0, .32, 0, .98, .64, .5).box('#b58445', 0, .66, 0, 1.02, .05, .56).box('#6b4423', 0, .32, .26, .9, .5, .02); break;
+        }
+        case 'hiderack':
+          B.box(woodD, x - .4, y + .5, z, .06, 1, .06).box(woodD, x + .4, y + .5, z, .06, 1, .06).box('#8a5a2b', x, y + .96, z, .9, .05, .05).box('#8a5a2b', x, y + .2, z, .9, .05, .05)
+            .box('#a8703c', x, y + .58, z + .02, .66, .68, .02).box('#8f5c2e', x - .2, y + .7, z + .03, .2, .2, .01).box('#c99a5a', x + .15, y + .45, z + .03, .15, .15, .01); break;
+        case 'grindstone':
+          B.box(woodD, x - .25, y + .3, z, .08, .6, .5).box(woodD, x + .25, y + .3, z, .08, .6, .5).add(CYL12, '#a19e98', M(x, y + .5, z, .7, .16, .7, 0, 0, Math.PI / 2)).add(CYL, iron, M(x, y + .5, z, .05, .7, .05, 0, 0, Math.PI / 2))
+            .box(woodD, x + .4, y + .62, z, .05, .26, .05).box('#4a8ac2', x, y + .1, z + .3, .4, .14, .2); break;
+        case 'grave':
+          B.box('#8f8c86', x, y + .32, z - .15, .42, .6, .1).add(CYL12, '#8f8c86', M(x, y + .62, z - .15, .42, .1, .42, 0, Math.PI / 2)).box('#6f6c66', x, y + .4, z - .095, .2, .04, .01).box('#6f6c66', x, y + .46, z - .095, .04, .18, .01)
+            .box('#5a7a3a', x, y + .04, z + .15, .44, .08, .66).box(BFC[h % 5], x + .1, y + .1, z + .2, .06, .05, .06); break;
+        case 'pew': {
+          const R = turned(B, x, y, z, Math.PI);
+          R.box('#8a5a2b', 0, .3, 0, .96, .06, .34).box('#7d5230', 0, .58, -.16, .96, .3, .04);
+          for (const a of [-.44, .44]) R.box(woodD, a, .3, 0, .06, .6, .34);
+          break;
+        }
+        case 'ruin': {
+          const hh = .5 + (h % 5) * .32;
+          B.box('#8f8c86', x, y + hh / 2, z, 1, hh, 1).box('#a19e98', x - .1, y + hh + .08, z, .7, .16, .8).box('#5f7d3a', x, y + hh + .17, z + .1, .5, .03, .5);
+          for (let i = 0; i < 3; i++) B.add(DODE, '#8b8680', M(x + Math.cos(i * 2 + h) * .6, y + .08, z + Math.sin(i * 2 + h) * .6, .26, .18, .24, i));
+          break;
+        }
+        case 'fountain': {
+          B.add(CYL12, '#a19e98', M(x, y + .18, z, 1.5, .36, 1.5)).add(CYL12, '#3b78c2', M(x, y + .33, z, 1.32, .04, 1.32)).add(CYL12, '#b3b0b8', M(x, y + .6, z, .2, .7, .2))
+            .add(CYL12, '#a19e98', M(x, y + .96, z, .66, .1, .66)).add(CYL12, '#4a8ac2', M(x, y + 1.0, z, .54, .03, .54)).add(CYL12, '#b3b0b8', M(x, y + 1.12, z, .1, .24, .1)).add(ICO, '#e8b923', M(x, y + 1.27, z, .12, .12, .12));
+          anim.fountains.push([x, y, z]); break;
+        }
         case 'lamp':
           B.box(iron, x, y + .06, z, .22, .12, .22).box(iron, x, y + .72, z, .07, 1.3, .07).box(iron, x, y + 1.4, z, .26, .04, .26).box(iron, x, y + 1.68, z, .24, .05, .24).add(CONE, iron, M(x, y + 1.8, z, .22, .18, .22));
           for (const [a, b] of [[-.1, -.1], [.1, -.1], [-.1, .1], [.1, .1]]) B.box(iron, x + a, y + 1.54, z + b, .025, .26, .025);
@@ -535,6 +728,8 @@ const Render = (() => {
       if (World.get(x, z) !== T.BRIDGE) continue;
       for (let i = 0; i < 3; i++) B.box(['#9b6b3c', '#8f6238', '#a87a46'][(x * 3 + i + z) % 3], x - .33 + i * .33, -.02, z, .31, .1, 1.02);
       for (const d of [-1, 1]) if (World.get(x, z + d) === T.WATER && x % 2 === 0) B.add(CYL, '#5a3a1e', M(x, -.3, z + d * .5, .16, .8, .16)).add(CYL, '#4a2e18', M(x, .1, z + d * .5, .18, .02, .18));
+      // a footbridge over the creek gets railings along both sides
+      if (x < 100) for (const d of [-1, 1]) if (World.get(x, z + d) !== T.BRIDGE) B.box('#6b4423', x - .4, .35, z + d * .44, .08, .6, .08).box('#6b4423', x + .4, .35, z + d * .44, .08, .6, .08).box('#8a5a2b', x, .62, z + d * .44, 1.02, .07, .07);
       if (x === 104 && z === 48) B.add(CYL, '#4a4a55', M(x, .14, z + .38, .14, .2, .14)).add(CYL12, '#c9b98a', M(x - .3, .06, z + .3, .3, .06, .3));
     }
     // rowboats tied up at the dock and on the lake
@@ -565,6 +760,7 @@ const Render = (() => {
       else if (h % 23 === 3) B.box('#e8e2d0', x, .03, z, .34, .04, .06, h % 3).box('#e8e2d0', x + .1, .03, z + .1, .06, .04, .26).add(ICO, '#ece6d6', M(x - .2, .07, z - .1, .14, .13, .15));
       else if (z < 30 && h % 9 === 2) for (let i = 0; i < 3; i++) C.add(CONE, i % 2 ? '#7fd8ea' : '#a8ecf6', M(x - .2 + i * .15, .14 + i % 2 * .04, z - .25, .1, .28 + i % 2 * .12, .1, 0, (i - 1) * .3, (i - 1) * .3));
     }
+    for (const [x, z, w, d, col] of World.rugs) B.box(Art.shade(col, -.25), x + (w - 1) / 2, .012, z + (d - 1) / 2, w - .1, .02, d - .1).box(col, x + (w - 1) / 2, .02, z + (d - 1) / 2, w - .3, .02, d - .3).box(Art.shade(col, .3), x + (w - 1) / 2, .025, z + (d - 1) / 2, w - .7, .02, .06);
     if (L.p.length) { const lm = L.mesh(glowMat); scene.add(lm); }
     if (C.p.length) { const cm = C.mesh(crystalMat); scene.add(cm); }
     if (BT.p.length) { anim.boats = BT.mesh(); scene.add(anim.boats); }
@@ -813,6 +1009,7 @@ const Render = (() => {
     // fires flicker, fishing spots ripple
     for (const f of anim.fires) { const k = 1 + Math.sin(now / 80 + f.seed) * .12 + Math.sin(now / 47 + f.seed) * .06; f.a.scale.y = .4 * f.k * k; f.b.scale.y = .26 * f.k * (2 - k); }
     for (const sl of anim.sails) sl.rotation.z = now / 1600;
+    if (now - (anim.sprayAt || 0) > 120) { anim.sprayAt = now; for (const [x, y, z] of anim.fountains) if (Math.abs(x - px) < 14 && Math.abs(z - pz) < 14) burstAt(x, y + .95, z, 'water', 1); }
     if (anim.boats) anim.boats.position.y = Math.sin(now / 900) * .025;
     for (const g of anim.glows) g.material.color.setHSL(.07, 1, .5 + Math.sin(now / 120) * .05);
     for (const s of anim.spots) { const u = ((now / 1400 + s.seed / 100) % 1); s.ring.scale.setScalar(.6 + u * 1.4); s.ring.material.opacity = .75 * (1 - u); }
