@@ -720,12 +720,126 @@ function mobStep(m, dx, dy) {
 }
 // Some villagers have work to do and stay at it, facing their workplace: x, y and what they are doing.
 const NPC_WORK = { smith: [66, 54, 'smith'], cook: [43, 52, 'stir'], fisher: [59, 73, 'rod'], tanner: [72, 55, 'craft'] };
+// ---------- village life ----------
+// Traders keep to their own buildings: mostly at their counter or workplace, now and then off to tidy a shelf,
+// stoke the furnace or check a barrel. Townsfolk outside go about their day: shopping, popping home, strolling,
+// stopping to chat with each other. Guards walk their rounds. Teachers and quest givers stay near their spot.
+const TRADERS = new Set(['banker', 'shopkeeper', 'smith', 'cook', 'tanner']);
+const CHORE = { anvil: 'smith', furnace: 'smelt', range: 'stir', fireplace: 'stir', pots: 'stir', workbench: 'craft', hiderack: 'craft', grindstone: 'craft', rack: 'reach', shelf: 'reach', cupboard: 'reach', chest: 'kneel', barrel: 'reach', crate: 'kneel', counter: 'reach', bank: 'reach', bed: 'reach', table: 'reach' };
+const PATROL = [[49, 45], [56, 49], [60, 47], [66, 47], [70, 48], [66, 58], [58, 60], [52, 58], [46, 49], [52, 44]];
+const CHATTER = ['Morning!', 'Have you heard?', 'Bread was dear today.', 'Fine weather.', 'Goblins again, they say.', 'Ha! No!', 'Really?', 'Off to the market.', 'How is the family?', 'Mind the guards.', 'Fish are biting, Gil says.', 'My roof leaks.', 'See you at the inn.', 'True enough.', 'Well, I never.'];
+const floorAt = (x, y) => { const t = World.get(x, y); return t === World.T.WOOD || t === World.T.STONE; };
+const bldAt = (x, y) => World.buildings.find(b => b.tiles.has(World.idx(x, y)));
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+// a tile a person could stand on: walkable, nobody there, not a door
+function standable(x, y, n) { const b = bldAt(x, y); return !World.blocked(x, y) && !(b && b.dx === x && b.dy === y) && mobFree(n, x, y); }
+function lifeInit() {
+  G.lifeInit = true;
+  const B = World.buildings, homes = [7, 8, 9, 10], shops = [0, 1, 2, 3, 4, 6], vill = [];
+  for (const n of G.npcs) {
+    n.path = null; n.wait = 0; n.work = undefined;
+    if (TRADERS.has(n.type)) {
+      const b = bldAt(n.hx, n.hy); if (!b) continue;
+      const nw = NPC_WORK[n.type], stations = [];
+      // their own place: the counter or the workplace, facing the door so customers are greeted
+      stations.push({ x: n.hx, y: n.hy, home: true, work: nw ? { kind: nw[2], tool: nw[2] === 'smith' ? 'hammer' : null, face: [nw[0], nw[1]] } : null, face: [b.dx, b.dy] });
+      for (const i of b.tiles) {
+        const o = World.objs[i]; if (!o || !CHORE[o.t]) continue;
+        for (const [a, c] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+          const x = o.x + a, y = o.y + c;
+          if (!b.tiles.has(World.idx(x, y)) || !floorAt(x, y) || World.blocked(x, y) || (x === b.dx && y === b.dy) || stations.some(s => s.x === x && s.y === y)) continue;
+          const k = CHORE[o.t]; stations.push({ x, y, work: { kind: k, tool: k === 'smith' ? 'hammer' : null, face: [o.x, o.y] } }); break;
+        }
+      }
+      n.role = 'trader'; n.bld = b; n.stations = stations; n.wait = G.tick + rnd(5, 30);
+      n.work = stations[0].work; continue;
+    }
+    if (n.type === 'villager') { n.role = 'folk'; n.homeB = B[homes[vill.length % homes.length]]; vill.push(n); n.wait = G.tick + rnd(2, 20); }
+    else if (n.type === 'farmer') { n.role = 'farmer'; n.wait = G.tick + rnd(2, 20); }
+    else if (n.type === 'guard') { n.role = 'guard'; n.leg = Math.floor(Math.random() * PATROL.length); n.wait = G.tick + rnd(2, 10); }
+  }
+  G.shopsB = shops.map(i => B[i]);
+}
+// pick a free floor tile inside a building, near (x, y) if given
+function spotIn(b, n, x, y) {
+  const c = []; for (const i of b.tiles) { const tx = i % World.W, ty = (i / World.W) | 0; if (floorAt(tx, ty) && standable(tx, ty, n) && (x == null || Math.max(Math.abs(tx - x), Math.abs(ty - y)) <= 3)) c.push([tx, ty]); }
+  if (!c.length && x != null) return spotIn(b, n);
+  return c.length ? c[Math.floor(Math.random() * c.length)] : null;
+}
+function spotNear(x, y, r, n, ok) {
+  for (let k = 0; k < 30; k++) { const tx = x + rnd(-r, r), ty = y + rnd(-r, r); if (!bldAt(tx, ty) && standable(tx, ty, n) && (!ok || ok(tx, ty))) return [tx, ty]; }
+  return null;
+}
+function goTo(n, t) { if (!t) return false; const p = World.findPath(n.x, n.y, (x, y) => x === t[0] && y === t[1]); if (!p || !p.length) return false; n.path = p; n.stuck = 0; return true; }
+function say(n, text) { n.say = text; n.sayAt = performance.now(); }
+// choose what a townsperson does next
+function nextErrand(n) {
+  n.work = null; n.chat = null;
+  if (n.role === 'trader') {
+    const atHome = n.x === n.hx && n.y === n.hy, s = atHome && n.stations.length > 1 && Math.random() < .55 ? n.stations[1 + Math.floor(Math.random() * (n.stations.length - 1))] : n.stations[0];
+    n.target = s; if (n.x === s.x && n.y === s.y) npcArrive(n); else if (!goTo(n, [s.x, s.y])) { n.wait = G.tick + 6; }
+    return;
+  }
+  if (n.role === 'guard') { n.leg = (n.leg + 1) % PATROL.length; const [x, y] = PATROL[n.leg]; n.target = { linger: [4, 10] }; if (!goTo(n, spotNear(x, y, 1, n) || [x, y])) n.wait = G.tick + 4; return; }
+  const r = Math.random();
+  if (n.role === 'farmer') {
+    // mostly out in the fields, now and then into the village to buy something
+    if (r < .8) { n.target = { linger: [6, 18], work: 'kneel' }; if (!goTo(n, spotNear(n.hx, n.hy, 6, n, (x, y) => World.get(x, y) !== World.T.WATER))) n.wait = G.tick + 5; }
+    else { const b = G.shopsB[Math.floor(Math.random() * 3)], tr = G.npcs.find(t => t.bld === b); n.target = { linger: [8, 20] }; if (!goTo(n, spotIn(b, n, tr && tr.hx, tr && tr.hy))) n.wait = G.tick + 5; }
+    return;
+  }
+  // villagers
+  if (r < .3) { // find someone out and about to chat with: they stop and wait while you walk over
+    const mate = shuffle(G.npcs.filter(m => m !== n && m.role === 'folk' && !m.chat && !(m.target && m.target.chat) && !bldAt(m.x, m.y) && !bldAt(n.x, n.y) && Math.max(Math.abs(m.x - n.x), Math.abs(m.y - n.y)) <= 16))[0];
+    if (mate) {
+      const t = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1]].map(([a, b]) => [mate.x + a, mate.y + b]).find(([x, y]) => standable(x, y, n));
+      if (t && goTo(n, t)) { n.target = { chat: mate }; mate.wait = G.tick + n.path.length + 4; mate.path = null; mate.work = null; return; }
+    }
+  }
+  if (r < .6) { const b = G.shopsB[Math.floor(Math.random() * G.shopsB.length)], tr = G.npcs.find(t => t.bld === b); n.target = { linger: [8, 24] }; if (goTo(n, spotIn(b, n, tr && tr.hx, tr && tr.hy))) return; }
+  if (r < .7) { const st = shuffle([[60, 50], [62, 48], [51, 47], [65, 45]])[0]; n.target = { linger: [5, 12], face: st }; if (goTo(n, spotNear(st[0], st[1], 1, n))) return; }
+  if (r < .85) { n.target = { linger: [25, 60] }; if (goTo(n, spotIn(n.homeB, n))) return; }
+  n.target = { linger: [4, 12] }; if (!goTo(n, spotNear(56, 48, 9, n))) n.wait = G.tick + 4;
+}
+// reached the end of the walk: settle in to whatever comes next
+function npcArrive(n) {
+  const t = n.target || {}; n.path = null;
+  if (n.role === 'trader') { n.work = t.work || null; if (!t.work) face(n, t.face[0], t.face[1]); n.wait = G.tick + (t.home ? rnd(25, 60) : rnd(8, 18)); return; }
+  if (t.chat) {
+    const m = t.chat; if (Math.max(Math.abs(m.x - n.x), Math.abs(m.y - n.y)) > 1 || m.chat) { n.wait = G.tick + 2; return; }
+    const until = G.tick + rnd(10, 20); n.chat = { with: m, until }; m.chat = { with: n, until }; m.path = null; m.wait = until + 1; n.wait = until + 1;
+    face(n, m.x, m.y); face(m, n.x, n.y); n.work = m.work = { kind: 'talk' }; say(n, CHATTER[Math.floor(Math.random() * CHATTER.length)]); return;
+  }
+  if (t.face) face(n, t.face[0], t.face[1]);
+  n.work = t.work ? { kind: t.work } : null;
+  n.wait = G.tick + rnd(...(t.linger || [4, 10]));
+}
+function lifeStep(n) {
+  if (n.chat) {
+    if (G.tick >= n.chat.until) { n.chat = null; n.work = null; return; }
+    if (Math.random() < .14) say(n, CHATTER[Math.floor(Math.random() * CHATTER.length)]);
+    return;
+  }
+  if (n.path && n.path.length) {
+    const [x, y] = n.path[0], a = x - n.x, b = y - n.y;
+    if (Math.abs(a) > 1 || Math.abs(b) > 1) { n.path = null; return; }
+    if (mobFree(n, x, y) && !(a && b && (World.blocked(n.x + a, n.y) || World.blocked(n.x, n.y + b)))) {
+      n.x = x; n.y = y; n.trail.push([x, y]); n.dir = dirOf(a, b, n.dir); n.path.shift(); n.stuck = 0;
+      if (!n.path.length) npcArrive(n);
+    } else if (++n.stuck > 3) { if (n.path.length <= 2) npcArrive(n); else { const end = n.path[n.path.length - 1]; if (!goTo(n, end)) npcArrive(n); } }
+    return;
+  }
+  if (G.tick >= n.wait) nextErrand(n);
+}
 // Villagers potter about near their spot, and stop to face you when you come to talk.
 function npcsTick() {
+  if (!G.lifeInit) lifeInit();
   for (const n of G.npcs) {
     n.trail = [[n.x, n.y]];
-    if (NPC_WORK[n.type]) continue;
     const busy = (P.goal && P.goal.npc === n) || (P.action && P.action.npc === n) || (UI.dlg && UI.dlg.npc === n) || n.still > G.tick;
+    if (n.role) { if (!busy) lifeStep(n); else if (n.chat) { n.chat.with.chat = null; n.chat = null; n.work = null; } continue; }
+    if (NPC_WORK[n.type]) continue;
     if (busy || Math.random() > .04) continue;
     const a = Math.floor(Math.random() * 3) - 1, b = a ? 0 : Math.floor(Math.random() * 3) - 1, x = n.x + a, y = n.y + b;
     if ((!a && !b) || Math.abs(x - n.hx) > 2 || Math.abs(y - n.hy) > 2 || !mobFree(n, x, y)) { if (Math.random() < .5) n.dir = Math.floor(Math.random() * 8); continue; }

@@ -1187,6 +1187,7 @@ const Render = (() => {
     return null;
   }
   function npcWork(e) {
+    if (e.work !== undefined) return e.work && !(e.still > G.tick) && e.trail.length < 2 ? e.work : null;
     if (!e.hx || typeof NPC_WORK === 'undefined' || !NPC_WORK[e.type] || e.still > G.tick || e.x !== e.hx || e.y !== e.hy) return null;
     const [fx, fy, kind] = NPC_WORK[e.type]; return { kind, tool: kind === 'smith' ? 'hammer' : kind === 'rod' ? 'rod' : null, face: [fx, fy] };
   }
@@ -1235,6 +1236,7 @@ const Render = (() => {
       else if (k === 'stir') { const t = now / 300; p.rx = -.7 + Math.sin(t) * .12; p.re = -.9; p.rz = -.15 + Math.cos(t) * .18; p.lx = -.3; p.le = -1.2; p.tx = .18; }
       else if (k === 'kneel') { const t = now / 240; p.sink = -.16; p.legs = .9; p.tx = .45; p.rx = -1 + Math.sin(t) * .15; p.lx = -.9 - Math.sin(t) * .12; p.re = p.le = -.6; p.rz = -.1; p.lz = .1; }
       else if (k === 'reach') { const u = (now % 1200) / 1200, r = u < .4 ? ease(u / .4) : 1 - ease((u - .4) / .6); p.rx = -.5 - r * .8; p.re = -.9 + r * .7; p.rz = -.15; p.lx = -.2; p.le = -.4; p.tx = .08 + r * .12; p.fwd = r * .06; }
+      else if (k === 'talk') { const t = now / 380 + seed; p.rx = -.45 + Math.sin(t) * .3; p.re = -1 + Math.sin(t * 1.4) * .25; p.rz = -.12; p.ty = Math.sin(t * .5) * .08; }
       else if (k === 'smelt') { const t = (Math.sin(now / 420) + 1) / 2; p.rx = p.lx = -1.1 + t * .3; p.re = p.le = -.4 - t * .5; p.tx = .12 + t * .08; }
       else { const t = now / 260; p.rx = -.7 + Math.sin(t) * .14; p.lx = -.7 - Math.sin(t) * .14; p.re = p.le = -.9; p.rz = -.15; p.lz = .15; p.tx = .22; }
     }
@@ -1530,6 +1532,14 @@ const Render = (() => {
       g.globalAlpha = age > 700 ? (900 - age) / 200 : 1;
       g.fillStyle = sp.dmg ? '#b3261e' : '#2f6fd0'; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = s; g.stroke();
       g.fillStyle = '#fff'; g.fillText(sp.dmg, x, y + s * .5); g.globalAlpha = 1;
+    }
+    // townsfolk chatting: a line of yellow text over their heads for a few seconds
+    g.font = `bold ${5 * s}px Verdana, sans-serif`; g.lineJoin = 'round'; g.lineWidth = 1.6 * s;
+    for (const n of G.npcs) {
+      if (!n.say || !models.has(n)) continue;
+      const age = now - n.sayAt; if (age > 3200) { n.say = null; continue; }
+      const [x, y] = top(n); g.globalAlpha = age > 2700 ? (3200 - age) / 500 : 1;
+      g.strokeStyle = '#000'; g.strokeText(n.say, x, y - 4 * s); g.fillStyle = '#ffff3a'; g.fillText(n.say, x, y - 4 * s); g.globalAlpha = 1;
     }
     if (fx.click) {
       const a = (now - fx.click.t) / 350;

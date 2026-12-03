@@ -134,7 +134,7 @@ const World = (() => {
     put(56, 45, 'fountain');
     npcSpawns.push(['elder', 58, 45], ['banker', 48, 40], ['shopkeeper', 63, 39], ['smith', 65, 54], ['cook', 44, 53], ['tanner', 73, 54], ['fisher', 59, 69], ['captain', 59, 23]);
     // folk to talk to (and, for the light-fingered, to rob): villagers in the square, farmers in the fields, guards on watch
-    npcSpawns.push(['villager', 57, 49, 'villager'], ['villager', 54, 47, 'villager2'], ['villager', 60, 46, 'villager3'], ['villager', 55, 51, 'villager4'],
+    npcSpawns.push(['villager', 57, 49, 'villager'], ['villager', 54, 47, 'villager2'], ['villager', 60, 46, 'villager3'], ['villager', 55, 51, 'villager4'], ['villager', 53, 44, 'villager3'], ['villager', 58, 53, 'villager2'], ['villager', 64, 47, 'villager'],
       ['farmer', 82, 40, 'farmer'], ['farmer', 86, 37, 'farmer2'], ['guard', 49, 45, 'guard'], ['guard', 70, 47, 'guard']);
     // --- the island's teachers: one for every skill, each where that skill is learned ---
     // a Woodsman's Camp cleared in the West Woods, for woodcutting, firemaking and fletching
