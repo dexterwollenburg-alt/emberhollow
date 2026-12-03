@@ -726,7 +726,7 @@ const NPC_WORK = { smith: [66, 54, 'smith'], cook: [43, 52, 'stir'], fisher: [59
 // stopping to chat with each other. Guards walk their rounds. Teachers and quest givers stay near their spot.
 const TRADERS = new Set(['banker', 'shopkeeper', 'smith', 'cook', 'tanner']);
 const CHORE = { anvil: 'smith', furnace: 'smelt', range: 'stir', fireplace: 'stir', pots: 'stir', workbench: 'craft', hiderack: 'craft', grindstone: 'craft', rack: 'reach', shelf: 'reach', cupboard: 'reach', chest: 'kneel', barrel: 'reach', crate: 'kneel', counter: 'reach', bank: 'reach', bed: 'reach', table: 'reach' };
-const PATROL = [[49, 45], [56, 49], [60, 47], [66, 47], [70, 48], [66, 58], [58, 60], [52, 58], [46, 49], [52, 44]];
+const PATROL = [[49, 45], [56, 49], [60, 47], [66, 47], [70, 48], [66, 58], [58, 60], [52, 58], [48, 48], [52, 44]];
 const CHATTER = ['Morning!', 'Have you heard?', 'Bread was dear today.', 'Fine weather.', 'Goblins again, they say.', 'Ha! No!', 'Really?', 'Off to the market.', 'How is the family?', 'Mind the guards.', 'Fish are biting, Gil says.', 'My roof leaks.', 'See you at the inn.', 'True enough.', 'Well, I never.'];
 const floorAt = (x, y) => { const t = World.get(x, y); return t === World.T.WOOD || t === World.T.STONE; };
 const bldAt = (x, y) => World.buildings.find(b => b.tiles.has(World.idx(x, y)));
@@ -798,7 +798,7 @@ function nextErrand(n) {
     }
   }
   if (r < .6) { const b = G.shopsB[Math.floor(Math.random() * G.shopsB.length)], tr = G.npcs.find(t => t.bld === b); n.target = { linger: [8, 24] }; if (goTo(n, spotIn(b, n, tr && tr.hx, tr && tr.hy))) return; }
-  if (r < .7) { const st = shuffle([[60, 50], [62, 48], [51, 47], [65, 45]])[0]; n.target = { linger: [5, 12], face: st }; if (goTo(n, spotNear(st[0], st[1], 1, n))) return; }
+  if (r < .7) { const st = shuffle([[60, 50], [62, 48], [46, 49], [65, 45]])[0]; n.target = { linger: [5, 12], face: st }; if (goTo(n, spotNear(st[0], st[1], 1, n))) return; }
   if (r < .85) { n.target = { linger: [25, 60] }; if (goTo(n, spotIn(n.homeB, n))) return; }
   n.target = { linger: [4, 12] }; if (!goTo(n, spotNear(56, 48, 9, n))) n.wait = G.tick + 4;
 }
@@ -906,8 +906,16 @@ function arrive(g) {
 // and P.x/P.y follow it as the tile you are standing on, which is all the rest of the game needs to know.
 // G.stick is a direction on the map (x, y) whose length (up to 1) is how far the stick is pushed.
 const FREE_SPEED = 3.4, FREE_R = .26;
+// flags, lamp posts and signposts are only a thin pole: you bump into the pole itself, not the whole tile around it
+const THIN = new Set(['banner', 'lamp', 'sign']), POLE_R = .14;
 function freeClear(x, y) {
-  for (const [a, b] of [[-FREE_R, -FREE_R], [FREE_R, -FREE_R], [-FREE_R, FREE_R], [FREE_R, FREE_R]]) if (World.blocked(Math.round(x + a), Math.round(y + b))) return false;
+  for (const [a, b] of [[-FREE_R, -FREE_R], [FREE_R, -FREE_R], [-FREE_R, FREE_R], [FREE_R, FREE_R]]) {
+    const tx = Math.round(x + a), ty = Math.round(y + b);
+    if (!World.blocked(tx, ty)) continue;
+    const o = World.obj(tx, ty);
+    if (o && THIN.has(o.t) && Math.hypot(x - tx, y - ty) >= FREE_R + POLE_R) continue;
+    return false;
+  }
   return true;
 }
 function freeMove(dt, now) {

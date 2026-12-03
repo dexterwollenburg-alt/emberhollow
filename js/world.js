@@ -216,7 +216,7 @@ const World = (() => {
     deco(54, 41, 'statue');
     put(53, 44, 'bench'); put(59, 43, 'bench'); put(52, 49, 'bench');
     deco(52, 41, 'woodpile'); deco(53, 53, 'woodpile'); deco(69, 57, 'woodpile'); deco(41, 43, 'woodpile');
-    put(60, 50, 'stall', '#b8433a'); put(62, 48, 'stall', '#3f6aa8'); put(51, 47, 'stall', '#3f7a5a'); put(65, 45, 'stall', '#7a3a8a');
+    put(60, 50, 'stall', '#b8433a'); put(62, 48, 'stall', '#3f6aa8'); put(46, 49, 'stall', '#3f7a5a'); put(65, 45, 'stall', '#7a3a8a');
     // --- more life in the village ---
     put(61, 44, 'noticeboard');
     // banners around the square, and barrels and crates outside the shops
