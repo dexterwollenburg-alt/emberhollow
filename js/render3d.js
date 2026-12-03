@@ -301,6 +301,7 @@ const Render = (() => {
       m.position.set(x, h / 2, y); m.castShadow = m.receiveShadow = true; parent.add(m);
     }
   }
+  const signWood = new THREE.MeshLambertMaterial({ color: 0x4a2e18 }), signPlane = new THREE.PlaneGeometry(.47, .5);
   const houses = [], lintelMat = new THREE.MeshLambertMaterial({ color: 0x5a3a1e });
   function roofTex(color) {
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), rand = Art.rng(color.length * 31);
@@ -427,24 +428,30 @@ const Render = (() => {
     if (b.sign) {
       // a shop sign hanging from an iron bracket fixed to the wall beside the door, facing out into the street. Where the door
       // has a porch the sign goes just past the end of it, so the porch roof doesn't hide it.
+      const stex = tex(Art.sign(b.sign)), smat = new THREE.MeshLambertMaterial({ map: stex, emissiveMap: stex, emissive: 0xffffff, emissiveIntensity: .3, transparent: true, alphaTest: .5 });
+      // hang one sign from the wall face at (wx, wz), reaching out in the direction (ox, oz)
+      const hang = (wx, wz, ox, oz) => {
+        const sx = oz ? 1 : 0, sz = ox ? 1 : 0, at = d => [wx + ox * d, wz + oz * d];
+        const SB = new Builder(), iron = '#3a3a42', D = .62, Y = 1.2, TILT = .25;
+        // wall plate, the arm reaching out, a curled brace under it, and a knob on the end
+        { const [cx, cz] = at(.02); SB.box(iron, cx, Y - .1, cz, ox ? .04 : .12, .3, oz ? .04 : .12); }
+        { const [cx, cz] = at(D / 2 + .02); SB.box(iron, cx, Y, cz, ox ? D + .06 : .04, .04, oz ? D + .06 : .04); }
+        { const [cx, cz] = at(.17); SB.box(iron, cx, Y - .12, cz, ox ? .34 : .025, .025, oz ? .34 : .025, 0, oz ? -.7 * oz : 0, ox ? .7 * ox : 0); }
+        { const [cx, cz] = at(D + .05); SB.add(ICO, iron, M(cx, Y, cz, .06, .06, .06)); }
+        // it belongs with the walls that are hidden while the house is cut away
+        lintel.add(SB.mesh());
+        // the board hangs from the end of the arm, tipped a little toward the street: painted on both faces, wood between
+        const [bx, bz] = at(D), board = new THREE.Group();
+        board.rotation.order = 'YXZ'; board.rotation.y = Math.atan2(ox, oz); board.rotation.x = -TILT; board.position.set(bx, Y - .26, bz);
+        const wood = new THREE.Mesh(BOX, signWood); wood.scale.set(.39, .35, .02); wood.position.y = -.035; board.add(wood);
+        for (const f of [1, -1]) { const pl = new THREE.Mesh(signPlane, smat); pl.position.z = .013 * f; if (f < 0) pl.rotation.y = Math.PI; board.add(pl); }
+        lintel.add(board);
+      };
       const [ox, oz] = b.out, sx = oz ? 1 : 0, sz = ox ? 1 : 0, side = b.porch ? (Math.max(b.porch.w, b.porch.h) / 2 + .35) : .72;
-      const wx = b.dx + sx * side + ox * .5, wz = b.dy + sz * side + oz * .5, at = (d, s = 0) => [wx + ox * d + sx * s, wz + oz * d + sz * s];
-      const SB = new Builder(), iron = '#3a3a42', D = .62, Y = 1.2;
-      // wall plate, the arm reaching out, a curled brace under it, and a knob on the end
-      { const [cx, cz] = at(.02); SB.box(iron, cx, Y - .1, cz, ox ? .04 : .12, .3, oz ? .04 : .12); }
-      { const [cx, cz] = at(D / 2 + .02); SB.box(iron, cx, Y, cz, ox ? D + .06 : .04, .04, oz ? D + .06 : .04); }
-      { const [cx, cz] = at(.17); SB.box(iron, cx, Y - .12, cz, ox ? .34 : .025, .025, oz ? .34 : .025, 0, oz ? -.7 * oz : 0, ox ? .7 * ox : 0); }
-      { const [cx, cz] = at(D + .05); SB.add(ICO, iron, M(cx, Y, cz, .06, .06, .06)); }
-      // the board's own thickness, between its two painted faces
-      { const [cx, cz] = at(D); SB.box('#4a2e18', cx, Y - .34, cz, sx ? .4 : .02, .33, sz ? .4 : .02); }
-      // it belongs to the wall above the door, so it is hidden along with that wall while the house is cut away
-      lintel.add(SB.mesh());
-      const smat = new THREE.MeshLambertMaterial({ map: tex(Art.sign(b.sign)), transparent: true, alphaTest: .5 });
-      const [bx, bz] = at(D);
-      for (const f of [1, -1]) {
-        const pl = new THREE.Mesh(new THREE.PlaneGeometry(.47, .5), smat), fx = ox * f, fz = oz * f;
-        pl.rotation.y = Math.atan2(fx, fz); pl.position.set(bx + fx * .013, Y - .26, bz + fz * .013); lintel.add(pl);
-      }
+      hang(b.dx + sx * side + ox * .5, b.dy + sz * side + oz * .5, ox, oz);
+      // the camera looks from the south, so a door on the north side turns its sign away from view: those buildings get a
+      // second sign on their south wall, in line with the door
+      if (oz < 0) { let y = b.dy; while (isIn(b.dx, y + 1)) y++; hang(b.dx + .72, y + .5, 0, 1); }
     }
     scene.add(grp);
     houses.push({ b, front, roof, lintel, fade: 1 });
