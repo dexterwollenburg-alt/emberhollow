@@ -198,7 +198,7 @@ function pathToGoal(g) {
 // On the isometric screen, a step along the map's x goes down-right and a step along y goes down-left.
 function dirOf(dx, dy, old) { if (!dx && !dy) return old; const sx = dx - dy, sy = dx + dy; return ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8; }
 function face(e, tx, ty) { e.dir = dirOf(tx - e.x, ty - e.y, e.dir); }
-function teleport(x, y) { P.x = x; P.y = y; P.trail = [[x, y]]; P.path = []; P.goal = null; P.action = null; }
+function teleport(x, y) { P.free = false; P.blendAt = 0; P.x = x; P.y = y; P.trail = [[x, y]]; P.path = []; P.goal = null; P.action = null; }
 
 // ---------- what you can do to things ----------
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -787,20 +787,30 @@ function arrive(g) {
   }
 }
 // ---------- joystick movement and the action button ----------
-// The joystick sets G.stick to a map direction; every tick it walks you up to two tiles that way, sliding along walls.
-function stickTick() {
-  const [dx, dy] = G.stick;
-  if (P.goal || P.action || UI.mode || UI.dlg) clearActivity();
-  const path = []; let x = P.x, y = P.y;
-  for (let i = 0; i < 2; i++) {
-    let st = null;
-    for (const [a, b] of dx && dy ? [[dx, dy], [dx, 0], [0, dy]] : [[dx, dy]]) {
-      if (World.blocked(x + a, y + b) || (a && b && (World.blocked(x + a, y) || World.blocked(x, y + b)))) continue;
-      st = [a, b]; break;
-    }
-    if (!st) break; x += st[0]; y += st[1]; path.push([x, y]);
-  }
-  P.path = path; if (!path.length) face(P, P.x + dx, P.y + dy);
+// With the joystick you move freely, every frame, in exactly the direction you push: P.fx/P.fy hold your real position,
+// and P.x/P.y follow it as the tile you are standing on, which is all the rest of the game needs to know.
+// G.stick is a direction on the map (x, y) whose length (up to 1) is how far the stick is pushed.
+const FREE_SPEED = 3.4, FREE_R = .26;
+function freeClear(x, y) {
+  for (const [a, b] of [[-FREE_R, -FREE_R], [FREE_R, -FREE_R], [-FREE_R, FREE_R], [FREE_R, FREE_R]]) if (World.blocked(Math.round(x + a), Math.round(y + b))) return false;
+  return true;
+}
+function freeMove(dt, now) {
+  if (!P) return;
+  if (!G.stick || G.paused || G.tick < P.stunUntil) { if (G.stick == null && P.free && !P.blendAt && (P.path.length || P.action || P.goal)) P.blendAt = now; return; }
+  if (!P.free) { P.free = true; P.fx = P.x; P.fy = P.y; }
+  P.blendAt = 0;
+  if (P.goal || P.action || P.path.length || UI.mode || UI.dlg) { clearActivity(); P.path = []; }
+  const [vx, vy] = G.stick, m = Math.hypot(vx, vy); if (m < .01) return;
+  const step = FREE_SPEED * Math.max(.4, Math.min(1, m)) * dt, ux = vx / m * step, uy = vy / m * step;
+  // slide along walls: try the whole step, then each half of it on its own (and never get stuck inside something)
+  if (!freeClear(P.fx, P.fy)) { P.fx += ux; P.fy += uy; }
+  else if (freeClear(P.fx + ux, P.fy + uy)) { P.fx += ux; P.fy += uy; }
+  else if (freeClear(P.fx + ux, P.fy)) P.fx += ux;
+  else if (freeClear(P.fx, P.fy + uy)) P.fy += uy;
+  P.yaw = Math.atan2(vx, vy); P.dir = dirOf(vx, vy, P.dir); P.movedAt = now;
+  const tx = Math.round(P.fx), ty = Math.round(P.fy);
+  if ((tx !== P.x || ty !== P.y) && !World.blocked(tx, ty)) { P.x = tx; P.y = ty; }
 }
 // the nearest thing you can use, preferring whatever you are facing
 function nearTarget() {
@@ -830,7 +840,6 @@ function playerTick() {
   if (G.tick % (P.prayers.includes('mend') ? 10 : 20) === 0 && P.hp < maxHp()) { P.hp++; UI.dirty = true; }
   prayerTick();
   const stunned = G.tick < P.stunUntil;
-  if (G.stick && !stunned && !G.fast) stickTick();
   let g = P.goal;
   if (g && g.kind === 'mob' && g.mob.dead) g = P.goal = null;
   if (g && g.kind === 'ground' && !G.ground.includes(g.item)) g = P.goal = null;

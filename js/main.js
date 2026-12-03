@@ -82,6 +82,7 @@ function frame(now) {
   let n = Math.floor((now - G.lastTick) / TICK_MS);
   if (n > 5) { fastForward(n); G.lastTick = now; }
   else while (n-- > 0) { tick(); G.lastTick += TICK_MS; }
+  freeMove(Math.min(.05, (now - (G.lastFrame || now)) / 1000), now); G.lastFrame = now;
   Render.draw(now, (now - G.lastTick) / TICK_MS);
   if (UI.dirty && !UI.held) UI.refresh();
   requestAnimationFrame(frame);

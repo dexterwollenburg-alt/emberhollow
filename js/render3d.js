@@ -1283,7 +1283,13 @@ const Render = (() => {
   function draw(now, t) {
     const dt = Math.min(.05, (now - (lastNow || now)) / 1000); lastNow = now;
     t = Math.max(0, Math.min(1, t));
-    const [px, pz] = entPos(P, t), py = heightAt(px, pz), dark = deep();
+    let [px, pz] = entPos(P, t);
+    // moving freely with the joystick: draw you where you really are, and glide back onto the tiles when you start something
+    if (P.free) {
+      if (P.blendAt) { const k = Math.min(1, (now - P.blendAt) / 220), e = k * k * (3 - 2 * k); px = P.fx + (px - P.fx) * e; pz = P.fy + (pz - P.fy) * e; if (k >= 1) { P.free = false; P.blendAt = 0; } }
+      else { px = P.fx; pz = P.fy; }
+    }
+    const py = heightAt(px, pz), dark = deep();
     camTarget.lerp(new V3(px, py, pz), camTarget.lengthSq() ? Math.min(1, dt * 12) : 1);
     cam.position.copy(camTarget).add(camOff); cam.lookAt(camTarget);
     updateSky();
@@ -1336,9 +1342,9 @@ const Render = (() => {
     const seen = new Set();
     const show = (e, x, z) => {
       const m = modelOf(e); seen.add(e);
-      const moving = e.trail.length > 1, y = heightAt(x, z);
+      const moving = e.trail.length > 1 || (e === P && P.free && now - (P.movedAt || 0) < 90), y = heightAt(x, z);
       const work = e === P ? playerWork() : npcWork(e);
-      let yawTo = dirYaw(e.dir);
+      let yawTo = e === P && P.free && !P.blendAt && P.yaw != null ? P.yaw : dirYaw(e.dir);
       if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
       m.yaw = turn(m.yaw, yawTo, Math.min(1, dt * 14));
       const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
@@ -1608,8 +1614,8 @@ const Render = (() => {
     const worldDir = (dx, dy) => {
       const a = toScreen(P.x, 0, P.y), b = toScreen(P.x + 1, 0, P.y), c = toScreen(P.x, 0, P.y + 1);
       const ex = [b[0] - a[0], b[1] - a[1]], ey = [c[0] - a[0], c[1] - a[1]], det = ex[0] * ey[1] - ey[0] * ex[1];
-      const wx = (dx * ey[1] - ey[0] * dy) / det, wy = (ex[0] * dy - dx * ex[1]) / det, k = Math.round(Math.atan2(wy, wx) / (Math.PI / 4));
-      return [Math.round(Math.cos(k * Math.PI / 4)), Math.round(Math.sin(k * Math.PI / 4))];
+      const wx = (dx * ey[1] - ey[0] * dy) / det, wy = (ex[0] * dy - dx * ex[1]) / det, wl = Math.hypot(wx, wy) || 1, push = Math.min(1, Math.hypot(dx, dy) / 40);
+      return [wx / wl * push, wy / wl * push];
     };
     cv.addEventListener('pointerdown', e => {
       if (!inStickZone(e.clientX) || stick) return;
@@ -1624,7 +1630,7 @@ const Render = (() => {
       let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0; const d = Math.hypot(dx, dy), max = 40;
       if (d > max) { dx *= max / d; dy *= max / d; }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      G.stick = d > 14 ? worldDir(dx, dy) : null;
+      G.stick = d > 8 ? worldDir(dx, dy) : null;
     });
     const endStick = e => { if (!stick || e.pointerId !== stick.id) return; stick = null; G.stick = null; stickEl.hidden = true; pressed = performance.now(); };
     cv.addEventListener('pointerup', endStick); cv.addEventListener('pointercancel', endStick);
