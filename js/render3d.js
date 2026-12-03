@@ -223,52 +223,65 @@ const Render = (() => {
   const grassTime = { value: 0 };
   const GRASS_COL = { grass: '#4c8a3a', forest: '#447a33', upland: '#6a9440', heath: '#5a7e3c' };
   function buildGrass() {
-    const lowEnd = (navigator.maxTouchPoints || 0) > 0, per = lowEnd ? 12 : 18, CX = 20, CZ = 16;
+    // a few clump shapes, each a fan of blades; the meadow is thousands of copies of them, turned, sized and
+    // tinted one by one (instancing), so a dense carpet costs little memory and few draw calls
+    const lowEnd = (navigator.maxTouchPoints || 0) > 0, per = lowEnd ? 7 : 11, CX = 20, CZ = 16;
+    const clumps = [0, 1, 2].map(v => {
+      const rand = Art.rng(v * 977 + 5), pos = [], col = [], tip = [], nb = 9 + v * 2;
+      for (let i = 0; i < nb; i++) {
+        const r = Math.sqrt(rand()) * .17, t = rand() * Math.PI * 2, px = Math.cos(t) * r, pz = Math.sin(t) * r;
+        const h = .09 + rand() * .11, w = .026 + rand() * .02, a = (rand() - .5) * 2.2, ca = Math.cos(a) * w, sa = Math.sin(a) * w;
+        const lx = px * .5 + (rand() - .5) * .08, lz = pz * .5 + (rand() - .5) * .06 - .05;
+        pos.push(px - ca, 0, pz + sa, px + ca, 0, pz - sa, px + lx, h, pz + lz);
+        const b = .76 + rand() * .1, tp = .25 + rand() * .3; // dark at the root, light yellow-green at the tip
+        col.push(b, b, b, b, b, b, 1 + tp * .35, 1 + tp * .5, 1 - tp * .1);
+        tip.push(0, 0, h / .2);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.setAttribute('tip', new THREE.Float32BufferAttribute(tip, 1));
+      const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+      g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      return g;
+    });
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = sh => {
       sh.uniforms.uTime = grassTime;
       sh.vertexShader = 'uniform float uTime;\nattribute float tip;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nfloat ph = position.x * .7 + position.z * .45;\n' +
+        '#include <begin_vertex>\nvec2 wp = instanceMatrix[3].xz + position.xz;\nfloat ph = wp.x * .7 + wp.y * .45;\n' +
         'transformed.x += tip * (sin(uTime * 1.6 + ph) * .028 + sin(uTime * 3.7 + ph * 2.3) * .009);\n' +
         'transformed.z += tip * sin(uTime * 1.3 + ph * 1.2) * .014;');
+    // both sides of a blade face the sky, so the back of a blade is lit like its front instead of going black
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
     };
     const blocked = (x, y) => { const t = World.get(x, y); return t === T.WALL || t === T.VOID; };
-    const c = new THREE.Color(), c2 = new THREE.Color(), TIP = new THREE.Color('#a9d062');
+    const c = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
     for (let bz = 0; bz < World.H; bz += CZ) for (let bx = 0; bx < World.W; bx += CX) {
-      const pos = [], col = [], tip = [];
+      const sets = [[], [], []];
       for (let y = bz; y < Math.min(World.H, bz + CZ); y++) for (let x = bx; x < Math.min(World.W, bx + CX); x++) {
         const t = World.get(x, y); if (!GRASSY(t) || World.obj(x, y)) continue;
         if (blocked(x - 1, y) || blocked(x + 1, y) || blocked(x, y - 1) || blocked(x, y + 1)) continue;
         const kind = x < 140 ? grassKind(x, y) : 'grass', rand = Art.rng(x * 7919 + y * 104729 + 17);
-        c.set(GRASS_COL[kind]);
-        // the same light and dark meadow patches the ground has, so the blades blend into it
         const pt = Math.sin(x * .21 + 1.3) + Math.sin(y * .17) + Math.sin((x - y) * .11 + .5), k = 1 + Math.max(-1, Math.min(1, pt * .5)) * .1;
-        // blades grow in little tufts, a few to a tile, plus loose single blades between them
-        const tufts = t === T.FLOWER ? per >> 2 : per >> 1;
-        for (let q = 0; q < tufts; q++) {
-          const tx = x + (rand() - .5) * .9, tz = y + (rand() - .5) * .9, nb = q < tufts * .6 ? 3 + Math.floor(rand() * 3) : 1, spread = nb > 1 ? .07 : 0;
-          for (let i = 0; i < nb; i++) {
-            const px = tx + (rand() - .5) * spread, pz = tz + (rand() - .5) * spread, py = heightAt(px, pz) - .01;
-            const h = (.1 + rand() * .12 + (kind === 'upland' ? .04 : 0)) * (nb > 1 && i === 0 ? 1.25 : 1), w = .028 + rand() * .022;
-            // blades face the camera (south) give or take, fan out from the tuft and lean back a touch
-            const a = (rand() - .5) * 2.2, ca = Math.cos(a) * w, sa = Math.sin(a) * w;
-            const lx = (px - tx) * 1.2 + (rand() - .5) * .08, lz = (pz - tz) * 1.2 + (rand() - .5) * .06 - .05;
-            pos.push(px - ca, py, pz + sa, px + ca, py, pz - sa, px + lx, py + h, pz + lz);
-            c2.copy(c).multiplyScalar(k * (.6 + rand() * .1)); col.push(c2.r, c2.g, c2.b, c2.r, c2.g, c2.b);
-            c2.copy(c).lerp(TIP, .35 + rand() * .3).multiplyScalar(k); col.push(c2.r, c2.g, c2.b);
-            tip.push(0, 0, h / .2);
-          }
+        const n = t === T.FLOWER ? per >> 1 : per;
+        // clumps on a jittered grid, so the tile is covered evenly with no bald patches
+        const gn = Math.ceil(Math.sqrt(n));
+        for (let i = 0; i < n; i++) {
+          const px = x - .5 + ((i % gn) + .15 + rand() * .7) / gn, pz = y - .5 + (Math.floor(i / gn) % gn + .15 + rand() * .7) / gn;
+          const sc = (.8 + rand() * .45) * (kind === 'upland' ? 1.15 : kind === 'forest' ? .9 : 1);
+          Q.setFromAxisAngle(UP, (rand() - .5) * 1.1); V.set(px, heightAt(px, pz) - .01, pz); S.set(sc, sc * (.85 + rand() * .3), sc);
+          M.compose(V, Q, S);
+          c.set(GRASS_COL[kind]).multiplyScalar(k * (.94 + rand() * .12));
+          sets[Math.floor(rand() * 3)].push(M.clone(), c.clone());
         }
       }
-      if (!pos.length) continue;
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      g.setAttribute('tip', new THREE.Float32BufferAttribute(tip, 1));
-      const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
-      g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-      g.computeBoundingSphere(); g.boundingSphere.radius += .2;
-      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m);
+      sets.forEach((list, v) => {
+        if (!list.length) return;
+        const m = new THREE.InstancedMesh(clumps[v], mat, list.length / 2);
+        for (let i = 0; i < list.length; i += 2) { m.setMatrixAt(i / 2, list[i]); m.setColorAt(i / 2, list[i + 1]); }
+        m.computeBoundingSphere(); m.boundingSphere.radius += .3;
+        m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m);
+      });
     }
   }
 
