@@ -1269,11 +1269,11 @@ const Render = (() => {
     const bar = (e, f) => { const [x, y] = top(e), w = 16 * s, h = 2 * s; g.fillStyle = '#111'; g.fillRect(x - w / 2 - s, y - s, w + 2 * s, h + 2 * s); g.fillStyle = '#c0392b'; g.fillRect(x - w / 2, y, w, h); g.fillStyle = '#3fcf4f'; g.fillRect(x - w / 2, y, Math.round(w * Math.max(0, f)), h); };
     for (const m of G.mobs) if (!m.dead && G.tick - m.lastHit < 12 && models.has(m)) bar(m, m.hp / m.def.hp);
     if (G.tick - P.lastHit < 12) bar(P, P.hp / maxHp());
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold ${7 * s}px Verdana, sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold ${6 * s}px Verdana, sans-serif`;
     for (let i = G.splats.length - 1; i >= 0; i--) {
       const sp = G.splats[i], age = now - sp.t;
       if (age > 900 || (sp.e !== P && sp.e.dead && age > 500)) { G.splats.splice(i, 1); continue; }
-      const [x, y0] = top(sp.e), y = y0 + 10 * s - age / 150 * s, r = 6 * s * (.6 + .4 * Math.min(1, age / 90));
+      const [x, y0] = top(sp.e), r = 5 * s * (.6 + .4 * Math.min(1, age / 90)), y = y0 - 8 * s - age / 150 * s; // above the head and health bar, so the swing stays in view
       g.globalAlpha = age > 700 ? (900 - age) / 200 : 1;
       g.fillStyle = sp.dmg ? '#b3261e' : '#2f6fd0'; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = s; g.stroke();
       g.fillStyle = '#fff'; g.fillText(sp.dmg, x, y + s * .5); g.globalAlpha = 1;
