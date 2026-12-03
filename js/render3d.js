@@ -301,6 +301,36 @@ const Render = (() => {
       m.position.set(x, h / 2, y); m.castShadow = m.receiveShadow = true; parent.add(m);
     }
   }
+  // ---------- windows: a real opening through the wall, with a glazed casement set in the middle of its thickness ----------
+  const glassMat = new THREE.MeshLambertMaterial({ color: 0xcfe6f7, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide, emissive: 0xffb050, emissiveIntensity: 0 });
+  windowMats.push(glassMat);
+  // a box cut from a wall tile, its texture placed by where it sits in the tile so the pieces line up like one wall
+  function wallPiece(w, h, d, cx, cy, cz, y0, H) {
+    const g = new THREE.BoxGeometry(w, h, d); g.translate(cx, cy, cz);
+    const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+    for (let i = 0; i < P.count; i++) {
+      const px = P.getX(i), py = P.getY(i), pz = P.getZ(i), nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i));
+      if (ny > .5) U.setXY(i, px + .5, pz + .5); else if (nx > .5) U.setXY(i, pz + .5, (py - y0) / H); else U.setXY(i, px + .5, (py - y0) / H);
+    }
+    return g;
+  }
+  // one storey of a wall tile (from y0 to y1) with a window through it. alongX: the wall runs east-west.
+  function windowTile(x, z, y0, y1, kind, alongX, parent, D, up) {
+    const H = y1 - y0, sill = y0 + (up ? .18 : .42), top = y1 - (up ? .2 : .36), ow = up ? .44 : .52, mat = wallMat(kind, 0);
+    // pieces in wall-local terms: a = along the wall, then turned to the tile's own axes
+    const piece = (a0, a1, b0, b1) => { const w = a1 - a0, h = b1 - b0, ca = (a0 + a1) / 2, cy = (b0 + b1) / 2;
+      const m = new THREE.Mesh(alongX ? wallPiece(w, h, 1, ca, cy, 0, y0, H) : wallPiece(1, h, w, 0, cy, ca, y0, H), mat);
+      m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; parent.add(m); };
+    piece(-.5, .5, y0, sill); piece(-.5, .5, top, y1); piece(-.5, -ow / 2, sill, top); piece(ow / 2, .5, sill, top);
+    // the glass, then its frame and glazing bars, all in the middle of the wall's thickness
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow, top - sill), glassMat); glass.position.set(x, (sill + top) / 2, z); if (!alongX) glass.rotation.y = Math.PI / 2; parent.add(glass);
+    const fc = kind.startsWith('stone') ? '#7d5230' : '#6b4423', bx = (a, y, w, h, d) => alongX ? D.box(fc, x + a, y, z, w, h, d) : D.box(fc, x, y, z + a, d, h, w);
+    const fw = .045, cyy = (sill + top) / 2;
+    bx(0, sill + fw / 2, ow, fw, .1); bx(0, top - fw / 2, ow, fw, .1); bx(-ow / 2 + fw / 2, cyy, fw, top - sill, .1); bx(ow / 2 - fw / 2, cyy, fw, top - sill, .1);
+    bx(0, cyy, .03, top - sill, .06); bx(0, cyy + (up ? 0 : .03), ow, .03, .06);
+    // a sill that juts out a little on both faces
+    if (alongX) D.box(kind.startsWith('stone') ? '#8b8a94' : '#7d5230', x, sill - .02, z, ow + .14, .05, 1.12); else D.box(kind.startsWith('stone') ? '#8b8a94' : '#7d5230', x, sill - .02, z, 1.12, .05, ow + .14);
+  }
   const signWood = new THREE.MeshLambertMaterial({ color: 0x4a2e18 }), signPlane = new THREE.PlaneGeometry(.47, .5);
   const houses = [], lintelMat = new THREE.MeshLambertMaterial({ color: 0x5a3a1e });
   function roofTex(color) {
@@ -327,16 +357,23 @@ const Render = (() => {
       const p = partOf(x, y); if (p.r) continue; // round towers get curved walls below
       const kind = p.kind || baseKind, h = p.ht || WALL_H, fr = isFront(x, y), g = fr ? front : back;
       const outX = !isIn(x + 1, y) || !isIn(x - 1, y), outZ = !isIn(x, y + 1) || !isIn(x, y - 1), corner = outX && outZ;
-      const win = !corner && hash(x, y) % 3 === 0 ? 1 : 0;
-      mk(BOX, wallMat(kind, win), x, WALL_H / 2, y, g).scale.set(1, WALL_H, 1);
-      if (kind === 'wood') (fr ? FD : BD).box('#8b8a94', x, .14, y, 1.05, .28, 1.05);
-      if (h > WALL_H) { mk(BOX, wallMat(kind + 'up', !corner && hash(y, x) % 3 === 0 ? 1 : 0), x, WALL_H + (h - WALL_H) / 2, y, g).scale.set(1, h - WALL_H, 1);
-        (fr ? FD : BD).box('#4a2e18', x, WALL_H, y, 1.04, .08, 1.04); }
+      // a window only goes in a straight run of wall: wall on both ends (never at a corner, a doorway or the end of a wall)
+      // and room on one face, outdoors on the other, so it looks from the inside straight out
+      const isWall = (a, c) => isIn(a, c) && World.get(a, c) === T.WALL, isRoom = (a, c) => isIn(a, c) && World.get(a, c) !== T.WALL;
+      const alongX = outZ && !outX, run = alongX ? isWall(x - 1, y) && isWall(x + 1, y) && (isRoom(x, y - 1) || isRoom(x, y + 1)) : outX && !outZ && isWall(x, y - 1) && isWall(x, y + 1) && (isRoom(x - 1, y) || isRoom(x + 1, y));
+      const nearDoor = Math.abs(x - b.dx) + Math.abs(y - b.dy) <= 1;
+      const win = run && !nearDoor && hash(x, y) % 3 === 0 ? 1 : 0, D = fr ? FD : BD;
+      if (win) windowTile(x, y, 0, WALL_H, kind, alongX, g, D, false); else mk(BOX, wallMat(kind, 0), x, WALL_H / 2, y, g).scale.set(1, WALL_H, 1);
+      if (kind === 'wood') D.box('#8b8a94', x, .14, y, 1.05, .28, 1.05);
+      if (h > WALL_H) {
+        if (run && !nearDoor && hash(y, x) % 3 === 0) windowTile(x, y, WALL_H, h, kind + 'up', alongX, g, D, true);
+        else mk(BOX, wallMat(kind + 'up', 0), x, WALL_H + (h - WALL_H) / 2, y, g).scale.set(1, h - WALL_H, 1);
+        D.box('#4a2e18', x, WALL_H, y, 1.04, .08, 1.04); }
       // flower boxes under the windows of wooden houses
       if (win && fr && kind === 'wood') {
         const [ox, oz] = !isIn(x + 1, y) ? [1, 0] : !isIn(x, y + 1) ? [0, 1] : [0, 0];
-        if (ox || oz) { FD.box('#6b4423', x + ox * .56, .5, y + oz * .56, oz ? .62 : .14, .12, ox ? .62 : .14);
-          for (let k = 0; k < 3; k++) FD.box(['#e85a6a', '#f2e15a', '#f08ab0'][(x + k) % 3], x + ox * .56 + oz * (k - 1) * .18, .6, y + oz * .56 + ox * (k - 1) * .18, .1, .08, .1); }
+        if (ox || oz) { FD.box('#6b4423', x + ox * .6, .3, y + oz * .6, oz ? .6 : .14, .12, ox ? .6 : .14);
+          for (let k = 0; k < 3; k++) FD.box(['#e85a6a', '#f2e15a', '#f08ab0'][(x + k) % 3], x + ox * .6 + oz * (k - 1) * .18, .4, y + oz * .6 + ox * (k - 1) * .18, .1, .08, .1); }
       }
     }
     // round towers: curved stone walls in narrow slices, with a gap for the door
@@ -350,8 +387,23 @@ const Render = (() => {
         if (doorHere && dd < Math.PI / segs * 1.2) continue;
         const g = Math.sin(mid) + Math.cos(mid) > 0 ? front : back, slice = hgt => new THREE.CylinderGeometry(R, R, hgt, 2, 1, true, t0, Math.PI * 2 / segs);
         // the same walls as the house it belongs to: the ground floor below, and a timber-framed upper floor above
-        mk(slice(Math.min(hh, WALL_H)), cylMat(kind, k % 3 === 1 ? 1 : 0), p.cx, Math.min(hh, WALL_H) / 2, p.cy, g);
-        if (hh > WALL_H) mk(slice(hh - WALL_H), cylMat(kind + 'up', k % 3 === 2 ? 1 : 0), p.cx, WALL_H + (hh - WALL_H) / 2, p.cy, g);
+        // a window is a real gap in the curved wall with a pane and frame in it; never in the slice beside the door
+        const nextToDoor = doorHere && dd < Math.PI / segs * 3.2;
+        const storey = (y0, y1, kd, win, up) => {
+          if (!win || nextToDoor) { mk(slice(y1 - y0), cylMat(kd, 0), p.cx, (y0 + y1) / 2, p.cy, g); return; }
+          const dt = Math.PI * 2 / segs, sill = y0 + (up ? .18 : .42), top = y1 - (up ? .2 : .36), H = y1 - y0;
+          const part = (a0, a1, b0, b1) => { const geo = new THREE.CylinderGeometry(R, R, b1 - b0, 2, 1, true, t0 + a0 * dt, (a1 - a0) * dt); geo.translate(0, (b0 + b1) / 2, 0);
+            const P = geo.attributes.position, U = geo.attributes.uv; for (let i = 0; i < P.count; i++) { let th = Math.atan2(P.getX(i), P.getZ(i)) - t0; th = ((th % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); U.setXY(i, Math.min(1, th / dt), (P.getY(i) - y0) / H); }
+            mk(geo, cylMat(kd, 0), p.cx, 0, p.cy, g); };
+          part(0, 1, y0, sill); part(0, 1, top, y1); part(0, .22, sill, top); part(.78, 1, sill, top);
+          const ow = 2 * R * Math.sin(dt * .28), gx = p.cx + Math.sin(mid) * R, gz = p.cy + Math.cos(mid) * R;
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow, top - sill), glassMat); glass.position.set(gx, (sill + top) / 2, gz); glass.rotation.y = mid; g.add(glass);
+          const fr = new Builder(), fc = '#6b4423', cyy = (sill + top) / 2, put = (a, y, w, h, d) => { const c = Math.cos(mid), sn = Math.sin(mid); fr.box(fc, gx + c * a, y, gz - sn * a, w, h, d, mid); };
+          put(0, sill + .02, ow, .045, .1); put(0, top - .02, ow, .045, .1); put(-ow / 2, cyy, .045, top - sill, .1); put(ow / 2, cyy, .045, top - sill, .1); put(0, cyy, .03, top - sill, .06); put(0, cyy, ow, .03, .06);
+          fr.box(kd.startsWith('stone') ? '#8b8a94' : '#7d5230', gx, sill - .02, gz, ow + .12, .05, .3, mid); g.add(fr.mesh());
+        };
+        storey(0, Math.min(hh, WALL_H), kind, k % 3 === 1, false);
+        if (hh > WALL_H) storey(WALL_H, hh, kind + 'up', k % 3 === 2, true);
       }
       // a stone base and a beam at the eaves line run all the way round, matching the house
       if (kind === 'wood') ring(R + .03, .14, .28, 0x8b8a94, back);
