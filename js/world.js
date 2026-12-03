@@ -141,6 +141,8 @@ const World = (() => {
     // a Woodsman's Camp cleared in the West Woods, for woodcutting, firemaking and fletching
     ellipse(19, 44, 3.4, 2.4, (x, y, v) => { if (v < 1 && get(x, y) !== T.WATER) set(x, y, T.PATH); });
     road([[19, 47], [19.5, 50.5]], .55);
+    // and a footpath east from the camp, over the creek, to join the main road into the village
+    road([[22, 44], [27, 44.5], [30.5, 46], [34, 47.5]], .6);
     put(19, 43, 'fire'); put(16, 42, 'tent', '#7a5a3a'); put(22, 42, 'woodpile'); put(23, 45, 'rack');
     npcSpawns.push(['guide', 53, 48], ['forester', 21, 46], ['firekeeper', 17, 45], ['bowyer', 20, 41], ['instructor', 35, 57], ['archer', 38, 60],
       ['miner', 54, 21], ['priest', 49, 29], ['thief', 59, 48], ['forager', 17, 58]);
@@ -355,6 +357,17 @@ const World = (() => {
         const o = objs[c]; if (o && DECOR.has(o.t)) objs[c] = null;
       }
     }
+    // --- bridges: wherever a path meets water and carries on just across it, plank it over ---
+    { const isRoad = t => t === T.PATH || t === T.COBBLE || t === T.BRIDGE;
+      for (const [a, b] of [[1, 0], [0, 1]]) for (let y = 1; y < H - 1; y++) for (let x = 1; x < 140; x++) {
+        if (get(x, y) !== T.WATER || !isRoad(get(x - a, y - b))) continue;
+        let k = 0; while (k < 5 && get(x + a * k, y + b * k) === T.WATER) k++;
+        if (k >= 5 || !isRoad(get(x + a * k, y + b * k))) continue;
+        // only straight across a stream, never along it: the water must run on past both sides of the crossing
+        const wet = (px, py) => get(px, py) === T.WATER || get(px, py) === T.BRIDGE;
+        const mx = x + a * (k >> 1), my = y + b * (k >> 1); let w = 1; for (const sg of [1, -1]) for (let j = 1; j < 12 && wet(mx + sg * b * j, my + sg * a * j); j++) w++; const across = w > k; // the stream runs further sideways than the crossing: straight across it, not along it
+        if (across) for (let i = 0; i < k; i++) set(x + a * i, y + b * i, T.BRIDGE);
+      } }
     // --- the lie of the land: rolling hills ---
     // Heights sit on tile corners. Water and beaches stay at sea level, the village and the farm stay flat,
     // and the land rises into hills in between, so the creek runs down a valley and the camps sit up on their rises.

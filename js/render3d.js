@@ -441,7 +441,7 @@ const Render = (() => {
       const set = { k, trees, parts, meshes, base: [] };
       trees.forEach((o, i) => {
         const h = hash(o.x, o.y), s = (.88 + (h % 100) / 360) * 1.6;
-        set.base[i] = M(o.x, heightAt(o.x, o.y) - .02, o.y, s, s * (.92 + (h >> 8) % 20 / 100), s, (h % 628) / 100);
+        set.base[i] = M(o.x, Math.min(heightAt(o.x - .2, o.y - .2), heightAt(o.x + .2, o.y - .2), heightAt(o.x - .2, o.y + .2), heightAt(o.x + .2, o.y + .2)) - .02, o.y, s, s * (.92 + (h >> 8) % 20 / 100), s, (h % 628) / 100);
         o._set = set; o._i = i; o._dead = null;
         parts.forEach((pt, j) => meshes[j].setColorAt(i, new THREE.Color(pt.c).multiplyScalar(.92 + ((h >> (j + 3)) % 16) / 100)));
       });
@@ -467,6 +467,7 @@ const Render = (() => {
       for (let i = 0; i < 5; i++) { const a = i * 1.3 + h % 7, r = .25 + (i % 2) * .05; ore.add(ICO, oc, M(Math.cos(a) * r, .22 + (i % 3) * .08, Math.sin(a) * r, .12, .1, .12, a)); }
       const bm = body.mesh(), om = ore.mesh(o.k === 'moonsilver' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a6a78 }) : VC());
       g.add(bm, om); g.position.set(o.x, heightAt(o.x, o.y), o.y); g.rotation.y = (h % 628) / 100;
+      { const [sx, sz] = slopeAt(o.x, o.y); if (Math.abs(sx) + Math.abs(sz) > .03) g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), new V3(-sx, 1, -sz).normalize())); }
       g.userData.tile = () => [o.x, o.y]; scene.add(g); rocks.push({ o, ore: om });
     });
   }
@@ -497,11 +498,44 @@ const Render = (() => {
     };
   }
   const CHAIR_A = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 };
+  // ---------- sitting things on sloping ground ----------
+  // The slope of the ground under a spot, as how much it rises per tile along x and along z.
+  function slopeAt(x, z, r = .4) { return [(heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r), (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r)]; }
+  // Tall upright things (posts, poles, towers) stay plumb and are set down to the low side so they never float;
+  // everything else is tipped to lie flat against the hillside.
+  const UPRIGHT = new Set(['lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon']);
+  function slopeMatrix(t, x, y, z) {
+    const [sx, sz] = slopeAt(x, z); if (Math.abs(sx) + Math.abs(sz) < .03) return null;
+    if (UPRIGHT.has(t)) { const low = Math.min(heightAt(x - .35, z - .35), heightAt(x + .35, z - .35), heightAt(x - .35, z + .35), heightAt(x + .35, z + .35)); return new THREE.Matrix4().makeTranslation(0, low - y, 0); }
+    const n = new V3(-sx, 1, -sz).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), n);
+    return new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
+  }
+  // apply a matrix to everything a builder gained since `from` (positions and normals)
+  function bend(Bd, from, m) {
+    const nm = new THREE.Matrix3().getNormalMatrix(m), v = new V3();
+    for (let i = from; i < Bd.p.length; i += 3) {
+      v.set(Bd.p[i], Bd.p[i + 1], Bd.p[i + 2]).applyMatrix4(m); Bd.p[i] = v.x; Bd.p[i + 1] = v.y; Bd.p[i + 2] = v.z;
+      v.set(Bd.n[i], Bd.n[i + 1], Bd.n[i + 2]).applyMatrix3(nm).normalize(); Bd.n[i] = v.x; Bd.n[i + 1] = v.y; Bd.n[i + 2] = v.z;
+    }
+  }
   function buildStatics() {
     const B = new Builder(), L = new Builder(), C = new Builder(), BT = new Builder(), wood = '#8a5a2b', woodD = '#6b4423', stone = '#8b8a94', iron = '#4a4a55';
     World.objs.forEach(o => {
       if (!o) return;
       const x = o.x, z = o.y, y = heightAt(x, z), h = hash(x, z);
+      const mark = [B.p.length, L.p.length, C.p.length, BT.p.length], nf = fruits.length;
+      seatObj(o, x, y, z, mark, nf);
+    });
+    // ...and once each thing is built, settle it onto the slope it stands on
+    function seatObj(o, x, y, z, mark, nf) {
+      buildObj(o, x, y, z);
+      if (x > 140) return;
+      const m = slopeMatrix(o.t, x, y, z); if (!m) return;
+      [B, L, C, BT].forEach((Bd, i) => bend(Bd, mark[i], m));
+      for (let i = nf; i < fruits.length; i++) bend(fruits[i].F, 0, m);
+    }
+    function buildObj(o, x, y, z) {
+      const h = hash(x, z);
       switch (o.t) {
         case 'bank':
           B.box(wood, x, y + .25, z, .8, .5, .6).box('#a8733a', x, y + .55, z, .84, .14, .64).box('#e8b923', x, y + .4, z, .86, .06, .66).box('#e8b923', x, y + .4, z + .33, .12, .16, .02); break;
@@ -899,7 +933,7 @@ const Render = (() => {
           break;
         }
       }
-    });
+    }
     // small ground details: grass tufts, mushrooms in the woods, reeds and lilies on the lake
     for (let z = 0; z < World.H; z++) for (let x = 0; x < 140; x++) {
       const t = World.get(x, z), h = hash(x, z), q = h % 61, y = heightAt(x, z);
@@ -916,10 +950,13 @@ const Render = (() => {
     // the dock: plank decking on posts, with a bollard and a coil of rope
     for (let z = 0; z < World.H; z++) for (let x = 0; x < 140; x++) {
       if (World.get(x, z) !== T.BRIDGE) continue;
-      for (let i = 0; i < 3; i++) B.box(['#9b6b3c', '#8f6238', '#a87a46'][(x * 3 + i + z) % 3], x - .33 + i * .33, -.02, z, .31, .1, 1.02);
+      // which way the bridge runs: planks lie across it, railings run along its sides
+      const onto = (a, b) => { const q = World.get(a, b); return q === T.BRIDGE || q === T.PATH || q === T.COBBLE; }, ew = onto(x - 1, z) && onto(x + 1, z) || !(onto(x, z - 1) && onto(x, z + 1));
+      for (let i = 0; i < 3; i++) ew ? B.box(['#9b6b3c', '#8f6238', '#a87a46'][(x * 3 + i + z) % 3], x - .33 + i * .33, -.02, z, .31, .1, 1.02) : B.box(['#9b6b3c', '#8f6238', '#a87a46'][(z * 3 + i + x) % 3], x, -.02, z - .33 + i * .33, 1.02, .1, .31);
       for (const d of [-1, 1]) if (World.get(x, z + d) === T.WATER && x % 2 === 0) B.add(CYL, '#5a3a1e', M(x, -.3, z + d * .5, .16, .8, .16)).add(CYL, '#4a2e18', M(x, .1, z + d * .5, .18, .02, .18));
       // a footbridge over the creek gets railings along both sides
-      if (x < 100) for (const d of [-1, 1]) if (World.get(x, z + d) !== T.BRIDGE) B.box('#6b4423', x - .4, .35, z + d * .44, .08, .6, .08).box('#6b4423', x + .4, .35, z + d * .44, .08, .6, .08).box('#8a5a2b', x, .62, z + d * .44, 1.02, .07, .07);
+      if (x < 100 && !ew) for (const d of [-1, 1]) if (World.get(x + d, z) !== T.BRIDGE) B.box('#6b4423', x + d * .44, .35, z - .4, .08, .6, .08).box('#6b4423', x + d * .44, .35, z + .4, .08, .6, .08).box('#8a5a2b', x + d * .44, .62, z, .07, .07, 1.02);
+      if (x < 100 && ew) for (const d of [-1, 1]) if (World.get(x, z + d) !== T.BRIDGE) B.box('#6b4423', x - .4, .35, z + d * .44, .08, .6, .08).box('#6b4423', x + .4, .35, z + d * .44, .08, .6, .08).box('#8a5a2b', x, .62, z + d * .44, 1.02, .07, .07);
       if (x === 104 && z === 48) B.add(CYL, '#4a4a55', M(x, .14, z + .38, .14, .2, .14)).add(CYL12, '#c9b98a', M(x - .3, .06, z + .3, .3, .06, .3));
     }
     // rowboats tied up at the dock and on the lake
