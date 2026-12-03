@@ -464,6 +464,33 @@ const Render = (() => {
   // Houses are built tile by tile from the building's outline: walls (taller where a part is taller, with a
   // timber-framed upper floor on wooden houses), round towers as curved walls, a roof for each part, a door,
   // window boxes, porches and chimneys. Walls facing the camera go in their own group so they can be lowered.
+  // Roof shingles: each course of tiles lies on the slope with its lower edge (the butt) standing proud, so every
+  // course overlaps the one below like a real tiled roof. One quad on top and one lip per tile, coloured tile by tile.
+  function shingleSlope(S, color, ridgeX, a0, a1, e, H0, m, H1) {
+    const dE = m - e, L = Math.hypot(dE, H1 - H0), du = dE / L, dv = (H1 - H0) / L, nu = -dv * Math.sign(dE), nv = Math.abs(du);
+    const P = (a, t, lift) => { const u = e + du * t + nu * lift, y = H0 + dv * t + nv * lift; return ridgeX ? [a, y, u] : [u, y, a]; };
+    const want = ridgeX ? [0, nv, nu] : [nu, nv, 0], base = new THREE.Color(color), c = new THREE.Color();
+    const tri = (A, B, C, col, n) => {
+      const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      if (cx * n[0] + cy * n[1] + cz * n[2] < 0) { const t = B; B = C; C = t; }
+      S.p.push(...A, ...B, ...C); for (let i = 0; i < 3; i++) S.c.push(col.r, col.g, col.b);
+    };
+    const quad = (A, B, C, D, col, n) => { tri(A, B, C, col, n); tri(A, C, D, col, n); };
+    const CL = .25, TW = .3, gap = .018, down = ridgeX ? [0, -dv, -du] : [-du, -dv, 0];
+    const lip = [down[0] + want[0] * .6, down[1] + want[1] * .6, down[2] + want[2] * .6];
+    for (let k = 0, t0 = 0; t0 < L - .03; k++, t0 += CL) {
+      const t1 = Math.min(L - .01, t0 + CL + .05), off = (k % 2) * TW / 2;
+      for (let j = Math.floor((a0 - off) / TW); j * TW + off < a1; j++) {
+        const b0 = Math.max(a0, j * TW + off + gap / 2), b1 = Math.min(a1, (j + 1) * TW + off - gap / 2); if (b1 - b0 < .04) continue;
+        const hv = hash(j * 7 + 3, k * 13 + Math.round(e * 10));
+        c.copy(base).multiplyScalar(.86 + (hv % 7) * .035);
+        const lb = .036 + (hv >> 4) % 3 * .006, lt = .008;
+        quad(P(b0, t0, lb), P(b1, t0, lb), P(b1, t1, lt), P(b0, t1, lt), c, want);            // the tile's face
+        quad(P(b0, t0, 0), P(b1, t0, 0), P(b1, t0, lb), P(b0, t0, lb), c.multiplyScalar(.62), lip); // its butt edge
+      }
+    }
+  }
   // Walls get the same treatment as the ground: real relief over the painted texture. Stone walls are laid in
   // raised blocks, coursed so the joints carry on from tile to tile; timber houses get posts, rails, a top plate
   // and braces standing proud of the plaster. Built on every face that looks into a room or out of doors.
@@ -612,7 +639,11 @@ const Render = (() => {
     const mat = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true, side: THREE.DoubleSide });
     const gmat = new THREE.MeshLambertMaterial({ color: baseKind === 'stone' ? 0x9b96a2 : 0xe4d6b2, transparent: true, side: THREE.DoubleSide });
     const trim = new THREE.MeshLambertMaterial({ color: 0x5a3a1e, transparent: true });
-    const quad = (pts, uv) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; roof.add(m); };
+    // under the shingles the roof is darker, so the gaps between tiles read as shadow
+    const under = mat.clone(); under.color.setScalar(.62);
+    const S = { p: [], c: [] }, RC = new Builder(); RC.noFix = true;
+    const capCol = Art.shade(b.roof, -.22), barge = '#4a2e18';
+    const quad = (pts, uv, m2) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals(); const m = new THREE.Mesh(g, m2 || mat); m.castShadow = m.receiveShadow = true; roof.add(m); };
     const tri = pts => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, gmat); m.castShadow = true; roof.add(m); };
     for (const p of b.parts) {
       const H0 = (p.ht || WALL_H) - .05;
@@ -633,18 +664,28 @@ const Render = (() => {
       const alongX = (p.ridge || (p.w >= p.h ? 'x' : 'z')) === 'x';
       if (alongX) {
         const zm = (z0 + z1) / 2, H1 = H0 + (z1 - z0) * .42, L = Math.hypot(zm - z0, H1 - H0);
-        quad([x0, H0, z0, x1, H0, z0, x0, H1, zm, x1, H1, zm], [0, 0, x1 - x0, 0, 0, L, x1 - x0, L]);
-        quad([x0, H0, z1, x1, H0, z1, x0, H1, zm, x1, H1, zm], [0, 0, x1 - x0, 0, 0, L, x1 - x0, L]);
+        quad([x0, H0, z0, x1, H0, z0, x0, H1, zm, x1, H1, zm], [0, 0, x1 - x0, 0, 0, L, x1 - x0, L], under);
+        quad([x0, H0, z1, x1, H0, z1, x0, H1, zm, x1, H1, zm], [0, 0, x1 - x0, 0, 0, L, x1 - x0, L], under);
         for (const x of [x0 + ov, x1 - ov]) tri([x, H0, z0 + ov, x, H0, z1 - ov, x, H1 - .05, zm]);
-        const r = new THREE.Mesh(BOX, trim); r.scale.set(x1 - x0 + .06, .1, .14); r.position.set((x0 + x1) / 2, H1 + .02, zm); roof.add(r);
+        shingleSlope(S, b.roof, true, x0, x1, z0, H0, zm, H1); shingleSlope(S, b.roof, true, x0, x1, z1, H0, zm, H1);
+        // cap tiles along the ridge, and bargeboards down the gable edges
+        for (let x = x0; x < x1 - .05; x += .3) RC.box(capCol, Math.min(x + .15, x1 - .14), H1 + .035, zm, .28, .13, .13, 0, Math.PI / 4, 0);
+        for (const x of [x0 - .02, x1 + .02]) for (const ez of [z0, z1]) RC.box(barge, x, (H0 + H1) / 2 + .03, (ez + zm) / 2, .05, .09, L + .04, 0, -Math.atan2(H1 - H0, zm - ez), 0);
       } else {
         const xm = (x0 + x1) / 2, H1 = H0 + (x1 - x0) * .42, L = Math.hypot(xm - x0, H1 - H0);
-        quad([x0, H0, z0, x0, H0, z1, xm, H1, z0, xm, H1, z1], [0, 0, z1 - z0, 0, 0, L, z1 - z0, L]);
-        quad([x1, H0, z0, x1, H0, z1, xm, H1, z0, xm, H1, z1], [0, 0, z1 - z0, 0, 0, L, z1 - z0, L]);
+        quad([x0, H0, z0, x0, H0, z1, xm, H1, z0, xm, H1, z1], [0, 0, z1 - z0, 0, 0, L, z1 - z0, L], under);
+        quad([x1, H0, z0, x1, H0, z1, xm, H1, z0, xm, H1, z1], [0, 0, z1 - z0, 0, 0, L, z1 - z0, L], under);
         for (const z of [z0 + ov, z1 - ov]) tri([x0 + ov, H0, z, x1 - ov, H0, z, xm, H1 - .05, z]);
-        const r = new THREE.Mesh(BOX, trim); r.scale.set(.14, .1, z1 - z0 + .06); r.position.set(xm, H1 + .02, (z0 + z1) / 2); roof.add(r);
+        shingleSlope(S, b.roof, false, z0, z1, x0, H0, xm, H1); shingleSlope(S, b.roof, false, z0, z1, x1, H0, xm, H1);
+        for (let z = z0; z < z1 - .05; z += .3) RC.box(capCol, xm, H1 + .035, Math.min(z + .15, z1 - .14), .13, .13, .28, 0, 0, Math.PI / 4);
+        for (const z of [z0 - .02, z1 + .02]) for (const ex of [x0, x1]) RC.box(barge, (ex + xm) / 2, (H0 + H1) / 2 + .03, z, L + .04, .09, .05, 0, 0, Math.atan2(H1 - H0, xm - ex));
       }
     }
+    if (S.p.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(S.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(S.c, 3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true })); m.castShadow = m.receiveShadow = true; roof.add(m);
+    }
+    if (RC.p.length) roof.add(RC.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true })));
     // a porch: two posts and a sloping roof over the door
     if (b.porch) {
       const q = b.porch, [ox, oz] = b.out, x0 = q.x - .5, x1 = q.x + q.w - .5, z0 = q.y - .5, z1 = q.y + q.h - .5, PB = new Builder();
