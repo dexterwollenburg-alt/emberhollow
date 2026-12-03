@@ -72,7 +72,7 @@ const Render = (() => {
       return this;
     }
     geometry() {
-      this.dezfight();
+      if (!this.noFix) this.dezfight();
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
@@ -352,12 +352,10 @@ const Render = (() => {
     const c = document.createElement('canvas'); c.width = 16; c.height = 24; const g = c.getContext('2d');
     const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     const rand = Art.rng(kind.length * 7 + (win ? 3 : 0));
-    if (kind === 'stone') {
-      r(0, 0, 16, 24, '#9b96a2');
-      for (let y = 0; y < 24; y++) for (let x = 0; x < 16; x++) if (rand() < .07) r(x, y, 1, 1, rand() < .5 ? '#a9a4b0' : '#8d8894');
-      for (let y = 5; y < 24; y += 6) r(0, y, 16, 1, '#6d6975');
-      for (let row = 0; row < 4; row++) for (let x = (row % 2) * 4 + 2; x < 16; x += 8) r(x, row * 6, 1, 5, '#6d6975');
-      r(0, 22, 16, 2, '#6d6975');
+    if (kind === 'stone' || kind === 'stoneup') {
+      // the mortar bed: the stones themselves are real blocks laid over it (see wallRelief)
+      r(0, 0, 16, 24, '#66626e');
+      for (let y = 0; y < 24; y++) for (let x = 0; x < 16; x++) if (rand() < .18) r(x, y, 1, 1, rand() < .5 ? '#5d5965' : '#716d79');
     } else if (kind === 'wood') {
       r(0, 0, 16, 24, '#e4d6b2'); for (let i = 0; i < 20; i++) r(Math.floor(rand() * 16), Math.floor(rand() * 24), 1, 1, '#d6c6a0');
       r(0, 0, 16, 2, '#7d5230'); r(0, 21, 16, 3, '#6b4423'); r(0, 0, 2, 24, '#7d5230'); r(14, 0, 2, 24, '#6b4423'); r(0, 11, 16, 1, '#8a5a2b');
@@ -365,13 +363,6 @@ const Render = (() => {
       // the upper floor: whitewashed plaster between dark timber beams
       r(0, 0, 16, 24, '#efe6cf'); for (let i = 0; i < 18; i++) r(Math.floor(rand() * 16), Math.floor(rand() * 24), 1, 1, '#e2d7bc');
       r(0, 0, 16, 2, '#5a3a1e'); r(0, 21, 16, 3, '#4a2e18'); r(0, 0, 2, 24, '#5a3a1e'); r(14, 0, 2, 24, '#5a3a1e');
-      if (!win) for (let i = 0; i < 19; i++) { r(2 + Math.floor(i * 12 / 19), 2 + i, 2, 1, '#5a3a1e'); }
-    } else if (kind === 'stoneup') {
-      r(0, 0, 16, 24, '#a29da9');
-      for (let y = 0; y < 24; y++) for (let x = 0; x < 16; x++) if (rand() < .07) r(x, y, 1, 1, rand() < .5 ? '#aca7b3' : '#948f9b');
-      for (let y = 5; y < 24; y += 6) r(0, y, 16, 1, '#76727e');
-      for (let row = 0; row < 4; row++) for (let x = (row % 2) * 4 + 2; x < 16; x += 8) r(x, row * 6, 1, 5, '#76727e');
-      r(0, 0, 16, 2, '#6d6975');
     } else {
       r(0, 0, 16, 24, '#4f4659');
       for (let y = 0; y < 24; y++) for (let x = 0; x < 16; x++) if (rand() < .22) r(x, y, 1, 1, rand() < .5 ? '#5d5368' : '#3e3747');
@@ -473,13 +464,62 @@ const Render = (() => {
   // Houses are built tile by tile from the building's outline: walls (taller where a part is taller, with a
   // timber-framed upper floor on wooden houses), round towers as curved walls, a roof for each part, a door,
   // window boxes, porches and chimneys. Walls facing the camera go in their own group so they can be lowered.
+  // Walls get the same treatment as the ground: real relief over the painted texture. Stone walls are laid in
+  // raised blocks, coursed so the joints carry on from tile to tile; timber houses get posts, rails, a top plate
+  // and braces standing proud of the plaster. Built on every face that looks into a room or out of doors.
+  const STONE_COL = ['#a29daa', '#958f9c', '#9b96a2', '#aaa4b0', '#8c8794', '#a09a92'];
+  function wallRelief(R, x, y, kind, y0, y1, win, up, faceOk, runOn) {
+    const stone = kind.startsWith('stone'), H = y1 - y0, sill = y0 + (up ? .18 : .42), top = y1 - (up ? .2 : .36), ow = up ? .44 : .52, hole = ow / 2 + .08;
+    for (let d = 0; d < 4; d++) {
+      const dx = DX[d], dz = DY[d]; if (!faceOk(x + dx, y + dz)) continue;
+      const ax = dz !== 0, At = ax ? x : y, fx = x + dx * .5, fz = y + dz * .5;
+      const put = (u0, u1, v0, v1, pr, col, tilt) => {
+        if (u1 - u0 < .02) return;
+        const c = At + (u0 + u1) / 2;
+        if (tilt) { const L = Math.hypot(u1 - u0, v1 - v0), ang = Math.atan2(v1 - v0, u1 - u0);
+          if (ax) R.box(col, c, (v0 + v1) / 2, fz + dz * pr / 2, L, .07, pr, 0, 0, ang); else R.box(col, fx + dx * pr / 2, (v0 + v1) / 2, c, pr, .07, L, 0, -ang, 0); return; }
+        if (ax) R.box(col, c, (v0 + v1) / 2, fz + dz * pr / 2, u1 - u0, v1 - v0, pr); else R.box(col, fx + dx * pr / 2, (v0 + v1) / 2, c, pr, v1 - v0, u1 - u0);
+      };
+      // a span along the face, skipping the window opening when it crosses one
+      const span = (u0, u1, v0, v1, pr, col) => {
+        if (win && v1 > sill - .06 && v0 < top + .03) { put(u0, Math.min(u1, -hole), v0, v1, pr, col); put(Math.max(u0, hole), u1, v0, v1, pr, col); }
+        else put(u0, u1, v0, v1, pr, col);
+      };
+      // does the same face carry on into the next tile along (so a post or block joins up rather than stops)?
+      const prevOn = runOn(x - (ax ? 1 : 0), y - (ax ? 0 : 1), dx, dz), nextOn = runOn(x + (ax ? 1 : 0), y + (ax ? 0 : 1), dx, dz);
+      if (stone) {
+        const n = Math.max(1, Math.round(H / .24)), rh = H / n, L = .42, g = .022;
+        for (let r = 0; r < n; r++) {
+          const gr = Math.round((y0 + r * rh) / .24), off = (gr % 2) * L / 2, v0 = y0 + r * rh + g / 2, v1 = y0 + (r + 1) * rh - g / 2;
+          for (let k = Math.floor((At - .5 - off) / L); k * L + off < At + .5; k++) {
+            const hv = hash(k * 13 + gr * 7 + 101, (ax ? y : x) * 3 + d + 57);
+            let a0 = k * L + off + g / 2, a1 = (k + 1) * L + off - g / 2;
+            a0 = Math.max(a0, At - (prevOn ? .5 : .5)); a1 = Math.min(a1, At + .5);
+            span(a0 - At, a1 - At, v0, v1, .022 + (hv % 4) * .005, STONE_COL[(hv >> 3) % STONE_COL.length]);
+          }
+        }
+      } else {
+        const col = up ? '#4a2e18' : '#6b4423', pr = .035, pw = .07;
+        // posts where the tiles meet (shared by the two), and at the end of a run
+        put(prevOn ? -.5 - pw : -.5, -.5 + pw, y0 + (up ? .04 : .28), y1, pr + .005, col);
+        if (!nextOn) put(.5 - pw, .5, y0 + (up ? .04 : .28), y1, pr + .005, col);
+        put(-.5 + pw, .5 - (nextOn ? 0 : pw), y1 - .08, y1, pr, col);             // top plate
+        if (!up) span(-.5 + pw, .5 - (nextOn ? 0 : pw), .73, .79, pr - .008, col); // middle rail
+        else if (!win) put(-.5 + pw + .02, .5 - pw - .02, y1 - .1, y0 + .08, pr - .01, col, true); // a brace across the panel
+      }
+    }
+  }
   function buildHouse(b) {
     const grp = new THREE.Group(), back = new THREE.Group(), front = new THREE.Group(), roof = new THREE.Group(), lintel = new THREE.Group();
     const baseKind = b.kind || (b.floor === T.STONE ? 'stone' : 'wood'), isIn = (x, y) => b.tiles.has(y * World.W + x);
     const inPart = (p, x, y) => p.r ? (x - p.cx) ** 2 + (y - p.cy) ** 2 <= (p.r + .5) ** 2 : x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h;
     const partOf = (x, y) => { let best = null; for (const p of b.parts) if (inPart(p, x, y) && (!best || (p.ht || WALL_H) > (best.ht || WALL_H))) best = p; return best; };
     const isFront = (x, y) => !isIn(x + 1, y) || !isIn(x, y + 1) || !isIn(x + 1, y + 1);
-    const FD = new Builder(), BD = new Builder();
+    const FD = new Builder(), BD = new Builder(), RF = new Builder(), RB = new Builder(), RL = new Builder(); RF.noFix = RB.noFix = RL.noFix = true;
+    const wallAt = (a, c) => isIn(a, c) && World.get(a, c) === T.WALL, isDoor = (a, c) => a === b.dx && c === b.dy;
+    // a face shows if the tile beyond it is not wall (a room or outdoors); faces into the doorway are its frame
+    const faceOk = (a, c) => !wallAt(a, c) && !isDoor(a, c);
+    const runOn = (a, c, dx, dz) => (wallAt(a, c) || isDoor(a, c)) && faceOk(a + dx, c + dz);
     const mk = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
     for (const i of b.tiles) {
       const x = i % World.W, y = (i / World.W) | 0;
@@ -494,10 +534,13 @@ const Render = (() => {
       const nearDoor = Math.abs(x - b.dx) + Math.abs(y - b.dy) <= 1;
       const win = run && !nearDoor && hash(x, y) % 3 === 0 ? 1 : 0, D = fr ? FD : BD;
       if (win) windowTile(x, y, 0, WALL_H, kind, alongX, g, D, false); else mk(BOX, wallMat(kind, 0), x, WALL_H / 2, y, g).scale.set(1, WALL_H, 1);
+      wallRelief(fr ? RF : RB, x, y, kind, 0, WALL_H, win, false, faceOk, runOn);
       if (kind === 'wood') D.box('#8b8a94', x, .14, y, 1.05, .28, 1.05);
       if (h > WALL_H) {
-        if (run && !nearDoor && hash(y, x) % 3 === 0) windowTile(x, y, WALL_H, h, kind + 'up', alongX, g, D, true);
+        const upWin = run && !nearDoor && hash(y, x) % 3 === 0;
+        if (upWin) windowTile(x, y, WALL_H, h, kind + 'up', alongX, g, D, true);
         else mk(BOX, wallMat(kind + 'up', 0), x, WALL_H + (h - WALL_H) / 2, y, g).scale.set(1, h - WALL_H, 1);
+        wallRelief(fr ? RF : RB, x, y, kind + 'up', WALL_H, h, upWin, true, faceOk, runOn);
         D.box('#4a2e18', x, WALL_H, y, 1.04, .08, 1.04); }
       // flower boxes under the windows of wooden houses
       if (win && fr && kind === 'wood') {
@@ -547,7 +590,10 @@ const Render = (() => {
       const fr = ox > 0 || oz > 0, g = fr ? front : back, D = fr ? FD : BD;
       // the wall over the door and its lintel go in a group of their own: when the house is cut away they vanish,
       // so the doorway shows as an open gap between the walls
-      if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, 1.1 + (WALL_H - 1.1) / 2, b.dy, lintel).scale.set(1, WALL_H - 1.1, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, lintel).scale.set(1, h - WALL_H, 1); }
+      if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, 1.1 + (WALL_H - 1.1) / 2, b.dy, lintel).scale.set(1, WALL_H - 1.1, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, lintel).scale.set(1, h - WALL_H, 1);
+        const lOk = (a, c) => !wallAt(a, c) && !isDoor(a, c), lRun = () => false;
+        if (kind.startsWith('stone')) wallRelief(RL, b.dx, b.dy, kind, 1.17, WALL_H, false, false, lOk, lRun);
+        if (h > WALL_H) wallRelief(RL, b.dx, b.dy, kind + 'up', WALL_H, h, false, true, lOk, lRun); }
       const sx = oz ? 1 : 0, sz = ox ? 1 : 0;
       for (const s of [-1, 1]) D.box('#5a3a1e', b.dx + sx * s * .42 + ox * .5, .55, b.dy + sz * s * .42 + oz * .5, ox ? .08 : .1, 1.1, oz ? .08 : .1);
       mk(BOX, lintelMat, b.dx + ox * .5, 1.12, b.dy + oz * .5, lintel).scale.set(oz ? .96 : .1, .1, ox ? .96 : .1);
@@ -561,6 +607,7 @@ const Render = (() => {
     }
     grp.add(back, front, lintel);
     if (FD.p.length) front.add(FD.mesh()); if (BD.p.length) back.add(BD.mesh());
+    let relief = null; if (RF.p.length) front.add(relief = RF.mesh()); if (RB.p.length) back.add(RB.mesh()); if (RL.p.length) lintel.add(RL.mesh());
     // roofs
     const mat = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true, side: THREE.DoubleSide });
     const gmat = new THREE.MeshLambertMaterial({ color: baseKind === 'stone' ? 0x9b96a2 : 0xe4d6b2, transparent: true, side: THREE.DoubleSide });
@@ -636,7 +683,7 @@ const Render = (() => {
       if (oz < 0) { let y = b.dy; while (isIn(b.dx, y + 1)) y++; hang(b.dx + .72, y + .5, 0, 1); }
     }
     scene.add(grp);
-    houses.push({ b, front, roof, lintel, fade: 1 });
+    houses.push({ b, front, roof, lintel, relief, fade: 1 });
   }
   // dungeon walls: any empty space beside a cave floor becomes a rock wall
   function buildCaveWalls() {
@@ -1746,7 +1793,7 @@ const Render = (() => {
       const b = hs.b, near = px >= b.x - 2 && px <= b.x + b.w + 1 && pz >= b.y - 3 && pz <= b.y + b.h + 1;
       hs.fade += ((near ? 0 : 1) - hs.fade) * Math.min(1, dt * 7);
       hs.roof.visible = hs.fade > .02; hs.roof.traverse(o => { if (o.material) o.material.opacity = hs.fade; });
-      hs.front.scale.y = .18 + .82 * hs.fade; hs.lintel.visible = hs.fade > .6;
+      hs.front.scale.y = .18 + .82 * hs.fade; hs.lintel.visible = hs.fade > .6; if (hs.relief) hs.relief.visible = hs.fade > .6;
       if (b.smoke && now - smokeAt > 260 && Math.random() < .6) burstAt(b.smoke.x, b.smoke.y, b.smoke.z, 'smoke', 1);
     }
     if (now - smokeAt > 260) smokeAt = now;
