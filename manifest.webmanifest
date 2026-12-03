@@ -1,12 +1,10 @@
 {
-  "id": "./",
   "name": "Emberhollow",
   "short_name": "Emberhollow",
   "description": "A single-player pixel-art skilling and adventure game.",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
+  "display": "standalone",
   "orientation": "landscape",
   "background_color": "#0d0b10",
   "theme_color": "#1b1814",
