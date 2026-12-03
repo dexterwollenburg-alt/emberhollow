@@ -82,7 +82,7 @@ const Render = (() => {
       let h = 0, any = false, grass = true;
       for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b); if (t === T.WATER) any = true; if (!GRASSY(t) || World.obj(a, b) && World.obj(a, b).t === 'fence') grass = false; h = Math.min(h, tileH(a, b)); }
       if (!any && grass && !flat[j * (World.W + 1) + i]) h += Math.max(0, Math.sin(i * .23) + Math.sin(j * .19 + 1) + Math.sin((i + j) * .11)) * .09;
-      corner[j * (World.W + 1) + i] = h;
+      corner[j * (World.W + 1) + i] = h + World.elev[j * (World.W + 1) + i];
     }
   }
   const ch = (i, j) => corner[Math.max(0, Math.min(World.H, j)) * (World.W + 1) + Math.max(0, Math.min(World.W, i))];
@@ -103,8 +103,18 @@ const Render = (() => {
   const TER = []; TER[T.GRASS] = 'grass'; TER[T.FLOWER] = 'flower'; TER[T.PATH] = 'path'; TER[T.SAND] = 'sand'; TER[T.WATER] = 'sand';
   TER[T.WOOD] = 'wood'; TER[T.STONE] = 'stone'; TER[T.ROCKY] = 'rocky'; TER[T.CAVE] = 'cave'; TER[T.BRIDGE] = 'bridge'; TER[T.WALL] = 'stone'; TER[T.COBBLE] = 'cobble';
   const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+  // grass varies with the ground: woodland floor under the trees, drier grass up the slopes, heather on the tops
+  let woods = null;
+  function grassKind(x, y) {
+    if (!woods) { woods = new Uint8Array(World.W * World.H); for (let j = 0; j < World.H; j++) for (let i = 0; i < 140; i++) { const o = World.obj(i, j); if (o && o.t === 'tree') for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (i + a >= 0 && j + b >= 0) woods[(j + b) * World.W + i + a]++; } }
+    const e = World.elev[y * (World.W + 1) + x], jit = ((hash(x, y) >> 3) % 100) / 100 - .5;
+    if (e + jit * .5 > 2.1) return 'heath';
+    if (woods[y * World.W + x] + jit * 2 >= 3) return 'forest';
+    if (e + jit * .6 > 1.1) return 'upland';
+    return 'grass';
+  }
   function tileSlot(x, y) {
-    const t = World.get(x, y), name = TER[t], v = hash(x, y) % 4;
+    const t = World.get(x, y), name = t === T.GRASS && x < 140 ? grassKind(x, y) : TER[t], v = hash(x, y) % 4;
     let mask = 0;
     if (t === T.PATH || t === T.SAND || t === T.ROCKY || t === T.COBBLE) for (let d = 0; d < 4; d++) if (GRASSY(World.get(x + DX[d], y + DY[d]))) mask |= 1 << d;
     const deco = GRASSY(t) && !World.obj(x, y) && hash(x, y) % 61 === 3 ? 'p' : '';
@@ -138,7 +148,9 @@ const Render = (() => {
       if (GRASSY(t)) { const p = Math.sin(x * .21 + 1.3) + Math.sin(y * .17) + Math.sin((x - y) * .11 + .5); k = 1 + Math.max(-1, Math.min(1, p * .5)) * .1; }
       if (t === T.WATER) k = .75 - depth(x, y) * .08;
       // warmer and cooler patches drift across the meadows
-      const w = GRASSY(t) ? Math.sin(x * .09 + Math.sin(y * .07) * 2) * .5 + Math.sin(y * .13 - x * .05) * .5 : 0;
+      const e = (World.elev[y * (World.W + 1) + x] + World.elev[(y + 1) * (World.W + 1) + x + 1]) / 2;
+      const w = GRASSY(t) ? Math.sin(x * .09 + Math.sin(y * .07) * 2) * .5 + Math.sin(y * .13 - x * .05) * .5 + Math.min(1.2, e * .4) : 0;
+      if (GRASSY(t) || t === T.ROCKY) k *= 1 + Math.min(.12, e * .04);
       for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) { const q = k * ao(cx, cy); col.push(q * (1 + w * .07), q * (1 + w * .02), q * (1 - w * .1)); }
       idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4;
       if (t === T.WATER) {
@@ -893,11 +905,12 @@ const Render = (() => {
       const t = World.get(x, z), h = hash(x, z), q = h % 61, y = heightAt(x, z);
       if (World.obj(x, z)) continue;
       if (GRASSY(t) && q < 3) for (let i = 0; i < 4; i++) { const a = i * 1.6 + h % 5; B.add(CONE, ['#3d7530', '#5fa046', '#6bb04f'][i % 3], M(x + Math.cos(a) * .12 + (q - 1) * .15, y + .1, z + Math.sin(a) * .12, .07, .2 + (i % 2) * .08, .07, 0, Math.cos(a) * .2, Math.sin(a) * .2)); }
-      else if (GRASSY(t) && q === 4 && x < 40) { B.add(CYL, '#ece4d4', M(x + .2, y + .06, z - .1, .06, .12, .06)).add(CONE, '#c8382e', M(x + .2, y + .15, z - .1, .18, .1, .18)); }
-      else if (t === T.WATER && x > 38 && x < 78 && z > 66 && z < 90) {
-        const d = depth(x, z);
-        if (d === 1 && h % 5 === 0) for (let i = 0; i < 5; i++) B.box(['#6f8a3a', '#8fa64a', '#556c2c'][i % 3], x - .3 + i * .15, -.1 + .25, z + (i % 2) * .15 - .1, .04, .55 + (i % 3) * .12, .04, 0, (i - 2) * .06);
-        else if (d >= 2 && h % 23 === 0) B.add(CYL12, '#3f8a35', M(x, -.125, z, .42, .02, .42)).box('#f08ab0', x + .08, -.1, z + .05, .08, .05, .08);
+      else if (t === T.GRASS && q === 4 && grassKind(x, z) === 'forest') { B.add(CYL, '#ece4d4', M(x + .2, y + .06, z - .1, .06, .12, .06)).add(CONE, '#c8382e', M(x + .2, y + .15, z - .1, .18, .1, .18)); }
+      else if (t === T.WATER && x < 98) {
+        const d = depth(x, z), lake = x > 38 && x < 78 && z > 66 && z < 90;
+        const bank = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => GRASSY(World.get(x + a, z + b)));
+        if (d === 1 && (lake || bank) && h % (lake ? 5 : 4) === 0) for (let i = 0; i < 5; i++) B.box(['#6f8a3a', '#8fa64a', '#556c2c'][i % 3], x - .3 + i * .15, -.1 + .25, z + (i % 2) * .15 - .1, .04, .55 + (i % 3) * .12, .04, 0, (i - 2) * .06);
+        else if (lake && d >= 2 && h % 23 === 0) B.add(CYL12, '#3f8a35', M(x, -.125, z, .42, .02, .42)).box('#f08ab0', x + .08, -.1, z + .05, .08, .05, .08);
       }
     }
     // the dock: plank decking on posts, with a bollard and a coil of rope
@@ -923,7 +936,10 @@ const Render = (() => {
       if (World.obj(x, z)) continue;
       if (t === T.FLOWER) for (let i = 0; i < 3; i++) { const a = i * 2.1 + h % 7, fx = x + Math.cos(a) * .22, fz = z + Math.sin(a) * .22; B.box('#4d8f3e', fx, y + .08, fz, .025, .16, .025).box(BFC[(h >> i) % 5], fx, y + .17, fz, .08, .05, .08); }
       else if (GRASSY(t) && World.get(x, z - 1) === T.WALL && h % 3 !== 0) for (let i = 0; i < 4; i++) { const fx = x - .33 + i * .22; B.box('#3f7a30', fx, y + .07, z - .3, .1, .14, .1).box(['#e85a6a', '#f2e15a', '#f08ab0', '#f4f1e8'][(h + i) % 4], fx, y + .16, z - .3, .09, .06, .09); }
-      else if (GRASSY(t) && x < 40 && h % 61 === 7) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + h % 3; B.box(i % 2 ? '#3f7a30' : '#4f8f3a', x + Math.cos(a) * .16, y + .1, z + Math.sin(a) * .16, .05, .02, .34, -a + Math.PI / 2, .5); }
+      else if (t === T.GRASS && h % 37 === 7 && grassKind(x, z) === 'forest') for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + h % 3; B.box(i % 2 ? '#3f7a30' : '#4f8f3a', x + Math.cos(a) * .16, y + .1, z + Math.sin(a) * .16, .05, .02, .34, -a + Math.PI / 2, .5); }
+      // up on the hills: heather clumps on the tops, stones and dry tufts on the slopes
+      else if (t === T.GRASS && h % 7 === 1 && grassKind(x, z) === 'heath') for (let i = 0; i < 3; i++) { const a = i * 2.2 + h % 5, fx = x + Math.cos(a) * .22, fz = z + Math.sin(a) * .22; B.add(ICO, '#4e6a34', M(fx, y + .07, fz, .2, .13, .2, a)).add(ICO, i % 2 ? '#9a6aa8' : '#b07cc0', M(fx, y + .15, fz, .13, .07, .13, a)); }
+      else if (t === T.GRASS && h % 11 === 2 && grassKind(x, z) === 'upland') { B.add(DODE, '#8d877e', M(x + .2, y + .04, z - .15, .16, .1, .14, h % 6)).add(DODE, '#9d978e', M(x - .15, y + .03, z + .2, .1, .07, .1, h % 4)); for (let i = 0; i < 3; i++) B.add(CONE, ['#a8a85a', '#b8b070', '#8f9a4e'][i], M(x - .1 + i * .1, y + .1, z - .25, .05, .22, .05, 0, (i - 1) * .3)); }
       else if (t === T.SAND && h % 47 === 0) B.box('#a89070', x + .1, y + .04, z, .6, .07, .1, h % 3).box('#8f7860', x + .3, y + .06, z + .05, .2, .04, .06, 1.2);
       else if (t === T.SAND && h % 43 === 5) B.add(ICO, '#f1e4d0', M(x - .2, y + .03, z + .1, .1, .06, .1)).add(ICO, '#e8b0a0', M(x + .15, y + .03, z - .2, .08, .05, .08));
       // a few rocks stand out of the open sea

@@ -11,6 +11,7 @@ const World = (() => {
   const ter = new Uint8Array(W * H), objs = new Array(W * H).fill(null);
   const mobSpawns = [], npcSpawns = [], reserved = new Set();
   let mini = null;
+  const elev = new Float32Array((W + 1) * (H + 1)); // height of the ground at each tile corner
   const idx = (x, y) => y * W + x, inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const get = (x, y) => inb(x, y) ? ter[idx(x, y)] : T.VOID;
   const obj = (x, y) => inb(x, y) ? objs[idx(x, y)] : null;
@@ -354,6 +355,39 @@ const World = (() => {
         const o = objs[c]; if (o && DECOR.has(o.t)) objs[c] = null;
       }
     }
+    // --- the lie of the land: rolling hills ---
+    // Heights sit on tile corners. Water and beaches stay at sea level, the village and the farm stay flat,
+    // and the land rises into hills in between, so the creek runs down a valley and the camps sit up on their rises.
+    // Heights are only for looks: every tile is as walkable as before.
+    {
+      const CW = W + 1, LW = 140, ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+      const h2 = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+      const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = ss(0, 1, x - i), v = ss(0, 1, y - j);
+        return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; };
+      const fbm = (x, y) => vn(x / 21 + 3.1, y / 21 + 7.7) * .58 + vn(x / 10 + 11, y / 10 + 2) * .29 + vn(x / 4.7, y / 4.7 + 5) * .13;
+      // how far each tile is from water and sand, from any building, and from the farm fields (4-way flood fill)
+      const dist = src => { const d = new Float32Array(W * H).fill(99), q = []; for (let y = 0; y < H; y++) for (let x = 0; x < LW; x++) if (src(x, y)) { d[idx(x, y)] = 0; q.push(idx(x, y)); }
+        for (let h = 0; h < q.length; h++) { const c = q[h], cx = c % W, cy = (c / W) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + a, ny = cy + b; if (nx < 0 || ny < 0 || nx >= LW || ny >= H) continue; const n = idx(nx, ny); if (d[n] > d[c] + 1) { d[n] = d[c] + 1; q.push(n); } } }
+        return d; };
+      const dWater = dist((x, y) => { const t = get(x, y); return t === T.WATER || t === T.SAND || t === T.VOID || t === T.BRIDGE; });
+      const inB = new Uint8Array(W * H); for (const b of buildings) for (const i of b.tiles) inB[i] = 1;
+      const dBuild = dist((x, y) => inB[idx(x, y)]);
+      const dFarm = dist((x, y) => x >= 72 && x <= 92 && y >= 28 && y <= 44);
+      const at = (d, i, j) => Math.min(d[idx(Math.max(0, Math.min(LW - 1, i - 1)), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.min(LW - 1, i), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.max(0, Math.min(LW - 1, i - 1)), Math.min(H - 1, j))], d[idx(Math.min(LW - 1, i), Math.min(H - 1, j))]);
+      // places that sit on a flat piece of ground: [x, y, radius, height] (no height: flattened where it already is)
+      const PLAT = [[15, 9, 5, 1.9], [58, 14, 7, 1.1], [90, 17, 8, 1.6], [86, 74, 6, .15], [17, 76, 5, 1], [19, 44, 4], [36, 57, 6], [14, 58, 4], [9, 18, 3], [9, 40, 3], [98, 42, 2]];
+      const raw = (i, j) => { const f = fbm(i, j), hill = .35 + Math.pow(Math.max(0, f - .2) / .8, 1.25) * 4.2;
+        return hill * ss(1, 4.5, at(dWater, i, j)) * ss(2, 5.5, at(dBuild, i, j)) * ss(1.5, 5, at(dFarm, i, j)) * ss(7, 15, Math.hypot(i - 57, j - 48)); };
+      const pv = PLAT.map(([x, y, r, h]) => h != null ? h : raw(x, y));
+      for (let j = 0; j <= H; j++) for (let i = 0; i <= LW; i++) {
+        let e = raw(i, j);
+        PLAT.forEach(([x, y, r], k) => { const w = 1 - ss(r, r + 5, Math.hypot(i - .5 - x, j - .5 - y)); if (w > 0) e += (pv[k] - e) * w * ss(.5, 3, at(dWater, i, j)); });
+        elev[j * CW + i] = e;
+      }
+    }
+    // weathered boulders and stone heaps up on the high ground
+    { const r2 = Art.rng(4242);
+      for (let y = 6; y < H - 6; y++) for (let x = 6; x < 100; x++) { const e = elev[y * (W + 1) + x]; if (e < 1.7) continue; const q = r2(); if (q < .035) deco(x, y, 'boulder'); else if (q < .05) deco(x, y, 'rockpile'); } }
     // --- minimap picture ---
     mini = document.createElement('canvas'); mini.width = W; mini.height = H;
     const g = mini.getContext('2d');
@@ -361,6 +395,9 @@ const World = (() => {
       const o = objs[idx(x, y)];
       g.fillStyle = o ? (o.t === 'tree' ? '#2c5e26' : o.t === 'rock' ? '#5a5652' : o.t === 'fish' ? '#9fd0ff' : o.t === 'fence' ? '#8a5a2b' : MINI_OBJ[o.t] || (DECOR.has(o.t) ? MINI[ter[idx(x, y)]] : '#c9a23a')) : MINI[ter[idx(x, y)]];
       g.fillRect(x, y, 1, 1);
+      // hill shading: slopes facing the light are brighter, the far sides darker
+      if (x < 140 && ter[idx(x, y)] !== T.WATER) { const CW = W + 1, sl = (elev[y * CW + x] - elev[(y + 1) * CW + x + 1]) * .9 + elev[y * CW + x] * .04;
+        if (Math.abs(sl) > .02) { g.fillStyle = sl > 0 ? `rgba(255,250,220,${Math.min(.35, sl)})` : `rgba(10,20,10,${Math.min(.4, -sl)})`; g.fillRect(x, y, 1, 1); } }
     }
   }
 
@@ -396,5 +433,5 @@ const World = (() => {
     surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Dock', 106, 44]] },
     depths: { x: 147, y: 12, w: 46, h: 76, labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63]] },
   };
-  return { W, H, T, build, get, obj, blocked, findPath, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, get mini() { return mini; } };
+  return { W, H, T, build, get, obj, blocked, findPath, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
 })();

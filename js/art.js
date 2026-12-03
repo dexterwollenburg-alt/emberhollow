@@ -45,6 +45,12 @@ const Art = (() => {
           for (let i = 0; i < 3; i++) { const x = 2 + Math.floor(rand() * 11), y = 2 + Math.floor(rand() * 11), c = cols[(v + i) % 4]; r(x, y - 1, 1, 3, c); r(x - 1, y, 3, 1, c); r(x, y, 1, 1, '#e8a020'); }
           break;
         }
+        // woodland floor: darker grass strewn with fallen leaves and twigs
+        case 'forest': base('#447a33', ['#3d7030', '#4c8638', '#3a6a2c', '#527f36'], 16); for (let i = 0; i < 4; i++) { const x = Math.floor(rand() * 15), y = Math.floor(rand() * 15); r(x, y, 2, 1, ['#8a6a2a', '#a8742c', '#6e5424', '#b0602a'][Math.floor(rand() * 4)]); } if (v === 2) { r(3, 11, 5, 1, '#5a4024'); r(7, 10, 1, 1, '#5a4024'); } break;
+        // high ground: drier, paler grass in tufts
+        case 'upland': base('#6a9440', ['#628a3a', '#76a04a', '#7e9a46', '#5c8236'], 18); for (let i = 0; i < 3; i++) { const x = 1 + Math.floor(rand() * 13), y = 2 + Math.floor(rand() * 12); r(x, y, 1, 2, '#93b05a'); r(x + 2, y + 1, 1, 2, '#88a650'); } break;
+        // hilltop heath: low green with purple heather and the odd yellow gorse flower
+        case 'heath': base('#5a7e3c', ['#527436', '#628842', '#6a7a3e'], 16); for (let i = 0; i < 6; i++) { const x = Math.floor(rand() * 15), y = Math.floor(rand() * 15); r(x, y, 2, 1, i % 3 ? '#9a6aa8' : '#b480c0'); } if (v % 2) r(10, 4, 1, 1, '#e8c83a'); break;
         case 'path': base('#b89a62', ['#a98b55', '#c6aa72', '#9c7f4c', '#bfa169'], 14); break;
         case 'cobble': {
           r(0, 0, 16, 16, '#6f685e');
