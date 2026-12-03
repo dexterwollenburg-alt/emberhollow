@@ -317,11 +317,17 @@ const Art = (() => {
     knife(r) { for (let i = 0; i < 6; i++) { r(6 + i, 8 - i, 2, 1, '#d5d5e0'); r(6 + i, 8 - i, 1, 1, '#f4f4fa'); } r(12, 2, 1, 1, '#d5d5e0'); r(3, 11, 1, 1, HANDLE_D); r(4, 10, 1, 1, HANDLE); r(5, 9, 1, 1, HANDLE); r(2, 12, 2, 2, HANDLE_D); },
     bones(r, big) { const c = '#efe8d6', d = '#c9c1a8', k = big ? 1 : 0; for (let i = 0; i < 7 + k; i++) r(4 + i, 11 - i, 2 + k, 2 + k, c); disc(r, 4, 12, 2 + k, c); disc(r, 11 + k, 4 - k, 2 + k, c); r(5, 12, 1, 1, d); r(11 + k, 5 - k, 1, 1, d); },
     bread(r) { r(3, 6, 10, 6, '#c98a4a'); r(4, 5, 8, 1, '#d89b5a'); r(3, 11, 10, 1, '#9a6230'); r(5, 7, 1, 2, '#e8c08a'); r(8, 6, 1, 2, '#e8c08a'); r(11, 7, 1, 2, '#e8c08a'); },
-    apple(r) { disc(r, 8, 9, 4, '#c8302a'); r(6, 7, 2, 2, '#e85a4a'); r(8, 3, 1, 3, '#6b4423'); r(9, 3, 3, 2, '#4c8a3a'); },
+    apple(r, c) { if (c) { [[5, 9], [9, 10], [7, 6], [10, 6], [6, 12]].forEach(([x, y]) => { disc(r, x, y, 2, c); r(x - 1, y - 1, 1, 1, shade(c, .5)); }); r(8, 2, 1, 3, '#4c8a3a'); return; } disc(r, 8, 9, 4, '#c8302a'); r(6, 7, 2, 2, '#e85a4a'); r(8, 3, 1, 3, '#6b4423'); r(9, 3, 3, 2, '#4c8a3a'); },
     silk(r) { r(3, 4, 10, 9, '#c86ab0'); r(3, 4, 10, 1, '#e08ac8'); r(3, 8, 10, 1, '#a8508f'); r(3, 12, 10, 1, '#8f4078'); r(12, 5, 1, 7, '#e08ac8'); },
     flame(r) { r(6, 4, 4, 9, '#e8a020'); r(5, 7, 6, 6, '#e8a020'); r(7, 2, 2, 3, '#e8a020'); r(7, 7, 2, 6, '#ffe066'); r(6, 10, 4, 3, '#ffe066'); r(3, 13, 10, 2, '#6b4423'); r(10, 5, 1, 2, '#d33b3b'); },
     prayer(r) { const c = '#8ab4f0'; r(7, 1, 2, 14, c); r(3, 5, 10, 2, c); r(7, 1, 1, 14, '#c8dcff'); disc(r, 8, 6, 2, '#e8f0ff'); },
     mask(r) { r(2, 5, 12, 5, '#2a2a33'); r(3, 4, 10, 1, '#3a3a48'); r(4, 6, 3, 2, '#d9a57a'); r(9, 6, 3, 2, '#d9a57a'); r(5, 6, 1, 1, '#111'); r(10, 6, 1, 1, '#111'); r(1, 6, 1, 2, '#2a2a33'); r(14, 6, 1, 4, '#2a2a33'); r(5, 11, 6, 3, '#8a5a2b'); r(6, 10, 4, 1, '#6b4423'); r(7, 12, 2, 1, '#e8b923'); },
+    nest(r) { const c = '#8a6a3a'; r(2, 8, 12, 5, c); r(3, 7, 10, 1, '#a8834a'); r(3, 13, 10, 1, '#5a4024'); for (let x = 3; x < 13; x += 2) r(x, 9 + (x % 3), 2, 1, '#6b4a26'); r(5, 6, 3, 3, '#cfe0e8'); r(8, 6, 3, 3, '#b8d0d8'); r(5, 6, 1, 1, '#f4f8fa'); r(8, 6, 1, 1, '#e8f0f4'); },
+    gem(r, c, cut) { if (cut) { r(5, 4, 6, 2, shade(c, .35)); r(3, 6, 10, 2, c); r(4, 8, 8, 2, shade(c, -.15)); r(6, 10, 4, 2, shade(c, -.3)); r(7, 12, 2, 1, shade(c, -.4)); r(6, 4, 2, 1, '#ffffff'); r(4, 6, 2, 1, shade(c, .5)); }
+      else { disc(r, 8, 9, 4, shade(c, -.2)); r(5, 6, 5, 4, c); r(8, 9, 3, 3, shade(c, -.35)); r(6, 7, 2, 1, shade(c, .45)); r(4, 11, 2, 1, '#67625f'); r(11, 6, 2, 2, '#827d79'); } },
+    chisel(r) { for (let i = 0; i < 5; i++) r(4 + i, 12 - i, 2, 2, HANDLE); for (let i = 0; i < 4; i++) r(9 + i, 7 - i, 2, 1, '#a5a4ae'); r(13, 3, 1, 1, '#e4e4ee'); r(3, 13, 2, 1, HANDLE_D); },
+    casket(r) { r(2, 6, 12, 7, '#8a5a2b'); r(2, 4, 12, 3, '#a8733a'); r(2, 4, 12, 1, '#c99a5a'); r(2, 7, 12, 1, '#5a3a1e'); r(2, 6, 1, 7, '#e8b923'); r(13, 6, 1, 7, '#e8b923'); r(7, 7, 2, 3, '#e8b923'); r(7, 8, 1, 1, '#5a3a1e'); r(2, 12, 12, 1, '#5a3a1e'); },
+    lockpick(r) { for (let i = 0; i < 8; i++) r(4 + i, 11 - i, 1, 1, '#c9cdd6'); r(12, 3, 2, 1, '#c9cdd6'); r(13, 4, 1, 1, '#c9cdd6'); r(2, 11, 3, 3, '#7d5230'); r(3, 12, 1, 1, '#a8733a'); },
     fist(r) { const c = '#e3b58c'; r(4, 5, 8, 7, c); r(3, 8, 1, 3, c); r(4, 5, 8, 1, shade(c, .3)); for (let x = 6; x < 12; x += 2) r(x, 6, 1, 3, shade(c, -.25)); r(5, 12, 6, 2, '#8a5a2b'); },
   };
   function icon(spec) { return memo('i' + spec.join(), () => outline(mk(16, 16, r => ICON[spec[0]](r, spec[1], spec[2])))); }
@@ -415,6 +421,10 @@ const Art = (() => {
   }
   const LOOKS = {
     goblin: { skin: '#6aa84f', hair: '#5c9645', shirt: '#7a5a3a', pants: '#5a4630', ears: true, weapon: '#8b8f99' },
+    gemtrader: { skin: '#c98f66', hair: '#2a2018', shirt: '#7a3a8a', pants: '#3a3048', belt: '#e8b923' },
+    goblin_brute: { skin: '#4f8a3a', hair: '#3f7a30', shirt: '#5a4630', pants: '#3a3028', ears: true, weapon: '#6b4423', helm: '#7a6a5a', scale: 1.6 },
+    goblin_shaman: { skin: '#7ab85f', hair: '#e8e4d8', shirt: '#5a3a6a', pants: '#3a2a48', ears: true, cape: '#3f6a3a', beard: '#d8d4c8', belt: '#e8b923', scale: 1.25 },
+    goblin_chief: { skin: '#5f9a45', hair: '#4a7a35', shirt: '#8a2a2a', pants: '#3a3028', ears: true, crown: true, cape: '#c8382e', weapon: '#cfd5dd', shield: '#8a5a2b', belt: '#e8b923', scale: 1.55 },
     bandit: { skin: '#d9a57a', hair: '#2a2a33', shirt: '#3a3a48', pants: '#2e2e38', mask: true, weapon: '#cfd5dd' },
     skeleton: { skin: '#e8e4d8', hair: '#e8e4d8', shirt: '#d8d4c8', pants: '#cfcbbf', boots: '#bfbbb0', ribs: true, weapon: '#8b8f99' },
     king: { skin: '#e8e4d8', hair: '#e8e4d8', shirt: '#5a3384', pants: '#3d2260', boots: '#2a1840', ribs: true, crown: true, cape: '#8a2a3a', weapon: '#7fd8ea' },

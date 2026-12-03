@@ -1,6 +1,6 @@
 'use strict';
 // Emberhollow - game rules: the player, ticks, skilling, combat, items, NPCs and quests.
-const G = { tick: 0, mobs: [], npcs: [], ground: [], splats: [], depleted: [], fires: [], shots: [], lastTick: 0, fast: false };
+const G = { tick: 0, mobs: [], npcs: [], ground: [], splats: [], depleted: [], fires: [], shots: [], motes: [], spots: [], lastTick: 0, fast: false };
 let P = null;
 const SPAWN = [55, 49];
 
@@ -106,7 +106,7 @@ function addItem(id, n = 1) {
 }
 function giveItem(id, n = 1) {
   const a = addItem(id, n);
-  if (a < n) { dropGround(id, n - a, P.x, P.y); msg(`You have no room, so the ${ITEMS[id].name.toLowerCase()} falls to the ground.`); }
+  if (a < n) { dropGround(id, n - a, P.x, P.y); { const nm = ITEMS[id].name.toLowerCase(); msg(`You have no room, so the ${nm} ${nm.endsWith('s') ? 'fall' : 'falls'} to the ground.`); } }
 }
 function removeItem(id, n = 1) {
   for (let i = 0; i < INV_SIZE && n > 0; i++) { const s = P.inv[i]; if (s && s.id === id) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) P.inv[i] = null; } }
@@ -210,6 +210,7 @@ function objVerb(o) {
     case 'bank': return 'Open'; case 'ladder': return 'Climb-' + o.k;
     case 'fire': return 'Cook'; case 'altar': return 'Pray'; case 'fletch': return 'Fletch';
     case 'stall': return STALLS[o.k] ? 'Steal-from' : null;
+    case 'gob_chest': return 'Picklock'; case 'shrine': return 'Pray'; case 'noticeboard': return 'Read'; case 'berrybush': return 'Pick';
   }
   return null;
 }
@@ -217,12 +218,15 @@ function objDesc(o) {
   if (o.t === 'tree') return o.dead ? 'A tree stump.' : `${cap(an(TREES[o.k].name.toLowerCase()))}. Needs Woodcutting level ${TREES[o.k].lvl}.`;
   if (o.t === 'rock') return o.dead ? 'There is no ore left in this rock right now.' : `A rock containing ${ITEMS[ROCKS[o.k].item].name.toLowerCase()}. Needs Mining level ${ROCKS[o.k].lvl}.`;
   if (o.t === 'stall' && STALLS[o.k]) return o.dead ? OBJ_DESC.stall_empty : `A ${STALLS[o.k].name.toLowerCase()}. The stallholder is looking the other way. Needs Thieving level ${STALLS[o.k].lvl}.`;
-  if (o.t === 'fire' && o.lit) return 'A fire you lit. You can cook on it.';
+  if (o.t === 'fire' && o.lit) return 'A fire you lit. You can cook on it, or add more logs to keep it burning.';
+  if (o.t === 'gob_chest' && o.dead) return 'The chest is empty for now.';
+  if (o.t === 'berrybush' && o.dead) return 'A bramble, picked clean for now.';
   if (o.t === 'sign' && o.k) return o.k;
   return OBJ_DESC[o.t] || 'Nothing interesting.';
 }
 function optionsAt(tx, ty) {
   const out = [], ex = [];
+  for (const m of G.motes) if (m.x === tx && m.y === ty) out.push({ label: 'Catch', name: 'Ember mote', col: '#ffb050', fn: () => catchMote(m) });
   for (const m of G.mobs) if (!m.dead && m.x === tx && m.y === ty) {
     out.push({ label: 'Attack', name: m.def.name, sub: ` (level ${m.def.lvl})`, col: '#ffe14a', fn: () => setGoal({ kind: 'mob', mob: m }) });
     ex.push({ label: 'Examine', name: m.def.name, col: '#ffe14a', fn: () => msg(m.def.desc) });
@@ -237,6 +241,7 @@ function optionsAt(tx, ty) {
   if (o) {
     const v = objVerb(o), name = objName(o);
     if (v) out.push({ label: v, name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o }) });
+    if (o.t === 'fire' && bestFireLog()) out.push({ label: 'Add-logs', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'feed' }) });
     if (o.t === 'altar' && (invCount('bones') || invCount('big_bones'))) out.push({ label: 'Offer-bones', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'offer' }) });
     ex.push({ label: 'Examine', name, col: '#6fe0e8', fn: () => msg(objDesc(o)) });
   }
@@ -254,6 +259,7 @@ function invOptions(i) {
     if (it.equip) o.push({ label: ['weapon', 'shield', 'ammo'].includes(it.equip.slot) ? 'Wield' : 'Wear', ...nm, fn: () => equipItem(i) });
     if (it.heal) o.push({ label: 'Eat', ...nm, fn: () => eat(i) });
     if (it.bury) o.push({ label: 'Bury', ...nm, fn: () => bury(i) });
+    if (it.open) o.push({ label: it.open, ...nm, fn: () => openLoot(i) });
     if (FIRE_LOGS[s.id] && invCount('tinderbox')) o.push({ label: 'Light', ...nm, fn: () => lightFire(s.id) });
     const fl = RECIPES.some(r => r.station === 'fletch' && r.in.some(([id]) => id === s.id)) || s.id === 'knife';
     if (fl) o.push({ label: 'Fletch', ...nm, fn: () => { if (!invCount('knife') && (FIRE_LOGS[s.id])) { msg('You need a knife to carve logs.'); return; } UI.openMake({ t: 'fletch' }); } });
@@ -309,7 +315,70 @@ function gatherTick(a) {
   if (R.fish) { const ok = R.fish.filter(f => L >= f[1]), f = ok[Math.floor(Math.random() * ok.length)]; item = f[0]; xp = f[2]; }
   addItem(item, 1); addXp(a.skill, xp); Sfx.play(o.t === 'fish' ? 'fish' : 'get'); fx(o.x, o.y, kind, 8, col); if (o.t === 'tree') fx(o.x, o.y, 'leaf', 4);
   msg(o.t === 'fish' ? `You catch ${an(ITEMS[item].name.toLowerCase().replace('raw ', ''))}.` : `You get some ${ITEMS[item].name.toLowerCase()}.`, 'dim');
+  gatherBonus(o, a.skill, xp);
   if (o.t === 'rock' || (o.t === 'tree' && Math.random() < R.fell)) { o.dead = G.tick + R.respawn; G.depleted.push(o); nextResource(a); }
+}
+// Now and then a little extra turns up: a nest falls from the tree, a gem from the rock, a casket in the net.
+function gatherBonus(o, skill, xp) {
+  if (o.t === 'tree' && Math.random() < 1 / 120) { dropGround('bird_nest', 1, P.x, P.y); msg("A bird's nest falls out of the tree!", 'quest'); Sfx.play('coin'); fx(P.x, P.y, 'leaf', 10); }
+  if (o.t === 'rock' && Math.random() < 1 / 110) { const g = rollGem(); giveItem(g); msg(`You find ${an(ITEMS[g].name.toLowerCase())} in the rock!`, 'quest'); Sfx.play('coin'); fx(o.x, o.y, 'level', 10); }
+  if (o.t === 'fish' && Math.random() < (o.k === 'net' ? 1 / 300 : 1 / 150)) { giveItem('casket'); msg('Something heavy comes up with your catch: a casket!', 'quest'); Sfx.play('coin'); }
+  maybeMote(skill, xp);
+}
+// ---------- ember motes ----------
+// While you work, a spark of ember sometimes drifts up nearby. Click it before it fades for a burst of xp in that skill.
+function maybeMote(skill, xp) {
+  if (G.fast || G.motes.length || Math.random() >= 1 / 30) return;
+  const spots = [];
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = P.x + dx, y = P.y + dy; if ((dx || dy) && !World.blocked(x, y)) spots.push([x, y]); }
+  if (!spots.length) return;
+  const [x, y] = spots[Math.floor(Math.random() * spots.length)];
+  G.motes.push({ x, y, skill, xp: Math.max(5, xp * 3), until: G.tick + 15, born: performance.now() });
+  msg('An ember mote drifts up from your work. Click it to catch it!', 'quest'); Sfx.play('chime');
+}
+function catchMote(m) {
+  const i = G.motes.indexOf(m); if (i < 0) return;
+  if (Math.max(Math.abs(m.x - P.x), Math.abs(m.y - P.y)) > 4) { msg('It is too far away. Get closer!'); return; }
+  G.motes.splice(i, 1); addXp(m.skill, m.xp); fx(m.x, m.y, 'level', 18); Sfx.play('level');
+  msg(`You catch the ember mote. Its warmth teaches you something about ${SKILL_NAME[m.skill]}.`, 'quest');
+}
+function motesTick() {
+  for (let i = G.motes.length - 1; i >= 0; i--) if (G.tick >= G.motes[i].until) { fx(G.motes[i].x, G.motes[i].y, 'puff', 5); G.motes.splice(i, 1); }
+}
+// ---------- fishing spots move ----------
+// The fish don't stay put: every so often a shoal swims to another patch of water close by.
+function spotsInit() {
+  G.spots = World.objs.filter(o => o && o.t === 'fish');
+  for (const o of G.spots) { o.hx = o.x; o.hy = o.y; o.moveAt = 100 + Math.floor(Math.random() * 300); }
+}
+const shore = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !World.blocked(x + a, y + b));
+function spotsTick() {
+  if (G.fast) return;
+  for (const o of G.spots) {
+    if (G.tick < o.moveAt) continue;
+    o.moveAt = G.tick + 150 + Math.floor(Math.random() * 300);
+    const c = [];
+    for (let y = o.hy - 3; y <= o.hy + 3; y++) for (let x = o.hx - 3; x <= o.hx + 3; x++) if ((x !== o.x || y !== o.y) && World.get(x, y) === World.T.WATER && !World.obj(x, y) && shore(x, y)) c.push([x, y]);
+    if (!c.length) continue;
+    const [x, y] = c[Math.floor(Math.random() * c.length)];
+    fx(o.x, o.y, 'water', 6);
+    World.objs[World.idx(o.x, o.y)] = null; o.x = x; o.y = y; World.objs[World.idx(x, y)] = o;
+    fx(x, y, 'water', 6);
+    if (P.action && P.action.obj === o) { P.action = null; msg('The fish have swum off to another spot.'); }
+  }
+}
+// ---------- opening nests and caskets ----------
+function openLoot(i) {
+  const s = P.inv[i], table = LOOT[s.id]; if (!table) return;
+  removeItem(s.id, 1);
+  const [id, n] = rollLoot(table); giveItem(id, n); Sfx.play('coin');
+  msg(`Inside you find ${n > 1 ? n + ' ' + ITEMS[id].name.toLowerCase() : an(ITEMS[id].name.toLowerCase())}.`, 'quest');
+}
+function rollLoot(table) {
+  let t = 0; for (const e of table) t += e[3];
+  let r = Math.random() * t;
+  for (const [id, a, b, w] of table) { r -= w; if (r < 0) return [id, a + Math.floor(Math.random() * (b - a + 1))]; }
+  return [table[0][0], table[0][1]];
 }
 // When a tree or rock runs out, carry on with the nearest one of the same kind.
 function nextResource(a) {
@@ -347,13 +416,13 @@ function makeTick(a) {
   const name = ITEMS[r.out[0]].name.toLowerCase();
   if (r.out[1] * k > 1) {
     giveItem(r.out[0], r.out[1] * k); addXp(r.skill, r.xp * k); Sfx.play('make'); fx(P.x, P.y, 'puff', 6);
-    msg(`You ${r.verb} ${r.out[1] * k} ${name.endsWith('s') ? name : name + 's'}.`, 'dim');
+    msg(`You ${r.verb} ${r.out[1] * k} ${name.endsWith('s') ? name : name + 's'}.`, 'dim'); maybeMote(r.skill, r.xp * k);
     if (--a.left <= 0) P.action = null; return;
   }
   let burnt = false;
   if (r.stop) { const L = lvl('cooking'); burnt = L < r.stop && Math.random() < .04 + .32 * (r.stop - L) / (r.stop - r.lvl); }
   if (burnt) { giveItem('burnt_food'); msg(`You accidentally burn the ${name.replace('cooked ', '')}.`, 'dim'); }
-  else { giveItem(r.out[0], r.out[1]); addXp(r.skill, r.xp); Sfx.play('make'); fx(a.obj.x != null ? a.obj.x : P.x, a.obj.x != null ? a.obj.y : P.y, r.station === 'range' ? 'steam' : r.station === 'workbench' || r.station === 'fletch' ? 'puff' : 'spark', 10); msg(r.stop ? `You cook the ${name.replace('cooked ', '')}.` : `You ${r.verb} ${an(name)}.`, 'dim'); }
+  else { giveItem(r.out[0], r.out[1]); addXp(r.skill, r.xp); Sfx.play('make'); fx(a.obj.x != null ? a.obj.x : P.x, a.obj.x != null ? a.obj.y : P.y, r.station === 'range' ? 'steam' : r.station === 'workbench' || r.station === 'fletch' ? 'puff' : 'spark', 10); msg(r.stop ? `You cook the ${name.replace('cooked ', '')}.` : `You ${r.verb} ${an(name)}.`, 'dim'); maybeMote(r.skill, r.xp); }
   if (--a.left <= 0) P.action = null;
 }
 
@@ -467,7 +536,7 @@ function fireTick(a) {
   removeItem(a.log, 1);
   const o = { x: P.x, y: P.y, t: 'fire', k: 'lit', dead: 0, lit: true, until: G.tick + 60 + Math.floor(Math.random() * 50) };
   World.objs[World.idx(o.x, o.y)] = o; G.fires.push(o);
-  addXp('firemaking', xp); Sfx.play('make'); fx(o.x, o.y, 'spark', 12);
+  addXp('firemaking', xp); Sfx.play('make'); fx(o.x, o.y, 'spark', 12); maybeMote('firemaking', xp);
   msg('The fire catches and the logs begin to burn.', 'dim');
   // step off the fire, west if you can, ready to light the next one
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
@@ -475,6 +544,22 @@ function fireTick(a) {
     if (!World.blocked(nx, ny) && !G.mobs.some(m => !m.dead && m.x === nx && m.y === ny)) { face(P, nx, ny); P.x = nx; P.y = ny; P.trail.push([nx, ny]); break; }
   }
   if (invCount(a.log) && canBurn(P.x, P.y)) a.start = G.tick + 1; else P.action = null;
+}
+// Feed logs onto any burning fire, one after another, and it burns on: a bonfire. You stand still and the xp keeps coming.
+function bestFireLog() { let best = null; for (const id in FIRE_LOGS) if (invCount(id) && lvl('firemaking') >= FIRE_LOGS[id][0]) best = id; return best; }
+function startFeed(o) {
+  if (!bestFireLog()) { msg('You have no logs you can burn.'); return; }
+  P.action = { kind: 'feed', obj: o, cd: 2 }; msg('You start adding logs to the fire.', 'dim');
+}
+function feedTick(a) {
+  const o = a.obj;
+  if (World.obj(o.x, o.y) !== o) { msg('The fire has gone out.'); P.action = null; return; }
+  P.anim = G.tick; if (--a.cd > 0) return; a.cd = 4;
+  const id = bestFireLog(); if (!id) { msg('You have run out of logs.'); P.action = null; return; }
+  const xp = FIRE_LOGS[id][1];
+  removeItem(id, 1); addXp('firemaking', xp); Sfx.play('flame'); fx(o.x, o.y, 'spark', 14);
+  if (o.lit) o.until = Math.max(o.until, G.tick + 40);
+  msg(`You add the ${ITEMS[id].name.toLowerCase()} to the fire.`, 'dim'); maybeMote('firemaking', xp);
 }
 function firesTick() {
   for (let i = G.fires.length - 1; i >= 0; i--) {
@@ -525,18 +610,73 @@ function offerTick(a) {
 function startSteal(o) {
   const S = STALLS[o.k]; if (!S) return;
   if (lvl('thieving') < S.lvl) { msg(`You need a Thieving level of ${S.lvl} to steal from the ${S.name.toLowerCase()}.`); return; }
-  if (!canHold(S.item)) { msg('Your inventory is too full to hold any more.'); return; }
+  if (!canHold(S.item === 'gem' ? 'uncut_sapphire' : S.item)) { msg('Your inventory is too full to hold any more.'); return; }
   P.action = { kind: 'steal', obj: o, cd: 2 };
 }
 function stealTick(a) {
   const o = a.obj, S = STALLS[o.k];
   if (o.dead) return; // wait for the stallholder to restock
   P.anim = G.tick; if (--a.cd > 0) return; a.cd = 2;
-  if (!canHold(S.item)) { msg('Your inventory is too full to hold any more.'); P.action = null; return; }
-  addItem(S.item, 1); addXp('thieving', S.xp); Sfx.play('get'); fx(o.x, o.y, 'puff', 5);
-  msg(`You steal ${an(ITEMS[S.item].name.toLowerCase())} from the ${S.name.toLowerCase()}.`, 'dim');
+  const item = S.item === 'gem' ? rollGem() : S.item;
+  if (!canHold(item)) { msg('Your inventory is too full to hold any more.'); P.action = null; return; }
+  // a guard close by may see you: wait for them to wander off
+  const guard = G.npcs.find(n => n.type === 'guard' && Math.max(Math.abs(n.x - o.x), Math.abs(n.y - o.y)) <= 3);
+  if (guard && Math.random() < Math.max(.1, .4 - (lvl('thieving') - S.lvl) * .006)) {
+    face(guard, P.x, P.y); guard.still = G.tick + 10;
+    msg('Guard: Oi! Hands off that stall, thief!', 'bad');
+    const dmg = Math.min(P.hp, 1 + Math.floor(Math.random() * 2));
+    P.hp -= dmg; P.lastHit = G.tick; P.hurtAt = performance.now(); splat(P, dmg); Sfx.play('hurt');
+    P.stunUntil = G.tick + 6; fx(P.x, P.y, 'stun', 6); P.action = null; UI.dirty = true;
+    if (P.hp <= 0) die();
+    return;
+  }
+  addItem(item, 1); addXp('thieving', S.xp); Sfx.play('get'); fx(o.x, o.y, 'puff', 5);
+  msg(`You steal ${an(ITEMS[item].name.toLowerCase())} from the ${S.name.toLowerCase()}.`, 'dim'); maybeMote('thieving', S.xp);
   o.dead = G.tick + S.respawn; G.depleted.push(o);
 }
+// Goblin loot chests: pick the lock for coins and gems. Fumble it, and the goblins nearby come running.
+const CHEST_LVL = 14;
+function startPicklock(o) {
+  if (o.dead) { msg('The chest is empty. The goblins will fill it again soon enough.'); return; }
+  if (lvl('thieving') < CHEST_LVL) { msg(`You need a Thieving level of ${CHEST_LVL} to pick this lock.`); return; }
+  if (invFree() === 0) { msg('Your inventory is too full to hold any more.'); return; }
+  P.action = { kind: 'lock', obj: o, cd: 3 }; msg('You fiddle with the lock...', 'dim');
+}
+function lockTick(a) {
+  const o = a.obj; if (o.dead) { P.action = null; return; }
+  if (G.tick < P.stunUntil) return;
+  P.anim = G.tick; if (--a.cd > 0) return; a.cd = 3;
+  const chance = Math.min(.9, .3 + (lvl('thieving') - CHEST_LVL) * .015 + (invCount('lockpick') ? .2 : 0));
+  if (Math.random() < chance) {
+    const [id, n] = rollLoot(LOOT.gob_chest); giveItem(id, n); addXp('thieving', 45); Sfx.play('coin'); fx(o.x, o.y, 'level', 10);
+    msg(`The lock clicks open. You find ${n > 1 ? n + ' ' + ITEMS[id].name.toLowerCase() : an(ITEMS[id].name.toLowerCase())}.`, 'quest');
+    o.dead = G.tick + 80; G.depleted.push(o); P.action = null; maybeMote('thieving', 45); return;
+  }
+  msg('The lock jams and rattles loudly!', 'bad'); Sfx.play('miss');
+  let n = 0;
+  for (const m of G.mobs) if (!m.dead && m.type.startsWith('goblin') && Math.max(Math.abs(m.x - o.x), Math.abs(m.y - o.y)) <= 7) { m.target = true; n++; }
+  if (n) msg('Goblin: Thief! THIEF! Get the pinkskin!', 'bad');
+  P.action = null;
+}
+function pickBerries(o) {
+  if (o.dead) { msg('There are no ripe berries left. Come back later.'); return; }
+  if (!canHold('berries')) { msg('Your inventory is too full to hold any more.'); return; }
+  P.anim = G.tick; addItem('berries', 1); Sfx.play('get'); fx(o.x, o.y, 'leaf', 5);
+  msg('You pick a handful of berries. Ouch, thorns.', 'dim');
+  if (Math.random() < .35) { o.dead = G.tick + 60; G.depleted.push(o); }
+}
+const NOTICES = [
+  'WANTED: brave souls to clear the goblin camps east of the farm and down by the south-east shore. The chief wears a tin crown. Reward: whatever he is carrying.',
+  'LOST: one lockpick, somewhere near the goblin camp. If found, do NOT use it on the goblins\' loot chests. - N.',
+  'Woodcutters! Birds are nesting in the trees this season. Keep an eye out for fallen nests: some hold more than eggs.',
+  'Miners! Gems have been turning up in the mine. Della at the market cuts and buys them, and sells chisels if you want to cut your own.',
+  'Fishermen: the shoals have been wandering. If your spot goes quiet, look for the ripples nearby.',
+  'Firekeeper Ash says: any fire will take more logs. Stand by it and keep feeding it, and it will keep you busy all night.',
+  'Folk tale: when you work hard, a little ember of Emberhollow sometimes rises from the work. Catch it quick, they say, and you learn twice as fast.',
+  'The guards remind all citizens that stealing from the market stalls is a crime. They will be watching. Mostly.',
+  'The old shrine in the Old Grove still answers prayers, for those who walk that far.',
+];
+function readNotices() { const i = Math.floor(Math.random() * NOTICES.length); UI.talk('Notice board', [NOTICES[i], NOTICES[(i + 3) % NOTICES.length]]); }
 function pickpocket(n) {
   const T = POCKETS[n.type], name = NPCS[n.type].name.toLowerCase();
   if (lvl('thieving') < T.lvl) { msg(`You need a Thieving level of ${T.lvl} to pick the ${name}'s pocket.`); return; }
@@ -633,8 +773,12 @@ function arrive(g) {
   const o = g.obj;
   switch (o.t) {
     case 'tree': case 'rock': case 'fish': startGather(o); break;
-    case 'furnace': case 'anvil': case 'range': case 'workbench': case 'fire': UI.openMake(o); break;
-    case 'altar': prayAt(o, g.opt); break;
+    case 'fire': if (g.opt === 'feed') startFeed(o); else UI.openMake(o); break;
+    case 'furnace': case 'anvil': case 'range': case 'workbench': UI.openMake(o); break;
+    case 'altar': case 'shrine': prayAt(o, g.opt); break;
+    case 'gob_chest': startPicklock(o); break;
+    case 'noticeboard': readNotices(); break;
+    case 'berrybush': pickBerries(o); break;
     case 'stall': startSteal(o); break;
     case 'bank': UI.openBank(); break;
     case 'ladder':
@@ -668,13 +812,13 @@ function playerTick() {
     return;
   }
   const a = P.action;
-  if (a) ({ gather: gatherTick, make: makeTick, fire: fireTick, offer: offerTick, steal: stealTick, pick: pickTick })[a.kind](a);
+  if (a) ({ gather: gatherTick, make: makeTick, fire: fireTick, offer: offerTick, steal: stealTick, pick: pickTick, feed: feedTick, lock: lockTick })[a.kind](a);
 }
 function tick() {
   G.tick++;
   playerTick();
   if (!G.fast) { mobsTick(); npcsTick(); }
-  firesTick();
+  firesTick(); motesTick(); spotsTick();
   for (let i = G.depleted.length - 1; i >= 0; i--) if (G.tick >= G.depleted[i].dead) { G.depleted[i].dead = 0; G.depleted.splice(i, 1); }
   for (let i = G.ground.length - 1; i >= 0; i--) if (G.tick >= G.ground[i].until) G.ground.splice(i, 1);
 }
@@ -712,18 +856,18 @@ const LESSONS = [
 ];
 // what each teacher says, and the tools they hand you if you have none
 const TEACH = {
-  woodcutting: [['Trees give logs, and logs are the start of half the skills on this island.', 'Click a tree to chop it. A better axe, and a higher level, cut faster. Oaks need level 15, willows by the lake need 30.', 'Logs go in your pack. Burn them, carve them, or sell them.'], [['bronze_axe', 1]]],
-  firemaking: [['A fire keeps you warm and cooks your supper. Use your tinderbox on logs, or right-click the logs and choose Light.', 'You cannot light fires on floors, cobbles or bridges. Out here on the dirt is perfect.', 'After each fire you step aside, so you can lay a whole line of them. Better logs need a higher level and give more xp.'], [['tinderbox', 1], ['logs', 1]]],
+  woodcutting: [['Trees give logs, and logs are the start of half the skills on this island.', 'Click a tree to chop it. A better axe, and a higher level, cut faster. Oaks need level 15, willows by the lake need 30.', 'Logs go in your pack. Burn them, carve them, or sell them.', 'Keep an eye out: birds nest in these trees, and a nest sometimes falls while you chop. Search it, there is often something shiny inside.'], [['bronze_axe', 1]]],
+  firemaking: [['A fire keeps you warm and cooks your supper. Use your tinderbox on logs, or right-click the logs and choose Light.', 'You cannot light fires on floors, cobbles or bridges. Out here on the dirt is perfect.', 'After each fire you step aside, so you can lay a whole line of them. Better logs need a higher level and give more xp.', 'Or pick a fire, any fire, and choose Add-logs. Stand and feed it log after log, like I do with this one.'], [['tinderbox', 1], ['logs', 1]]],
   fletching: [['Use a knife on logs to carve them. One log makes fifteen arrow shafts, or a bow if you are skilled enough.', 'Add feathers to shafts to make headless arrows, then add arrowtips. Brenna will tell you how to smith tips at the anvil.', 'Chickens on the farm drop feathers, and Odd sells them too.'], [['knife', 1], ['logs', 1]]],
   attack: [['Welcome to the yard. Fighting trains four skills at once, and your combat style picks which.', 'Accurate trains Attack: you hit more often. Aggressive trains Strength: you hit harder. Defensive trains Defence: you get hit less.', 'Every hit also trains Hitpoints, your health. Change style on the Combat tab and try each one on a dummy.', 'The dummies stop teaching you at level 10. After that, the rats by the lake and the goblins east of the farm are fair game.'], [['bronze_dagger', 1]]],
   ranged: [['A bow lets you fight from a distance. Wield the bow, then wield your arrows, and they go in your ammo slot.', 'Click a target to shoot it. Most arrows can be picked up from the ground afterwards.', 'On the Combat tab, Rapid shoots faster and Longrange lets you stand further back. The targets stop teaching you at level 10.'], [['shortbow', 1], ['bronze_arrow', 30]]],
-  mining: [['Rocks hold ore. Copper and tin, on the west side of the mine, are where everyone starts.', 'Click a rock to mine it. When it runs dry, it grows back in a little while. Iron needs level 15, coal 30.', 'Take your ore to Brenna at the smithy and she will show you how to smelt it.'], [['bronze_pickaxe', 1]]],
+  mining: [['Rocks hold ore. Copper and tin, on the west side of the mine, are where everyone starts.', 'Click a rock to mine it. When it runs dry, it grows back in a little while. Iron needs level 15, coal 30.', 'Take your ore to Brenna at the smithy and she will show you how to smelt it.', 'Now and then you will find a gem in the rock. Della at the market buys them, and cut ones fetch double.'], [['bronze_pickaxe', 1]]],
   smithing: [['Smelt ore into bars at my furnace: one copper and one tin make bronze.', 'Then hammer bars into weapons, armour and arrowtips at the anvil. Better metals need more skill.'], []],
-  fishing: [['Shrimp bite right here on the north shore. Click the ripples with a small net in your pack.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.'], [['small_net', 1]]],
+  fishing: [['Shrimp bite right here on the north shore. Click the ripples with a small net in your pack.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
   cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'At first you will burn plenty. The better you get, the less you burn. Cooked food heals you: click it in your pack to eat.'], [['raw_shrimp', 1]]],
-  crafting: [['Leather comes from cowhides. Bring me hides and I tan them for two coins each.', 'Then use a needle and thread at my workbench to stitch gloves, boots, and more. Here is some to practise on.'], [['needle', 1], ['leather', 1]]],
+  crafting: [['Leather comes from cowhides. Bring me hides and I tan them for two coins each.', 'Then use a needle and thread at my workbench to stitch gloves, boots, and more. Here is some to practise on.', 'Gems can be cut at a workbench too, with a chisel. Odd and Della both sell chisels.'], [['needle', 1], ['leather', 1]]],
   prayer: [['Bones of the fallen should be laid to rest. Bury them for prayer xp, or offer them at this altar for twice as much.', 'Your prayers are on the Prayer tab. They lend you strength, but use up prayer points. Kneel at the altar to recharge.'], [['bones', 2]]],
-  thieving: [['Psst. Those stallholders turn their backs, and a quick hand can take a little something. Try the fruit stall first.', 'Villagers have a few coins in their pockets too. Get caught and you will be stunned and slapped, so mind your health.', 'Farmers and guards carry more. Guards also hit harder.'], []],
+  thieving: [['Psst. Those stallholders turn their backs, and a quick hand can take a little something. Try the fruit stall first.', 'Villagers have a few coins in their pockets too. Get caught and you will be stunned and slapped, so mind your health.', 'Farmers and guards carry more. Guards also hit harder.', 'And watch the guards! If one is standing near a stall, wait for him to wander off before you reach for it.', 'When you are good enough, the goblin camps have loot chests. Cheap locks. Very angry goblins.'], []],
 };
 TEACH.strength = TEACH.defence = TEACH.hitpoints = TEACH.attack;
 function teach(type) {
@@ -744,7 +888,8 @@ function lessonDone(skill) {
 function guideTalk() {
   const left = LESSONS.filter(([sk]) => P.lessons[sk] !== 2), next = left.find(([sk]) => !P.lessons[sk]) || left[0];
   const lines = ['Welcome to Emberhollow! Every skill on this island has a teacher, and every teacher has a lesson for you.',
-    'Your Quests tab lists them all: who to see, where to find them, and what to do.'];
+    'Your Quests tab lists them all: who to see, where to find them, and what to do.',
+    'One more thing: while you work, a little glowing ember mote sometimes rises nearby. Click it quickly for extra xp!'];
   if (!left.length) lines.push('And you have done every one of them! The island has nothing left to teach you. Go and make your name.');
   else lines.push(`If you are not sure where to begin, try ${NPCS[next[1]].name} at the ${next[2].split(',')[0]}. Signposts mark each place.`);
   UI.talk('Guide Esk', lines);
@@ -775,6 +920,8 @@ const NPCS = {
   miner: { name: 'Miner Dunn', opts: ['Learn'], act: [() => teach('miner')], desc: 'There is rock dust in his beard.' },
   priest: { name: 'Brother Oswin', opts: ['Learn'], act: [() => teach('priest')], desc: 'Keeper of the chapel.' },
   thief: { name: 'Nimble Nim', opts: ['Learn'], act: [() => teach('thief')], desc: 'Hands in pockets. Probably not his own.' },
+  gemtrader: { name: 'Della the Gem Trader', opts: ['Trade', 'Talk-to'], desc: 'She squints at everything through a little glass.',
+    act: [() => UI.openShop('gems'), () => UI.talk('Della the Gem Trader', ['Gems! Sapphires, emeralds, rubies, and once in a blue moon a diamond. The mine gives them up now and then, and so do birds\' nests and old caskets.', 'Bring me a chisel and a workbench and you can cut them yourself. Cut gems sell for twice as much. I buy either.', 'And keep your fingers off my stall. The guards know me.'])] },
   villager: { name: 'Villager', opts: ['Talk-to', 'Pickpocket'], desc: 'One of the good folk of Emberhollow.',
     act: [() => UI.talk('Villager', [['Lovely day for it, isn\'t it?', 'Mind the stalls. The stallholders turn their backs, but the guards do not.', 'Have you tried lighting a fire on the road? Warms the soul.', 'I buried my old dog\'s bones by the chapel. The altar there is said to be blessed.'][Math.floor(Math.random() * 4)]]), n => pickpocket(n)] },
   farmer: { name: 'Farmer', opts: ['Talk-to', 'Pickpocket'], desc: 'Strong hands, muddy boots.',

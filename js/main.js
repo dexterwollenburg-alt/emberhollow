@@ -42,6 +42,7 @@ function boot() {
   P = newPlayer();
   G.mobs = World.mobSpawns.map(makeMob);
   G.npcs = World.npcSpawns.map(([type, x, y, look]) => ({ type, look, x, y, hx: x, hy: y, dir: 2, trail: [[x, y]], still: 0 }));
+  spotsInit();
   UI.init();
   const had = Save.load();
   Render.init();

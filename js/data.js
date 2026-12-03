@@ -234,3 +234,46 @@ const OBJ_DESC = {
   menhir: 'An ancient standing stone, carved with worn spirals.', boulder: 'A big mossy boulder.', log: 'A fallen tree, slowly turning back into earth.',
 };
 const OBJ_NAME = { hiderack: 'Drying rack', ruin: 'Ruined wall', grave: 'Gravestone', bank: 'Bank chest', fish: 'Fishing spot', lamp: 'Lamp post', sign: 'Signpost', woodpile: 'Log pile', stall: 'Market stall', dummy: 'Training dummy', target: 'Archery target', rack: 'Weapon rack', crop: 'Vegetable patch', haybale: 'Hay bale', coop: 'Hen house', hive: 'Beehive', netrack: 'Drying nets', menhir: 'Standing stone', log: 'Fallen log' };
+
+// ---------- extra depth for the skills ----------
+// Gems turn up now and then while mining. Cut them with a chisel at a workbench (Crafting).
+// key, name, colour, crafting level, xp, uncut value, cut value, weight when found
+const GEMS = [['sapphire', 'Sapphire', '#3b5fe0', 20, 50, 25, 50, 50], ['emerald', 'Emerald', '#2fb060', 27, 67.5, 50, 100, 30],
+              ['ruby', 'Ruby', '#d8304a', 34, 85, 100, 200, 15], ['diamond', 'Diamond', '#e8f4ff', 43, 107.5, 200, 400, 5]];
+def('chisel', 'Chisel', ['chisel'], 3, { desc: 'For cutting gems.' });
+GEMS.forEach(([k, n, c, lvl, xp, uv, cv]) => {
+  def('uncut_' + k, 'Uncut ' + n.toLowerCase(), ['gem', c], uv, { desc: 'A rough gem. Cut it with a chisel at a workbench.' });
+  def(k, n, ['gem', c, 'cut'], cv, { desc: 'A beautifully cut gem. Traders love these.' });
+  RECIPES.push({ id: 'cut_' + k, station: 'workbench', skill: 'crafting', lvl, xp, in: [['uncut_' + k, 1]], out: [k, 1], ticks: 3, tool: 'chisel', verb: 'cut' });
+});
+function rollGem() { let t = 0; for (const g of GEMS) t += g[7]; let r = Math.random() * t; for (const g of GEMS) { r -= g[7]; if (r < 0) return 'uncut_' + g[0]; } return 'uncut_sapphire'; }
+// birds nest in the trees, and now and then a nest falls while you chop; a casket can come up in a net or on a line
+def('bird_nest', "Bird's nest", ['nest'], 20, { desc: 'It fell out of a tree. Something glints inside.', open: 'Search' });
+def('casket', 'Casket', ['casket'], 40, { desc: 'A little casket, crusted with weed. Open it!', open: 'Open' });
+def('lockpick', 'Lockpick', ['lockpick'], 20, { desc: 'Makes picking locks a lot easier.' });
+// what is inside: [item, min, max, weight]
+const LOOT = {
+  bird_nest: [['feather', 10, 30, 30], ['coins', 15, 60, 30], ['uncut_sapphire', 1, 1, 12], ['uncut_emerald', 1, 1, 7], ['uncut_ruby', 1, 1, 3], ['apple', 1, 2, 18]],
+  casket: [['coins', 30, 160, 45], ['uncut_sapphire', 1, 1, 18], ['uncut_emerald', 1, 1, 12], ['uncut_ruby', 1, 1, 6], ['uncut_diamond', 1, 1, 2], ['cooked_lobster', 1, 2, 17]],
+  gob_chest: [['coins', 20, 90, 55], ['bronze_arrow', 10, 25, 15], ['iron_arrow', 5, 15, 8], ['uncut_sapphire', 1, 1, 9], ['uncut_emerald', 1, 1, 5], ['iron_bar', 1, 2, 8]],
+};
+STALLS['#7a3a8a'] = { name: 'Gem stall', lvl: 35, xp: 60, item: 'gem', respawn: 30 };
+MOBS.goblin_brute = { name: 'Goblin brute', lvl: 11, hp: 20, att: 10, def: 9, max: 3, speed: 5, wander: 3, respawn: 40, drops: [['bones', 1, 1, 1], ['coins', 8, 30, .8], ['iron_dagger', 1, 1, .04], ['bronze_shield', 1, 1, .05], ['bronze_arrow', 6, 14, .15], ['uncut_sapphire', 1, 1, .02], ['cooked_beef', 1, 1, .15]], desc: 'A goblin the size of a door, and about as clever.' };
+MOBS.goblin_shaman = { name: 'Goblin shaman', lvl: 9, hp: 14, att: 9, def: 6, max: 3, speed: 4, wander: 3, respawn: 40, drops: [['bones', 1, 1, 1], ['coins', 5, 25, .8], ['feather', 5, 15, .3], ['uncut_sapphire', 1, 1, .04], ['uncut_emerald', 1, 1, .02], ['apple', 1, 2, .2]], desc: 'He mutters at the sky and rattles his bones.' };
+MOBS.goblin_chief = { name: 'Goblin chief', lvl: 18, hp: 34, att: 16, def: 14, max: 4, speed: 4, wander: 2, respawn: 90, aggro: true, drops: [['big_bones', 1, 1, 1], ['coins', 40, 120, 1], ['iron_sword', 1, 1, .08], ['iron_helm', 1, 1, .08], ['lockpick', 1, 1, .2], ['uncut_emerald', 1, 1, .1], ['uncut_ruby', 1, 1, .04]], desc: 'He wears a crown of bent tin, and he is very proud of it.' };
+MOBS.goblin.drops.push(['lockpick', 1, 1, .01], ['uncut_sapphire', 1, 1, .01]);
+SHOPS.general.stock.push('chisel');
+SHOPS.gems = { name: "Della's Gems", stock: ['chisel', 'uncut_sapphire'], buysAll: true };
+Object.assign(OBJ_DESC, {
+  stake: 'Sharpened logs, lashed together into a wall. Goblin work.', gobtower: 'A rickety goblin lookout. It leans more than it should.', totem: 'A goblin totem, hung with bones and feathers.',
+  spit: 'Something is roasting on the spit. Best not to ask what.', cage: 'A rough wooden cage. It is empty, thankfully.', gobhut: 'The goblin chief\'s hut, stitched from hides.',
+  gob_chest: 'A goblin loot chest. It has a cheap lock.', banner: 'A banner flapping in the wind.', bonepile: 'A heap of gnawed bones.', drum: 'A goblin war drum, made from a barrel and a cowhide.',
+  hedge: 'A neatly clipped hedge.', planter: 'A flower box, bright with blooms.', washline: 'Washing hung out to dry.', noticeboard: 'The village notice board. Folk pin up news and odd jobs.',
+  bunting: 'Strings of little flags, left up from the last festival.', pond: 'A still woodland pond.', den: 'A wolf den, dug in under the rocks. It smells awful.',
+  shrine: 'An old stone shrine in the heart of the grove. It feels peaceful here.', stump: 'An old tree stump.', mushrooms: 'A ring of toadstools.', berrybush: 'A bramble heavy with dark berries.',
+  hunterhut: 'An old hunter\'s lean-to of branches and hide.', trap: 'A rusty old snare. Best not to step in it.', rockpile: 'A pile of loose rocks.', wagon: 'A covered wagon, its wheels sunk in the mud.',
+  beehives: 'Beehives.', gemstall: 'A stall of glittering stones.', well: 'The village well.', flowerbed: 'A bed of flowers.',
+});
+Object.assign(OBJ_NAME, { stake: 'Stake wall', gobtower: 'Lookout tower', totem: 'Goblin totem', spit: 'Roasting spit', cage: 'Cage', gobhut: "Chief's hut", gob_chest: 'Loot chest', banner: 'Banner', bonepile: 'Bone pile', drum: 'War drum',
+  hedge: 'Hedge', planter: 'Flower box', washline: 'Washing line', noticeboard: 'Notice board', bunting: 'Bunting', pond: 'Pond', den: 'Wolf den', shrine: 'Grove shrine', stump: 'Tree stump', mushrooms: 'Toadstools', berrybush: 'Bramble', hunterhut: "Hunter's lean-to", trap: 'Old snare', rockpile: 'Rock pile', wagon: 'Covered wagon' });
+def('berries', 'Berries', ['apple', '#5a2a6a'], 3, { heal: 2, desc: 'Sweet, dark and a little squashed.' });

@@ -115,7 +115,7 @@ const Render = (() => {
     });
   }
   // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
-  const SOLID = new Set(['table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough']);
+  const SOLID = new Set(['table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'shrine', 'berrybush']);
   function ao(i, j) {
     let n = 0;
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
@@ -509,6 +509,11 @@ const Render = (() => {
           else { for (const a of [-.17, .17]) B.box(wood, x + a, y + .7, z - .3, .06, 1.5, .06, 0, -.25); for (let i = 0; i < 5; i++) B.box('#a8733a', x, y + .2 + i * .28, z - .18 - i * .07, .38, .04, .05); }
           break;
         case 'fire':
+          if (o.k === 'spit') {
+            // a goblin roasting spit: forked posts either side and something unlucky turning over the flames
+            for (const a of [-.42, .42]) B.box(woodD, x + a, y + .4, z, .06, .8, .06).box(woodD, x + a, y + .8, z - .05, .05, .14, .05, 0, .5).box(woodD, x + a, y + .8, z + .05, .05, .14, .05, 0, -.5);
+            B.add(CYL, '#8a8a94', M(x, y + .78, z, .04, 1, .04, 0, 0, Math.PI / 2)).add(ICO, '#a5602f', M(x, y + .76, z, .36, .22, .22)).add(ICO, '#8a4a2a', M(x + .14, y + .78, z, .16, .14, .14));
+          }
           B.add(CYL, woodD, M(x, y + .06, z, .1, .6, .1, 0, Math.PI / 2, .5)).add(CYL, '#553319', M(x, y + .06, z, .1, .6, .1, 0, Math.PI / 2, -.7));
           for (let i = 0; i < 6; i++) B.add(DODE, '#6f6a66', M(x + Math.cos(i) * .32, y + .05, z + Math.sin(i) * .32, .14, .1, .14));
           addFlame(x, y + .05, z, 1); LIGHT_SRC.push([x, y + .45, z, 0xff9040, 2.6]); break;
@@ -712,9 +717,111 @@ const Render = (() => {
         case 'log':
           B.add(CYL, '#6b4423', M(x, y + .16, z, .32, 1.1, .32, h % 2 ? .3 : -.3, 0, Math.PI / 2)).add(CYL, '#c9a26b', M(x + Math.cos(h % 2 ? .3 : -.3) * .55, y + .16, z - Math.sin(h % 2 ? .3 : -.3) * .55, .26, .02, .26, h % 2 ? .3 : -.3, 0, Math.PI / 2))
             .box('#5f8a3a', x - .1, y + .32, z, .4, .04, .2, h % 2 ? .3 : -.3).box('#6b4423', x + .1, y + .34, z + .1, .05, .26, .05, 0, .5); break;
+
+        case 'stake':
+          for (const [a, b, hh] of [[-.22, -.2, 1.05], [.2, -.22, .9], [-.2, .22, .95], [.22, .2, 1.1]]) {
+            const hk = hh + (h % 7) * .02;
+            B.add(CYL, (h + a * 10) % 2 > 1 ? '#7d5230' : '#6b4423', M(x + a, y + hk / 2, z + b, .2, hk, .2)).add(CONE, '#c9a26b', M(x + a, y + hk + .09, z + b, .2, .2, .2));
+          }
+          B.box('#a8834a', x, y + .55, z, .66, .05, .66).box('#5a3a1e', x, y + .3, z, .64, .04, .64); break;
+        case 'gobtower': {
+          for (const [a, b] of [[-.36, -.36], [.36, -.36], [-.36, .36], [.36, .36]]) B.box(woodD, x + a, y + 1.1, z + b, .09, 2.2, .09, 0, a * .06, -b * .06);
+          B.box('#8a5a2b', x, y + 2.1, z, 1, .08, 1).box(woodD, x, y + .9, z, .8, .05, .05, 0, 0, .9).box(woodD, x, y + .9, z, .05, .05, .8, 0, .9);
+          for (const [a, b, w, d] of [[0, -.48, 1, .05], [0, .48, 1, .05], [-.48, 0, .05, 1], [.48, 0, .05, 1]]) B.box('#7d5230', x + a, y + 2.35, z + b, w, .3, d);
+          for (const [a, b] of [[-.45, -.45], [.45, -.45], [-.45, .45], [.45, .45]]) B.box(woodD, x + a, y + 2.7, z + b, .05, .9, .05);
+          B.add(CONE, '#8a6a40', M(x, y + 3.35, z, 1.4, .6, 1.4, Math.PI / 4)).box('#a83c3c', x + .2, y + 3.85, z, .3, .18, .02).box(woodD, x, y + 3.8, z, .04, .4, .04);
+          for (let i = 0; i < 6; i++) B.box('#a8733a', x + .5, y + .2 + i * .33, z + .55, .32, .04, .05);
+          break;
+        }
+        case 'totem': {
+          B.box('#6b4423', x, y + .9, z, .26, 1.8, .26);
+          [['#a83c3c', .5], ['#3f6a3a', .95], ['#c9a23a', 1.4]].forEach(([c, yy]) => B.box(c, x, y + yy, z + .01, .3, .3, .3).box('#20161a', x - .07, y + yy + .05, z + .16, .06, .06, .01).box('#20161a', x + .07, y + yy + .05, z + .16, .06, .06, .01).box('#f1ede4', x, y + yy - .08, z + .16, .14, .03, .01));
+          B.box('#8a5a2b', x, y + 1.62, z, .8, .06, .08);
+          B.box('#efe8d6', x, y + 1.92, z, .24, .22, .22).box('#20161a', x - .055, y + 1.94, z + .111, .06, .06, .01).box('#20161a', x + .055, y + 1.94, z + .111, .06, .06, .01).box('#efe8d6', x, y + 1.8, z + .06, .16, .06, .14);
+          for (const s2 of [-1, 1]) B.box(s2 < 0 ? '#e8a020' : '#d33b3b', x + s2 * .38, y + 1.5, z, .04, .24, .08, 0, 0, s2 * .3);
+          break;
+        }
+        case 'cage':
+          B.box(woodD, x, y + .04, z, .9, .08, .9).box(woodD, x, y + .96, z, .9, .08, .9);
+          for (let i = 0; i < 4; i++) for (const s2 of [-1, 1]) { const u = -.39 + i * .26; B.box('#7d5230', x + u, y + .5, z + s2 * .42, .05, .9, .05).box('#7d5230', x + s2 * .42, y + .5, z + u, .05, .9, .05); }
+          B.add(ICO, '#efe8d6', M(x + .15, y + .14, z - .1, .16, .1, .14)); break;
+        case 'gobhut': {
+          if (o.k === 'part') break;
+          const cx = x + .5, cz = z + .5;
+          B.add(CYL12, '#9a7a4a', M(cx, y + .65, cz, 2.1, 1.3, 2.1)).add(CYL12, '#7a5a34', M(cx, y + .05, cz, 2.2, .1, 2.2));
+          for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; B.box(i % 2 ? '#8a6a40' : '#a8834a', cx + Math.cos(a) * 1.04, y + .7, cz + Math.sin(a) * 1.04, .5, 1.1, .03, -a + Math.PI / 2); }
+          B.add(CONE, '#7a5a34', M(cx, y + 1.85, cz, 2.6, 1.3, 2.6, .2)).add(CONE, '#8a6a40', M(cx, y + 2.15, cz, 1.6, .9, 1.6, .5));
+          for (let i = 0; i < 5; i++) { const a = i * 1.26; B.box(woodD, cx + Math.cos(a) * .15, y + 2.6, cz + Math.sin(a) * .15, .05, .6, .05, 0, Math.sin(a) * .4, -Math.cos(a) * .4); }
+          B.box('#1d181c', cx, y + .5, cz + 1.06, .5, .8, .04).box('#efe8d6', cx, y + 1.08, cz + 1.08, .22, .2, .06).box('#20161a', cx - .05, y + 1.1, cz + 1.115, .05, .05, .01).box('#20161a', cx + .05, y + 1.1, cz + 1.115, .05, .05, .01);
+          for (const a of [-.42, .42]) B.box('#a83c3c', cx + a, y + .7, cz + 1.07, .18, .6, .02).box(woodD, cx + a, y + .9, cz + 1.1, .04, 1.4, .04);
+          break;
+        }
+        case 'gob_chest': {
+          B.box('#6b4a26', x, y + .22, z, .76, .4, .5).box('#7d5a30', x, y + .48, z, .78, .14, .52).box(iron, x - .3, y + .3, z, .06, .5, .54).box(iron, x + .3, y + .3, z, .06, .5, .54)
+            .box('#8b8f99', x, y + .34, z + .26, .12, .14, .02).box('#efe8d6', x, y + .58, z, .16, .14, .14).box('#20161a', x - .035, y + .6, z + .071, .03, .03, .01).box('#20161a', x + .035, y + .6, z + .071, .03, .03, .01);
+          B.add(CYL12, '#e8b923', M(x + .45, y + .03, z + .2, .1, .02, .1)).add(CYL12, '#e8b923', M(x + .5, y + .05, z + .1, .1, .02, .1)); break;
+        }
+        case 'banner': {
+          const c = o.k || '#a83c3c';
+          B.box(woodD, x, y + .9, z, .07, 1.8, .07).box(iron, x, y + 1.82, z, .05, .08, .3).add(CONE, '#e8b923', M(x, y + 1.92, z, .1, .12, .1));
+          B.box(c, x, y + 1.35, z + .2, .03, .8, .34).box(Art.shade(c, -.25), x, y + .93, z + .14, .03, .1, .2).box(Art.shade(c, .35), x + .02, y + 1.45, z + .2, .01, .14, .14); break;
+        }
+        case 'bonepile':
+          for (let i = 0; i < 6; i++) { const a = i * 1.1 + h % 5; B.box('#efe8d6', x + Math.cos(a) * .22, y + .05 + (i % 3) * .04, z + Math.sin(a) * .22, .36, .05, .06, a + i); }
+          B.box('#efe8d6', x, y + .14, z, .2, .18, .2, h % 3).box('#20161a', x - .05, y + .16, z + .101, .05, .05, .01).box('#20161a', x + .05, y + .16, z + .101, .05, .05, .01); break;
+        case 'drum':
+          B.add(CYL12, '#8a5a2b', M(x, y + .3, z, .62, .6, .62)).add(CYL12, '#e9e4da', M(x, y + .61, z, .66, .02, .66)).add(CYL12, iron, M(x, y + .15, z, .64, .04, .64)).add(CYL12, iron, M(x, y + .46, z, .64, .04, .64));
+          B.box('#c9a26b', x + .1, y + .66, z + .1, .04, .04, .4, .6, 0, .2).box('#c9a26b', x - .12, y + .66, z, .04, .04, .4, -.4, 0, -.2); break;
+        case 'hedge':
+          // a soft, lumpy hedge that runs on into its neighbours
+          B.box('#2a5e26', x, y + .2, z, .7, .4, .7);
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = World.obj(x + dx, z + dz); if (n && n.t === 'hedge') B.box('#2a5e26', x + dx * .3, y + .2, z + dz * .3, dx ? .6 : .66, .38, dz ? .6 : .66); }
+          for (let i = 0; i < 4; i++) B.add(ICO, ['#2f6e2a', '#3a7a32', '#356f2d', '#43833a'][(h >> i) % 4], M(x + (i % 2 - .5) * .32, y + .38 + ((h >> (i + 2)) % 3) * .03, z + ((i >> 1) - .5) * .32, .42, .26, .42, i + h));
+          if (h % 5 === 0) B.box(BFC[h % 5], x + .15, y + .5, z - .1, .06, .05, .06); break;
+        case 'washline': {
+          B.box(woodD, x - .48, y + .6, z, .06, 1.2, .06).box(woodD, x + .48, y + .6, z, .06, 1.2, .06).box('#e8e4d8', x, y + 1.12, z, 1, .015, .015);
+          [['#f1ede4', -.3, .34], ['#5a7aa8', 0, .42], ['#c8382e', .3, .3]].forEach(([c, a, hh]) => B.box(c, x + a, y + 1.12 - hh / 2, z, .24, hh, .02, 0, 0, (h % 3 - 1) * .05)); break;
+        }
+        case 'noticeboard':
+          B.box(woodD, x - .4, y + .65, z, .07, 1.3, .07).box(woodD, x + .4, y + .65, z, .07, 1.3, .07).box('#8a5a2b', x, y + .9, z, .86, .6, .05).box('#6b4423', x, y + 1.35, z, 1, .05, .3, 0, .25)
+            .box('#f1ede4', x - .2, y + .98, z + .03, .2, .24, .01, 0, 0, .05).box('#e8dcb0', x + .12, y + 1.02, z + .03, .22, .18, .01, 0, 0, -.08).box('#f1ede4', x + .22, y + .78, z + .03, .18, .16, .01).box('#e8d4a0', x - .1, y + .74, z + .03, .2, .14, .01, 0, 0, .1)
+            .box('#c0392b', x - .2, y + 1.08, z + .04, .03, .03, .01).box('#c0392b', x + .12, y + 1.1, z + .04, .03, .03, .01); break;
+        case 'den':
+          B.add(DODE, '#7d7873', M(x, y + .35, z - .1, 1.6, 1, 1.4, h % 6)).add(DODE, '#6f6a66', M(x + .5, y + .25, z + .2, .8, .6, .7, h % 4)).add(DODE, '#8b8680', M(x - .45, y + .3, z + .15, .7, .7, .7)).add(DODE, '#5f7d3a', M(x, y + .8, z - .1, .9, .14, .8));
+          B.box('#0d0a10', x, y + .22, z + .55, .5, .4, .04).add(CYL12, '#0d0a10', M(x, y + .42, z + .55, .5, .04, .5, 0, Math.PI / 2)); break;
+        case 'shrine': {
+          B.box('#8f8c86', x, y + .15, z, 1, .3, 1).box('#a19e98', x, y + .4, z, .7, .2, .7).box('#8f8c86', x, y + .7, z, .4, .4, .4).box('#5f7d3a', x - .3, y + .31, z + .3, .3, .02, .3);
+          for (let i = 0; i < 4; i++) C.add(CONE, i % 2 ? '#7fd8ea' : '#a8ecf6', M(x - .08 + (i % 2) * .16, y + .95 + (i > 1 ? .08 : 0), z - .08 + (i > 1 ? .16 : 0), .12, .34 + i * .04, .12, i, (i - 1.5) * .15, (i - 1.5) * .1));
+          LIGHT_SRC.push([x, y + 1.2, z, 0x8fe0ff, 2, 1]); break;
+        }
+        case 'stump':
+          B.add(CYL, BARK, M(x, y + .14, z, .42, .28, .42)).add(CYL, '#c9a26b', M(x, y + .285, z, .38, .02, .38)).add(CYL, '#a8834a', M(x, y + .29, z, .2, .02, .2));
+          for (let i = 0; i < 3; i++) B.box(BARK, x + Math.cos(i * 2.1 + h) * .24, y + .05, z + Math.sin(i * 2.1 + h) * .24, .12, .08, .08, i * 2.1 + h);
+          if (h % 3 === 0) B.add(CYL, '#ece4d4', M(x + .18, y + .1, z + .14, .04, .1, .04)).add(CONE, '#c8382e', M(x + .18, y + .17, z + .14, .12, .06, .12)); break;
+        case 'mushrooms':
+          for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283, r = .32, mx = x + Math.cos(a) * r, mz = z + Math.sin(a) * r, s2 = .7 + (h >> i) % 4 * .15;
+            B.add(CYL, '#ece4d4', M(mx, y + .05 * s2, mz, .04 * s2, .1 * s2, .04 * s2)).add(CONE, h % 2 ? '#c8382e' : '#b8864a', M(mx, y + .12 * s2, mz, .14 * s2, .07 * s2, .14 * s2)); }
+          break;
+        case 'berrybush':
+          B.add(ICO, '#2f5e2a', M(x, y + .28, z, .8, .6, .8, h)).add(ICO, '#3f7a35', M(x + .12, y + .42, z - .05, .5, .4, .5)).add(ICO, '#356e2e', M(x - .2, y + .36, z + .14, .4, .34, .4));
+          for (let i = 0; i < 8; i++) B.box(i % 3 ? '#3a1a4a' : '#5a2a6a', x + Math.cos(i * 1.3 + h) * .34, y + .3 + (i % 3) * .1, z + Math.sin(i * 1.3 + h) * .34, .07, .07, .07); break;
+        case 'hunterhut':
+          B.box(woodD, x - .45, y + .5, z + .4, .07, 1, .07).box(woodD, x + .45, y + .5, z + .4, .07, 1, .07).box(woodD, x, y + 1, z + .4, 1.1, .07, .07)
+            .box('#8a6a40', x, y + .55, z - .05, 1.1, .06, 1.1, 0, -.85).box('#a8834a', x + .2, y + .6, z - .02, .3, .3, .02, 0, -.85).box('#e9e4da', x - .2, y + .45, z + .2, .26, .2, .02, 0, -.85)
+            .box('#5a4024', x, y + .03, z, .9, .04, .6).add(CYL, woodD, M(x + .3, y + .06, z + .55, .08, .5, .08, 0, Math.PI / 2, .3)); break;
+        case 'trap':
+          B.add(CYL12, '#5e5e6b', M(x, y + .03, z, .34, .04, .34)).box('#7d7a80', x, y + .08, z - .1, .34, .06, .03, 0, .5).box('#7d7a80', x, y + .08, z + .1, .34, .06, .03, 0, -.5).box('#5a3a1e', x + .3, y + .02, z, .3, .02, .02, .4); break;
+        case 'rockpile':
+          for (let i = 0; i < 5; i++) { const a = i * 1.4 + h % 6; B.add(DODE, ['#7d7873', '#8b8680', '#6f6a66'][i % 3], M(x + Math.cos(a) * .25 * (i ? 1 : 0), y + .1 + (i ? 0 : .12), z + Math.sin(a) * .25 * (i ? 1 : 0), .3 + (i ? 0 : .1), .22 + (i ? 0 : .08), .28, a)); }
+          break;
+        case 'wagon': {
+          B.box('#8a5a2b', x, y + .45, z, 1.1, .3, .7).box('#6b4423', x, y + .31, z, 1.12, .04, .72);
+          for (const a of [-.38, .38]) for (const b of [-.4, .4]) B.add(CYL12, '#5a3a1e', M(x + a, y + .25, z + b, .46, .06, .46, 0, Math.PI / 2)).add(CYL, iron, M(x + a, y + .25, z + b * 1.1, .1, .04, .1, 0, Math.PI / 2));
+          B.add(CYL12, '#e4dccb', M(x, y + .62, z, .72, 1.06, .72, 0, 0, Math.PI / 2)).box('#c9b98a', x - .53, y + .7, z, .02, .32, .6).box(woodD, x + .8, y + .4, z - .14, .5, .04, .04, 0, 0, .3).box(woodD, x + .8, y + .4, z + .14, .5, .04, .04, 0, 0, .3); break;
+        }
         case 'fish': {
           const ring = new THREE.Mesh(new THREE.RingGeometry(.18, .24, 16), new THREE.MeshBasicMaterial({ color: 0xdff0ff, transparent: true, opacity: .7, side: THREE.DoubleSide }));
-          ring.rotation.x = -Math.PI / 2; ring.position.set(x, -.12, z); scene.add(ring); anim.spots.push({ ring, seed: h % 100 });
+          ring.rotation.x = -Math.PI / 2; ring.position.set(x, -.12, z); scene.add(ring); anim.spots.push({ ring, seed: h % 100, o });
           break;
         }
       }
@@ -875,7 +982,7 @@ const Render = (() => {
       if (e.type === 'golem') { const m = humanModel(GOLEM, 1.85); m.mat.emissive = new THREE.Color(0x10181a); return m; }
       if (e.type === 'king') return humanModel(Art.LOOKS.king, 1.7);
       if (e.def.still) return practiceModel(e.type);
-      if (Art.LOOKS[e.type]) return humanModel(Art.LOOKS[e.type]);
+      if (Art.LOOKS[e.type]) return humanModel(Art.LOOKS[e.type], Art.LOOKS[e.type].scale || 1.3);
       return animalModel(e.type);
     }
     return humanModel(Art.LOOKS[e.look || e.type]);
@@ -1178,7 +1285,7 @@ const Render = (() => {
     if (now - (anim.sprayAt || 0) > 120) { anim.sprayAt = now; for (const [x, y, z] of anim.fountains) if (Math.abs(x - px) < 14 && Math.abs(z - pz) < 14) burstAt(x, y + .95, z, 'water', 1); }
     if (anim.boats) anim.boats.position.y = Math.sin(now / 900) * .025;
     for (const g of anim.glows) g.material.color.setHSL(.07, 1, .5 + Math.sin(now / 120) * .05);
-    for (const s of anim.spots) { const u = ((now / 1400 + s.seed / 100) % 1); s.ring.scale.setScalar(.6 + u * 1.4); s.ring.material.opacity = .75 * (1 - u); }
+    for (const s of anim.spots) { const u = ((now / 1400 + s.seed / 100) % 1); s.ring.scale.setScalar(.6 + u * 1.4); s.ring.material.opacity = .75 * (1 - u); s.ring.position.x = s.o.x; s.ring.position.z = s.o.y; }
 
     // characters
     const seen = new Set();
@@ -1329,6 +1436,17 @@ const Render = (() => {
       const [x0, y0] = at(Math.max(0, u - .1)), [x1, y1] = at(u);
       g.strokeStyle = '#6b4423'; g.lineWidth = 1.5 * s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
       g.fillStyle = sh.col || '#ccc'; g.fillRect(x1 - s, y1 - s, 2 * s, 2 * s); g.fillStyle = '#f4f1e8'; g.fillRect(x0 - s, y0 - s, 2 * s, 2 * s);
+    }
+    // ember motes: a warm glowing spark that bobs and flickers, waiting to be caught
+    for (const m of G.motes) {
+      const tt = (now - m.born) / 1000, left = (m.until - G.tick) * 600 / 1000, fade = Math.min(1, tt * 3, left / 2);
+      const [sx, sy] = toScreen(m.x + Math.sin(tt * 2.1) * .12, heightAt(m.x, m.y) + .45 + Math.sin(tt * 3) * .12, m.y + Math.cos(tt * 1.7) * .12), r = k * (.22 + Math.sin(tt * 9) * .03);
+      const grd = g.createRadialGradient(sx, sy, 0, sx, sy, r * 2.2);
+      grd.addColorStop(0, 'rgba(255,240,180,' + fade + ')'); grd.addColorStop(.3, 'rgba(255,170,60,' + .8 * fade + ')'); grd.addColorStop(1, 'rgba(255,90,20,0)');
+      g.fillStyle = grd; g.beginPath(); g.arc(sx, sy, r * 2.2, 0, 6.3); g.fill();
+      g.globalAlpha = fade; g.fillStyle = '#fff6d0'; g.fillRect(sx - s, sy - s, 2 * s, 2 * s);
+      for (let i = 0; i < 4; i++) { const a = tt * 2 + i * 1.57, d = r * (1.2 + Math.sin(tt * 4 + i) * .4); g.fillStyle = i % 2 ? '#ffd060' : '#ff9030'; g.fillRect(sx + Math.cos(a) * d, sy + Math.sin(a) * d * .6 - (tt * 20 + i * 7) % (r * 2), s, s); }
+      g.globalAlpha = 1;
     }
     // health bars and hit splats
     const top = e => { const m = models.get(e); const [x, z] = e === P ? [px, pz] : entPos(e, t); return toScreen(x, heightAt(x, z) + (m ? m.height : 1) + .15, z); };
