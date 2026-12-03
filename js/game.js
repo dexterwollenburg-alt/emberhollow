@@ -786,12 +786,51 @@ function arrive(g) {
       break;
   }
 }
+// ---------- joystick movement and the action button ----------
+// The joystick sets G.stick to a map direction; every tick it walks you up to two tiles that way, sliding along walls.
+function stickTick() {
+  const [dx, dy] = G.stick;
+  if (P.goal || P.action || UI.mode || UI.dlg) clearActivity();
+  const path = []; let x = P.x, y = P.y;
+  for (let i = 0; i < 2; i++) {
+    let st = null;
+    for (const [a, b] of dx && dy ? [[dx, dy], [dx, 0], [0, dy]] : [[dx, dy]]) {
+      if (World.blocked(x + a, y + b) || (a && b && (World.blocked(x + a, y) || World.blocked(x, y + b)))) continue;
+      st = [a, b]; break;
+    }
+    if (!st) break; x += st[0]; y += st[1]; path.push([x, y]);
+  }
+  P.path = path; if (!path.length) face(P, P.x + dx, P.y + dy);
+}
+// the nearest thing you can use, preferring whatever you are facing
+function nearTarget() {
+  const a = P.dir * Math.PI / 4, fx = Math.cos(a), fy = Math.sin(a);
+  let best = null, bs = 1e9;
+  for (let y = P.y - 2; y <= P.y + 2; y++) for (let x = P.x - 2; x <= P.x + 2; x++) {
+    const d = Math.hypot(x - P.x, y - P.y); if (d > 2.3) continue;
+    const o = World.obj(x, y);
+    // a tree is also picked from the tile behind it on screen; only count it on its own tile
+    const opts = optionsAt(x, y), first = opts[0];
+    if (!first || first.label === 'Walk here') continue;
+    if (!o && opts.length && !G.mobs.some(m => m.x === x && m.y === y) && !G.npcs.some(n => n.x === x && n.y === y) && !G.ground.some(g => g.x === x && g.y === y) && !G.motes.some(m => m.x === x && m.y === y)) continue;
+    const sx = (x - P.x) - (y - P.y), sy = (x - P.x) + (y - P.y), n = Math.hypot(sx, sy) || 1;
+    const score = d - ((sx * fx + sy * fy) / n) * .8 - (first.label === 'Catch' ? 3 : 0) + (first.label === 'Attack' ? .3 : 0);
+    if (score < bs) { bs = score; best = { x, y, opt: first }; }
+  }
+  return best;
+}
+function isBusyWith(t) {
+  const a = P.action, g = P.goal;
+  const at = q => q && q.x === t.x && q.y === t.y;
+  return !!((a && (at(a.obj) || at(a.npc))) || (g && at(goalPos(g))));
+}
 function playerTick() {
   P.trail = [[P.x, P.y]];
   if (P.atkCd > 0) P.atkCd--;
   if (G.tick % (P.prayers.includes('mend') ? 10 : 20) === 0 && P.hp < maxHp()) { P.hp++; UI.dirty = true; }
   prayerTick();
   const stunned = G.tick < P.stunUntil;
+  if (G.stick && !stunned && !G.fast) stickTick();
   let g = P.goal;
   if (g && g.kind === 'mob' && g.mob.dead) g = P.goal = null;
   if (g && g.kind === 'ground' && !G.ground.includes(g.item)) g = P.goal = null;

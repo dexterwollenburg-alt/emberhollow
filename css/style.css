@@ -223,3 +223,42 @@ button.on { background: linear-gradient(#8a5524, #6a3f18); }
 #studio.show { opacity: 1; }
 #bolt { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #studio .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+
+/* ---------- the side panel slides away for more room to play ---------- */
+:root { --sidew: 262px; }
+@media (max-height: 520px) { :root { --sidew: 226px; } }
+#app { display: block; position: relative; }
+#view { position: absolute; inset: 0; }
+#side { position: fixed; top: 0; right: 0; bottom: 0; width: var(--sidew); z-index: 15; transition: transform .22s ease; }
+body.closed #side { transform: translateX(calc(100% + 12px)); pointer-events: none; }
+#paneltog { position: fixed; z-index: 16; right: calc(var(--sidew) + 10px); bottom: 10px; width: 50px; height: 50px; padding: 0; border-radius: 50%; border: 2px solid #c08040;
+  background: radial-gradient(circle at 50% 35%, #5a4a38, #2b2620); box-shadow: 0 2px 8px rgba(0,0,0,.6); transition: right .22s ease; display: grid; place-items: center; }
+#paneltog img { width: 28px; height: 28px; image-rendering: pixelated; }
+body.closed #paneltog { right: calc(10px + env(safe-area-inset-right)); }
+#mapwrap, #xpdrops { transition: right .22s ease; }
+body:not(.closed) #mapwrap { right: calc(var(--sidew) + 8px); }
+body:not(.closed) #xpdrops { right: calc(var(--sidew) + 170px); }
+/* the invisible joystick shows a soft ring only while your thumb is down */
+#stick { position: absolute; z-index: 12; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 2px solid rgba(255,240,200,.35); background: rgba(20,16,12,.18); pointer-events: none; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,230,170,.45); border: 2px solid rgba(255,240,200,.6); }
+/* the action button: whatever you are standing next to */
+#actbtn { position: fixed; z-index: 14; right: calc(var(--sidew) + 22px); bottom: 74px; width: 84px; height: 84px; padding: 4px; border-radius: 50%; border: 3px solid #ffb347;
+  background: radial-gradient(circle at 50% 35%, #b8652a, #6a3010); color: #fff4dc; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  box-shadow: 0 0 14px rgba(255,140,50,.4), 0 3px 8px rgba(0,0,0,.6); text-shadow: 1px 1px 0 #000; transition: right .22s ease; touch-action: none; user-select: none; -webkit-user-select: none; }
+#actbtn[hidden] { display: none; }
+#actbtn b { font-size: 14px; line-height: 1.05; }
+#actbtn small { font-size: 10px; line-height: 1.05; color: #ffe0b0; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#actbtn.busy { animation: actpulse 1s ease-in-out infinite; }
+@keyframes actpulse { 50% { box-shadow: 0 0 26px rgba(255,170,60,.85), 0 3px 8px rgba(0,0,0,.6); } }
+body.closed #actbtn { right: calc(22px + env(safe-area-inset-right)); }
+@media (orientation: portrait) {
+  #app { padding-top: 0; }
+  #side { top: auto; left: 0; width: auto; height: 46%; transform: none; }
+  body.closed #side { transform: translateY(calc(100% + 12px)); }
+  #paneltog { right: 10px; bottom: calc(46% + 10px); transition: bottom .22s ease; }
+  body.closed #paneltog { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+  #actbtn { right: 22px; bottom: calc(46% + 74px); }
+  body.closed #actbtn { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  body:not(.closed) #mapwrap { right: 6px; } body:not(.closed) #xpdrops { right: 80px; }
+}
+#world { touch-action: none; }

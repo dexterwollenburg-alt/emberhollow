@@ -21,6 +21,46 @@ const UI = {
     });
     $('#dialog').onclick = () => this.nextLine();
     document.addEventListener('contextmenu', e => e.preventDefault());
+    // the side panel slides away; its button sits in the bottom-right corner
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const saved = localStorage.getItem('emberhollow-panel');
+    this.setPanel(saved ? saved === 'open' : (!touch && innerWidth >= 1000), true);
+    $('#paneltog').innerHTML = img(['bag']);
+    $('#paneltog').onclick = () => this.setPanel(document.body.classList.contains('closed'));
+    document.addEventListener('keydown', e => { if ((e.key === 'i' || e.key === 'I' || e.key === 'Tab') && !e.ctrlKey && !e.altKey) { e.preventDefault(); this.setPanel(document.body.classList.contains('closed')); } });
+    // controls: tap the world to walk and act, or a joystick on the left and an action button on the right
+    this.controls = localStorage.getItem('emberhollow-controls') || (touch ? 'stick' : 'tap');
+    this.initActionButton();
+  },
+  setPanel(open, quiet) {
+    document.body.classList.toggle('closed', !open);
+    if (!quiet) { localStorage.setItem('emberhollow-panel', open ? 'open' : 'closed'); Sfx.play('blip'); }
+    this.dirty = true;
+  },
+  setControls(c) { this.controls = c; localStorage.setItem('emberhollow-controls', c); this.dirty = true; this.updateAction(); },
+  // ----- action button: shows what you are standing next to, and does it -----
+  initActionButton() {
+    const b = $('#actbtn'); let timer = null, longed = false;
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); longed = false;
+      const t = this.actTarget; if (!t) return;
+      timer = setTimeout(() => { longed = true; this.pressed = performance.now(); this.menu(e.clientX, e.clientY - 40, optionsAt(t.x, t.y)); }, 450);
+    });
+    b.addEventListener('pointerup', e => { e.stopPropagation(); clearTimeout(timer); if (longed) return; const t = this.actTarget; if (t) { t.opt.fn(); Sfx.play('blip'); this.updateAction(); } });
+    ['pointerleave', 'pointercancel'].forEach(n => b.addEventListener(n, () => clearTimeout(timer)));
+    b.addEventListener('click', e => e.stopPropagation());
+    b.addEventListener('contextmenu', e => { e.preventDefault(); const t = this.actTarget; if (t) this.menu(e.clientX, e.clientY - 40, optionsAt(t.x, t.y)); });
+    setInterval(() => this.updateAction(), 150);
+  },
+  updateAction() {
+    const b = $('#actbtn');
+    const t = this.controls === 'stick' && P && !G.paused && !this.mode && !this.dlg ? nearTarget() : null;
+    this.actTarget = t;
+    if (!t) { b.hidden = true; return; }
+    b.hidden = false;
+    const key = t.opt.label + '|' + t.opt.name;
+    if (b.dataset.key !== key) { b.dataset.key = key; b.firstChild.textContent = t.opt.label.replace('-', ' '); b.lastChild.textContent = t.opt.name; b.lastChild.style.color = t.opt.col || ''; }
+    b.classList.toggle('busy', isBusyWith(t));
   },
 
   // ----- chat, toasts, xp drops -----
@@ -64,7 +104,7 @@ const UI = {
 
   // ----- windows -----
   closeModal() { this.mode = null; $('#modal').hidden = true; if (this.dlg) { this.dlg = null; $('#dialog').hidden = true; } this.dirty = true; },
-  open(mode) { if (this.dlg) { this.dlg = null; $('#dialog').hidden = true; } this.mode = mode; this.tab = 'inv'; $('#modal').hidden = false; this.dirty = true; },
+  open(mode) { if (this.dlg) { this.dlg = null; $('#dialog').hidden = true; } this.mode = mode; this.tab = 'inv'; $('#modal').hidden = false; this.dirty = true; if (mode === 'bank' || mode === 'shop') this.setPanel(true, true); },
   openBank() { this.open('bank'); },
   openShop(id) { this.shop = SHOPS[id]; if (this.qty > 10) this.qty = 1; this.open('shop'); },
   openMake(o) { this.station = o; this.open('make'); },
@@ -228,6 +268,7 @@ const UI = {
     btn('Zoom in', () => Render.setZoom(Render.zoom + 1));
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
     btn('Pixel look: ' + (Render.pixel ? 'On' : 'Off'), () => { Render.setPixel(!Render.pixel); this.dirty = true; });
+    btn('Controls: ' + (this.controls === 'stick' ? 'Joystick + action button' : 'Tap to move'), () => this.setControls(this.controls === 'stick' ? 'tap' : 'stick'));
     btn('Save now', () => { Save.save(); msg('Game saved.'); });
     btn(this.resetArmed ? 'Really erase everything? Click again' : 'Start over (erase save)', () => { if (this.resetArmed) Save.reset(); else { this.resetArmed = true; this.dirty = true; } }).classList.toggle('danger', this.resetArmed);
     if (isApp()) p.appendChild(el('div', 'hint', 'Running as an installed app.'));

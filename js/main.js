@@ -58,6 +58,7 @@ function boot() {
     msg('Elder Maren is standing just north-east of you. Talk to her to get started.');
     msg('Guide Esk, beside you in the square, can tell you where to learn every skill on the island.');
   }
+  if (!P.flags.ctl) { P.flags.ctl = 1; msg(UI.controls === 'stick' ? 'Hold your thumb on the left of the screen to walk, and press the round button on the right to use what you are next to. The bag button opens your items and menus. You can switch back to tap-to-move on the Menu tab.' : 'The bag button in the corner opens and closes your items and menus (or press I). WASD or the arrow keys walk, and the Menu tab can switch on joystick controls.', 'quest'); }
   G.lastTick = performance.now();
   drawTitleArt();
   $('#play').textContent = had ? 'Continue' : 'Begin your adventure';

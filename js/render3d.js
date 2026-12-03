@@ -1601,10 +1601,44 @@ const Render = (() => {
       fx.click = { x: (cx - r.left) * dpr, y: (cy - r.top) * dpr, t: performance.now(), col: o[0].label === 'Walk here' ? '#ffe14a' : '#ff4a3a' };
       o[0].fn();
     };
+    // the invisible joystick: in joystick mode, a thumb anywhere on the left side of the screen steers
+    const stickEl = $('#stick'), knob = stickEl.firstChild; let stick = null;
+    const inStickZone = cx => { const r = cv.getBoundingClientRect(); return UI.controls === 'stick' && cx - r.left < r.width * .45; };
+    // turn a push on the screen into one of the eight map directions, whatever way the camera looks
+    const worldDir = (dx, dy) => {
+      const a = toScreen(P.x, 0, P.y), b = toScreen(P.x + 1, 0, P.y), c = toScreen(P.x, 0, P.y + 1);
+      const ex = [b[0] - a[0], b[1] - a[1]], ey = [c[0] - a[0], c[1] - a[1]], det = ex[0] * ey[1] - ey[0] * ex[1];
+      const wx = (dx * ey[1] - ey[0] * dy) / det, wy = (ex[0] * dy - dx * ex[1]) / det, k = Math.round(Math.atan2(wy, wx) / (Math.PI / 4));
+      return [Math.round(Math.cos(k * Math.PI / 4)), Math.round(Math.sin(k * Math.PI / 4))];
+    };
+    cv.addEventListener('pointerdown', e => {
+      if (!inStickZone(e.clientX) || stick) return;
+      clearTimeout(timer); pressed = performance.now(); UI.closeMenu();
+      stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY };
+      try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
+      const r = $('#view').getBoundingClientRect();
+      stickEl.style.left = (e.clientX - r.left) + 'px'; stickEl.style.top = (e.clientY - r.top) + 'px'; knob.style.transform = ''; stickEl.hidden = false;
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!stick || e.pointerId !== stick.id) return;
+      let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0; const d = Math.hypot(dx, dy), max = 40;
+      if (d > max) { dx *= max / d; dy *= max / d; }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      G.stick = d > 14 ? worldDir(dx, dy) : null;
+    });
+    const endStick = e => { if (!stick || e.pointerId !== stick.id) return; stick = null; G.stick = null; stickEl.hidden = true; pressed = performance.now(); };
+    cv.addEventListener('pointerup', endStick); cv.addEventListener('pointercancel', endStick);
+    // keyboard: WASD or the arrow keys steer the same way
+    const keys = new Set(), KEYV = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
+    const keyStick = () => { let x = 0, y = 0; for (const k of keys) { x += KEYV[k][0]; y += KEYV[k][1]; } G.stick = x || y ? worldDir(x * 40, y * 40) : (stick ? G.stick : null); };
+    document.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (KEYV[k] && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); keys.add(k); keyStick(); } });
+    document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (keys.delete(k)) keyStick(); });
+    window.addEventListener('blur', () => { keys.clear(); if (!stick) G.stick = null; });
     cv.addEventListener('click', e => { if (performance.now() - pressed < 700) return; act(e.clientX, e.clientY); });
     cv.addEventListener('contextmenu', e => { e.preventDefault(); if (performance.now() - pressed < 700) return; const [tx, ty] = tileAt(e.clientX, e.clientY); UI.menu(e.clientX, e.clientY, optionsAt(tx, ty)); });
     cv.addEventListener('touchstart', e => {
       hover = null; const p = e.touches[0], x = p.clientX, y = p.clientY;
+      if (inStickZone(x)) return;
       timer = setTimeout(() => { pressed = performance.now(); const [tx, ty] = tileAt(x, y); UI.menu(x, y, optionsAt(tx, ty)); }, 450);
     }, { passive: true });
     ['touchend', 'touchmove', 'touchcancel'].forEach(n => cv.addEventListener(n, () => clearTimeout(timer), { passive: true }));
