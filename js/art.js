@@ -308,6 +308,20 @@ const Art = (() => {
     gear(r) { const c = '#a5a4ae'; disc(r, 8, 8, 5, c); r(7, 1, 2, 3, c); r(7, 12, 2, 3, c); r(1, 7, 3, 2, c); r(12, 7, 3, 2, c); r(3, 3, 2, 2, c); r(11, 3, 2, 2, c); r(3, 11, 2, 2, c); r(11, 11, 2, 2, c); disc(r, 8, 8, 2, '#4a4652'); r(6, 5, 2, 1, '#cfcfd8'); },
     star(r) { const c = '#e8b923'; r(7, 1, 2, 4, c); r(1, 5, 14, 3, c); r(3, 8, 10, 2, c); r(4, 10, 3, 2, c); r(9, 10, 3, 2, c); r(3, 12, 2, 2, c); r(11, 12, 2, 2, c); r(7, 4, 2, 4, '#ffe066'); },
     map(r) { r(2, 3, 12, 10, '#e8d9a0'); r(2, 3, 4, 10, '#d8c88c'); r(10, 3, 4, 10, '#d8c88c'); r(4, 5, 3, 2, '#4c8a3a'); r(9, 8, 3, 3, '#3b78c2'); r(6, 9, 1, 1, '#c0392b'); r(7, 7, 1, 1, '#c0392b'); r(8, 6, 1, 1, '#c0392b'); },
+    bow(r, c, long) { const L = long ? 1 : 0, d = shade(c, -.3); for (let i = 0; i < 4 + L; i++) { r(9 - i + L, 2 + i - L, 2, 1, c); r(9 - i + L, 13 - i + L, 2, 1, c); } r(5 - L, 6, 2, 4, c); r(5 - L, 7, 1, 2, '#6b4423'); r(11 + L, 1, 1, 14, '#e8e4d8'); r(10 + L, 1 - L, 1, 1, d); r(10 + L, 14 + L, 1, 1, d); },
+    arrow(r, c) { for (let i = 0; i < 9; i++) r(4 + i, 12 - i, 1, 1, '#b58445'); r(2, 12, 2, 1, '#f4f1e8'); r(3, 13, 1, 2, '#f4f1e8'); r(4, 13, 1, 1, '#d33b3b'); r(2, 14, 1, 1, '#d33b3b'); if (c) { r(12, 2, 2, 2, c); r(13, 3, 1, 1, shade(c, .4)); r(11, 3, 1, 1, c); r(13, 1, 1, 1, shade(c, .3)); } },
+    shaft(r) { for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) r(2 + i + k * 2, 13 - i, 1, 1, k === 1 ? '#c9965a' : '#b58445'); },
+    tips(r, c) { [[3, 9], [8, 10], [6, 5], [10, 4]].forEach(([x, y]) => { r(x, y, 3, 2, c); r(x + 1, y - 1, 1, 1, c); r(x, y, 1, 1, shade(c, .4)); }); },
+    feather(r) { for (let i = 0; i < 9; i++) { r(5 + i - 1, 12 - i, 3, 1, '#f4f1e8'); } for (let i = 0; i < 10; i++) r(4 + i, 13 - i, 1, 1, '#c9c1a8'); r(3, 14, 1, 1, '#c9c1a8'); r(9, 6, 2, 1, '#ddd6c6'); },
+    tinderbox(r) { r(3, 5, 10, 7, '#7d7a80'); r(3, 5, 10, 1, '#a5a2a8'); r(3, 11, 10, 1, '#55525a'); r(5, 7, 6, 3, '#5e5b62'); r(7, 8, 2, 1, '#e8a020'); r(12, 3, 2, 3, '#d33b3b'); r(12, 3, 1, 1, '#f0a070'); },
+    knife(r) { for (let i = 0; i < 6; i++) { r(6 + i, 8 - i, 2, 1, '#d5d5e0'); r(6 + i, 8 - i, 1, 1, '#f4f4fa'); } r(12, 2, 1, 1, '#d5d5e0'); r(3, 11, 1, 1, HANDLE_D); r(4, 10, 1, 1, HANDLE); r(5, 9, 1, 1, HANDLE); r(2, 12, 2, 2, HANDLE_D); },
+    bones(r, big) { const c = '#efe8d6', d = '#c9c1a8', k = big ? 1 : 0; for (let i = 0; i < 7 + k; i++) r(4 + i, 11 - i, 2 + k, 2 + k, c); disc(r, 4, 12, 2 + k, c); disc(r, 11 + k, 4 - k, 2 + k, c); r(5, 12, 1, 1, d); r(11 + k, 5 - k, 1, 1, d); },
+    bread(r) { r(3, 6, 10, 6, '#c98a4a'); r(4, 5, 8, 1, '#d89b5a'); r(3, 11, 10, 1, '#9a6230'); r(5, 7, 1, 2, '#e8c08a'); r(8, 6, 1, 2, '#e8c08a'); r(11, 7, 1, 2, '#e8c08a'); },
+    apple(r) { disc(r, 8, 9, 4, '#c8302a'); r(6, 7, 2, 2, '#e85a4a'); r(8, 3, 1, 3, '#6b4423'); r(9, 3, 3, 2, '#4c8a3a'); },
+    silk(r) { r(3, 4, 10, 9, '#c86ab0'); r(3, 4, 10, 1, '#e08ac8'); r(3, 8, 10, 1, '#a8508f'); r(3, 12, 10, 1, '#8f4078'); r(12, 5, 1, 7, '#e08ac8'); },
+    flame(r) { r(6, 4, 4, 9, '#e8a020'); r(5, 7, 6, 6, '#e8a020'); r(7, 2, 2, 3, '#e8a020'); r(7, 7, 2, 6, '#ffe066'); r(6, 10, 4, 3, '#ffe066'); r(3, 13, 10, 2, '#6b4423'); r(10, 5, 1, 2, '#d33b3b'); },
+    prayer(r) { const c = '#8ab4f0'; r(7, 1, 2, 14, c); r(3, 5, 10, 2, c); r(7, 1, 1, 14, '#c8dcff'); disc(r, 8, 6, 2, '#e8f0ff'); },
+    mask(r) { r(2, 5, 12, 5, '#2a2a33'); r(3, 4, 10, 1, '#3a3a48'); r(4, 6, 3, 2, '#d9a57a'); r(9, 6, 3, 2, '#d9a57a'); r(5, 6, 1, 1, '#111'); r(10, 6, 1, 1, '#111'); r(1, 6, 1, 2, '#2a2a33'); r(14, 6, 1, 4, '#2a2a33'); r(5, 11, 6, 3, '#8a5a2b'); r(6, 10, 4, 1, '#6b4423'); r(7, 12, 2, 1, '#e8b923'); },
     fist(r) { const c = '#e3b58c'; r(4, 5, 8, 7, c); r(3, 8, 1, 3, c); r(4, 5, 8, 1, shade(c, .3)); for (let x = 6; x < 12; x += 2) r(x, 6, 1, 3, shade(c, -.25)); r(5, 12, 6, 2, '#8a5a2b'); },
   };
   function icon(spec) { return memo('i' + spec.join(), () => outline(mk(16, 16, r => ICON[spec[0]](r, spec[1], spec[2])))); }
@@ -412,6 +426,13 @@ const Art = (() => {
     tanner: { skin: '#b9825a', hair: '#2a2018', shirt: '#a8703c', pants: '#5a4630' },
     fisher: { skin: '#d9a57a', hair: '#b8b8b8', beard: '#c8c8c8', shirt: '#c9a23a', pants: '#3a5a7a', boots: '#2a3a4a' },
     captain: { skin: '#d9a57a', hair: '#8b8f99', helm: '#8b8f99', shirt: '#a83c3c', pants: '#4a4a55', weapon: '#cfd5dd' },
+    villager: { skin: '#e3b58c', hair: '#5a3a20', shirt: '#9a6a3a', pants: '#4a4a3a' },
+    villager2: { skin: '#c98f66', hair: '#2a2018', shirt: '#6a8a5a', pants: '#3a3a48' },
+    villager3: { skin: '#f0c8a0', hair: '#c9a23a', shirt: '#b85a5a', pants: '#5a4630' },
+    villager4: { skin: '#b9825a', hair: '#8a8a8a', beard: '#9a9a9a', shirt: '#6a5a8a', pants: '#3a3028' },
+    farmer: { skin: '#d9a57a', hair: '#8a4a2a', beard: '#8a4a2a', shirt: '#c9b98a', pants: '#3a5a7a', boots: '#4a3020' },
+    farmer2: { skin: '#e3b58c', hair: '#3a2a1a', shirt: '#a8503e', pants: '#5a4630', boots: '#4a3020' },
+    guard: { skin: '#e3b58c', hair: '#5a3a20', helm: '#8b8f99', shirt: '#8b8f99', pants: '#3f6fb5', weapon: '#cfd5dd', shield: '#3f6fb5' },
   };
   // ---------- animals (drawn facing right) ----------
   const ANIMAL = {

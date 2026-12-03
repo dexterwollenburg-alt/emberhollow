@@ -4,15 +4,16 @@ const TICK_MS = 600, INV_SIZE = 28;
 const XP_RATE = 1;   // every xp reward is multiplied by this. 1 = slow and classic, higher = faster levelling.
 
 const SKILLS = [
-  ['attack', 'Attack'], ['strength', 'Strength'], ['defence', 'Defence'], ['hitpoints', 'Hitpoints'],
+  ['attack', 'Attack'], ['strength', 'Strength'], ['defence', 'Defence'], ['ranged', 'Ranged'], ['prayer', 'Prayer'], ['hitpoints', 'Hitpoints'],
   ['woodcutting', 'Woodcutting'], ['mining', 'Mining'], ['fishing', 'Fishing'], ['cooking', 'Cooking'],
-  ['smithing', 'Smithing'], ['crafting', 'Crafting'],
+  ['smithing', 'Smithing'], ['crafting', 'Crafting'], ['firemaking', 'Firemaking'], ['fletching', 'Fletching'], ['thieving', 'Thieving'],
 ].map(([id, name]) => ({ id, name }));
 const SKILL_NAME = {}; SKILLS.forEach(s => SKILL_NAME[s.id] = s.name);
 const SKILL_ICON = {
   attack: ['sword', '#cfd5dd'], strength: ['fist'], defence: ['shield', '#8b8f99'], hitpoints: ['heart'],
   woodcutting: ['axe', '#b87a3d'], mining: ['pickaxe', '#8b8f99'], fishing: ['fish', '#8fa7b8'],
   cooking: ['meat', '#a5602f'], smithing: ['bar', '#b87a3d'], crafting: ['needle'],
+  ranged: ['bow', '#a06a34'], prayer: ['prayer'], firemaking: ['flame'], fletching: ['arrow', '#b87a3d'], thieving: ['mask'],
 };
 
 // Experience needed for each level (1-99). Each level takes about 10% more than the last.
@@ -81,6 +82,11 @@ TIERS.forEach((t, i) => {
     def(id, t.name + ' ' + nm, [k, t.col], bars * t.bar * 1.3, ex);
     RECIPES.push({ id: 'smith_' + id, station: 'anvil', skill: 'smithing', lvl: t.smith + off, xp: bars * t.sxp, in: [[t.id + '_bar', bars]], out: [id, 1], ticks: 5, verb: 'smith' });
   });
+  // arrowtips: one bar makes a set of 15, and they become arrows on a fletched shaft
+  def(t.id + '_arrowtips', t.name + ' arrowtips', ['tips', t.col], t.bar / 12, { stack: true });
+  RECIPES.push({ id: 'smith_' + t.id + '_arrowtips', station: 'anvil', skill: 'smithing', lvl: t.smith + 4, xp: t.sxp, in: [[t.id + '_bar', 1]], out: [t.id + '_arrowtips', 15], ticks: 5, verb: 'smith' });
+  def(t.id + '_arrow', t.name + ' arrows', ['arrow', t.col], t.bar / 8, { stack: true, equip: { slot: 'ammo', rstr: [7, 10, 16, 22][i] }, col: t.col });
+  RECIPES.push({ id: 'fletch_' + t.id + '_arrow', station: 'fletch', skill: 'fletching', lvl: [1, 15, 30, 45][i], xp: [1.3, 2.5, 5, 7.5][i], batch: 15, in: [['headless_arrow', 1], [t.id + '_arrowtips', 1]], out: [t.id + '_arrow', 1], ticks: 3, verb: 'fletch' });
 });
 const TOOL_MULT = [1, 1.2, 1.4, 1.7];
 
@@ -94,6 +100,53 @@ const LEATHER = '#a8703c';
     RECIPES.push({ id: 'craft_' + id, station: 'workbench', skill: 'crafting', lvl, xp, in: [['leather', 1]], out: [id, 1], ticks: 4, tool: 'needle', verb: 'craft' });
   });
 
+// Fletching: carve logs with a knife into arrow shafts and bows. Bows need Ranged to wield.
+// key, log, name, shortbow level, longbow level, ranged level to wield, ranged accuracy, shortbow xp, longbow xp
+// (carving a bow here gives the xp of carving and stringing it in one go)
+const BOWS = [['', 'logs', '', 5, 10, 1, 8, 10, 20], ['oak_', 'oak_logs', 'Oak ', 20, 25, 5, 14, 33, 50], ['willow_', 'willow_logs', 'Willow ', 35, 40, 20, 20, 66.5, 83],
+              ['maple_', 'maple_logs', 'Maple ', 50, 55, 30, 29, 100, 116.5], ['yew_', 'yew_logs', 'Yew ', 65, 70, 40, 47, 135, 150]];
+def('arrow_shaft', 'Arrow shaft', ['shaft'], 1, { stack: true });
+def('feather', 'Feather', ['feather'], 2, { stack: true });
+def('headless_arrow', 'Headless arrow', ['arrow', null], 1, { stack: true, desc: 'A shaft with feathers. It needs an arrowtip.' });
+RECIPES.push({ id: 'fletch_shafts', station: 'fletch', skill: 'fletching', lvl: 1, xp: 5, in: [['logs', 1]], out: ['arrow_shaft', 15], ticks: 3, verb: 'carve' });
+RECIPES.push({ id: 'fletch_oak_shafts', station: 'fletch', skill: 'fletching', lvl: 15, xp: 10, in: [['oak_logs', 1]], out: ['arrow_shaft', 30], ticks: 3, verb: 'carve' });
+RECIPES.push({ id: 'fletch_headless', station: 'fletch', skill: 'fletching', lvl: 1, xp: 1, batch: 15, in: [['arrow_shaft', 1], ['feather', 1]], out: ['headless_arrow', 1], ticks: 3, verb: 'fletch' });
+BOWS.forEach(([k, log, nm, sl, ll, req, rng, sx, lx]) => {
+  const col = ITEMS[log].icon[1];
+  [['shortbow', 'shortbow', sl, 4, 7], ['longbow', 'longbow', ll, 5, 9]].forEach(([b, bn, fl, speed, range]) => {
+    const id = k + b, long = b === 'longbow';
+    def(id, nm + bn, ['bow', col, long ? 'long' : ''], (long ? 1.5 : 1) * (8 + ITEMS[log].value * 6), { equip: { slot: 'weapon', rng, req: { ranged: req } }, bow: { speed, range, long }, col });
+    RECIPES.push({ id: 'fletch_' + id, station: 'fletch', skill: 'fletching', lvl: fl, xp: long ? lx : sx, in: [[log, 1]], out: [id, 1], ticks: 3, verb: 'carve' });
+  });
+});
+def('tinderbox', 'Tinderbox', ['tinderbox'], 1, { desc: 'Useful for lighting fires. Use it on logs.' });
+def('knife', 'Knife', ['knife'], 1, { desc: 'For carving logs into shafts and bows.' });
+
+// Firemaking: log, level, xp, how long the fire burns in ticks
+const FIRE_LOGS = { logs: [1, 40], oak_logs: [15, 60], willow_logs: [30, 90], maple_logs: [45, 135], yew_logs: [60, 202.5] };
+
+// Prayer: bury bones for xp, or offer them at an altar for more. Prayers cost prayer points, restored at an altar.
+def('bones', 'Bones', ['bones'], 1, { bury: 4.5, desc: 'Bones are for burying.' });
+def('big_bones', 'Big bones', ['bones', 'big'], 30, { bury: 15, desc: 'Ew, big bones.' });
+const PRAYERS = [
+  ['stoneskin', 'Stoneskin', 1, 'def', .05, 60], ['ember', 'Ember Strength', 4, 'str', .05, 60], ['keen', 'Keen Eye', 7, 'atk', .05, 60], ['steady', 'Steady Aim', 8, 'rng', .05, 60],
+  ['ironhide', 'Ironhide', 10, 'def', .1, 30], ['bull', 'Bull Strength', 13, 'str', .1, 30], ['hawk', 'Hawk Eye', 16, 'atk', .1, 30], ['mend', 'Rapid Mend', 22, 'mend', 1, 60],
+  ['falcon', 'Falcon Aim', 26, 'rng', .1, 30], ['stonewall', 'Stone Wall', 28, 'def', .15, 15], ['titan', 'Titan Strength', 31, 'str', .15, 15], ['eagle', 'Eagle Eye', 34, 'atk', .15, 15],
+  ['ward', 'Ward of Iron', 43, 'ward', .5, 10], ['deadeye', 'Deadeye', 44, 'rng', .15, 15],
+].map(([id, name, lvl, stat, amt, every]) => ({ id, name, lvl, stat, amt, drain: 1 / every }));
+const PRAYER_TEXT = { def: 'Defence', str: 'Strength', atk: 'Attack', rng: 'Ranged' };
+
+// Thieving: market stalls (by their awning colour) and pockets
+def('bread', 'Bread', ['bread'], 12, { heal: 5 });
+def('apple', 'Apple', ['apple'], 4, { heal: 2 });
+def('silk', 'Silk', ['silk'], 60, { desc: 'Fine cloth. A shopkeeper would pay well for it.' });
+const STALLS = {
+  '#3f7a5a': { name: 'Fruit stall', lvl: 1, xp: 10, item: 'apple', respawn: 4 },
+  '#b8433a': { name: 'Bakery stall', lvl: 5, xp: 16, item: 'bread', respawn: 5 },
+  '#3f6aa8': { name: 'Cloth stall', lvl: 20, xp: 24, item: 'silk', respawn: 10 },
+};
+const POCKETS = { villager: { lvl: 1, xp: 8, coins: 3, hit: 1 }, farmer: { lvl: 10, xp: 14.5, coins: 9, hit: 1 }, guard: { lvl: 40, xp: 46.8, coins: 30, hit: 2 } };
+
 def('small_net', 'Small fishing net', ['net'], 10);
 def('fishing_rod', 'Fishing rod', ['rod'], 25);
 def('lobster_cage', 'Lobster cage', ['cage'], 60);
@@ -102,7 +155,7 @@ def('needle', 'Needle and thread', ['needle'], 5);
 def('amulet_vigor', 'Amulet of vigor', ['amulet', '#e04848'], 300, { equip: { slot: 'neck', atk: 3, str: 3, def: 1 }, desc: 'It hums with a warm energy.' });
 def('hollow_crown', 'Hollow crown', ['crown'], 2500, { equip: { slot: 'head', atk: 4, str: 4, def: 14, req: { defence: 30 } }, col: '#e8b923', desc: 'The crown of a king who would not rest.' });
 
-const EQUIP_SLOTS = [['head', 'Head'], ['neck', 'Neck'], ['body', 'Body'], ['legs', 'Legs'], ['hands', 'Hands'], ['feet', 'Feet'], ['weapon', 'Weapon'], ['shield', 'Shield']];
+const EQUIP_SLOTS = [['head', 'Head'], ['neck', 'Neck'], ['body', 'Body'], ['legs', 'Legs'], ['hands', 'Hands'], ['feet', 'Feet'], ['weapon', 'Weapon'], ['shield', 'Shield'], ['ammo', 'Ammo']];
 
 // Gathering
 const TREES = {
@@ -128,20 +181,20 @@ const FISHING = {
 
 // Monsters. drops: [item, min, max, chance]
 const MOBS = {
-  chicken: { name: 'Chicken', lvl: 1, hp: 3, att: 1, def: 1, max: 1, speed: 4, wander: 3, respawn: 25, drops: [['raw_chicken', 1, 1, 1]], desc: 'Yep, definitely a chicken.' },
-  rat: { name: 'Giant rat', lvl: 2, hp: 5, att: 2, def: 2, max: 1, speed: 4, wander: 4, respawn: 25, drops: [['coins', 1, 6, .5]], desc: 'Overgrown vermin.' },
-  cow: { name: 'Cow', lvl: 2, hp: 8, att: 1, def: 1, max: 1, speed: 5, wander: 3, respawn: 30, drops: [['raw_beef', 1, 1, 1], ['cowhide', 1, 1, 1]], desc: 'Converts grass to beef.' },
-  goblin: { name: 'Goblin', lvl: 4, hp: 10, att: 3, def: 3, max: 2, speed: 4, wander: 4, respawn: 35, drops: [['coins', 3, 18, .8], ['bronze_dagger', 1, 1, .06], ['bronze_helm', 1, 1, .05], ['copper_ore', 1, 2, .12], ['cooked_chicken', 1, 1, .1]], desc: 'An ugly green creature.' },
-  wolf: { name: 'Wolf', lvl: 14, hp: 22, att: 16, def: 12, max: 4, speed: 4, wander: 5, respawn: 40, aggro: true, drops: [['fang', 1, 1, .6], ['raw_beef', 1, 1, .4]], desc: 'It looks hungry.' },
+  chicken: { name: 'Chicken', lvl: 1, hp: 3, att: 1, def: 1, max: 1, speed: 4, wander: 3, respawn: 25, drops: [['raw_chicken', 1, 1, 1], ['bones', 1, 1, 1], ['feather', 5, 15, 1]], desc: 'Yep, definitely a chicken.' },
+  rat: { name: 'Giant rat', lvl: 2, hp: 5, att: 2, def: 2, max: 1, speed: 4, wander: 4, respawn: 25, drops: [['bones', 1, 1, 1], ['coins', 1, 6, .5]], desc: 'Overgrown vermin.' },
+  cow: { name: 'Cow', lvl: 2, hp: 8, att: 1, def: 1, max: 1, speed: 5, wander: 3, respawn: 30, drops: [['raw_beef', 1, 1, 1], ['cowhide', 1, 1, 1], ['bones', 1, 1, 1]], desc: 'Converts grass to beef.' },
+  goblin: { name: 'Goblin', lvl: 4, hp: 10, att: 3, def: 3, max: 2, speed: 4, wander: 4, respawn: 35, drops: [['bones', 1, 1, 1], ['coins', 3, 18, .8], ['bronze_arrow', 4, 10, .1], ['bronze_dagger', 1, 1, .06], ['bronze_helm', 1, 1, .05], ['copper_ore', 1, 2, .12], ['cooked_chicken', 1, 1, .1]], desc: 'An ugly green creature.' },
+  wolf: { name: 'Wolf', lvl: 14, hp: 22, att: 16, def: 12, max: 4, speed: 4, wander: 5, respawn: 40, aggro: true, drops: [['bones', 1, 1, 1], ['fang', 1, 1, .6], ['raw_beef', 1, 1, .4]], desc: 'It looks hungry.' },
   spider: { name: 'Cave spider', lvl: 16, hp: 20, att: 18, def: 12, max: 4, speed: 4, wander: 4, respawn: 40, aggro: true, drops: [['fang', 1, 2, .6], ['coins', 5, 25, .4]], desc: 'Far too many legs.' },
-  bandit: { name: 'Bandit', lvl: 20, hp: 28, att: 22, def: 18, max: 5, speed: 4, wander: 4, respawn: 45, aggro: true, drops: [['coins', 10, 45, .9], ['iron_dagger', 1, 1, .06], ['iron_sword', 1, 1, .03], ['cooked_trout', 1, 2, .25], ['iron_bar', 1, 1, .1]], desc: 'He would like your coins.' },
-  skeleton: { name: 'Skeleton', lvl: 25, hp: 32, att: 28, def: 24, max: 6, speed: 4, wander: 4, respawn: 45, aggro: true, drops: [['coins', 10, 60, .8], ['iron_helm', 1, 1, .06], ['iron_shield', 1, 1, .05], ['steel_sword', 1, 1, .02], ['coal', 1, 2, .25]], desc: 'Rattling with malice.' },
+  bandit: { name: 'Bandit', lvl: 20, hp: 28, att: 22, def: 18, max: 5, speed: 4, wander: 4, respawn: 45, aggro: true, drops: [['bones', 1, 1, 1], ['coins', 10, 45, .9], ['iron_arrow', 5, 12, .12], ['oak_shortbow', 1, 1, .03], ['iron_dagger', 1, 1, .06], ['iron_sword', 1, 1, .03], ['cooked_trout', 1, 2, .25], ['iron_bar', 1, 1, .1]], desc: 'He would like your coins.' },
+  skeleton: { name: 'Skeleton', lvl: 25, hp: 32, att: 28, def: 24, max: 6, speed: 4, wander: 4, respawn: 45, aggro: true, drops: [['bones', 1, 1, 1], ['coins', 10, 60, .8], ['iron_helm', 1, 1, .06], ['iron_shield', 1, 1, .05], ['steel_sword', 1, 1, .02], ['coal', 1, 2, .25]], desc: 'Rattling with malice.' },
   golem: { name: 'Stone golem', lvl: 42, hp: 55, att: 42, def: 46, max: 9, speed: 5, wander: 3, respawn: 60, aggro: true, drops: [['moonsilver_ore', 1, 2, .5], ['coal', 1, 3, .6], ['coins', 30, 120, .7], ['steel_bar', 1, 1, .1]], desc: 'Living rock, veined with moonsilver.' },
-  king: { name: 'The Hollow King', lvl: 70, hp: 130, att: 58, def: 52, max: 14, speed: 4, wander: 2, respawn: 150, aggro: true, drops: [['coins', 300, 600, 1], ['moonsilver_bar', 2, 4, 1], ['hollow_crown', 1, 1, .25]], desc: 'A long-dead king who refuses to lie down.' },
+  king: { name: 'The Hollow King', lvl: 70, hp: 130, att: 58, def: 52, max: 14, speed: 4, wander: 2, respawn: 150, aggro: true, drops: [['big_bones', 1, 1, 1], ['coins', 300, 600, 1], ['moonsilver_bar', 2, 4, 1], ['hollow_crown', 1, 1, .25]], desc: 'A long-dead king who refuses to lie down.' },
 };
 
 const SHOPS = {
-  general: { name: "Odd's General Store", stock: ['small_net', 'fishing_rod', 'needle', 'bronze_axe', 'bronze_pickaxe', 'cooked_shrimp'] },
+  general: { name: "Odd's General Store", stock: ['small_net', 'fishing_rod', 'needle', 'tinderbox', 'knife', 'feather', 'bronze_axe', 'bronze_pickaxe', 'shortbow', 'bronze_arrow', 'cooked_shrimp'] },
   smith: { name: "Brenna's Forge", stock: ['bronze_dagger', 'bronze_sword', 'bronze_helm', 'bronze_shield', 'iron_axe', 'iron_pickaxe', 'iron_dagger', 'iron_sword', 'steel_axe', 'steel_pickaxe'] },
   fishing: { name: "Old Gil's Tackle", stock: ['small_net', 'fishing_rod', 'lobster_cage', 'harpoon'] },
 };
@@ -166,7 +219,7 @@ const OBJ_DESC = {
   fence: 'A wooden fence.', crate: 'A wooden crate.', barrel: 'A barrel. Smells of apples.', well: 'The village well.', bush: 'A leafy bush.',
   fire: 'A crackling campfire.', bed: 'It looks comfy.', fish: 'I can see fish swimming in the water.',
   lamp: 'A lamp post. Someone lights it every evening.', sign: 'A signpost. All roads lead somewhere.', statue: 'A statue of the first settler of Emberhollow.',
-  bench: 'A good place to rest your feet.', woodpile: 'Firewood, stacked for winter.', stall: 'A market stall. Nobody is minding it right now.',
+  bench: 'A good place to rest your feet.', stall_empty: 'The stall is empty. The stallholder will restock it soon.', woodpile: 'Firewood, stacked for winter.', stall: 'A market stall. Nobody is minding it right now.',
   cart: 'A sturdy wooden cart.', dummy: 'A straw training dummy, a little worse for wear.', target: 'An archery target.', rack: 'A rack of old practice weapons.',
   windmill: 'The farm windmill, grinding grain into flour.', crop: 'Vegetables, growing nicely.', scarecrow: 'He keeps the crows off the cabbages.',
   haybale: 'A bale of hay.', trough: 'A water trough for the cows.', coop: 'A hen house.', hive: 'A beehive. It hums gently.',

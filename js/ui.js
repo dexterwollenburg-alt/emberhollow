@@ -7,11 +7,11 @@ const img = spec => `<img src="${Art.iconUrl(spec)}" alt="" draggable="false">`;
 
 const UI = {
   dirty: true, tab: 'inv', mode: null, qty: 1, shop: null, station: null, selSkill: 'attack', dlg: null, resetArmed: false, held: false, pressed: 0,
-  TABS: [['inv', 'Items'], ['skills', 'Skills'], ['equip', 'Combat'], ['quests', 'Quests'], ['opts', 'Menu']],
+  TABS: [['inv', 'Items'], ['skills', 'Skills'], ['equip', 'Combat'], ['pray', 'Prayer'], ['quests', 'Quests'], ['opts', 'Menu']],
 
   init() {
     const tabs = $('#tabs');
-    const TI = { inv: ['bag'], skills: ['star'], equip: ['sword', '#cfd5dd'], quests: ['scroll'], opts: ['gear'] };
+    const TI = { inv: ['bag'], skills: ['star'], equip: ['sword', '#cfd5dd'], pray: ['prayer'], quests: ['scroll'], opts: ['gear'] };
     this.TABS.forEach(([id, name]) => { const b = el('button', 'tab', `${img(TI[id])}<span>${name}</span>`); b.title = name; b.dataset.tab = id; b.onclick = () => { this.tab = id; this.resetArmed = false; this.dirty = true; }; tabs.appendChild(b); });
     document.addEventListener('pointerdown', e => { this.held = true; if (!e.target.closest('#ctx')) this.closeMenu(); }, true);
     ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { setTimeout(() => this.held = false, 0); }, true));
@@ -98,12 +98,13 @@ const UI = {
     } else if (this.mode === 'make') {
       const o = this.station, verb = objVerb(o);
       head.innerHTML = `<b>${verb} - what would you like to make?</b>`;
-      const list = RECIPES.filter(r => r.station === o.t).map(r => ({ r, ok: canMake(r), have: r.in.some(([id]) => invCount(id) > 0) }));
+      const list = RECIPES.filter(r => r.station === stationOf(o)).map(r => ({ r, ok: canMake(r), have: r.in.some(([id]) => invCount(id) > 0) }));
       list.sort((a, b) => (b.ok - a.ok) || (b.have - a.have) || (a.r.lvl - b.r.lvl));
       list.forEach(({ r, ok }) => {
         const it = ITEMS[r.out[0]], low = lvl(r.skill) < r.lvl;
-        const needs = r.in.map(([id, n]) => `<span class="${invCount(id) >= n ? '' : 'no'}">${n}× ${ITEMS[id].name}</span>`).join(', ') + (r.tool ? `, <span class="${invCount(r.tool) ? '' : 'no'}">${ITEMS[r.tool].name}</span>` : '');
-        const row = el('div', 'recipe' + (ok ? '' : ' off'), `${img(it.icon)}<div class="rinfo"><b>${it.name}</b><small><span class="${low ? 'no' : ''}">Level ${r.lvl}</span> · ${needs}</small></div>`);
+        const needs = r.in.map(([id, n]) => `<span class="${invCount(id) >= n ? '' : 'no'}">${n}× ${ITEMS[id].name}</span>`).join(', ') + (r.tool ? `, <span class="${invCount(r.tool) ? '' : 'no'}">${ITEMS[r.tool].name}</span>` : '') + (needsKnife(r) ? `, <span class="${invCount('knife') ? '' : 'no'}">Knife</span>` : '');
+        const many = r.batch ? ` (up to ${r.batch} at a time)` : r.out[1] > 1 ? ` ×${r.out[1]}` : '';
+        const row = el('div', 'recipe' + (ok ? '' : ' off'), `${img(it.icon)}<div class="rinfo"><b>${it.name}${many}</b><small><span class="${low ? 'no' : ''}">Level ${r.lvl}</span> · ${needs}</small></div>`);
         const btns = el('div', 'rbtns');
         [1, 5, 1e9].forEach(q => { const b = el('button', '', q > 1e6 ? 'All' : q); b.onclick = () => startMake(r, q, o); btns.appendChild(b); });
         row.appendChild(btns); body.appendChild(row);
@@ -116,7 +117,8 @@ const UI = {
   refresh() {
     this.dirty = false;
     const hp = P.hp, mh = maxHp();
-    $('#status').innerHTML = `<div class="hpbar"><div style="width:${100 * hp / mh}%"></div><span>HP ${hp} / ${mh}</span></div><div class="cb">Combat level <b>${combatLevel()}</b> · Total level <b>${totalLevel()}</b></div>`;
+    const pp = Math.ceil(P.pp), pm = lvl('prayer');
+    $('#status').innerHTML = `<div class="hpbar"><div style="width:${100 * hp / mh}%"></div><span>HP ${hp} / ${mh}</span></div><div class="hpbar pp"><div style="width:${100 * pp / pm}%"></div><span>Prayer ${pp} / ${pm}</span></div><div class="cb">Combat level <b>${combatLevel()}</b> · Total level <b>${totalLevel()}</b></div>`;
     $('#orb').textContent = hp;
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === this.tab));
     const p = $('#panel'), top = p.scrollTop; p.innerHTML = '';
@@ -165,23 +167,42 @@ const UI = {
       case 'strength': return 'Raises the most damage you can deal in one hit.';
       case 'defence': return 'Makes enemies miss more often and lets you wear better armour. ' + nx(TIERS.map(t => [t.lvl, t.name + ' armour']));
       case 'hitpoints': return 'Your maximum health. It rises as you deal damage in combat.';
+      case 'ranged': return 'Fight from a distance with a bow and arrows. Wield a bow, then wield arrows into your ammo slot. Most arrows can be picked up again. ' + nx(BOWS.map(b => [b[5], b[2] + 'bows']).filter(b => b[0] > 1));
+      case 'prayer': return 'Bury bones for xp, or offer them at the chapel altar for double. Turn prayers on in the Combat tab: they use prayer points, which you recharge by praying at an altar. ' + nx(PRAYERS.map(p => [p.lvl, p.name]));
+      case 'firemaking': return 'Use a tinderbox on logs to light a fire on open ground. You can cook on fires you light. ' + nx(Object.entries(FIRE_LOGS).map(([id, f]) => [f[0], ITEMS[id].name]));
+      case 'fletching': return 'Use a knife on logs to carve arrow shafts and bows. Add feathers to shafts, then arrowtips smithed at an anvil. ' + nx(rec('fletch'));
+      case 'thieving': return 'Steal from the market stalls in the square, or pick the pockets of villagers, farmers and guards. Get caught and you will be stunned and hurt. ' + nx([...Object.values(STALLS).map(t => [t.lvl, t.name]), ...Object.entries(POCKETS).map(([k, t]) => [t.lvl, 'pickpocketing ' + NPCS[k].name.toLowerCase() + 's'])]);
     }
     return '';
   },
   tab_equip(p) {
     const grid = el('div', 'equip');
     EQUIP_SLOTS.forEach(([slot, name]) => {
-      const id = P.equip[slot], d = el('div', 'eq', `<div class="slot">${id ? img(ITEMS[id].icon) : ''}</div><div><small>${name}</small><br>${id ? ITEMS[id].name : '<i>Nothing</i>'}</div>`);
+      const id = P.equip[slot], n = slot === 'ammo' && id ? ` (${P.ammo.toLocaleString()})` : '', d = el('div', 'eq', `<div class="slot">${id ? img(ITEMS[id].icon) : ''}</div><div><small>${name}</small><br>${id ? ITEMS[id].name + n : '<i>Nothing</i>'}</div>`);
       if (id) { d.title = 'Click to remove'; d.onclick = () => unequip(slot); }
       grid.appendChild(d);
     });
     p.appendChild(grid);
     const b = bonuses();
-    p.appendChild(el('div', 'hint', `Bonuses: <b>+${b.atk}</b> attack · <b>+${b.str}</b> strength · <b>+${b.def}</b> defence`));
-    p.appendChild(el('div', 'sub', 'Combat style'));
-    [['accurate', 'Accurate', 'Trains Attack'], ['aggressive', 'Aggressive', 'Trains Strength'], ['defensive', 'Defensive', 'Trains Defence']].forEach(([id, name, d]) => {
+    const bow = weaponBow();
+    p.appendChild(el('div', 'hint', `Bonuses: <b>+${b.atk}</b> attack · <b>+${b.str}</b> strength · <b>+${b.def}</b> defence` + (b.rng || b.rstr ? ` · <b>+${b.rng}</b> ranged · <b>+${b.rstr}</b> arrow strength` : '')));
+    p.appendChild(el('div', 'sub', 'Combat style' + (bow ? ' (bow)' : '')));
+    (bow ? [['accurate', 'Accurate', 'Trains Ranged, hits more often'], ['aggressive', 'Rapid', 'Trains Ranged, shoots faster'], ['defensive', 'Longrange', 'Trains Ranged and Defence, reaches 2 further']]
+         : [['accurate', 'Accurate', 'Trains Attack'], ['aggressive', 'Aggressive', 'Trains Strength'], ['defensive', 'Defensive', 'Trains Defence']]).forEach(([id, name, d]) => {
       const bt = el('button', 'style' + (P.style === id ? ' on' : ''), `<b>${name}</b><small>${d}</small>`); bt.onclick = () => { P.style = id; this.dirty = true; }; p.appendChild(bt);
     });
+  },
+  tab_pray(p) {
+    p.appendChild(el('div', 'sub', `Prayers <small>${Math.ceil(P.pp)} / ${lvl('prayer')} points</small>`));
+    const pg = el('div', 'prayers');
+    PRAYERS.forEach(pr => {
+      const locked = lvl('prayer') < pr.lvl, on = P.prayers.includes(pr.id);
+      const what = pr.stat === 'mend' ? 'Heals twice as fast' : pr.stat === 'ward' ? 'Halves damage from attacks' : `+${Math.round(pr.amt * 100)}% ${PRAYER_TEXT[pr.stat]}`;
+      const bt = el('button', 'prayer' + (on ? ' on' : '') + (locked ? ' off' : ''), `<b>${pr.name}</b><small>${locked ? 'Level ' + pr.lvl : what}</small>`);
+      bt.onclick = () => togglePrayer(pr.id); pg.appendChild(bt);
+    });
+    p.appendChild(pg);
+    p.appendChild(el('div', 'hint', 'Click a prayer to turn it on or off. Prayers drain your points while they are on; pray at the chapel altar to recharge. Bury bones (or offer them at the altar) to raise your Prayer level.'));
   },
   tab_quests(p) {
     QUESTS.forEach(q => {

@@ -1,6 +1,6 @@
 'use strict';
 // Emberhollow - game rules: the player, ticks, skilling, combat, items, NPCs and quests.
-const G = { tick: 0, mobs: [], npcs: [], ground: [], splats: [], depleted: [], lastTick: 0, fast: false };
+const G = { tick: 0, mobs: [], npcs: [], ground: [], splats: [], depleted: [], fires: [], shots: [], lastTick: 0, fast: false };
 let P = null;
 const SPAWN = [55, 49];
 
@@ -62,13 +62,16 @@ const Sfx = {
 function newPlayer() {
   const xp = {}; SKILLS.forEach(s => xp[s.id] = 0); xp.hitpoints = XP_TABLE[10];
   const p = { x: SPAWN[0], y: SPAWN[1], trail: [[SPAWN[0], SPAWN[1]]], path: [], goal: null, action: null, hp: 10, xp,
-    inv: new Array(INV_SIZE).fill(null), bank: [], equip: {}, style: 'accurate', atkCd: 0, eatAt: 0, quests: {}, flags: {}, dir: 2, anim: -9, lastHit: -99, swing: 0 };
+    inv: new Array(INV_SIZE).fill(null), bank: [], equip: {}, style: 'accurate', atkCd: 0, eatAt: 0, quests: {}, flags: {}, dir: 2, anim: -9, lastHit: -99, swing: 0,
+    pp: 1, prayers: [], ammo: 0, stunUntil: 0, buryAt: 0 };
   p.inv[0] = { id: 'bronze_axe', n: 1 }; p.inv[1] = { id: 'bronze_pickaxe', n: 1 }; p.inv[2] = { id: 'bronze_dagger', n: 1 }; p.inv[3] = { id: 'coins', n: 25 };
+  p.inv[4] = { id: 'tinderbox', n: 1 }; p.inv[5] = { id: 'knife', n: 1 };
   return p;
 }
 const lvl = s => levelForXp(P.xp[s]);
 const maxHp = () => lvl('hitpoints');
-const combatLevel = () => Math.floor(.25 * (lvl('defence') + lvl('hitpoints')) + .325 * (lvl('attack') + lvl('strength')));
+// combat level: toughness, plus whichever is better of fighting up close or with a bow
+const combatLevel = () => Math.floor(.25 * (lvl('defence') + lvl('hitpoints') + Math.floor(lvl('prayer') / 2)) + .325 * Math.max(lvl('attack') + lvl('strength'), Math.floor(lvl('ranged') * 1.5)));
 const totalLevel = () => SKILLS.reduce((a, s) => a + lvl(s.id), 0);
 const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
 function fx(x, y, kind, n, col) { if (!G.fast && typeof Render !== 'undefined') Render.burst(x, y, kind, n, col); }
@@ -108,19 +111,28 @@ function removeItem(id, n = 1) {
   for (let i = 0; i < INV_SIZE && n > 0; i++) { const s = P.inv[i]; if (s && s.id === id) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) P.inv[i] = null; } }
   UI.dirty = true; return n === 0;
 }
-function dropGround(id, n, x, y) { G.ground.push({ id, n, x, y, until: G.tick + 300 }); }
-function bonuses() { const b = { atk: 0, str: 0, def: 0 }; for (const k in P.equip) { const e = ITEMS[P.equip[k]].equip; b.atk += e.atk || 0; b.str += e.str || 0; b.def += e.def || 0; } return b; }
+function dropGround(id, n, x, y) {
+  const g = ITEMS[id].stack && G.ground.find(g => g.id === id && g.x === x && g.y === y);
+  if (g) { g.n += n; g.until = G.tick + 300; } else G.ground.push({ id, n, x, y, until: G.tick + 300 });
+}
+function bonuses() { const b = { atk: 0, str: 0, def: 0, rng: 0, rstr: 0 }; for (const k in P.equip) { const e = ITEMS[P.equip[k]].equip; for (const s in b) b[s] += e[s] || 0; } return b; }
 function equipItem(i) {
   const s = P.inv[i], e = ITEMS[s.id].equip;
   for (const k in (e.req || {})) if (lvl(k) < e.req[k]) { msg(`You need ${SKILL_NAME[k]} level ${e.req[k]} to use that.`); return; }
+  // arrows go into the ammo slot as a whole stack
+  if (e.slot === 'ammo') {
+    if (P.equip.ammo === s.id) P.ammo += s.n; else { const old = P.equip.ammo, on = P.ammo; P.equip.ammo = s.id; P.ammo = s.n; P.inv[i] = null; if (old) addItem(old, on); UI.dirty = true; Sfx.play('equip'); return; }
+    P.inv[i] = null; UI.dirty = true; Sfx.play('equip'); return;
+  }
   const old = P.equip[e.slot]; P.equip[e.slot] = s.id; P.inv[i] = old ? { id: old, n: 1 } : null;
   UI.dirty = true; Sfx.play('equip');
 }
 function unequip(slot) {
   const id = P.equip[slot]; if (!id) return;
-  if (!invFree()) { msg('You have no room in your inventory.'); return; }
-  delete P.equip[slot]; addItem(id); Sfx.play('equip');
+  if (!canHold(id)) { msg('You have no room in your inventory.'); return; }
+  delete P.equip[slot]; addItem(id, slot === 'ammo' ? P.ammo : 1); if (slot === 'ammo') P.ammo = 0; Sfx.play('equip');
 }
+const weaponBow = () => P.equip.weapon && ITEMS[P.equip.weapon].bow;
 function eat(i) {
   const s = P.inv[i], it = ITEMS[s.id];
   if (G.tick < P.eatAt) return;
@@ -131,7 +143,8 @@ function playerLook() {
   const c = s => P.equip[s] && ITEMS[P.equip[s]].col;
   const L = { skin: '#e3b58c', hair: '#6b4423', shirt: c('body') || '#3f6fb5', pants: c('legs') || '#5a4630' };
   if (c('head')) L.helm = c('head'); if (c('feet')) L.boots = Art.shade(c('feet'), -.3);
-  if (P.equip.weapon) L.weapon = c('weapon') || '#cfd5dd'; if (c('shield')) L.shield = c('shield');
+  if (weaponBow()) { L.bow = c('weapon'); L.bowLong = weaponBow().long; } else if (P.equip.weapon) L.weapon = c('weapon') || '#cfd5dd';
+  if (c('shield')) L.shield = c('shield');
   return L;
 }
 
@@ -174,9 +187,10 @@ function walkTo(x, y) { clearActivity(); P.path = World.findPath(P.x, P.y, (a, b
 function setGoal(g) { clearActivity(); P.path = []; P.goal = g; }
 const adj = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by) === 1;
 const goalPos = g => g.obj || g.item || g.mob || g.npc;
-function reached(g) { const t = goalPos(g); return g.kind === 'ground' ? (P.x === t.x && P.y === t.y) : adj(P.x, P.y, t.x, t.y); }
+function reached(g) { const t = goalPos(g); return g.kind === 'ground' ? (P.x === t.x && P.y === t.y) : g.kind === 'mob' ? inRange(P.x, P.y, t) : adj(P.x, P.y, t.x, t.y); }
 function pathToGoal(g) {
   const t = goalPos(g);
+  if (g.kind === 'mob') return World.findPath(P.x, P.y, (a, b) => inRange(a, b, t), t.x, t.y);
   return g.kind === 'ground' ? World.findPath(P.x, P.y, (a, b) => a === t.x && b === t.y) : World.findPath(P.x, P.y, (a, b) => adj(a, b, t.x, t.y));
 }
 // Facing is one of 8 screen directions: 0 right, 1 down-right, 2 down, 3 down-left, 4 left, 5 up-left, 6 up, 7 up-right.
@@ -187,18 +201,22 @@ function teleport(x, y) { P.x = x; P.y = y; P.trail = [[x, y]]; P.path = []; P.g
 
 // ---------- what you can do to things ----------
 const cap = s => s[0].toUpperCase() + s.slice(1);
-function objName(o) { return o.t === 'tree' ? TREES[o.k].name : o.t === 'rock' ? ROCKS[o.k].name : OBJ_NAME[o.t] || cap(o.t); }
+function objName(o) { return o.t === 'tree' ? TREES[o.k].name : o.t === 'rock' ? ROCKS[o.k].name : o.t === 'stall' && STALLS[o.k] ? STALLS[o.k].name : OBJ_NAME[o.t] || cap(o.t); }
 function objVerb(o) {
   switch (o.t) {
     case 'tree': return 'Chop down'; case 'rock': return 'Mine'; case 'fish': return FISHING[o.k].act;
     case 'furnace': return 'Smelt'; case 'anvil': return 'Smith'; case 'range': return 'Cook'; case 'workbench': return 'Craft';
     case 'bank': return 'Open'; case 'ladder': return 'Climb-' + o.k;
+    case 'fire': return 'Cook'; case 'altar': return 'Pray'; case 'fletch': return 'Fletch';
+    case 'stall': return STALLS[o.k] ? 'Steal-from' : null;
   }
   return null;
 }
 function objDesc(o) {
   if (o.t === 'tree') return o.dead ? 'A tree stump.' : `${cap(an(TREES[o.k].name.toLowerCase()))}. Needs Woodcutting level ${TREES[o.k].lvl}.`;
   if (o.t === 'rock') return o.dead ? 'There is no ore left in this rock right now.' : `A rock containing ${ITEMS[ROCKS[o.k].item].name.toLowerCase()}. Needs Mining level ${ROCKS[o.k].lvl}.`;
+  if (o.t === 'stall' && STALLS[o.k]) return o.dead ? OBJ_DESC.stall_empty : `A ${STALLS[o.k].name.toLowerCase()}. The stallholder is looking the other way. Needs Thieving level ${STALLS[o.k].lvl}.`;
+  if (o.t === 'fire' && o.lit) return 'A fire you lit. You can cook on it.';
   return OBJ_DESC[o.t] || 'Nothing interesting.';
 }
 function optionsAt(tx, ty) {
@@ -217,6 +235,7 @@ function optionsAt(tx, ty) {
   if (o) {
     const v = objVerb(o), name = objName(o);
     if (v) out.push({ label: v, name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o }) });
+    if (o.t === 'altar' && (invCount('bones') || invCount('big_bones'))) out.push({ label: 'Offer-bones', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'offer' }) });
     ex.push({ label: 'Examine', name, col: '#6fe0e8', fn: () => msg(objDesc(o)) });
   }
   for (const g of G.ground) if (g.x === tx && g.y === ty) out.push({ label: 'Take', name: ITEMS[g.id].name + (g.n > 1 ? ` (${g.n})` : ''), col: '#ffa94a', fn: () => setGoal({ kind: 'ground', item: g }) });
@@ -230,8 +249,12 @@ function invOptions(i) {
   else if (UI.mode === 'shop') {
     if (s.id !== 'coins') { const p = sellPrice(s.id); [1, 5, 1e9].forEach(k => o.push({ label: `Sell ${k > 1e6 ? 'All' : k}`, ...nm, sub: ` (${p} coins each)`, fn: () => sell(i, k) })); }
   } else {
-    if (it.equip) o.push({ label: it.equip.slot === 'weapon' || it.equip.slot === 'shield' ? 'Wield' : 'Wear', ...nm, fn: () => equipItem(i) });
+    if (it.equip) o.push({ label: ['weapon', 'shield', 'ammo'].includes(it.equip.slot) ? 'Wield' : 'Wear', ...nm, fn: () => equipItem(i) });
     if (it.heal) o.push({ label: 'Eat', ...nm, fn: () => eat(i) });
+    if (it.bury) o.push({ label: 'Bury', ...nm, fn: () => bury(i) });
+    if (FIRE_LOGS[s.id] && invCount('tinderbox')) o.push({ label: 'Light', ...nm, fn: () => lightFire(s.id) });
+    const fl = RECIPES.some(r => r.station === 'fletch' && r.in.some(([id]) => id === s.id)) || s.id === 'knife';
+    if (fl) o.push({ label: 'Fletch', ...nm, fn: () => { if (!invCount('knife') && (FIRE_LOGS[s.id])) { msg('You need a knife to carve logs.'); return; } UI.openMake({ t: 'fletch' }); } });
     o.push({ label: 'Drop', ...nm, fn: () => { dropGround(s.id, s.n, P.x, P.y); P.inv[i] = null; UI.dirty = true; } });
   }
   o.push({ label: 'Examine', ...nm, fn: () => msg(itemDesc(it)) });
@@ -298,40 +321,84 @@ function nextResource(a) {
 }
 
 // ---------- making things ----------
-function canMake(r) { return lvl(r.skill) >= r.lvl && r.in.every(([id, n]) => invCount(id) >= n) && (!r.tool || invCount(r.tool) > 0); }
+// how many a recipe can make in one go (arrows are made in sets of up to 15)
+function units(r) { let k = r.batch || 1; for (const [id, n] of r.in) k = Math.min(k, Math.floor(invCount(id) / n)); return k; }
+const needsKnife = r => r.station === 'fletch' && r.in.some(([id]) => FIRE_LOGS[id]);
+function canMake(r) { return lvl(r.skill) >= r.lvl && units(r) >= 1 && (!r.tool || invCount(r.tool) > 0) && (!needsKnife(r) || invCount('knife') > 0); }
+const stationOf = o => o.t === 'fire' ? 'range' : o.t;
 function startMake(r, q, o) {
   if (lvl(r.skill) < r.lvl) { msg(`You need ${an(SKILL_NAME[r.skill])} level of ${r.lvl} to make that.`); return; }
   if (r.tool && !invCount(r.tool)) { msg(`You need ${an(ITEMS[r.tool].name.toLowerCase())} to make that.`); return; }
+  if (needsKnife(r) && !invCount('knife')) { msg('You need a knife to carve logs.'); return; }
   if (!canMake(r)) { msg("You don't have the materials to make that."); return; }
-  UI.closeModal(); face(P, o.x, o.y);
+  UI.closeModal(); if (o.x != null) face(P, o.x, o.y);
   P.action = { kind: 'make', r, left: q, cd: r.ticks, obj: o };
 }
 function makeTick(a) {
   const r = a.r; P.anim = G.tick;
+  if (a.obj.lit && World.obj(a.obj.x, a.obj.y) !== a.obj) { msg('The fire has gone out.'); P.action = null; return; }
   if (--a.cd > 0) return;
   a.cd = r.ticks;
   if (!canMake(r)) { msg('You have run out of materials.'); P.action = null; return; }
-  r.in.forEach(([id, n]) => removeItem(id, n));
+  const k = units(r);
+  r.in.forEach(([id, n]) => removeItem(id, n * k));
   const name = ITEMS[r.out[0]].name.toLowerCase();
+  if (r.out[1] * k > 1) {
+    giveItem(r.out[0], r.out[1] * k); addXp(r.skill, r.xp * k); Sfx.play('make'); fx(P.x, P.y, 'puff', 6);
+    msg(`You ${r.verb} ${r.out[1] * k} ${name.endsWith('s') ? name : name + 's'}.`, 'dim');
+    if (--a.left <= 0) P.action = null; return;
+  }
   let burnt = false;
   if (r.stop) { const L = lvl('cooking'); burnt = L < r.stop && Math.random() < .04 + .32 * (r.stop - L) / (r.stop - r.lvl); }
   if (burnt) { giveItem('burnt_food'); msg(`You accidentally burn the ${name.replace('cooked ', '')}.`, 'dim'); }
-  else { giveItem(r.out[0], r.out[1]); addXp(r.skill, r.xp); Sfx.play('make'); fx(a.obj.x, a.obj.y, r.station === 'range' ? 'steam' : r.station === 'workbench' ? 'puff' : 'spark', 10); msg(r.stop ? `You cook the ${name.replace('cooked ', '')}.` : `You ${r.verb} ${an(name)}.`, 'dim'); }
+  else { giveItem(r.out[0], r.out[1]); addXp(r.skill, r.xp); Sfx.play('make'); fx(a.obj.x != null ? a.obj.x : P.x, a.obj.x != null ? a.obj.y : P.y, r.station === 'range' ? 'steam' : r.station === 'workbench' || r.station === 'fletch' ? 'puff' : 'spark', 10); msg(r.stop ? `You cook the ${name.replace('cooked ', '')}.` : `You ${r.verb} ${an(name)}.`, 'dim'); }
   if (--a.left <= 0) P.action = null;
 }
 
 // ---------- combat ----------
 const hitChance = (a, d) => a > d ? 1 - (d + 2) / (2 * (a + 1)) : a / (2 * (d + 1));
-function splat(e, dmg) { if (!G.fast) G.splats.push({ e, dmg, t: performance.now() }); }
+function splat(e, dmg, delay = 0) { if (!G.fast) G.splats.push({ e, dmg, t: performance.now() + delay }); }
+// prayers raise a stat by a share: pray('atk') is 1.1 with a 10% attack prayer on
+const PRAYER_BY = {}; PRAYERS.forEach(p => PRAYER_BY[p.id] = p);
+function pray(stat) { let m = 1; for (const id of P.prayers) if (PRAYER_BY[id].stat === stat) m += PRAYER_BY[id].amt; return m; }
+const eff = (skill, stat) => Math.floor(lvl(skill) * pray(stat));
+// how far the player can hit from: next to the target, or a bow's range (longrange style reaches 2 further)
+function attackRange() { const b = weaponBow(); return b ? b.range + (P.style === 'defensive' ? 2 : 0) : 1; }
+function inRange(x, y, m) {
+  const r = attackRange(), d = Math.max(Math.abs(x - m.x), Math.abs(y - m.y));
+  return r === 1 ? adj(x, y, m.x, m.y) : d >= 1 && d <= r;
+}
 function playerAttack(m) {
   const b = bonuses(), st = P.style;
-  const aRoll = (lvl('attack') + (st === 'accurate' ? 3 : 0) + 8) * (b.atk + 64), dRoll = (m.def.def + 9) * 64;
-  const max = Math.floor(1.3 + (lvl('strength') + (st === 'aggressive' ? 3 : 0) + 8) * (b.str + 64) / 640);
+  const aRoll = (eff('attack', 'atk') + (st === 'accurate' ? 3 : 0) + 8) * (b.atk + 64), dRoll = (m.def.def + 9) * 64;
+  const max = Math.floor(1.3 + (eff('strength', 'str') + (st === 'aggressive' ? 3 : 0) + 8) * (b.str + 64) / 640);
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
   dmg = Math.min(dmg, m.hp); m.hp -= dmg; m.target = true; m.lastHit = G.tick; P.swing = performance.now(); if (dmg) m.hurtAt = performance.now(); else m.blockAt = performance.now();
   splat(m, dmg); Sfx.play(dmg ? 'hit' : 'miss');
   if (dmg) { addXp(st === 'accurate' ? 'attack' : st === 'aggressive' ? 'strength' : 'defence', dmg * 4); addXp('hitpoints', dmg * 1.33); }
   if (m.hp <= 0) killMob(m);
+}
+// a bow shot: costs an arrow, flies for a moment, and most arrows can be picked up again where they land
+function shoot(m) {
+  const ammo = P.equip.ammo;
+  if (!ammo || P.ammo <= 0) { msg('You have no arrows. Wield some arrows to fire your bow.'); P.goal = null; return; }
+  if (--P.ammo <= 0) { delete P.equip.ammo; P.ammo = 0; msg('That was your last arrow.'); }
+  const b = bonuses(), st = P.style, L = eff('ranged', 'rng');
+  const aRoll = (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rng + 64), dRoll = (m.def.def + 9) * 64;
+  const max = Math.floor(1.3 + (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rstr + 64) / 640);
+  let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
+  dmg = Math.min(dmg, m.hp);
+  const now = performance.now(), delay = 140 + Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) * 70;
+  if (!G.fast) G.shots.push({ a: P, b: m, t: now, dur: delay, col: ITEMS[ammo].col });
+  m.hp -= dmg; m.target = true; m.lastHit = G.tick; P.swing = now; if (dmg) m.hurtAt = now + delay; else m.blockAt = now + delay;
+  splat(m, dmg, delay); Sfx.play('miss'); if (dmg) setTimeout(() => Sfx.play('hit'), delay);
+  if (Math.random() < .75) dropGround(ammo, 1, m.x, m.y);
+  if (dmg) {
+    if (st === 'defensive') { addXp('ranged', dmg * 2); addXp('defence', dmg * 2); } else addXp('ranged', dmg * 4);
+    addXp('hitpoints', dmg * 1.33);
+  }
+  UI.dirty = true;
+  if (m.hp <= 0) { killMob(m); m.diedAt += delay; }
 }
 function killMob(m) {
   m.dead = true; m.diedAt = performance.now(); m.target = false; m.respawn = G.tick + m.def.respawn; fx(m.x, m.y, 'puff', 14);
@@ -344,18 +411,137 @@ function killMob(m) {
   UI.dirty = true;
 }
 function mobAttack(m) {
-  const b = bonuses(), aRoll = (m.def.att + 9) * 64, dRoll = (lvl('defence') + (P.style === 'defensive' ? 3 : 0) + 8) * (b.def + 64);
-  const dmg = Math.min(P.hp, Math.random() < hitChance(aRoll, dRoll) ? Math.floor(Math.random() * (m.def.max + 1)) : 0);
+  const b = bonuses(), aRoll = (m.def.att + 9) * 64, dRoll = (eff('defence', 'def') + (P.style === 'defensive' && !weaponBow() ? 3 : 0) + 8) * (b.def + 64);
+  let dmg = Math.random() < hitChance(aRoll, dRoll) ? Math.floor(Math.random() * (m.def.max + 1)) : 0;
+  if (P.prayers.includes('ward')) dmg = Math.floor(dmg / 2);
+  dmg = Math.min(P.hp, dmg);
   P.hp -= dmg; P.lastHit = G.tick; m.swing = performance.now(); if (dmg) P.hurtAt = performance.now(); else P.blockAt = performance.now(); splat(P, dmg); if (dmg) Sfx.play('hurt');
   UI.dirty = true;
   if (P.hp <= 0) { die(); return; }
   if (!P.goal && !P.path.length) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
 }
 function die() {
-  msg('Oh dear, you have been knocked out! You wake up back in the village.', 'bad'); Sfx.play('death');
+  msg('Oh dear, you have been knocked out! You wake up back in the village.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
   teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2;
   for (const m of G.mobs) m.target = false;
   UI.closeModal(); UI.dirty = true;
+}
+
+// ---------- firemaking ----------
+// fires go on open ground: not on floors, cobbles or bridges, and not where something already stands
+const BURNABLE = new Set([World.T.GRASS, World.T.FLOWER, World.T.PATH, World.T.SAND, World.T.ROCKY, World.T.CAVE]);
+const canBurn = (x, y) => BURNABLE.has(World.get(x, y)) && !World.obj(x, y);
+function lightFire(id) {
+  const [need] = FIRE_LOGS[id];
+  if (!invCount('tinderbox')) { msg('You need a tinderbox to light a fire.'); return; }
+  if (lvl('firemaking') < need) { msg(`You need a Firemaking level of ${need} to burn ${ITEMS[id].name.toLowerCase()}.`); return; }
+  if (!canBurn(P.x, P.y)) { msg("You can't light a fire here."); return; }
+  clearActivity(); P.path = [];
+  P.action = { kind: 'fire', log: id, start: G.tick };
+  msg('You attempt to light the logs.', 'dim');
+}
+function fireTick(a) {
+  P.anim = G.tick;
+  if (!invCount(a.log)) { P.action = null; return; }
+  if (!canBurn(P.x, P.y)) { msg("You can't light a fire here."); P.action = null; return; }
+  if ((G.tick - a.start) % 3 !== 2) return;
+  const [need, xp] = FIRE_LOGS[a.log];
+  if (Math.random() >= Math.min(.95, .45 + (lvl('firemaking') - need) * .02)) return;
+  removeItem(a.log, 1);
+  const o = { x: P.x, y: P.y, t: 'fire', k: 'lit', dead: 0, lit: true, until: G.tick + 60 + Math.floor(Math.random() * 50) };
+  World.objs[World.idx(o.x, o.y)] = o; G.fires.push(o);
+  addXp('firemaking', xp); Sfx.play('make'); fx(o.x, o.y, 'spark', 12);
+  msg('The fire catches and the logs begin to burn.', 'dim');
+  // step off the fire, west if you can, ready to light the next one
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
+    const nx = P.x + dx, ny = P.y + dy;
+    if (!World.blocked(nx, ny) && !G.mobs.some(m => !m.dead && m.x === nx && m.y === ny)) { face(P, nx, ny); P.x = nx; P.y = ny; P.trail.push([nx, ny]); break; }
+  }
+  if (invCount(a.log) && canBurn(P.x, P.y)) a.start = G.tick + 1; else P.action = null;
+}
+function firesTick() {
+  for (let i = G.fires.length - 1; i >= 0; i--) {
+    const o = G.fires[i]; if (G.tick < o.until) continue;
+    G.fires.splice(i, 1); const k = World.idx(o.x, o.y); if (World.objs[k] === o) World.objs[k] = null;
+    fx(o.x, o.y, 'puff', 8);
+  }
+}
+
+// ---------- prayer ----------
+function bury(i) {
+  const s = P.inv[i], it = ITEMS[s.id]; if (G.tick < P.buryAt) return;
+  P.inv[i] = null; P.buryAt = G.tick + 2; P.kneel = performance.now(); clearActivity();
+  addXp('prayer', it.bury); Sfx.play('get'); msg(`You bury the ${it.name.toLowerCase()}.`, 'dim'); UI.dirty = true;
+}
+function togglePrayer(id) {
+  const p = PRAYER_BY[id];
+  if (P.prayers.includes(id)) P.prayers = P.prayers.filter(x => x !== id);
+  else {
+    if (lvl('prayer') < p.lvl) { msg(`You need a Prayer level of ${p.lvl} to use ${p.name}.`); return; }
+    if (P.pp < 1) { msg('You have run out of prayer points. Pray at an altar to recharge them.'); return; }
+    P.prayers = P.prayers.filter(x => PRAYER_BY[x].stat !== p.stat); P.prayers.push(id);
+  }
+  Sfx.play('blip'); UI.dirty = true;
+}
+function prayerTick() {
+  if (!P.prayers.length) return;
+  const before = Math.ceil(P.pp);
+  for (const id of P.prayers) P.pp -= PRAYER_BY[id].drain;
+  if (P.pp <= 0) { P.pp = 0; P.prayers = []; msg('You have run out of prayer points. Pray at an altar to recharge them.', 'bad'); Sfx.play('miss'); }
+  if (Math.ceil(P.pp) !== before) UI.dirty = true;
+}
+function prayAt(o, opt) {
+  if (opt === 'offer') { P.action = { kind: 'offer', obj: o, cd: 1 }; return; }
+  P.pp = lvl('prayer'); P.kneel = performance.now(); Sfx.play('chime'); fx(o.x, o.y, 'level', 16);
+  msg('You kneel and pray. Your prayer points are restored.'); UI.dirty = true;
+}
+// bones offered at an altar give twice the xp of burying them
+function offerTick(a) {
+  P.anim = G.tick; if (--a.cd > 0) return; a.cd = 4;
+  const id = invCount('big_bones') ? 'big_bones' : invCount('bones') ? 'bones' : null;
+  if (!id) { msg('You have no more bones to offer.'); P.action = null; return; }
+  removeItem(id, 1); addXp('prayer', ITEMS[id].bury * 2); Sfx.play('chime'); fx(a.obj.x, a.obj.y, 'level', 10);
+  msg(`You offer the ${ITEMS[id].name.toLowerCase()} at the altar.`, 'dim');
+}
+
+// ---------- thieving ----------
+function startSteal(o) {
+  const S = STALLS[o.k]; if (!S) return;
+  if (lvl('thieving') < S.lvl) { msg(`You need a Thieving level of ${S.lvl} to steal from the ${S.name.toLowerCase()}.`); return; }
+  if (!canHold(S.item)) { msg('Your inventory is too full to hold any more.'); return; }
+  P.action = { kind: 'steal', obj: o, cd: 2 };
+}
+function stealTick(a) {
+  const o = a.obj, S = STALLS[o.k];
+  if (o.dead) return; // wait for the stallholder to restock
+  P.anim = G.tick; if (--a.cd > 0) return; a.cd = 2;
+  if (!canHold(S.item)) { msg('Your inventory is too full to hold any more.'); P.action = null; return; }
+  addItem(S.item, 1); addXp('thieving', S.xp); Sfx.play('get'); fx(o.x, o.y, 'puff', 5);
+  msg(`You steal ${an(ITEMS[S.item].name.toLowerCase())} from the ${S.name.toLowerCase()}.`, 'dim');
+  o.dead = G.tick + S.respawn; G.depleted.push(o);
+}
+function pickpocket(n) {
+  const T = POCKETS[n.type], name = NPCS[n.type].name.toLowerCase();
+  if (lvl('thieving') < T.lvl) { msg(`You need a Thieving level of ${T.lvl} to pick the ${name}'s pocket.`); return; }
+  P.action = { kind: 'pick', npc: n, cd: 2 };
+}
+function pickTick(a) {
+  const n = a.npc, T = POCKETS[n.type], name = NPCS[n.type].name.toLowerCase();
+  if (G.tick < P.stunUntil) return;
+  if (!adj(P.x, P.y, n.x, n.y)) { P.action = null; P.goal = { kind: 'npc', npc: n, opt: 1 }; return; }
+  face(P, n.x, n.y); P.anim = G.tick;
+  if (--a.cd > 0) return; a.cd = 2;
+  if (Math.random() < Math.min(.95, .5 + (lvl('thieving') - T.lvl) * .012)) {
+    addItem('coins', T.coins); addXp('thieving', T.xp); Sfx.play('coin'); msg(`You pick the ${name}'s pocket.`, 'dim');
+    return;
+  }
+  const dmg = Math.min(P.hp, 1 + Math.floor(Math.random() * T.hit));
+  face(n, P.x, P.y); n.still = G.tick + 10;
+  msg(`You fail to pick the ${name}'s pocket.`); msg(`${NPCS[n.type].name}: What do you think you're doing?!`, 'bad');
+  P.hp -= dmg; P.lastHit = G.tick; P.hurtAt = performance.now(); splat(P, dmg); Sfx.play('hurt');
+  P.stunUntil = G.tick + 8; fx(P.x, P.y, 'stun', 6); UI.dirty = true;
+  if (P.hp <= 0) { die(); return; }
+  if (P.hp <= T.hit * 2 + 1) { msg('You are too hurt to keep trying. Eat something first.'); P.action = null; }
 }
 
 // ---------- monsters ----------
@@ -382,7 +568,7 @@ function npcsTick() {
   for (const n of G.npcs) {
     n.trail = [[n.x, n.y]];
     if (NPC_WORK[n.type]) continue;
-    const busy = (P.goal && P.goal.npc === n) || (UI.dlg && UI.dlg.npc === n) || n.still > G.tick;
+    const busy = (P.goal && P.goal.npc === n) || (P.action && P.action.npc === n) || (UI.dlg && UI.dlg.npc === n) || n.still > G.tick;
     if (busy || Math.random() > .04) continue;
     const a = Math.floor(Math.random() * 3) - 1, b = a ? 0 : Math.floor(Math.random() * 3) - 1, x = n.x + a, y = n.y + b;
     if ((!a && !b) || Math.abs(x - n.hx) > 2 || Math.abs(y - n.hy) > 2 || !mobFree(n, x, y)) { if (Math.random() < .5) n.dir = Math.floor(Math.random() * 8); continue; }
@@ -425,11 +611,13 @@ function arrive(g) {
     return;
   }
   face(P, t.x, t.y);
-  if (g.kind === 'npc') { face(g.npc, P.x, P.y); g.npc.still = G.tick + 15; NPCS[g.npc.type].act[g.opt](); if (UI.dlg) UI.dlg.npc = g.npc; return; }
+  if (g.kind === 'npc') { if (!POCKETS[g.npc.type] || NPCS[g.npc.type].opts[g.opt] !== 'Pickpocket') { face(g.npc, P.x, P.y); g.npc.still = G.tick + 15; } NPCS[g.npc.type].act[g.opt](g.npc); if (UI.dlg) UI.dlg.npc = g.npc; return; }
   const o = g.obj;
   switch (o.t) {
     case 'tree': case 'rock': case 'fish': startGather(o); break;
-    case 'furnace': case 'anvil': case 'range': case 'workbench': UI.openMake(o); break;
+    case 'furnace': case 'anvil': case 'range': case 'workbench': case 'fire': UI.openMake(o); break;
+    case 'altar': prayAt(o, g.opt); break;
+    case 'stall': startSteal(o); break;
     case 'bank': UI.openBank(); break;
     case 'ladder':
       if (o.k === 'down') { teleport(155, 48); msg('You climb down into the dark.'); } else { teleport(58, 10); msg('You climb back up to the mine.'); }
@@ -439,7 +627,9 @@ function arrive(g) {
 function playerTick() {
   P.trail = [[P.x, P.y]];
   if (P.atkCd > 0) P.atkCd--;
-  if (G.tick % 20 === 0 && P.hp < maxHp()) { P.hp++; UI.dirty = true; }
+  if (G.tick % (P.prayers.includes('mend') ? 10 : 20) === 0 && P.hp < maxHp()) { P.hp++; UI.dirty = true; }
+  prayerTick();
+  const stunned = G.tick < P.stunUntil;
   let g = P.goal;
   if (g && g.kind === 'mob' && g.mob.dead) g = P.goal = null;
   if (g && g.kind === 'ground' && !G.ground.includes(g.item)) g = P.goal = null;
@@ -447,7 +637,7 @@ function playerTick() {
     const p = pathToGoal(g);
     if (!p) { if (!g.auto) msg("I can't reach that."); P.goal = g = null; P.path = []; } else P.path = p;
   }
-  for (let i = 0; i < 2 && P.path.length; i++) {
+  for (let i = 0; i < 2 && P.path.length && !stunned; i++) {
     const [nx, ny] = P.path.shift();
     if (World.blocked(nx, ny)) { P.path = []; break; }
     face(P, nx, ny); P.x = nx; P.y = ny; P.trail.push([nx, ny]);
@@ -456,16 +646,17 @@ function playerTick() {
   if (g && reached(g)) arrive(g);
   if (P.goal && P.goal.kind === 'mob') {
     const m = P.goal.mob;
-    if (reached(P.goal)) { face(P, m.x, m.y); if (P.atkCd <= 0) { playerAttack(m); P.atkCd = 4; } }
+    if (reached(P.goal)) { face(P, m.x, m.y); if (P.atkCd <= 0) { const b = weaponBow(); if (b) { shoot(m); P.atkCd = b.speed - (P.style === 'aggressive' ? 1 : 0); } else { playerAttack(m); P.atkCd = 4; } } }
     return;
   }
   const a = P.action;
-  if (a) { if (a.kind === 'gather') gatherTick(a); else makeTick(a); }
+  if (a) ({ gather: gatherTick, make: makeTick, fire: fireTick, offer: offerTick, steal: stealTick, pick: pickTick })[a.kind](a);
 }
 function tick() {
   G.tick++;
   playerTick();
   if (!G.fast) { mobsTick(); npcsTick(); }
+  firesTick();
   for (let i = G.depleted.length - 1; i >= 0; i--) if (G.tick >= G.depleted[i].dead) { G.depleted[i].dead = 0; G.depleted.splice(i, 1); }
   for (let i = G.ground.length - 1; i >= 0; i--) if (G.tick >= G.ground[i].until) G.ground.splice(i, 1);
 }
@@ -498,6 +689,12 @@ const NPCS = {
   fisher: { name: 'Old Gil', opts: ['Trade', 'Talk-to'], desc: 'He has been fishing here since before the lake was wet.',
     act: [() => UI.openShop('fishing'), () => UI.talk('Old Gil', ['Shrimp bite right here on the north shore. All you need is a net.', 'Trout and salmon want a rod, over on the west bank by the willows. For lobster and swordfish, walk the road east to the dock.'])] },
   captain: { name: 'Captain Rhoswen', opts: ['Talk-to'], act: [() => captainTalk()], desc: 'She keeps one hand on her sword.' },
+  villager: { name: 'Villager', opts: ['Talk-to', 'Pickpocket'], desc: 'One of the good folk of Emberhollow.',
+    act: [() => UI.talk('Villager', [['Lovely day for it, isn\'t it?', 'Mind the stalls. The stallholders turn their backs, but the guards do not.', 'Have you tried lighting a fire on the road? Warms the soul.', 'I buried my old dog\'s bones by the chapel. The altar there is said to be blessed.'][Math.floor(Math.random() * 4)]]), n => pickpocket(n)] },
+  farmer: { name: 'Farmer', opts: ['Talk-to', 'Pickpocket'], desc: 'Strong hands, muddy boots.',
+    act: [() => UI.talk('Farmer', ['The chickens lay well this year. Their feathers make good fletching, if you have a knife and some logs for shafts.']), n => pickpocket(n)] },
+  guard: { name: 'Guard', opts: ['Talk-to', 'Pickpocket'], desc: 'Keeps the peace. Mostly.',
+    act: [() => UI.talk('Guard', ['Move along, citizen. And keep your hands where I can see them.']), n => pickpocket(n)] },
 };
 function tanHides() {
   const n = Math.min(invCount('cowhide'), Math.floor(invCount('coins') / 2));

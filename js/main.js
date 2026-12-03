@@ -9,7 +9,7 @@ const Save = {
     if (a && a.kind === 'gather') resume = { k: 'g', x: a.obj.x, y: a.obj.y };
     else if (g && g.kind === 'obj' && g.auto) resume = { k: 'g', x: g.obj.x, y: g.obj.y };
     else if (a && a.kind === 'make') resume = { k: 'm', id: a.r.id, left: a.left, x: a.obj.x, y: a.obj.y };
-    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, resume, sound: Sfx.on, music: Music.on };
+    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, pp: P.pp, prayers: P.prayers, ammo: P.ammo, resume, sound: Sfx.on, music: Music.on };
     try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) { /* storage full or blocked */ }
   },
   load() {
@@ -21,6 +21,8 @@ const Save = {
     P.bank = (d.bank || []).filter(b => ok(b.id));
     P.equip = {}; for (const k in d.equip) if (ok(d.equip[k])) P.equip[k] = d.equip[k];
     P.style = d.style || 'accurate'; P.quests = d.quests || {}; P.flags = d.flags || {};
+    P.ammo = d.ammo || 0; if (!P.ammo) delete P.equip.ammo;
+    P.pp = d.pp != null ? Math.min(d.pp, lvl('prayer')) : lvl('prayer'); P.prayers = (d.prayers || []).filter(id => PRAYERS.some(p => p.id === id));
     if (!World.blocked(d.x, d.y)) { P.x = d.x; P.y = d.y; P.trail = [[d.x, d.y]]; }
     P.hp = Math.max(1, Math.min(d.hp, maxHp())); Sfx.on = d.sound !== false; Music.on = d.music !== false;
     const r = d.resume;
@@ -39,12 +41,17 @@ function boot() {
   World.build();
   P = newPlayer();
   G.mobs = World.mobSpawns.map(makeMob);
-  G.npcs = World.npcSpawns.map(([type, x, y]) => ({ type, x, y, hx: x, hy: y, dir: 2, trail: [[x, y]], still: 0 }));
+  G.npcs = World.npcSpawns.map(([type, x, y, look]) => ({ type, look, x, y, hx: x, hy: y, dir: 2, trail: [[x, y]], still: 0 }));
   UI.init();
   const had = Save.load();
   Render.init();
-  if (had) msg('Welcome back to Emberhollow.', 'quest');
+  if (had) {
+    msg('Welcome back to Emberhollow.', 'quest');
+    // older saves: hand out the tools for the new skills once
+    if (!P.flags.kit2) { P.flags.kit2 = 1; giveItem('tinderbox'); giveItem('knife'); msg('New skills have come to Emberhollow: Ranged, Prayer, Firemaking, Fletching and Thieving. You have been given a tinderbox and a knife.', 'quest'); }
+  }
   else {
+    P.flags.kit2 = 1;
     msg('Welcome to Emberhollow.', 'quest');
     msg('Click the ground to walk. Click things to use them. Right-click (or long-press) for more options.');
     msg('Elder Maren is standing just north-east of you. Talk to her to get started.');
