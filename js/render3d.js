@@ -787,9 +787,9 @@ const Render = (() => {
     const body = new Builder().box(sh, 0, .5, 0, .32, .3, .19).box(d(sh, .15), 0, .62, .005, .34, .06, .2).box(L.belt || '#4a3020', 0, .36, 0, .33, .045, .2).box('#e8b923', 0, .36, .1, .05, .04, .02).box(d(S, -.15), 0, .655, .07, .1, .02, .05);
     if (L.ribs) body.box('#2a2622', 0, .55, .1, .24, .025, .01).box('#2a2622', 0, .47, .1, .22, .025, .01).box('#cfcbbf', 0, .5, .101, .05, .2, .01);
     if (L.cape) body.box(L.cape, 0, .42, -.115, .32, .46, .03);
-    const bm = new THREE.Mesh(body.geometry(), mat); bm.castShadow = true;
+    const bm = new THREE.Mesh(body.geometry(), mat); bm.castShadow = true; bm.position.y = -.36;
     const arm = side => { const b = new Builder().box(d(sh, -.08), 0, -.1, 0, .09, .22, .1).box(S, 0, -.245, 0, .08, .07, .09); if (side < 0 && L.shield) b.box(L.shield, -.07, -.14, .03, .04, .27, .23).box(d(L.shield, .4), -.093, -.14, .03, .01, .07, .07); return b; };
-    const armL = part(arm(-1), -.205, .6, 0, mat), armR = part(arm(1), .205, .6, 0, mat);
+    const armL = part(arm(-1), -.205, .24, 0, mat), armR = part(arm(1), .205, .24, 0, mat);
     const head = new Builder().box(S, 0, .13, 0, .26, .25, .24);
     const hair = L.hair;
     if (!L.helm) {
@@ -801,14 +801,16 @@ const Render = (() => {
     if (L.mask) head.box('#2a2a33', 0, .055, .122, .27, .1, .02);
     if (L.helm) head.box(L.helm, 0, .145, 0, .3, .3, .28).box(d(L.helm, .3), 0, .3, 0, .22, .03, .2).box('#15121a', 0, .15, .141, .2, .03, .01).box('#15121a', 0, .1, .141, .04, .08, .01);
     if (L.crown) { head.box('#e8b923', 0, .3, 0, .29, .05, .27); for (const [a, b] of [[-.12, .12], [.12, .12], [-.12, -.12], [.12, -.12], [0, .13]]) head.box('#e8b923', a, .35, b, .04, .06, .03); head.box('#7fd8ea', 0, .3, .14, .05, .04, .01); }
-    const headG = part(head, 0, .64, 0, mat);
+    const headG = part(head, 0, .28, 0, mat);
     // a weapon rides in the right hand, a work tool can replace it
     const weapon = new THREE.Group(); armR.add(weapon);
     if (L.weapon) { const w = new Builder().box(L.weapon, 0, -.27, .27, .03, .06, .42).box('#c9a23a', 0, -.27, .05, .14, .03, .03).box('#6b4423', 0, -.27, .0, .03, .03, .07); weapon.add(new THREE.Mesh(w.geometry(), mat)); }
     const tool = new THREE.Group(); armR.add(tool);
-    root.add(legL, legR, bm, armL, armR, headG); root.scale.setScalar(scale);
+    // the upper body bends at the hips, so it can lean into a swing or twist with it
+    const torso = new THREE.Group(); torso.position.y = .36; torso.add(bm, armL, armR, headG);
+    root.add(legL, legR, torso); root.scale.setScalar(scale); root.rotation.order = 'YXZ';
     root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    return { root, mat, legs: [legL, legR], arms: [armL, armR], head: headG, weapon, tool, toolKey: '', height: .95 * scale, kind: 'human' };
+    return { root, mat, legs: [legL, legR], arms: [armL, armR], head: headG, torso, weapon, tool, toolKey: '', height: .95 * scale, kind: 'human', shield: !!L.shield, armed: !!L.weapon };
   }
   function animalModel(type) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), b = new Builder(), legs = [];
@@ -833,8 +835,8 @@ const Render = (() => {
       for (let i = 0; i < 8; i++) { const s = i < 4 ? -1 : 1, k = i % 4, z = .2 - k * .11, g = part(new Builder().box('#2c2433', s * .16, -.02, 0, .32, .03, .03, 0, 0, s * -.5).box('#2c2433', s * .3, -.15, 0, .03, .2, .03), s * .08, .22, z, mat); legs.push(g); root.add(g); }
       height = .5;
     }
-    const bm = new THREE.Mesh(b.geometry(), mat); bm.castShadow = true; root.add(bm); root.scale.setScalar(1.3); height *= 1.3;
-    return { root, mat, legs, arms: [], head: null, height, kind: 'animal' };
+    const bm = new THREE.Mesh(b.geometry(), mat); bm.castShadow = true; root.add(bm); root.scale.setScalar(1.3); height *= 1.3; root.rotation.order = 'YXZ';
+    return { root, mat, legs, arms: [], head: null, height, kind: 'animal', type };
   }
   const GOLEM = { skin: '#8f8996', hair: '#6f6a74', shirt: '#807a86', pants: '#6f6a74', boots: '#55505a', belt: '#7fd8ea' };
   function modelFor(e) {
@@ -865,6 +867,7 @@ const Render = (() => {
     if (item.tool.type === 'axe') b.box(c, 0, -.22, .32, .03, .12, .08); else b.box(c, 0, -.27, .33, .03, .04, .2).box(c, 0, -.3, .42, .03, .06, .04).box(c, 0, -.24, .24, .03, .06, .04);
     return new THREE.Mesh(b.geometry(), VC());
   }
+  const HAMMER = () => new THREE.Mesh(new Builder().box('#7d5230', 0, -.27, .14, .03, .03, .28).box('#5e5e6b', 0, -.27, .3, .06, .1, .1).geometry(), VC());
   const ROD = () => new THREE.Mesh(new Builder().box('#7d5230', 0, -.27, .35, .025, .025, .7, 0, -.5).geometry(), VC());
   // screen direction (0 right .. 7 up-right) to a turn around the vertical axis
   function dirYaw(d) { const a = d * Math.PI / 4, sx = Math.cos(a), sy = Math.sin(a); return Math.atan2((sx + sy), (sy - sx)); }
@@ -969,6 +972,89 @@ const Render = (() => {
     const day = Math.max(0, Math.min(1, ph / 0.66)), sunDir = new V3(14 - 28 * day, 9 + 10 * Math.sin(Math.PI * day), 9 - 3 * Math.sin(Math.PI * day));
     sky.dir.copy(sunDir).lerp(new V3(-6, 22, -8), Math.max(0, Math.min(1, (ph - .63) / .06)) * (ph < .97 ? 1 : 0));
   }
+  // ---------- how characters move: skilling, fighting, blocking, idling ----------
+  const ease = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * ease(u);
+  // what the player is busy with right now, and the tool to hold for it
+  function playerWork() {
+    const a = P.action; if (!a || G.tick - P.anim >= 2) return null;
+    if (a.kind === 'gather') { const o = a.obj; return { kind: o.t === 'tree' ? 'chop' : o.t === 'rock' ? 'mine' : o.k === 'harpoon' ? 'harpoon' : o.k === 'rod' ? 'rod' : 'net', tool: a.tool, face: [o.x, o.y] }; }
+    if (a.kind === 'make') { const st = a.r.station; return { kind: st === 'anvil' ? 'smith' : st === 'furnace' ? 'smelt' : st === 'range' || st === 'fire' ? 'stir' : 'craft', tool: st === 'anvil' ? 'hammer' : null, face: [a.obj.x, a.obj.y] }; }
+    return null;
+  }
+  function npcWork(e) {
+    if (!e.hx || typeof NPC_WORK === 'undefined' || !NPC_WORK[e.type] || e.still > G.tick || e.x !== e.hx || e.y !== e.hy) return null;
+    const [fx, fy, kind] = NPC_WORK[e.type]; return { kind, tool: kind === 'smith' ? 'hammer' : kind === 'rod' ? 'rod' : null, face: [fx, fy] };
+  }
+  // A two-handed swing: wind up slowly, strike fast, settle. Returns the arm angle and how far into the strike we are.
+  function swingCurve(u, up, down, rest) {
+    if (u < .55) return [mix(rest, up, u / .55), 0];
+    if (u < .68) return [mix(up, down, (u - .55) / .13), 1];
+    return [mix(down, rest, (u - .68) / .32), 1 - (u - .68) / .32];
+  }
+  function humanPose(m, e, now, moving, work) {
+    const p = { lx: 0, rx: 0, lz: 0, rz: 0, tx: 0, ty: 0, fwd: 0, bob: 0, hx: 0, legs: 0, roll: 0, sink: 0 };
+    const seed = (e.hx || e.x || 0) * 7.3;
+    // walking: legs and arms swing, the body bobs
+    if (moving) { const w = Math.sin(now / 95); p.legs = w * .7; p.lx = -w * .55; p.rx = w * .55; p.bob = Math.abs(w) * .035; }
+    else { p.bob = Math.sin(now / 650 + seed) * .006; p.lz = -.05 + Math.sin(now / 900 + seed) * .02; p.rz = .05 - Math.sin(now / 900 + seed) * .02; }
+    if (work && !moving) {
+      const k = work.kind;
+      if (k === 'chop') { const [a, hit] = swingCurve((now % 1000) / 1000, -2.5, -.35, -.7); p.rx = p.lx = a; p.rz = -.32; p.lz = .32; p.ty = -.35 + hit * .6; p.tx = hit * .18; p.legs = .15; }
+      else if (k === 'mine') { const [a, hit] = swingCurve((now % 1150) / 1150, -3, -.75, -.9); p.rx = p.lx = a; p.rz = -.28; p.lz = .28; p.tx = -.12 + hit * .42; p.bob = -hit * .04; p.legs = .2; }
+      else if (k === 'harpoon') { const [a, hit] = swingCurve((now % 900) / 900, -2.8, -1.1, -1.4); p.rx = a; p.lx = -1.2; p.tx = hit * .3; }
+      else if (k === 'rod') { const tug = Math.max(0, Math.sin(now / 1700 + seed)) ** 8; p.rx = p.lx = -.95 - tug * .5 + Math.sin(now / 480) * .04; p.rz = -.25; p.lz = .25; p.tx = -tug * .12; }
+      else if (k === 'net') { const u = (now % 2400) / 2400, a = u < .3 ? mix(-.4, -1.6, u / .3) : mix(-1.6, -.4, (u - .3) / .7); p.rx = p.lx = a; p.tx = .35 - Math.abs(a + 1) * .15; p.bob = -.06; p.legs = .3; }
+      else if (k === 'smith') { const [a, hit] = swingCurve((now % 700) / 700, -2.1, -.55, -.8); p.rx = a; p.lx = -.9; p.lz = .2; p.tx = .1 + hit * .12; }
+      else if (k === 'stir') { const t = now / 300; p.rx = -1 + Math.sin(t) * .12; p.rz = -.15 + Math.cos(t) * .18; p.lx = -.5; p.tx = .18; }
+      else if (k === 'smelt') { const t = (Math.sin(now / 420) + 1) / 2; p.rx = p.lx = -1.3 + t * .3; p.tx = .12 + t * .08; }
+      else { const t = now / 260; p.rx = -1.1 + Math.sin(t) * .14; p.lx = -1.1 - Math.sin(t) * .14; p.tx = .22; }
+    }
+    // standing ready to fight: weapon up, shield forward
+    const fighting = e === P ? P.goal && P.goal.kind === 'mob' && !P.goal.mob.dead && Math.max(Math.abs(P.goal.mob.x - P.x), Math.abs(P.goal.mob.y - P.y)) <= 1 : e.target;
+    if (fighting && !moving && !work) { p.rx = -.55; p.lx = m.shield ? -.75 : -.6; p.lz = .15; p.legs = .2; p.tx = .06; }
+    // attacking: a slash with a weapon, a punch without one
+    const su = (now - (e.swing || -1e9)) / 460;
+    if (su >= 0 && su < 1) {
+      if (m.armed || e === P && P.equip && P.equip.weapon) {
+        const a = su < .3 ? mix(-.5, -2.7, su / .3) : su < .5 ? mix(-2.7, -.25, (su - .3) / .2) : mix(-.25, -.55, (su - .5) / .5), hit = su < .3 ? 0 : su < .5 ? (su - .3) / .2 : 1 - (su - .5) / .5;
+        p.rx = a; p.rz = -.2 + hit * .1; p.ty = su < .3 ? -ease(su / .3) * .45 : -.45 + ease((su - .3) / .2) * .8 - (su > .5 ? ease((su - .5) / .5) * .35 : 0); p.tx = hit * .2; p.fwd = hit * .14;
+      } else {
+        const hit = su < .25 ? 0 : su < .4 ? ease((su - .25) / .15) : 1 - ease((su - .4) / .6);
+        p.rx = su < .25 ? mix(-.6, -.3, su / .25) : -.3 - hit * 1.3; p.ty = -.2 + hit * .45; p.fwd = hit * .16; p.tx = hit * .12;
+      }
+    }
+    // being hit: a block (shield up, or arms raised) if it missed, a flinch if it hurt
+    const bu = (now - (e.blockAt || -1e9) - 90) / 380, hu = (now - (e.hurtAt || -1e9) - 90) / 340;
+    if (bu >= 0 && bu < 1) { const k = bu < .3 ? ease(bu / .3) : 1 - ease((bu - .3) / .7);
+      if (m.shield) { p.lx = mix(p.lx, -1.5, k * 3); p.lz = .55 * k; p.ty = -.25 * k; } else { p.lx = p.rx = -1.9 * k + p.rx * (1 - k); p.lz = .5 * k; p.rz = -.5 * k; }
+      p.tx -= .14 * k; p.fwd -= .06 * k; }
+    if (hu >= 0 && hu < 1) { const k = hu < .2 ? ease(hu / .2) : 1 - ease((hu - .2) / .8); p.tx -= .32 * k; p.fwd -= .14 * k; p.hx = -.3 * k; p.lx += .3 * k; p.rx += .3 * k; }
+    // falling over when knocked out
+    const du = e.dead ? (now - (e.diedAt || now)) / 550 : -1;
+    if (du >= 0) { p.roll = ease(du) * 1.45; p.sink = -ease(du) * .15; p.lx = p.rx = -.3; }
+    m.legs[0].rotation.x = p.legs; m.legs[1].rotation.x = moving ? -p.legs : -p.legs * .3;
+    m.arms[0].rotation.set(p.lx, 0, p.lz); m.arms[1].rotation.set(p.rx, 0, p.rz);
+    m.torso.rotation.set(p.tx, p.ty, 0);
+    if (m.head) m.head.rotation.set(p.hx, work ? 0 : Math.sin(now / 1800 + seed) * .15, 0);
+    return p;
+  }
+  function animalPose(m, e, now, moving) {
+    const p = { fwd: 0, bob: 0, pitch: 0, roll: 0, sink: 0 }, seed = (e.sx || 0) * 3.1 + (e.sy || 0);
+    const w = moving ? Math.sin(now / 90) * .7 : 0;
+    m.legs.forEach((l, i) => l.rotation.x = (i % 2 ? -w : w) * (i >= 2 ? -1 : 1));
+    if (moving) p.bob = Math.abs(Math.sin(now / 90)) * .03;
+    else if (m.type === 'chicken') { const u = (now / 1000 + seed) % 3.2; if (u < .5) p.pitch = Math.sin(u / .5 * Math.PI * 2) ** 2 * .7; }
+    else if (m.type === 'cow') { const u = (now / 1000 + seed) % 9; p.pitch = u < 5 ? ease(u) * .22 * (1 - ease(u - 4)) : 0; }
+    else p.bob = Math.sin(now / 500 + seed) * .008;
+    // a lunge to bite or charge, a jolt when hit
+    const su = (now - (e.swing || -1e9)) / 420;
+    if (su >= 0 && su < 1) { const k = su < .35 ? -ease(su / .35) * .3 : ease((su - .35) / .2) * 1.3 - (su > .55 ? ease((su - .55) / .45) * 1.3 : 0); p.fwd = .2 * k; p.pitch = .2 * k; }
+    const hu = (now - (e.hurtAt || -1e9) - 90) / 300;
+    if (hu >= 0 && hu < 1) { const k = 1 - ease(hu); p.fwd -= .12 * k; p.pitch -= .25 * k; p.bob += .06 * k; }
+    const du = e.dead ? (now - (e.diedAt || now)) / 550 : -1;
+    if (du >= 0) { p.roll = ease(du) * 1.5; p.sink = -ease(du) * .1; }
+    return p;
+  }
   let lastNow = 0, waterFrame = 0, smokeAt = 0;
   const flutter = [], jumps = [], fireflies = [], birds = []; let nextJump = 0, nextFlock = 0;
   function draw(now, t) {
@@ -1027,31 +1113,23 @@ const Render = (() => {
     const show = (e, x, z) => {
       const m = modelOf(e); seen.add(e);
       const moving = e.trail.length > 1, y = heightAt(x, z);
-      m.yaw = turn(m.yaw, dirYaw(e.dir), Math.min(1, dt * 14));
-      m.root.rotation.y = m.yaw;
-      const swing = e.swing ? Math.max(0, 1 - (now - e.swing) / 260) : 0, fwd = Math.sin(swing * Math.PI) * .18;
-      m.root.position.set(x + Math.sin(m.yaw) * fwd, y + (moving && m.kind === 'animal' ? Math.abs(Math.sin(now / 90)) * .03 : 0), z + Math.cos(m.yaw) * fwd);
-      const w = moving ? Math.sin(now / 95) * .7 : 0;
-      m.legs.forEach((l, i) => l.rotation.x = (i % 2 ? -w : w) * (m.kind === 'animal' && i >= 2 ? -1 : 1));
-      if (m.arms.length) {
-        m.arms[0].rotation.x = -w * .8; m.arms[1].rotation.x = w * .8;
-        const working = e === P && P.action && G.tick - P.anim < 2;
-        if (working && P.action.kind === 'gather') m.arms[1].rotation.x = P.action.obj.t === 'fish' ? -.9 + Math.sin(now / 400) * .05 : -1.5 + Math.sin(now / 95) * 1.1;
-        else if (working) m.arms[1].rotation.x = -.7 + Math.sin(now / 120) * .5;
-        if (swing > 0) m.arms[1].rotation.x = -2.2 * Math.sin(swing * Math.PI);
-        if (m.head) m.head.rotation.y = Math.sin(now / 1800 + x) * .08;
-        // show the work tool in hand while gathering
-        if (e === P) {
-          const it = working && P.action.kind === 'gather' ? P.action.tool : null, key = it ? it.id : '';
-          if (key !== m.toolKey) { m.tool.clear(); if (it) m.tool.add(it.tool ? toolMesh(it) : ROD()); markSeen(m.tool); m.toolKey = key; m.weapon.visible = !it; }
-        }
-      }
+      const work = e === P ? playerWork() : npcWork(e);
+      let yawTo = dirYaw(e.dir);
+      if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
+      m.yaw = turn(m.yaw, yawTo, Math.min(1, dt * 14));
+      const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
+      m.root.rotation.set(p.pitch || 0, m.yaw, p.roll || 0);
+      m.root.position.set(x + Math.sin(m.yaw) * p.fwd, y + p.bob + (p.sink || 0), z + Math.cos(m.yaw) * p.fwd);
+      if (e === P) {
+        const it = work && work.tool, key = it ? (it.id || it) : '';
+        if (key !== m.toolKey) { m.tool.clear(); if (it === 'hammer') m.tool.add(HAMMER()); else if (it) m.tool.add(it.tool ? toolMesh(it) : ROD()); markSeen(m.tool); m.toolKey = key; m.weapon.visible = !it; }
+      } else if (m.kind === 'human' && work && work.tool && !m.toolKey) { m.tool.add(work.tool === 'hammer' ? HAMMER() : ROD()); m.toolKey = work.tool; }
       m.mat.emissive.setRGB(now - (e.hurtAt || -1e9) < 140 ? .6 : 0, 0, 0);
       if (e.type === 'golem' && now - (e.hurtAt || -1e9) >= 140) m.mat.emissive.set(0x10181a);
       return m;
     };
     const R2 = 26 * 26;
-    for (const m of G.mobs) { if (m.dead) continue; const [x, z] = entPos(m, t); if ((x - px) ** 2 + (z - pz) ** 2 < R2) show(m, x, z); }
+    for (const m of G.mobs) { if (m.dead && !(now - (m.diedAt || -1e9) < 650)) continue; const [x, z] = entPos(m, t); if ((x - px) ** 2 + (z - pz) ** 2 < R2) show(m, x, z); }
     for (const n of G.npcs) { const [x, z] = entPos(n, t); if ((x - px) ** 2 + (z - pz) ** 2 < R2) show(n, x, z); }
     show(P, px, pz);
     for (const [e, m] of models) if (!seen.has(e)) { if (e.dead) burstAt(e.x, heightAt(e.x, e.y), e.y, 'puff', 0); scene.remove(m.root); models.delete(e); }

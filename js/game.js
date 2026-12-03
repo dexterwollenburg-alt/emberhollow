@@ -328,13 +328,13 @@ function playerAttack(m) {
   const aRoll = (lvl('attack') + (st === 'accurate' ? 3 : 0) + 8) * (b.atk + 64), dRoll = (m.def.def + 9) * 64;
   const max = Math.floor(1.3 + (lvl('strength') + (st === 'aggressive' ? 3 : 0) + 8) * (b.str + 64) / 640);
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
-  dmg = Math.min(dmg, m.hp); m.hp -= dmg; m.target = true; m.lastHit = G.tick; P.swing = performance.now(); if (dmg) m.hurtAt = performance.now();
+  dmg = Math.min(dmg, m.hp); m.hp -= dmg; m.target = true; m.lastHit = G.tick; P.swing = performance.now(); if (dmg) m.hurtAt = performance.now(); else m.blockAt = performance.now();
   splat(m, dmg); Sfx.play(dmg ? 'hit' : 'miss');
   if (dmg) { addXp(st === 'accurate' ? 'attack' : st === 'aggressive' ? 'strength' : 'defence', dmg * 4); addXp('hitpoints', dmg * 1.33); }
   if (m.hp <= 0) killMob(m);
 }
 function killMob(m) {
-  m.dead = true; m.target = false; m.respawn = G.tick + m.def.respawn; fx(m.x, m.y, 'puff', 14);
+  m.dead = true; m.diedAt = performance.now(); m.target = false; m.respawn = G.tick + m.def.respawn; fx(m.x, m.y, 'puff', 14);
   if (P.goal && P.goal.mob === m) P.goal = null;
   for (const [id, lo, hi, p] of m.def.drops) if (Math.random() < p) dropGround(id, lo + Math.floor(Math.random() * (hi - lo + 1)), m.x, m.y);
   if (m.type === 'king') {
@@ -346,7 +346,7 @@ function killMob(m) {
 function mobAttack(m) {
   const b = bonuses(), aRoll = (m.def.att + 9) * 64, dRoll = (lvl('defence') + (P.style === 'defensive' ? 3 : 0) + 8) * (b.def + 64);
   const dmg = Math.min(P.hp, Math.random() < hitChance(aRoll, dRoll) ? Math.floor(Math.random() * (m.def.max + 1)) : 0);
-  P.hp -= dmg; P.lastHit = G.tick; m.swing = performance.now(); splat(P, dmg); if (dmg) Sfx.play('hurt');
+  P.hp -= dmg; P.lastHit = G.tick; m.swing = performance.now(); if (dmg) P.hurtAt = performance.now(); else P.blockAt = performance.now(); splat(P, dmg); if (dmg) Sfx.play('hurt');
   UI.dirty = true;
   if (P.hp <= 0) { die(); return; }
   if (!P.goal && !P.path.length) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
@@ -375,10 +375,13 @@ function mobStep(m, dx, dy) {
   }
   return false;
 }
+// Some villagers have work to do and stay at it, facing their workplace: x, y and what they are doing.
+const NPC_WORK = { smith: [66, 54, 'smith'], cook: [43, 52, 'stir'], fisher: [59, 73, 'rod'], tanner: [72, 55, 'craft'] };
 // Villagers potter about near their spot, and stop to face you when you come to talk.
 function npcsTick() {
   for (const n of G.npcs) {
     n.trail = [[n.x, n.y]];
+    if (NPC_WORK[n.type]) continue;
     const busy = (P.goal && P.goal.npc === n) || (UI.dlg && UI.dlg.npc === n) || n.still > G.tick;
     if (busy || Math.random() > .04) continue;
     const a = Math.floor(Math.random() * 3) - 1, b = a ? 0 : Math.floor(Math.random() * 3) - 1, x = n.x + a, y = n.y + b;

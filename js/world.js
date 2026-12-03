@@ -127,7 +127,7 @@ const World = (() => {
     furn(45, 65, 'bed'); furn(47, 65, 'table', 'books'); furn(49, 66, 'plant');
     furn(64, 66, 'pots'); furn(64, 67, 'chest');
     put(56, 45, 'fountain');
-    npcSpawns.push(['elder', 58, 45], ['banker', 48, 40], ['shopkeeper', 63, 39], ['smith', 64, 54], ['cook', 45, 53], ['tanner', 74, 54], ['fisher', 59, 69], ['captain', 59, 23]);
+    npcSpawns.push(['elder', 58, 45], ['banker', 48, 40], ['shopkeeper', 63, 39], ['smith', 65, 54], ['cook', 44, 53], ['tanner', 73, 54], ['fisher', 59, 69], ['captain', 59, 23]);
     npcSpawns.forEach(([, x, y]) => reserved.add(idx(x, y)));
     // --- farm ---
     for (let x = 72; x <= 90; x++) { put(x, 30, 'fence'); if (x !== 76 && x !== 85) put(x, 43, 'fence'); }
