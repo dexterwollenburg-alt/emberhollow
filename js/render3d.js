@@ -779,6 +779,7 @@ const Render = (() => {
   // ---------- people and animals ----------
   // A person is a few coloured boxes: legs, body, arms and a head, each on its own pivot so it can swing.
   function part(build, x, y, z, mat) { const m = new THREE.Mesh(build.geometry(), mat); m.castShadow = true; const g = new THREE.Group(); g.position.set(x, y, z); g.add(m); return g; }
+  const ARM_UP = .17, ARM_FO = .178; // shoulder to elbow, elbow to the middle of the hand
   function humanModel(L, scale = 1.3) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), S = L.skin, sh = L.shirt;
     const d = (c, k) => Art.shade(c, k);
@@ -788,8 +789,14 @@ const Render = (() => {
     if (L.ribs) body.box('#2a2622', 0, .55, .1, .24, .025, .01).box('#2a2622', 0, .47, .1, .22, .025, .01).box('#cfcbbf', 0, .5, .101, .05, .2, .01);
     if (L.cape) body.box(L.cape, 0, .42, -.115, .32, .46, .03);
     const bm = new THREE.Mesh(body.geometry(), mat); bm.castShadow = true; bm.position.y = -.36;
-    const arm = side => { const b = new Builder().box(d(sh, -.08), 0, -.1, 0, .09, .22, .1).box(S, 0, -.245, 0, .08, .07, .09); if (side < 0 && L.shield) b.box(L.shield, -.07, -.14, .03, .04, .27, .23).box(d(L.shield, .4), -.093, -.14, .03, .01, .07, .07); return b; };
-    const armL = part(arm(-1), -.205, .24, 0, mat), armR = part(arm(1), .205, .24, 0, mat);
+    // each arm is an upper arm hanging from the shoulder and a forearm hanging from the elbow, so it can bend
+    const limb = side => {
+      const up = new Builder().box(d(sh, -.08), 0, -ARM_UP / 2 + .005, 0, .095, ARM_UP + .01, .105);
+      const fo = new Builder().box(d(sh, -.15), 0, -(ARM_FO - .035) / 2, 0, .087, ARM_FO - .025, .097).box(S, 0, -ARM_FO, 0, .08, .075, .09);
+      if (side < 0 && L.shield) fo.box(L.shield, -.075, -.09, .03, .04, .27, .23).box(d(L.shield, .4), -.098, -.09, .03, .01, .07, .07);
+      const shoulder = part(up, side * .205, .24, 0, mat), elbow = part(fo, 0, -ARM_UP, 0, mat); shoulder.add(elbow); return [shoulder, elbow];
+    };
+    const [armL, elL] = limb(-1), [armR, elR] = limb(1);
     const head = new Builder().box(S, 0, .13, 0, .26, .25, .24);
     const hair = L.hair;
     if (!L.helm) {
@@ -803,14 +810,14 @@ const Render = (() => {
     if (L.crown) { head.box('#e8b923', 0, .3, 0, .29, .05, .27); for (const [a, b] of [[-.12, .12], [.12, .12], [-.12, -.12], [.12, -.12], [0, .13]]) head.box('#e8b923', a, .35, b, .04, .06, .03); head.box('#7fd8ea', 0, .3, .14, .05, .04, .01); }
     const headG = part(head, 0, .28, 0, mat);
     // a weapon rides in the right hand, a work tool can replace it
-    const weapon = new THREE.Group(); armR.add(weapon);
+    const weapon = new THREE.Group(); weapon.position.y = .27 - ARM_FO; elR.add(weapon);
     if (L.weapon) { const w = new Builder().box(L.weapon, 0, -.27, .27, .03, .06, .42).box('#c9a23a', 0, -.27, .05, .14, .03, .03).box('#6b4423', 0, -.27, .0, .03, .03, .07); weapon.add(new THREE.Mesh(w.geometry(), mat)); }
-    const tool = new THREE.Group(); armR.add(tool);
+    const tool = new THREE.Group(); tool.position.set(0, .27 - ARM_FO, -.1); elR.add(tool);
     // the upper body bends at the hips, so it can lean into a swing or twist with it
     const torso = new THREE.Group(); torso.position.y = .36; torso.add(bm, armL, armR, headG);
     root.add(legL, legR, torso); root.scale.setScalar(scale); root.rotation.order = 'YXZ';
     root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    return { root, mat, legs: [legL, legR], arms: [armL, armR], head: headG, torso, weapon, tool, toolKey: '', height: .95 * scale, kind: 'human', shield: !!L.shield, armed: !!L.weapon };
+    return { root, mat, legs: [legL, legR], arms: [armL, armR], elbows: [elL, elR], head: headG, torso, weapon, tool, toolKey: '', height: .95 * scale, kind: 'human', shield: !!L.shield, armed: !!L.weapon };
   }
   function animalModel(type) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), b = new Builder(), legs = [];
@@ -991,50 +998,75 @@ const Render = (() => {
     if (u < .68) return [mix(up, down, (u - .55) / .13), 1];
     return [mix(down, rest, (u - .68) / .32), 1 - (u - .68) / .32];
   }
+  // The left hand reaches for a point on the handle the right hand is holding: given where that point is,
+  // work out how far the elbow must bend and which way the shoulder must turn (elbow kept out and down).
+  const _g = new V3(), _d = new V3(), _h = new V3(), _ev = new V3(), _pp = new V3(), _q1 = new THREE.Quaternion(), _qt = new THREE.Quaternion();
+  const GRIP = new V3(0, -ARM_FO, -.09), SHOULDER_L = new V3(-.205, .24, 0), POLE = new V3(-1, -.7, -.5);
+  function reachLeft(m) {
+    m.root.updateMatrixWorld(true);
+    m.elbows[1].localToWorld(_g.copy(GRIP)); m.torso.worldToLocal(_g);
+    let D = _d.copy(_g).sub(m.arms[0].position);
+    // when the grip is past easy reach the left shoulder rolls forward and in toward it, as a real one does
+    const over = D.length() - (ARM_UP + ARM_FO - .01);
+    if (over > 0) { m.arms[0].position.addScaledVector(D.normalize(), Math.min(over, .13)); D = _d.copy(_g).sub(m.arms[0].position); }
+    const a = ARM_UP, b = ARM_FO, dist = Math.min(a + b - .002, Math.max(Math.abs(a - b) + .01, D.length()));
+    const bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - dist * dist) / (2 * a * b))));
+    m.elbows[0].rotation.set(-bend, 0, 0);
+    D.normalize();
+    _h.set(0, -a - b * Math.cos(bend), b * Math.sin(bend)).normalize();
+    _q1.setFromUnitVectors(_h, D);
+    _ev.set(0, -1, 0).applyQuaternion(_q1); _ev.addScaledVector(D, -_ev.dot(D)).normalize();
+    _pp.copy(POLE).addScaledVector(D, -POLE.dot(D)).normalize();
+    let ang = Math.acos(Math.max(-1, Math.min(1, _ev.dot(_pp)))); if (D.dot(_h.copy(_ev).cross(_pp)) < 0) ang = -ang;
+    m.arms[0].quaternion.copy(_qt.setFromAxisAngle(D, ang).multiply(_q1));
+  }
   function humanPose(m, e, now, moving, work) {
-    const p = { lx: 0, rx: 0, lz: 0, rz: 0, tx: 0, ty: 0, fwd: 0, bob: 0, hx: 0, legs: 0, roll: 0, sink: 0 };
+    const p = { lx: 0, rx: 0, lz: 0, rz: 0, le: -.15, re: -.15, tx: 0, ty: 0, fwd: 0, bob: 0, hx: 0, legs: 0, roll: 0, sink: 0, two: false };
     const seed = (e.hx || e.x || 0) * 7.3;
     // walking: legs and arms swing, the body bobs
-    if (moving) { const w = Math.sin(now / 95); p.legs = w * .7; p.lx = -w * .55; p.rx = w * .55; p.bob = Math.abs(w) * .035; }
+    if (moving) { const w = Math.sin(now / 95); p.legs = w * .7; p.lx = -w * .55; p.rx = w * .55; p.le = -.35 - Math.max(0, -w) * .35; p.re = -.35 - Math.max(0, w) * .35; p.bob = Math.abs(w) * .035; }
     else { p.bob = Math.sin(now / 650 + seed) * .006; p.lz = -.05 + Math.sin(now / 900 + seed) * .02; p.rz = .05 - Math.sin(now / 900 + seed) * .02; }
     if (work && !moving) {
       const k = work.kind;
-      if (k === 'chop') { const [a, hit] = swingCurve((now % 1000) / 1000, -2.5, -.35, -.7); p.rx = p.lx = a; p.rz = -.32; p.lz = .32; p.ty = -.35 + hit * .6; p.tx = hit * .18; p.legs = .15; }
-      else if (k === 'mine') { const [a, hit] = swingCurve((now % 1150) / 1150, -3, -.75, -.9); p.rx = p.lx = a; p.rz = -.28; p.lz = .28; p.tx = -.12 + hit * .42; p.bob = -hit * .04; p.legs = .2; }
-      else if (k === 'harpoon') { const [a, hit] = swingCurve((now % 900) / 900, -2.8, -1.1, -1.4); p.rx = a; p.lx = -1.2; p.tx = hit * .3; }
-      else if (k === 'rod') { const tug = Math.max(0, Math.sin(now / 1700 + seed)) ** 8; p.rx = p.lx = -.95 - tug * .5 + Math.sin(now / 480) * .04; p.rz = -.25; p.lz = .25; p.tx = -tug * .12; }
-      else if (k === 'net') { const u = (now % 2400) / 2400, a = u < .3 ? mix(-.4, -1.6, u / .3) : mix(-1.6, -.4, (u - .3) / .7); p.rx = p.lx = a; p.tx = .35 - Math.abs(a + 1) * .15; p.bob = -.06; p.legs = .3; }
-      else if (k === 'smith') { const [a, hit] = swingCurve((now % 700) / 700, -2.1, -.55, -.8); p.rx = a; p.lx = -.9; p.lz = .2; p.tx = .1 + hit * .12; }
-      else if (k === 'stir') { const t = now / 300; p.rx = -1 + Math.sin(t) * .12; p.rz = -.15 + Math.cos(t) * .18; p.lx = -.5; p.tx = .18; }
-      else if (k === 'smelt') { const t = (Math.sin(now / 420) + 1) / 2; p.rx = p.lx = -1.3 + t * .3; p.tx = .12 + t * .08; }
-      else { const t = now / 260; p.rx = -1.1 + Math.sin(t) * .14; p.lx = -1.1 - Math.sin(t) * .14; p.tx = .22; }
+      if (k === 'chop') { const [a, hit] = swingCurve((now % 1000) / 1000, -2.4, -.55, -.8); p.rx = a; p.re = -1.15 * (1 - hit) - .12; p.rz = -.42; p.ty = -.4 + hit * .65; p.tx = hit * .18; p.legs = .15; p.two = true; }
+      else if (k === 'mine') { const [a, hit] = swingCurve((now % 1150) / 1150, -2.9, -.85, -1); p.rx = a; p.re = -1.1 * (1 - hit) - .15; p.rz = -.3; p.tx = -.12 + hit * .42; p.bob = -hit * .04; p.legs = .2; p.two = true; }
+      else if (k === 'harpoon') { const [a, hit] = swingCurve((now % 900) / 900, -2.6, -1.1, -1.4); p.rx = a; p.re = -.9 * (1 - hit) - .1; p.rz = -.3; p.tx = hit * .3; p.two = true; }
+      else if (k === 'rod') { const tug = Math.max(0, Math.sin(now / 1700 + seed)) ** 8; p.rx = -.75 - tug * .5 + Math.sin(now / 480) * .04; p.re = -.55 - tug * .3; p.rz = -.3; p.tx = -tug * .12; p.two = true; }
+      else if (k === 'net') { const u = (now % 2400) / 2400, a = u < .3 ? mix(-.4, -1.6, u / .3) : mix(-1.6, -.4, (u - .3) / .7); p.rx = p.lx = a; p.re = p.le = -.5; p.tx = .35 - Math.abs(a + 1) * .15; p.bob = -.06; p.legs = .3; }
+      else if (k === 'smith') { const [a, hit] = swingCurve((now % 700) / 700, -1.9, -.6, -.8); p.rx = a; p.re = -1.2 * (1 - hit) - .25; p.lx = -.7; p.le = -.8; p.lz = .2; p.tx = .1 + hit * .12; }
+      else if (k === 'stir') { const t = now / 300; p.rx = -.7 + Math.sin(t) * .12; p.re = -.9; p.rz = -.15 + Math.cos(t) * .18; p.lx = -.3; p.le = -1.2; p.tx = .18; }
+      else if (k === 'smelt') { const t = (Math.sin(now / 420) + 1) / 2; p.rx = p.lx = -1.1 + t * .3; p.re = p.le = -.4 - t * .5; p.tx = .12 + t * .08; }
+      else { const t = now / 260; p.rx = -.7 + Math.sin(t) * .14; p.lx = -.7 - Math.sin(t) * .14; p.re = p.le = -.9; p.rz = -.15; p.lz = .15; p.tx = .22; }
     }
     // standing ready to fight: weapon up, shield forward
     const fighting = e === P ? P.goal && P.goal.kind === 'mob' && !P.goal.mob.dead && Math.max(Math.abs(P.goal.mob.x - P.x), Math.abs(P.goal.mob.y - P.y)) <= 1 : e.target;
-    if (fighting && !moving && !work) { p.rx = -.55; p.lx = m.shield ? -.75 : -.6; p.lz = .15; p.legs = .2; p.tx = .06; }
+    if (fighting && !moving && !work) { p.rx = -.35; p.re = -1.1; p.lx = -.45; p.le = m.shield ? -1.2 : -1.4; p.lz = .15; p.legs = .2; p.tx = .06; }
     // attacking: a slash with a weapon, a punch without one
     const su = (now - (e.swing || -1e9)) / 460;
     if (su >= 0 && su < 1) {
       if (m.armed || e === P && P.equip && P.equip.weapon) {
         const a = su < .3 ? mix(-.5, -2.7, su / .3) : su < .5 ? mix(-2.7, -.25, (su - .3) / .2) : mix(-.25, -.55, (su - .5) / .5), hit = su < .3 ? 0 : su < .5 ? (su - .3) / .2 : 1 - (su - .5) / .5;
-        p.rx = a; p.rz = -.2 + hit * .1; p.ty = su < .3 ? -ease(su / .3) * .45 : -.45 + ease((su - .3) / .2) * .8 - (su > .5 ? ease((su - .5) / .5) * .35 : 0); p.tx = hit * .2; p.fwd = hit * .14;
+        p.rx = a; p.re = su < .3 ? mix(-.4, -1.6, su / .3) : su < .5 ? mix(-1.6, -.08, (su - .3) / .2) : mix(-.08, -.5, (su - .5) / .5); p.rz = -.2 + hit * .1; p.ty = su < .3 ? -ease(su / .3) * .45 : -.45 + ease((su - .3) / .2) * .8 - (su > .5 ? ease((su - .5) / .5) * .35 : 0); p.tx = hit * .2; p.fwd = hit * .14;
       } else {
         const hit = su < .25 ? 0 : su < .4 ? ease((su - .25) / .15) : 1 - ease((su - .4) / .6);
-        p.rx = su < .25 ? mix(-.6, -.3, su / .25) : -.3 - hit * 1.3; p.ty = -.2 + hit * .45; p.fwd = hit * .16; p.tx = hit * .12;
+        p.rx = su < .25 ? mix(-.6, -.3, su / .25) : -.3 - hit * 1.3; p.re = su < .25 ? mix(-1, -1.9, su / .25) : -1.9 + hit * 1.85; p.ty = -.2 + hit * .45; p.fwd = hit * .16; p.tx = hit * .12;
       }
     }
     // being hit: a block (shield up, or arms raised) if it missed, a flinch if it hurt
     const bu = (now - (e.blockAt || -1e9) - 90) / 380, hu = (now - (e.hurtAt || -1e9) - 90) / 340;
     if (bu >= 0 && bu < 1) { const k = bu < .3 ? ease(bu / .3) : 1 - ease((bu - .3) / .7);
-      if (m.shield) { p.lx = mix(p.lx, -1.5, k * 3); p.lz = .55 * k; p.ty = -.25 * k; } else { p.lx = p.rx = -1.9 * k + p.rx * (1 - k); p.lz = .5 * k; p.rz = -.5 * k; }
+      if (m.shield) { p.lx = p.lx * (1 - k) - 1.1 * k; p.le = p.le * (1 - k) - 1.3 * k; p.lz = .5 * k; p.ty = -.25 * k; } else { p.lx = p.lx * (1 - k) - 1.3 * k; p.rx = p.rx * (1 - k) - 1.3 * k; p.le = p.re = -.15 - 1.6 * k; p.lz = .55 * k; p.rz = -.55 * k; }
+      p.two = false;
       p.tx -= .14 * k; p.fwd -= .06 * k; }
-    if (hu >= 0 && hu < 1) { const k = hu < .2 ? ease(hu / .2) : 1 - ease((hu - .2) / .8); p.tx -= .32 * k; p.fwd -= .14 * k; p.hx = -.3 * k; p.lx += .3 * k; p.rx += .3 * k; }
+    if (hu >= 0 && hu < 1) { const k = hu < .2 ? ease(hu / .2) : 1 - ease((hu - .2) / .8); p.tx -= .32 * k; p.fwd -= .14 * k; p.hx = -.3 * k; p.lx += .3 * k; p.rx += .3 * k; p.le -= .5 * k; p.re -= .5 * k; p.two = p.two && k < .3; }
     // falling over when knocked out
     const du = e.dead ? (now - (e.diedAt || now)) / 550 : -1;
-    if (du >= 0) { p.roll = ease(du) * 1.45; p.sink = -ease(du) * .15; p.lx = p.rx = -.3; }
+    if (du >= 0) { p.roll = ease(du) * 1.45; p.sink = -ease(du) * .15; p.lx = p.rx = -.3; p.two = false; }
     m.legs[0].rotation.x = p.legs; m.legs[1].rotation.x = moving ? -p.legs : -p.legs * .3;
     m.arms[0].rotation.set(p.lx, 0, p.lz); m.arms[1].rotation.set(p.rx, 0, p.rz);
+    m.arms[0].position.copy(SHOULDER_L); m.elbows[0].rotation.set(p.le, 0, 0); m.elbows[1].rotation.set(p.re, 0, 0);
     m.torso.rotation.set(p.tx, p.ty, 0);
+    if (p.two) reachLeft(m); // both hands on the handle
     if (m.head) m.head.rotation.set(p.hx, work ? 0 : Math.sin(now / 1800 + seed) * .15, 0);
     return p;
   }
