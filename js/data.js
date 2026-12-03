@@ -165,4 +165,12 @@ const OBJ_DESC = {
   bank: 'A sturdy bank chest. Your things are safe inside.', workbench: 'A workbench for leatherwork.', ladder: 'A ladder.',
   fence: 'A wooden fence.', crate: 'A wooden crate.', barrel: 'A barrel. Smells of apples.', well: 'The village well.', bush: 'A leafy bush.',
   fire: 'A crackling campfire.', bed: 'It looks comfy.', fish: 'I can see fish swimming in the water.',
+  lamp: 'A lamp post. Someone lights it every evening.', sign: 'A signpost. All roads lead somewhere.', statue: 'A statue of the first settler of Emberhollow.',
+  bench: 'A good place to rest your feet.', woodpile: 'Firewood, stacked for winter.', stall: 'A market stall. Nobody is minding it right now.',
+  cart: 'A sturdy wooden cart.', dummy: 'A straw training dummy, a little worse for wear.', target: 'An archery target.', rack: 'A rack of old practice weapons.',
+  windmill: 'The farm windmill, grinding grain into flour.', crop: 'Vegetables, growing nicely.', scarecrow: 'He keeps the crows off the cabbages.',
+  haybale: 'A bale of hay.', trough: 'A water trough for the cows.', coop: 'A hen house.', hive: 'A beehive. It hums gently.',
+  lighthouse: 'The lighthouse keeps ships off the rocks at night.', netrack: 'Fishing nets, hung out to dry.', tent: 'A rough canvas tent.',
+  menhir: 'An ancient standing stone, carved with worn spirals.', boulder: 'A big mossy boulder.', log: 'A fallen tree, slowly turning back into earth.',
 };
+const OBJ_NAME = { bank: 'Bank chest', fish: 'Fishing spot', lamp: 'Lamp post', sign: 'Signpost', woodpile: 'Log pile', stall: 'Market stall', dummy: 'Training dummy', target: 'Archery target', rack: 'Weapon rack', crop: 'Vegetable patch', haybale: 'Hay bale', coop: 'Hen house', hive: 'Beehive', netrack: 'Drying nets', menhir: 'Standing stone', log: 'Fallen log' };

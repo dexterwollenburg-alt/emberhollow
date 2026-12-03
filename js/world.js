@@ -5,6 +5,9 @@ const World = (() => {
   const T = { VOID: 0, GRASS: 1, FLOWER: 2, PATH: 3, SAND: 4, WATER: 5, WOOD: 6, STONE: 7, WALL: 8, ROCKY: 9, CAVE: 10, BRIDGE: 11 };
   const WALK = [0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1];
   const MINI = ['#0d0b10', '#4c8a3a', '#57963f', '#b89a62', '#dccb8c', '#3b78c2', '#9b6b3c', '#8b8a94', '#3a3840', '#8c8475', '#5a5262', '#8f6238'];
+  // decorations show on the minimap only when they are big
+  const MINI_OBJ = { boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
+  const DECOR = new Set(['lamp', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
   const ter = new Uint8Array(W * H), objs = new Array(W * H).fill(null);
   const mobSpawns = [], npcSpawns = [], reserved = new Set();
   let mini = null;
@@ -73,13 +76,48 @@ const World = (() => {
     [53, 57, 61].forEach(x => { for (let y = 62; y < 80; y++) if (get(x, y) === T.WATER) { put(x, y, 'fish', 'net'); break; } });
     [75, 78, 81].forEach(y => { for (let x = 36; x < 60; x++) if (get(x, y) === T.WATER) { put(x, y, 'fish', 'rod'); break; } });
     put(105, 46, 'fish', 'cage'); put(107, 49, 'fish', 'cage'); put(110, 47, 'fish', 'harpoon'); put(110, 48, 'fish', 'harpoon');
+    // --- decorations: things that make the island feel lived in (most can only be examined) ---
+    const NO_DECO = new Set([T.PATH, T.BRIDGE, T.WOOD, T.STONE, T.WALL, T.WATER, T.VOID]);
+    const deco = (x, y, t, k) => (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || NO_DECO.has(get(x, y))) ? null : put(x, y, t, k);
+    // village: lamp posts that light up at night, a statue on the green, a market, benches and log piles
+    [[45, 46], [55, 45], [59, 49], [68, 46], [34, 49], [78, 49], [55, 58], [55, 33], [97, 46], [54, 20], [60, 21], [70, 50]].forEach(([x, y]) => deco(x, y, 'lamp'));
+    deco(55, 49, 'sign'); deco(30, 46, 'sign'); deco(99, 49, 'sign');
+    deco(54, 41, 'statue');
+    deco(59, 45, 'bench'); deco(52, 46, 'bench'); deco(54, 43, 'bench');
+    deco(44, 41, 'woodpile'); deco(53, 54, 'woodpile'); deco(68, 56, 'woodpile');
+    deco(37, 51, 'stall', '#b8433a'); deco(40, 51, 'stall', '#3f6aa8'); deco(43, 51, 'stall', '#3f7a5a');
+    deco(36, 53, 'crate'); deco(39, 53, 'barrel'); deco(42, 54, 'crate'); deco(69, 52, 'cart');
+    // a practice yard west of the village, for learning to fight
+    deco(33, 54, 'dummy'); deco(35, 55, 'dummy'); deco(33, 57, 'dummy'); deco(37, 58, 'target'); deco(39, 58, 'target'); deco(36, 60, 'rack');
+    // farm: a windmill, a vegetable patch with a scarecrow, hay, a trough, a hen house and beehives
+    [[77, 25], [78, 25], [77, 26], [78, 26]].forEach(([x, y], i) => deco(x, y, 'windmill', i ? 'part' : ''));
+    for (let x = 77; x <= 89; x++) if (x !== 80 && x !== 84 && x !== 85) { deco(x, 44, 'crop', 'cabbage'); deco(x, 45, 'crop', x % 2 ? 'pumpkin' : 'carrot'); }
+    deco(80, 44, 'scarecrow');
+    deco(88, 42, 'haybale'); deco(89, 41, 'haybale'); deco(86, 42, 'haybale'); deco(86, 34, 'trough'); deco(73, 31, 'coop');
+    deco(70, 35, 'hive'); deco(70, 38, 'hive'); deco(69, 36, 'hive');
+    // the coast: a lighthouse above the dock, a net drying by the lake, a cart at the mine
+    deco(98, 42, 'lighthouse'); deco(62, 68, 'netrack'); deco(60, 19, 'cart', 'mine');
+    // camps
+    deco(88, 14, 'tent', '#6a7a3a'); deco(95, 18, 'tent', '#7a6a3a'); deco(84, 19, 'rack');
+    deco(12, 75, 'tent', '#6a3a3a'); deco(18, 80, 'tent', '#4a4a5a'); deco(22, 75, 'rack');
+    // a ring of old standing stones in the Old Grove
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; deco(Math.round(15 + Math.cos(a) * 3.4), Math.round(9 + Math.sin(a) * 3), 'menhir'); }
+    // boulders and fallen logs out in the wilds (their own dice, so the trees stay where they were)
+    const drand = Art.rng(4242);
+    for (let y = 0; y < H; y++) for (let x = 0; x < 140; x++) {
+      const village = x > 30 && x < 82 && y > 30 && y < 62, farm = x >= 66 && x <= 92 && y >= 22 && y <= 46;
+      if (village || farm || get(x, y) !== T.GRASS) continue;
+      const q = drand();
+      if (q < .005) deco(x, y, 'boulder'); else if (q < .008 && x < 44) deco(x, y, 'log');
+    }
     // --- trees and bushes ---
     const nearPath = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const t = get(x + a, y + b); return t === T.PATH || t === T.BRIDGE || t === T.WOOD || t === T.STONE; });
     for (let y = 0; y < H; y++) for (let x = 0; x < 140; x++) {
       if (get(x, y) !== T.GRASS || objs[idx(x, y)] || reserved.has(idx(x, y)) || nearPath(x, y)) continue;
       const lake = ((x - 58) / 15) ** 2 + ((y - 78) / 7) ** 2, village = x > 32 && x < 80 && y > 34 && y < 60, farm = x >= 70 && x <= 92 && y >= 28 && y <= 45;
-      const camp = ((x - 17) / 7) ** 2 + ((y - 76) / 6) ** 2 < 1, q = rand();
+      const camp = ((x - 17) / 7) ** 2 + ((y - 76) / 6) ** 2 < 1, yard = (x >= 31 && x <= 41 && y >= 52 && y <= 62) || ((x - 15) / 4.6) ** 2 + ((y - 9) / 4.2) ** 2 < 1, q = rand();
       if (lake < 2.1 && x < 52) { if (q < .3) put(x, y, 'tree', 'willow'); continue; }
+      if (yard) continue;
       if (x < 40 && !camp) {
         if (q < .15) put(x, y, 'tree', x < 13 ? (rand() < .4 ? 'yew' : 'maple') : x < 24 ? (y < 44 && rand() < .55 ? 'maple' : 'oak') : x < 32 ? (rand() < .6 ? 'oak' : 'tree') : 'tree');
       } else if (!village && !farm && !camp) { if (q < .028) put(x, y, 'tree', rand() < .2 ? 'oak' : 'tree'); else if (q < .04) put(x, y, 'bush'); }
@@ -101,7 +139,7 @@ const World = (() => {
     const g = mini.getContext('2d');
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const o = objs[idx(x, y)];
-      g.fillStyle = o ? (o.t === 'tree' ? '#2c5e26' : o.t === 'rock' ? '#5a5652' : o.t === 'fish' ? '#9fd0ff' : o.t === 'fence' ? '#8a5a2b' : '#c9a23a') : MINI[ter[idx(x, y)]];
+      g.fillStyle = o ? (o.t === 'tree' ? '#2c5e26' : o.t === 'rock' ? '#5a5652' : o.t === 'fish' ? '#9fd0ff' : o.t === 'fence' ? '#8a5a2b' : MINI_OBJ[o.t] || (DECOR.has(o.t) ? MINI[ter[idx(x, y)]] : '#c9a23a')) : MINI[ter[idx(x, y)]];
       g.fillRect(x, y, 1, 1);
     }
   }

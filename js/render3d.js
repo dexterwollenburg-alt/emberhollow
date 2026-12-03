@@ -84,6 +84,7 @@ const Render = (() => {
   }
   const ch = (i, j) => corner[Math.max(0, Math.min(World.H, j)) * (World.W + 1) + Math.max(0, Math.min(World.W, i))];
   function heightAt(x, z) {
+    if (World.get(Math.round(x), Math.round(z)) === T.BRIDGE) return .06; // walking on the dock's planks
     const fx = x + .5, fz = z + .5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
     return (ch(i, j) * (1 - u) + ch(i + 1, j) * u) * (1 - v) + (ch(i, j + 1) * (1 - u) + ch(i + 1, j + 1) * u) * v;
   }
@@ -111,7 +112,7 @@ const Render = (() => {
     });
   }
   // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
-  const SOLID = new Set(['tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed']);
+  const SOLID = new Set(['tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough']);
   function ao(i, j) {
     let n = 0;
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
@@ -124,7 +125,7 @@ const Render = (() => {
     const c = new THREE.Color();
     for (let y = 0; y < World.H; y++) for (let x = 0; x < World.W; x++) {
       const t = World.get(x, y);
-      if (t === T.VOID) continue;
+      if (t === T.VOID || t === T.BRIDGE) continue; // the dock is built from planks instead
       const s = tileSlot(x, y), u0 = (s % 64) * 16 / 1024 + .3 / 1024, v0 = Math.floor(s / 64) * 16 / 1024 + .3 / 1024, d = 15.4 / 1024;
       const hs = [ch(x, y), ch(x + 1, y), ch(x, y + 1), ch(x + 1, y + 1)];
       pos.push(x - .5, hs[0], y - .5, x + .5, hs[1], y - .5, x - .5, hs[2], y + .5, x + .5, hs[3], y + .5);
@@ -339,7 +340,10 @@ const Render = (() => {
   }
 
   // ---------- everything else that stands still ----------
-  const anim = { fires: [], spots: [], glows: [] }, LIGHT_SRC = [];
+  const anim = { fires: [], spots: [], glows: [], sails: [], boats: null }, LIGHT_SRC = [];
+  // lamp glass and lit windows of the lighthouse: plain by day, glowing after dark
+  const glowMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0xffb050, emissiveIntensity: 0 });
+  const crystalMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a8090 });
   const FLAME = new THREE.MeshBasicMaterial({ color: 0xff8a2a }), FLAME2 = new THREE.MeshBasicMaterial({ color: 0xffd23a });
   function addFlame(x, y, z, k) {
     const a = new THREE.Mesh(CONE, FLAME), b = new THREE.Mesh(CONE, FLAME2);
@@ -347,7 +351,7 @@ const Render = (() => {
     scene.add(a, b); anim.fires.push({ a, b, k, y, seed: x * 7 + z });
   }
   function buildStatics() {
-    const B = new Builder(), wood = '#8a5a2b', woodD = '#6b4423', stone = '#8b8a94', iron = '#4a4a55';
+    const B = new Builder(), L = new Builder(), C = new Builder(), BT = new Builder(), wood = '#8a5a2b', woodD = '#6b4423', stone = '#8b8a94', iron = '#4a4a55';
     World.objs.forEach(o => {
       if (!o) return;
       const x = o.x, z = o.y, y = heightAt(x, z), h = hash(x, z);
@@ -395,6 +399,118 @@ const Render = (() => {
         case 'torch':
           B.box(woodD, x, y + .62, z + .52, .06, .3, .06).box(iron, x, y + .78, z + .52, .1, .05, .1);
           addFlame(x, y + .78, z + .52, .55); LIGHT_SRC.push([x, y + .9, z + .8, 0xffa050, 2.8]); break;
+        case 'lamp':
+          B.box(iron, x, y + .06, z, .22, .12, .22).box(iron, x, y + .72, z, .07, 1.3, .07).box(iron, x, y + 1.4, z, .26, .04, .26).box(iron, x, y + 1.68, z, .24, .05, .24).add(CONE, iron, M(x, y + 1.8, z, .22, .18, .22));
+          for (const [a, b] of [[-.1, -.1], [.1, -.1], [-.1, .1], [.1, .1]]) B.box(iron, x + a, y + 1.54, z + b, .025, .26, .025);
+          L.box('#ffe2a0', x, y + 1.54, z, .17, .24, .17);
+          LIGHT_SRC.push([x, y + 1.5, z, 0xffc070, 2.2, 1]); break;
+        case 'sign':
+          B.box(woodD, x, y + .55, z, .08, 1.1, .08).box('#b58445', x + .16, y + .95, z, .46, .14, .04, .5).box('#a8733a', x - .12, y + .76, z, .4, .13, .04, -.7).box('#c9965a', x, y + 1.12, z, .12, .04, .12); break;
+        case 'statue': {
+          const s1 = '#b3b0b8', s2 = '#8f8c96', s3 = '#a19ea8';
+          B.box(s2, x, y + .12, z, 1, .24, 1).box(s1, x, y + .36, z, .76, .24, .76).box(s2, x, y + .5, z, .8, .04, .8)
+            .box(s3, x - .08, y + .76, z, .11, .48, .13).box(s3, x + .08, y + .76, z, .11, .48, .13).box(s1, x, y + .96, z, .32, .1, .22)
+            .box(s1, x, y + 1.18, z, .34, .38, .22).box(s3, x, y + 1.05, z - .12, .36, .5, .04).box(s1, x, y + 1.52, z, .24, .26, .24)
+            .box(s3, x - .23, y + 1.14, z, .1, .36, .11).box(s3, x + .2, y + 1.48, z + .06, .1, .36, .11, 0, -.3, -.5)
+            .box(s2, x + .32, y + 1.78, z + .12, .04, .6, .04, 0, -.3, -.5).box('#e8b923', x + .43, y + 2.04, z + .2, .1, .1, .1);
+          LIGHT_SRC.push([x, y + 1, z + .8, 0xffd890, 1.2, 1]); break;
+        }
+        case 'bench':
+          B.box('#a8733a', x, y + .3, z, .9, .06, .32).box('#8a5a2b', x, y + .55, z - .15, .9, .2, .04);
+          for (const a of [-.38, .38]) B.box(woodD, x + a, y + .15, z, .06, .3, .28).box(woodD, x + a, y + .45, z - .15, .06, .34, .05); break;
+        case 'woodpile':
+          for (let r = 0; r < 3; r++) for (let i = 0; i < 3 - r; i++) B.add(CYL, (i + r) % 2 ? '#7d5230' : '#8a5a2b', M(x, y + .1 + r * .17, z - .2 + i * .2 + r * .1, .19, .86, .19, 0, 0, Math.PI / 2)).add(CYL, '#d6b27a', M(x + .431, y + .1 + r * .17, z - .2 + i * .2 + r * .1, .15, .01, .15, 0, 0, Math.PI / 2));
+          B.box(woodD, x - .47, y + .28, z, .05, .56, .62).box(woodD, x + .47, y + .28, z, .05, .56, .62); break;
+        case 'stall': {
+          const c = o.k || '#b8433a';
+          B.box('#a8733a', x, y + .32, z - .1, .96, .5, .44).box('#c9965a', x, y + .59, z - .1, 1, .05, .48);
+          for (const [a, b] of [[-.46, -.3], [.46, -.3], [-.46, .38], [.46, .38]]) B.box(woodD, x + a, y + .7, z + b, .06, 1.4, .06);
+          for (let i = 0; i < 5; i++) B.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.38, z + .04, .2, .04, .92, 0, -.22);
+          for (let i = 0; i < 5; i++) B.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.22, z - .44, .2, .18, .03);
+          ['#d33b3b', '#e8a020', '#6fb04f', '#c9a26b', '#e8d24a'].forEach((col, i) => B.add(ICO, col, M(x - .36 + i * .18, y + .66, z - .12 + (i % 2) * .1, .13, .11, .13, i)));
+          B.box('#7d5230', x + .25, y + .64, z + .05, .22, .06, .16); break;
+        }
+        case 'cart': {
+          const mine = o.k === 'mine', body = mine ? '#5e5e6b' : '#a8733a';
+          B.box(body, x, y + .45, z, .9, .3, .58).box(mine ? '#4a4a55' : '#8a5a2b', x, y + .31, z, .92, .04, .6);
+          for (const a of [-.32, .32]) for (const b of [-.33, .33]) B.add(CYL12, '#5a3a1e', M(x + a, y + .22, z + b, .4, .06, .4, 0, Math.PI / 2)).add(CYL, iron, M(x + a, y + .22, z + b * 1.12, .08, .04, .08, 0, Math.PI / 2));
+          if (mine) for (let i = 0; i < 5; i++) B.add(DODE, i % 2 ? '#3a3640' : '#b87a3d', M(x - .25 + i * .12, y + .64, z + (i % 2 - .5) * .15, .18, .14, .18, i));
+          else B.box(woodD, x + .62, y + .42, z - .14, .5, .04, .04, 0, 0, .3).box(woodD, x + .62, y + .42, z + .14, .5, .04, .04, 0, 0, .3).box('#d8b860', x, y + .64, z, .7, .1, .44);
+          break;
+        }
+        case 'dummy':
+          B.box(woodD, x, y + .45, z, .07, .9, .07).box('#d8b860', x, y + .78, z, .3, .42, .22).box('#c9a84a', x, y + 1.1, z, .22, .22, .22).box(woodD, x, y + .9, z, .74, .06, .06)
+            .box('#a83c3c', x, y + .76, z + .115, .12, .12, .01).box('#8a5a2b', x, y + .6, z, .32, .04, .24).box('#c9a84a', x - .38, y + .88, z, .06, .14, .1).box('#c9a84a', x + .38, y + .88, z, .06, .14, .1); break;
+        case 'target':
+          B.box(woodD, x - .22, y + .4, z - .1, .06, .8, .06, 0, .2).box(woodD, x + .22, y + .4, z - .1, .06, .8, .06, 0, .2).box(woodD, x, y + .35, z - .28, .06, .7, .06, 0, -.4);
+          [['#d8b860', .78, 0], ['#f1ede4', .62, .012], ['#3b5fc2', .46, .024], ['#c8382e', .3, .036], ['#e8b923', .14, .048]].forEach(([col, r, d]) => B.add(CYL12, col, M(x, y + .78, z + .04 + d, r, .04, r, 0, Math.PI / 2 - .2)));
+          break;
+        case 'rack':
+          B.box(woodD, x - .4, y + .4, z, .06, .8, .06).box(woodD, x + .4, y + .4, z, .06, .8, .06).box('#8a5a2b', x, y + .72, z, .9, .06, .06).box('#8a5a2b', x, y + .2, z + .1, .9, .05, .14);
+          for (let i = 0; i < 4; i++) { const a = x - .27 + i * .18; B.box(i % 2 ? '#9a9aa5' : '#c9cdd6', a, y + .5, z + .06, .04, .62, .03, 0, .15).box('#6b4423', a, y + .84, z + .02, .1, .03, .03); }
+          break;
+        case 'windmill': {
+          if (o.k === 'part') break;
+          const cx = x + .5, cz = z + .5;
+          [[1.6, 0, 1.1], [1.45, 1.1, 1.1], [1.3, 2.2, 1.1]].forEach(([w, y0, hh], i) => B.add(CYL12, i % 2 ? '#e4dccb' : '#d8cfbc', M(cx, y + y0 + hh / 2, cz, w, hh, w)));
+          B.add(CYL12, '#6b4423', M(cx, y + 3.32, cz, 1.42, .08, 1.42)).add(CONE, '#7a4a2a', M(cx, y + 3.85, cz, 1.5, 1.05, 1.5, Math.PI / 6))
+            .box('#5a3a1e', cx + .5, y + .38, cz + .5, .42, .76, .06, Math.PI / 4).box('#3a4a6a', cx + .55, y + 1.7, cz + .3, .2, .26, .05, Math.PI / 4).box('#3a4a6a', cx - .1, y + 2.6, cz + .6, .2, .26, .05, Math.PI / 4)
+            .box('#5a3a1e', cx + .5, y + 3.1, cz + .5, .16, .16, .4, Math.PI / 4);
+          const sb = new Builder();
+          for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a); sb.box('#6b4423', c * .85, sn * .85, 0, Math.abs(c) * 1.7 + .07, Math.abs(sn) * 1.7 + .07, .06);
+            sb.box('#efe6d0', c * .95 - sn * .2, sn * .95 + c * .2, .03, Math.abs(c) * 1.3 + Math.abs(sn) * .34, Math.abs(sn) * 1.3 + Math.abs(c) * .34, .02); }
+          sb.add(CYL12, '#5a3a1e', M(0, 0, 0, .2, .12, .2, 0, Math.PI / 2));
+          const hub = new THREE.Group(), sails = sb.mesh(); hub.position.set(cx + .66, y + 3.1, cz + .66); hub.rotation.y = Math.PI / 4; hub.add(sails); scene.add(hub); anim.sails.push(sails);
+          break;
+        }
+        case 'crop':
+          B.box('#6b4a2b', x, y + .03, z, .92, .06, .8);
+          for (let i = 0; i < 3; i++) {
+            const a = x - .3 + i * .3, zz = z + ((i + x) % 2 ? -.12 : .12);
+            if (o.k === 'cabbage') B.add(ICO, '#8fc25a', M(a, y + .16, zz, .26, .2, .26, i)).add(ICO, '#6fa046', M(a, y + .12, zz, .34, .12, .34, i + 1));
+            else if (o.k === 'pumpkin') { if (i !== 1) B.add(ICO, '#e8902a', M(a, y + .17, zz, .3, .24, .3, i)).box('#5a7a2a', a, y + .3, zz, .03, .06, .03); else B.add(CONE, '#5f9a40', M(a, y + .12, zz, .3, .18, .3)); }
+            else B.add(CONE, '#6fb04f', M(a, y + .16, zz, .16, .26, .16, i)).box('#e8802a', a, y + .05, zz, .05, .04, .05);
+          }
+          break;
+        case 'scarecrow':
+          B.box(woodD, x, y + .6, z, .07, 1.2, .07).box(woodD, x, y + .95, z, .9, .06, .06).box('#6a7a8a', x, y + .85, z, .34, .4, .2).box('#5a4a8a', x - .3, y + .93, z, .26, .12, .14).box('#5a4a8a', x + .3, y + .93, z, .26, .12, .14)
+            .box('#d8b860', x, y + 1.2, z, .22, .22, .2).add(CONE, '#7a5a30', M(x, y + 1.42, z, .38, .26, .38)).box('#d8b860', x - .46, y + .9, z, .06, .1, .06).box('#d8b860', x + .46, y + .9, z, .06, .1, .06).box('#20161a', x - .05, y + 1.22, z + .1, .04, .04, .01).box('#20161a', x + .05, y + 1.22, z + .1, .04, .04, .01); break;
+        case 'haybale':
+          B.add(CYL12, '#d8b860', M(x, y + .32, z, .64, .8, .64, 0, 0, Math.PI / 2)).add(CYL12, '#c9a84a', M(x + .401, y + .32, z, .56, .01, .56, 0, 0, Math.PI / 2)).box('#b8943a', x, y + .32, z, .1, .66, .66); break;
+        case 'trough':
+          B.box('#8a5a2b', x, y + .22, z, .9, .3, .46).box('#4a8ac2', x, y + .36, z, .8, .02, .36).box(woodD, x - .4, y + .08, z, .08, .16, .5).box(woodD, x + .4, y + .08, z, .08, .16, .5); break;
+        case 'coop':
+          B.box('#a8733a', x, y + .38, z, .8, .5, .7).box('#9a4a3a', x, y + .76, z - .2, .9, .06, .48, 0, .7).box('#9a4a3a', x, y + .76, z + .2, .9, .06, .48, 0, -.7).box('#2a2226', x + .15, y + .28, z + .36, .2, .22, .02).box(woodD, x + .15, y + .1, z + .5, .14, .03, .3, 0, .4);
+          for (const [a, b] of [[-.35, -.3], [.35, -.3], [-.35, .3], [.35, .3]]) B.box(woodD, x + a, y + .1, z + b, .06, .2, .06); break;
+        case 'hive':
+          // a woven straw skep on a little stand
+          B.box(woodD, x, y + .1, z, .56, .06, .56).box(woodD, x - .22, y + .04, z - .22, .06, .08, .06).box(woodD, x + .22, y + .04, z + .22, .06, .08, .06);
+          [[.52, .13], [.5, .25], [.44, .36], [.34, .46], [.2, .54]].forEach(([w, yy], i) => B.add(CYL12, i % 2 ? '#a8803a' : '#c9a24f', M(x, y + yy, z, w, .12, w)));
+          B.box('#2a2226', x + .17, y + .17, z + .17, .1, .06, .02, Math.PI / 4); break;
+        case 'lighthouse':
+          for (let i = 0; i < 6; i++) { const w = 1 - i * .07; B.add(CYL12, i % 2 ? '#c8382e' : '#f1ede4', M(x, y + .3 + i * .55, z, w, .55, w)); }
+          B.add(CYL12, '#4a4a55', M(x, y + 3.34, z, .9, .08, .9)).add(CYL12, '#3a3a45', M(x, y + 3.86, z, .62, .06, .62)).add(CONE, '#c8382e', M(x, y + 4.12, z, .72, .5, .72)).box('#2a2226', x, y + .32, z + .48, .28, .5, .04)
+            .box('#3a4a6a', x, y + 1.6, z + .4, .16, .22, .04).box('#3a4a6a', x, y + 2.7, z + .36, .16, .22, .04);
+          for (let i = 0; i < 6; i++) B.box('#3a3a45', x + Math.cos(i) * .27, y + 3.62, z + Math.sin(i) * .27, .04, .48, .04);
+          L.add(CYL12, '#fff0b0', M(x, y + 3.62, z, .46, .44, .46));
+          LIGHT_SRC.push([x, y + 3.6, z, 0xffe0a0, 4, 1]); break;
+        case 'netrack':
+          B.box(woodD, x - .42, y + .45, z, .06, .9, .06).box(woodD, x + .42, y + .45, z, .06, .9, .06).box('#8a5a2b', x, y + .88, z, .96, .05, .05);
+          for (let i = 0; i < 6; i++) B.box('#d8d0b0', x - .36 + i * .145, y + .58, z + .01, .015, .56, .015);
+          for (let i = 0; i < 4; i++) B.box('#d8d0b0', x, y + .36 + i * .14, z + .01, .8, .015, .015);
+          B.add(ICO, '#e8a020', M(x - .2, y + .4, z + .02, .08, .08, .08)).add(ICO, '#e8a020', M(x + .25, y + .55, z + .02, .08, .08, .08)); break;
+        case 'tent': {
+          const c = o.k || '#8a6a40';
+          B.box(c, x, y + .42, z - .24, 1, .06, .66, 0, .85).box(Art.shade(c, -.15), x, y + .42, z + .24, 1, .06, .66, 0, -.85).box('#1d181c', x + .5, y + .3, z, .02, .44, .3)
+            .box(woodD, x + .52, y + .45, z, .05, .9, .05).box(woodD, x - .52, y + .45, z, .05, .9, .05).box(woodD, x, y + .86, z, 1.16, .05, .05); break;
+        }
+        case 'menhir':
+          B.box('#8f8c86', x, y + .55, z, .36, 1.2, .3, h % 3 * .3, 0, (h % 5 - 2) * .04).box('#a19e98', x, y + 1.16, z, .3, .1, .26, h % 3 * .3).box('#5f7d3a', x, y + .12, z, .42, .1, .36, h % 3 * .3); break;
+        case 'boulder':
+          B.add(DODE, '#8b8680', M(x, y + .22, z, .95, .62, .85, h % 6)).add(DODE, '#7d7873', M(x + .22, y + .14, z + .2, .46, .34, .42, h % 4)).add(DODE, '#6f8a46', M(x - .1, y + .48, z - .05, .5, .1, .45, h % 3)); break;
+        case 'log':
+          B.add(CYL, '#6b4423', M(x, y + .16, z, .32, 1.1, .32, h % 2 ? .3 : -.3, 0, Math.PI / 2)).add(CYL, '#c9a26b', M(x + Math.cos(h % 2 ? .3 : -.3) * .55, y + .16, z - Math.sin(h % 2 ? .3 : -.3) * .55, .26, .02, .26, h % 2 ? .3 : -.3, 0, Math.PI / 2))
+            .box('#5f8a3a', x - .1, y + .32, z, .4, .04, .2, h % 2 ? .3 : -.3).box('#6b4423', x + .1, y + .34, z + .1, .05, .26, .05, 0, .5); break;
         case 'fish': {
           const ring = new THREE.Mesh(new THREE.RingGeometry(.18, .24, 16), new THREE.MeshBasicMaterial({ color: 0xdff0ff, transparent: true, opacity: .7, side: THREE.DoubleSide }));
           ring.rotation.x = -Math.PI / 2; ring.position.set(x, -.12, z); scene.add(ring); anim.spots.push({ ring, seed: h % 100 });
@@ -414,6 +530,44 @@ const Render = (() => {
         else if (d >= 2 && h % 23 === 0) B.add(CYL12, '#3f8a35', M(x, -.125, z, .42, .02, .42)).box('#f08ab0', x + .08, -.1, z + .05, .08, .05, .08);
       }
     }
+    // the dock: plank decking on posts, with a bollard and a coil of rope
+    for (let z = 0; z < World.H; z++) for (let x = 0; x < 140; x++) {
+      if (World.get(x, z) !== T.BRIDGE) continue;
+      for (let i = 0; i < 3; i++) B.box(['#9b6b3c', '#8f6238', '#a87a46'][(x * 3 + i + z) % 3], x - .33 + i * .33, -.02, z, .31, .1, 1.02);
+      for (const d of [-1, 1]) if (World.get(x, z + d) === T.WATER && x % 2 === 0) B.add(CYL, '#5a3a1e', M(x, -.3, z + d * .5, .16, .8, .16)).add(CYL, '#4a2e18', M(x, .1, z + d * .5, .18, .02, .18));
+      if (x === 104 && z === 48) B.add(CYL, '#4a4a55', M(x, .14, z + .38, .14, .2, .14)).add(CYL12, '#c9b98a', M(x - .3, .06, z + .3, .3, .06, .3));
+    }
+    // rowboats tied up at the dock and on the lake
+    for (const [x, z, r] of [[102, 50, .3], [107, 45, -.2], [47, 74, 1.2]]) {
+      if (World.get(x, z) !== T.WATER || World.obj(x, z)) continue;
+      const cs = Math.cos(r), sn = Math.sin(r), at = (a, b) => [x + a * cs + b * sn, z - a * sn + b * cs];
+      const box = (col, a, yy, b, w, hh, d) => { const [px, pz] = at(a, b); BT.box(col, px, yy, pz, w, hh, d, r); };
+      box('#7a4a26', 0, -.12, 0, 1.1, .08, .44); box('#8a5a2b', 0, -.04, .22, 1.1, .16, .05); box('#8a5a2b', 0, -.04, -.22, 1.1, .16, .05);
+      box('#8a5a2b', .58, -.04, 0, .06, .16, .4); box('#8a5a2b', -.56, -.04, 0, .06, .16, .3); box('#a8733a', 0, .0, 0, .14, .04, .42); box('#c9965a', .2, .04, 0, .9, .02, .03);
+    }
+    // ground details: grass tufts, wildflowers, ferns in the woods, flower beds in front of houses, bits on the beach, lily pads
+    for (let z = 0; z < World.H; z++) for (let x = 0; x < 140; x++) {
+      const t = World.get(x, z), h = hash(x, z), y = heightAt(x, z);
+      if (World.obj(x, z)) continue;
+      if (t === T.FLOWER) for (let i = 0; i < 3; i++) { const a = i * 2.1 + h % 7, fx = x + Math.cos(a) * .22, fz = z + Math.sin(a) * .22; B.box('#4d8f3e', fx, y + .08, fz, .025, .16, .025).box(BFC[(h >> i) % 5], fx, y + .17, fz, .08, .05, .08); }
+      else if (GRASSY(t) && World.get(x, z - 1) === T.WALL && h % 3 !== 0) for (let i = 0; i < 4; i++) { const fx = x - .33 + i * .22; B.box('#3f7a30', fx, y + .07, z - .3, .1, .14, .1).box(['#e85a6a', '#f2e15a', '#f08ab0', '#f4f1e8'][(h + i) % 4], fx, y + .16, z - .3, .09, .06, .09); }
+      else if (GRASSY(t) && x < 40 && h % 61 === 7) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + h % 3; B.box(i % 2 ? '#3f7a30' : '#4f8f3a', x + Math.cos(a) * .16, y + .1, z + Math.sin(a) * .16, .05, .02, .34, -a + Math.PI / 2, .5); }
+      else if (t === T.SAND && h % 47 === 0) B.box('#a89070', x + .1, y + .04, z, .6, .07, .1, h % 3).box('#8f7860', x + .3, y + .06, z + .05, .2, .04, .06, 1.2);
+      else if (t === T.SAND && h % 43 === 5) B.add(ICO, '#f1e4d0', M(x - .2, y + .03, z + .1, .1, .06, .1)).add(ICO, '#e8b0a0', M(x + .15, y + .03, z - .2, .08, .05, .08));
+      // a few rocks stand out of the open sea
+      else if (t === T.WATER && depth(x, z) >= 4 && h % 173 === 0) B.add(DODE, '#6f6a66', M(x, -.25, z, 1.3, 1.2, 1.1, h % 6)).add(DODE, '#7d7873', M(x + .4, -.3, z + .3, .7, .8, .7, h % 4)).add(DODE, '#e8eef2', M(x - .1, .28, z, .3, .06, .3));
+    }
+    // the dungeon: stalagmites, old bones and glowing crystals near the moonsilver
+    for (let z = 0; z < World.H; z++) for (let x = 146; x < World.W; x++) {
+      const t = World.get(x, z), h = hash(x, z);
+      if (t !== T.CAVE || World.obj(x, z)) continue;
+      if (h % 19 === 0) B.add(CONE, '#5a5262', M(x + .25, .2, z - .2, .26, .4, .26)).add(CONE, '#4f4659', M(x + .05, .12, z - .3, .16, .24, .16));
+      else if (h % 23 === 3) B.box('#e8e2d0', x, .03, z, .34, .04, .06, h % 3).box('#e8e2d0', x + .1, .03, z + .1, .06, .04, .26).add(ICO, '#ece6d6', M(x - .2, .07, z - .1, .14, .13, .15));
+      else if (z < 30 && h % 9 === 2) for (let i = 0; i < 3; i++) C.add(CONE, i % 2 ? '#7fd8ea' : '#a8ecf6', M(x - .2 + i * .15, .14 + i % 2 * .04, z - .25, .1, .28 + i % 2 * .12, .1, 0, (i - 1) * .3, (i - 1) * .3));
+    }
+    if (L.p.length) { const lm = L.mesh(glowMat); scene.add(lm); }
+    if (C.p.length) { const cm = C.mesh(crystalMat); scene.add(cm); }
+    if (BT.p.length) { anim.boats = BT.mesh(); scene.add(anim.boats); }
     const m = B.mesh(); m.userData.static = true; scene.add(m);
     return m;
   }
@@ -538,11 +692,12 @@ const Render = (() => {
   // ---------- lights that follow the action ----------
   const pool = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xff9040, 0, 5, 1.2); scene.add(l); pool.push(l); }
   function placeLights(now, px, pz) {
-    const near = LIGHT_SRC.map(s => [s, (s[0] - px) ** 2 + (s[2] - pz) ** 2]).filter(a => a[1] < 300).sort((a, b) => a[1] - b[1]);
+    const lamps = !deep() && sky.night > .05;
+    const near = LIGHT_SRC.filter(s => !s[5] || lamps).map(s => [s, (s[0] - px) ** 2 + (s[2] - pz) ** 2]).filter(a => a[1] < 300).sort((a, b) => a[1] - b[1]);
     let i = 0;
     if (!deep() && sky.night > .2) { const l = pool[i++]; l.color.set(0xffc890); l.intensity = sky.night * 1.4; l.distance = 6; l.position.set(px + .4, 2.2, pz + .4); }
     if (deep()) { const l = pool[i++]; l.color.set(0xffd0a0); l.intensity = 2.4; l.distance = 9; l.position.set(px + .6, 2.6, pz + .6); }
-    for (const [s] of near) { if (i >= pool.length) break; const l = pool[i++]; l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]); }
+    for (const [s] of near) { if (i >= pool.length) break; const l = pool[i++]; l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : s[5] ? sky.night * 1.6 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]); }
     for (; i < pool.length; i++) pool[i].intensity = 0;
   }
 
@@ -611,7 +766,7 @@ const Render = (() => {
     sky.dir.copy(sunDir).lerp(new V3(-6, 22, -8), Math.max(0, Math.min(1, (ph - .63) / .06)) * (ph < .97 ? 1 : 0));
   }
   let lastNow = 0, waterFrame = 0, smokeAt = 0;
-  const flutter = [], jumps = [], fireflies = []; let nextJump = 0;
+  const flutter = [], jumps = [], fireflies = [], birds = []; let nextJump = 0, nextFlock = 0;
   function draw(now, t) {
     const dt = Math.min(.05, (now - (lastNow || now)) / 1000); lastNow = now;
     t = Math.max(0, Math.min(1, t));
@@ -631,6 +786,7 @@ const Render = (() => {
     gradeEl.style.background = `rgba(${Math.round(sky.wash.r * 255)},${Math.round(sky.wash.g * 255)},${Math.round(sky.wash.b * 255)},${washA.toFixed(3)})`;
     const nightGlow = dark ? 0 : sky.night;
     for (const wm of windowMats) wm.emissiveIntensity = nightGlow * 1.6;
+    glowMat.emissiveIntensity = nightGlow * 1.5;
     // sunlight glints on the water by day; at night only a faint sheen
     waterMat.specular.copy(sky.sun).multiplyScalar(.32 * (1 - sky.night * .9));
 
@@ -656,6 +812,8 @@ const Render = (() => {
 
     // fires flicker, fishing spots ripple
     for (const f of anim.fires) { const k = 1 + Math.sin(now / 80 + f.seed) * .12 + Math.sin(now / 47 + f.seed) * .06; f.a.scale.y = .4 * f.k * k; f.b.scale.y = .26 * f.k * (2 - k); }
+    for (const sl of anim.sails) sl.rotation.z = now / 1600;
+    if (anim.boats) anim.boats.position.y = Math.sin(now / 900) * .025;
     for (const g of anim.glows) g.material.color.setHSL(.07, 1, .5 + Math.sin(now / 120) * .05);
     for (const s of anim.spots) { const u = ((now / 1400 + s.seed / 100) % 1); s.ring.scale.setScalar(.6 + u * 1.4); s.ring.material.opacity = .75 * (1 - u); }
 
@@ -765,6 +923,23 @@ const Render = (() => {
         if (u >= 1) { burstAt(j.x + j.d * .8, -.14, j.z, 'water', 7); jumps.splice(i, 1); continue; }
         const [sx, sy] = toScreen(j.x + j.d * u * .8, -.14 + Math.sin(u * Math.PI) * .7, j.z), ic = Art.icon(['fish', '#8fa7b8']), w = k * .4;
         g.save(); g.translate(sx, sy); g.scale(-j.d, 1); g.rotate((u - .5) * 1.6 * j.d); g.imageSmoothingEnabled = false; g.drawImage(ic, -w / 2, -w / 2, w, w); g.restore();
+      }
+    }
+    // a small flock of birds flies over now and then by day, and gulls circle above the dock
+    if (!dark && sky.night < .5) {
+      if (now > nextFlock) {
+        nextFlock = now + 8000 + Math.random() * 10000;
+        const a = Math.random() * 6.283, n = 3 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < n; i++) birds.push({ x: px - Math.cos(a) * 22 - Math.cos(a) * Math.abs(i - n / 2) * .8 + Math.sin(a) * (i - n / 2) * .9, z: pz - Math.sin(a) * 22 - Math.sin(a) * Math.abs(i - n / 2) * .8 - Math.cos(a) * (i - n / 2) * .9, vx: Math.cos(a) * 2.6, vz: Math.sin(a) * 2.6, t0: now, ph: Math.random() * 6, col: '#2a2430' });
+      }
+      const wing = (sx, sy, f, col) => { g.fillStyle = col; g.fillRect(sx - s, sy, 2 * s, s); g.fillRect(sx - 3 * s, sy + f * s, 2 * s, s); g.fillRect(sx + s, sy + f * s, 2 * s, s); };
+      for (let i = birds.length - 1; i >= 0; i--) {
+        const b = birds[i], u = (now - b.t0) / 1000; if (u > 18) { birds.splice(i, 1); continue; }
+        const [sx, sy] = toScreen(b.x + b.vx * u, 5, b.z + b.vz * u); wing(Math.round(sx), Math.round(sy), Math.sin(now / 110 + b.ph) > 0 ? -1 : 1, b.col);
+      }
+      if (Math.abs(px - 104) < 22 && Math.abs(pz - 47) < 22) for (let i = 0; i < 3; i++) {
+        const a = now / 3000 * (i % 2 ? 1 : -.8) + i * 2.1, [sx, sy] = toScreen(104 + Math.cos(a) * (2.5 + i), 3 + i * .4, 47 + Math.sin(a) * (2.5 + i));
+        wing(Math.round(sx), Math.round(sy), Math.sin(now / 160 + i) > .3 ? -1 : 0, '#f4f1ea');
       }
     }
     // particles

@@ -187,7 +187,7 @@ function teleport(x, y) { P.x = x; P.y = y; P.trail = [[x, y]]; P.path = []; P.g
 
 // ---------- what you can do to things ----------
 const cap = s => s[0].toUpperCase() + s.slice(1);
-function objName(o) { return o.t === 'tree' ? TREES[o.k].name : o.t === 'rock' ? ROCKS[o.k].name : o.t === 'fish' ? 'Fishing spot' : o.t === 'bank' ? 'Bank chest' : cap(o.t); }
+function objName(o) { return o.t === 'tree' ? TREES[o.k].name : o.t === 'rock' ? ROCKS[o.k].name : OBJ_NAME[o.t] || cap(o.t); }
 function objVerb(o) {
   switch (o.t) {
     case 'tree': return 'Chop down'; case 'rock': return 'Mine'; case 'fish': return FISHING[o.k].act;
