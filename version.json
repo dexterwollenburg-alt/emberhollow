@@ -1,5 +1,5 @@
 {
-  "build": 36,
-  "date": "2026-12-03 22:41",
-  "note": "No more flickering surfaces (z-fighting) on props, dummies and targets; the fountain holds water"
+  "build": 37,
+  "date": "2026-12-03 22:43",
+  "note": "Shop and bank windows sit clear of the backpack; props grouped into stacks and yards"
 }

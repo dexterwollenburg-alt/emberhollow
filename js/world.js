@@ -233,7 +233,11 @@ const World = (() => {
     put(65, 44, 'noticeboard');
     // banners around the square, and barrels and crates outside the shops
     [[52, 45], [62, 45], [51, 50], [61, 52]].forEach(([x, y], i) => { if (!objs[idx(x, y)] && !reserved.has(idx(x, y))) put(x, y, 'banner', ['#a83c3c', '#3f6aa8', '#c9a23a', '#3f7a5a'][i]); });
-    [[67, 43, 'barrel'], [68, 43, 'crate'], [60, 41, 'barrel'], [60, 57, 'crate'], [69, 50, 'barrel'], [52, 37, 'barrel'], [41, 50, 'barrel']].forEach(([x, y, t]) => deco(x, y, t));
+    // goods kept in little yards beside the buildings that use them, grouped the way someone would actually stack them:
+    // the general store's stock by its side wall, the inn's barrels round the back, the smithy's fuel and crates by its yard
+    [[66, 43, 'crate', 'pair'], [67, 43, 'crate', 'stack'], [68, 43, 'barrel', 'three'], [69, 43, 'sacks'],
+     [41, 50, 'barrel', 'three'], [41, 51, 'crate', 'stack'], [40, 51, 'sacks'], [40, 50, 'barrel'],
+     [69, 50, 'orepile', 'coal'], [70, 50, 'crate', 'stack'], [69, 51, 'barrel']].forEach(([x, y, t, k]) => deco(x, y, t, k));
     // cottage gardens: vegetable beds behind clipped hedges, and washing hung out to dry
     const garden = (x0, y0, w, h, gate) => {
       for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
@@ -245,7 +249,7 @@ const World = (() => {
     garden(65, 62, 7, 4, [68, 62]); garden(74, 64, 6, 4, [76, 64]); garden(38, 63, 5, 5, [42, 65]);
     deco(64, 63, 'washline'); deco(72, 59, 'washline'); deco(43, 69, 'washline'); deco(67, 33, 'washline');
     deco(80, 60, 'woodpile'); deco(73, 63, 'well');
-    deco(61, 51 - 1, 'crate'); deco(70, 52, 'cart'); deco(60, 33, 'cart');
+    deco(70, 52, 'cart'); deco(60, 33, 'cart');
     // a small graveyard beside the chapel, behind a fence
     for (let x = 40; x <= 44; x++) { put(x, 27, 'fence'); if (x !== 42) put(x, 35, 'fence'); }
     for (let y = 28; y < 35; y++) put(40, y, 'fence').v = 1;
@@ -258,7 +262,7 @@ const World = (() => {
     [[77, 25], [78, 25], [77, 26], [78, 26]].forEach(([x, y], i) => deco(x, y, 'windmill', i ? 'part' : ''));
     for (let x = 77; x <= 89; x++) if (x !== 80 && x !== 84 && x !== 85) { deco(x, 44, 'crop', 'cabbage'); deco(x, 45, 'crop', x % 2 ? 'pumpkin' : 'carrot'); }
     deco(80, 44, 'scarecrow');
-    deco(88, 42, 'haybale'); deco(89, 41, 'haybale'); deco(86, 42, 'haybale'); deco(86, 34, 'trough'); deco(73, 31, 'coop');
+    deco(86, 42, 'haybale'); deco(87, 42, 'haybale', 'stack'); deco(88, 42, 'haybale'); deco(88, 41, 'haybale'); deco(86, 34, 'trough'); deco(73, 31, 'coop');
     deco(70, 35, 'hive'); deco(70, 38, 'hive'); deco(69, 36, 'hive'); deco(71, 41, 'well');
     // the coast: a lighthouse above the dock, a net drying by the lake, a cart at the mine
     deco(98, 42, 'lighthouse'); deco(60, 65, 'netrack'); deco(60, 19, 'cart', 'mine');
@@ -269,20 +273,21 @@ const World = (() => {
     const place = (x, y, t, k) => (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || [T.WATER, T.VOID, T.WALL, T.BRIDGE, T.COBBLE].includes(get(x, y))) ? null : put(x, y, t, k);
     // flower tubs round the edge of the market square, and sacks of grain and flour outside the shops and the mill
     [[51, 48], [50, 49], [62, 49], [63, 49], [59, 42], [54, 42], [64, 45], [61, 43], [52, 43], [65, 48], [47, 47], [49, 48]].forEach(([x, y]) => deco(x, y, 'planter'));
-    [[69, 43], [66, 43], [79, 26], [76, 27], [79, 25], [70, 50], [41, 51]].forEach(([x, y]) => deco(x, y, 'sacks'));
-    deco(74, 63, 'bucket'); deco(72, 41, 'bucket'); deco(53, 52, 'bucket');
+    [[79, 25], [79, 26], [80, 25]].forEach(([x, y]) => deco(x, y, 'sacks')); deco(80, 26, 'barrel');
+    deco(74, 63, 'bucket'); deco(72, 41, 'bucket');
     // the Woodsman's Camp: a chopping block with the axe left in it, sawn rounds, a sawhorse
     place(21, 43, 'chopblock'); place(17, 46, 'sawhorse'); place(23, 43, 'stump'); place(15, 44, 'woodpile');
     // the mine: heaps of each kind of ore by the shaft, picks left against a crate, lanterns on posts, a rail line
     [[56, 11, 'copper'], [60, 11, 'iron'], [55, 13, 'tin'], [61, 13, 'coal']].forEach(([x, y, k]) => place(x, y, 'orepile', k));
-    place(57, 12, 'picks'); [[54, 10], [62, 10], [52, 17], [64, 17], [58, 18]].forEach(([x, y]) => place(x, y, 'minelamp'));
+    place(57, 12, 'picks'); place(61, 19, 'crate', 'stack'); place(61, 20, 'barrel'); place(59, 20, 'crate', 'pair'); [[54, 10], [62, 10], [52, 17], [64, 17], [58, 18]].forEach(([x, y]) => place(x, y, 'minelamp'));
     // the smithy: a quenching trough by the furnace and ore waiting to be smelted
     furn(63, 55, 'quench'); furn(67, 53, 'orepile', 'iron');
     // Mirror Lake and the dock: crates of the day's catch, buckets, creels and lobster pots
-    [[56, 70], [61, 70], [63, 71], [52, 71]].forEach(([x, y], i) => deco(x, y, i === 1 ? 'bucket' : i === 3 ? 'lobsterpot' : 'fishcrate'));
-    [[99, 46], [99, 49], [98, 47], [99, 45]].forEach(([x, y], i) => place(x, y, i % 2 ? 'lobsterpot' : (i ? 'fishcrate' : 'lobsterpot')));
+    [[55, 70, 'fishcrate'], [56, 70, 'fishcrate'], [55, 71, 'lobsterpot'], [54, 70, 'bucket']].forEach(([x, y, t]) => deco(x, y, t));
+    // the dock: lobster pots stacked at the end of the quay, and cargo waiting to go aboard
+    [[99, 45, 'lobsterpot'], [99, 46, 'lobsterpot'], [98, 45, 'fishcrate'], [98, 46, 'crate', 'pair'], [97, 49, 'crate', 'stack'], [96, 49, 'barrel', 'three'], [97, 50, 'crate']].forEach(([x, y, t, k]) => place(x, y, t, k));
     // the Practice Yard: hay stacked behind the targets to catch stray arrows
-    [[31, 62], [32, 63], [39, 62], [33, 58]].forEach(([x, y]) => deco(x, y, 'haybale'));
+    [[37, 53], [38, 53, 'stack'], [39, 53]].forEach(([x, y, k]) => deco(x, y, 'haybale', k));
     // the farm and the chapel: a seed sack by the scarecrow, candles left at the graves
     deco(81, 45, 'sacks'); [[42, 29], [42, 33]].forEach(([x, y]) => deco(x, y, 'candles'));
     // a ring of old standing stones in the Old Grove

@@ -586,10 +586,25 @@ const Render = (() => {
         case 'workbench':
           B.box('#b58445', x, y + .5, z, .95, .1, .6); for (const [a, b] of [[-.4, -.24], [.4, -.24], [-.4, .24], [.4, .24]]) B.box(woodD, x + a, y + .23, z + b, .08, .46, .08);
           B.box('#a8703c', x + .15, y + .57, z, .3, .03, .25).box('#d5d5e0', x - .25, y + .56, z + .05, .2, .02, .03); break;
-        case 'crate':
-          B.box('#a8733a', x, y + .3, z, .6, .6, .6).box('#7d5230', x, y + .3, z + .301, .62, .08, .01).box('#7d5230', x + .301, y + .3, z, .01, .08, .62).box('#7d5230', x, y + .601, z, .62, .01, .08); break;
-        case 'barrel':
-          B.add(CYL, '#8a5a2b', M(x, y + .32, z, .5, .64, .5)).add(CYL, iron, M(x, y + .14, z, .52, .05, .52)).add(CYL, iron, M(x, y + .5, z, .52, .05, .52)).add(CYL, '#b58445', M(x, y + .645, z, .44, .01, .44)); break;
+        case 'crate': {
+          // one crate, or (k) a stack of them, each turned a little so they look set down by hand rather than placed on a grid
+          const crate = (cx, cy, cz, sz, a, col = '#a8733a') => { const R = turned(B, cx, cy, cz, a), hs = sz / 2;
+            R.box(col, 0, hs, 0, sz, sz, sz); for (const s2 of [-1, 1]) R.box('#7d5230', 0, hs, s2 * (hs + .006), sz + .02, sz * .13, .012).box('#7d5230', s2 * (hs + .006), hs, 0, .012, sz * .13, sz + .02);
+            R.box('#7d5230', 0, sz + .006, 0, sz + .02, .012, sz * .13); };
+          const a0 = ((h % 7) - 3) * .06;
+          if (o.k === 'stack') { crate(x - .2, y, z - .12, .5, a0); crate(x + .24, y, z + .1, .46, a0 + .25, '#9a6a34'); crate(x - .17, y + .5, z - .1, .42, a0 - .2, '#b8834a'); crate(x + .2, y, z - .34, .3, a0 + .5, '#b8834a'); }
+          else if (o.k === 'pair') { crate(x - .16, y, z, .52, a0); crate(x + .22, y, z + .2, .4, a0 + .4, '#9a6a34'); }
+          else crate(x, y, z, .6, a0);
+          break;
+        }
+        case 'barrel': {
+          // a barrel, or (k) a little huddle of three with one laid on its side
+          const barrel = (bx, bz, sc) => B.add(CYL, '#8a5a2b', M(bx, y + .32 * sc, bz, .5 * sc, .64 * sc, .5 * sc)).add(CYL, iron, M(bx, y + .14 * sc, bz, .53 * sc, .05 * sc, .53 * sc)).add(CYL, iron, M(bx, y + .5 * sc, bz, .53 * sc, .05 * sc, .53 * sc)).add(CYL, '#b58445', M(bx, y + .645 * sc, bz, .44 * sc, .012, .44 * sc));
+          if (o.k === 'three') { barrel(x - .2, z - .18, .82); barrel(x + .2, z - .16, .82); barrel(x, z + .17, .8);
+            if (h % 2) B.add(CYL, '#7d5230', M(x + .05, y + .5 + .2, z, .4, .5, .4, 0, 0, Math.PI / 2)).add(CYL, iron, M(x + .05, y + .7, z, .43, .05, .43, 0, 0, Math.PI / 2)); }
+          else barrel(x, z, 1);
+          break;
+        }
         case 'well':
           B.add(CYL12, stone, M(x, y + .22, z, .9, .44, .9)).add(CYL12, '#3b78c2', M(x, y + .42, z, .72, .02, .72)).box(woodD, x - .38, y + .6, z, .08, .8, .08).box(woodD, x + .38, y + .6, z, .08, .8, .08)
             .box('#9a4a3a', x, y + 1.08, z - .16, .95, .06, .4, 0, .6).box('#9a4a3a', x, y + 1.08, z + .16, .95, .06, .4, 0, -.6).box('#c9b98a', x, y + .78, z, .04, .25, .04); break;
@@ -795,8 +810,12 @@ const Render = (() => {
         case 'scarecrow':
           B.box(woodD, x, y + .6, z, .07, 1.2, .07).box(woodD, x, y + .95, z, .9, .06, .06).box('#6a7a8a', x, y + .85, z, .34, .4, .2).box('#5a4a8a', x - .3, y + .93, z, .26, .12, .14).box('#5a4a8a', x + .3, y + .93, z, .26, .12, .14)
             .box('#d8b860', x, y + 1.2, z, .22, .22, .2).add(CONE, '#7a5a30', M(x, y + 1.42, z, .38, .26, .38)).box('#d8b860', x - .46, y + .9, z, .06, .1, .06).box('#d8b860', x + .46, y + .9, z, .06, .1, .06).box('#20161a', x - .05, y + 1.22, z + .1, .04, .04, .01).box('#20161a', x + .05, y + 1.22, z + .1, .04, .04, .01); break;
-        case 'haybale':
-          B.add(CYL12, '#d8b860', M(x, y + .32, z, .64, .8, .64, 0, 0, Math.PI / 2)).add(CYL12, '#c9a84a', M(x + .401, y + .32, z, .56, .01, .56, 0, 0, Math.PI / 2)).box('#b8943a', x, y + .32, z, .1, .66, .66); break;
+        case 'haybale': {
+          const bale = (bx, by, bz, a) => { const R = turned(B, bx, by, bz, a); R.add(CYL12, '#d8b860', 0, .32, 0, .64, .8, .64, 0, 0, Math.PI / 2).add(CYL12, '#c9a84a', .41, .32, 0, .56, .02, .56, 0, 0, Math.PI / 2).box('#b8943a', 0, .32, 0, .1, .66, .66); };
+          if (o.k === 'stack') { bale(x, y, z - .3, .05); bale(x + .04, y, z + .3, -.08); bale(x, y + .5, z, Math.PI / 2 + .1); }
+          else bale(x, y, z, ((h % 5) - 2) * .12);
+          break;
+        }
         case 'trough':
           B.box('#8a5a2b', x, y + .22, z, .9, .3, .46).box('#4a8ac2', x, y + .36, z, .8, .02, .36).box(woodD, x - .4, y + .08, z, .08, .16, .5).box(woodD, x + .4, y + .08, z, .08, .16, .5); break;
         case 'coop':
