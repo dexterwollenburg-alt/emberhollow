@@ -12,6 +12,8 @@ const Render = (() => {
   const SEA = new THREE.Color('#2a5a8e'), CAVE_BG = new THREE.Color('#06040a');
   scene.background = SEA.clone();
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 300);
+  // a light haze toward the top of the view gives the world some depth
+  const fog = new THREE.Fog(0x2a5a8e, 56, 92);
   const hemi = new THREE.HemisphereLight(0xdcebff, 0x5c4a30, 1.5);
   const sun = new THREE.DirectionalLight(0xfff0d6, 2.4);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
@@ -108,6 +110,13 @@ const Render = (() => {
       if (deco) g.drawImage(Art.decal('pebbles'), px, py);
     });
   }
+  // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
+  const SOLID = new Set(['tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed']);
+  function ao(i, j) {
+    let n = 0;
+    for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
+    return 1 - Math.min(.42, n * .13);
+  }
   let groundMesh, waterMesh, foamMesh, waterMat, waterTex, foamMat;
   function buildGround() {
     const pos = [], uv = [], col = [], idx = [], wpos = [], wuv = [], fpos = [];
@@ -122,10 +131,11 @@ const Render = (() => {
       uv.push(u0, 1 - v0, u0 + d, 1 - v0, u0, 1 - v0 - d, u0 + d, 1 - v0 - d);
       // gentle light and dark patches across meadows; lake beds darken with depth
       let k = 1;
-      if (GRASSY(t)) { const p = Math.sin(x * .21 + 1.3) + Math.sin(y * .17) + Math.sin((x - y) * .11 + .5); k = 1 + Math.max(-1, Math.min(1, p * .5)) * .07; }
+      if (GRASSY(t)) { const p = Math.sin(x * .21 + 1.3) + Math.sin(y * .17) + Math.sin((x - y) * .11 + .5); k = 1 + Math.max(-1, Math.min(1, p * .5)) * .1; }
       if (t === T.WATER) k = .75 - depth(x, y) * .08;
-      c.setRGB(k, k, k);
-      for (let i = 0; i < 4; i++) col.push(c.r, c.g, c.b);
+      // warmer and cooler patches drift across the meadows
+      const w = GRASSY(t) ? Math.sin(x * .09 + Math.sin(y * .07) * 2) * .5 + Math.sin(y * .13 - x * .05) * .5 : 0;
+      for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) { const q = k * ao(cx, cy); col.push(q * (1 + w * .07), q * (1 + w * .02), q * (1 - w * .1)); }
       idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4;
       if (t === T.WATER) {
         wpos.push(x - .5, -.14, y - .5, x + .5, -.14, y - .5, x - .5, -.14, y + .5, x + .5, -.14, y + .5);
@@ -147,7 +157,7 @@ const Render = (() => {
     const wi = []; for (let i = 0; i < wpos.length / 12; i++) wi.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3);
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2)); wg.setIndex(wi); wg.computeVertexNormals();
     waterTex = [0, 1].map(f => tex(Art.terrain('water', f), true));
-    waterMat = new THREE.MeshLambertMaterial({ map: waterTex[0], transparent: true, opacity: .78 });
+    waterMat = new THREE.MeshPhongMaterial({ map: waterTex[0], transparent: true, opacity: .8, specular: 0xfff4dd, shininess: 90 });
     waterMesh = new THREE.Mesh(wg, waterMat); waterMesh.receiveShadow = true; scene.add(waterMesh);
     const fp = [], fi = [];
     fpos.forEach(([x0, z0, x1, z1], i) => { fp.push(x0, -.13, z0, x1, -.13, z0, x0, -.13, z1, x1, -.13, z1); fi.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3); });
@@ -186,10 +196,18 @@ const Render = (() => {
     for (let i = 0; i < 16; i += 4) g.fillRect(0, i, 16, 1);
     return c;
   }
-  const wallMats = {};
+  const wallMats = {}, windowMats = [];
+  // the window panes on their own, to light them up at night
+  function windowGlow() {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 24; const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 16, 24); g.fillStyle = '#fff'; g.fillRect(5, 7, 2, 3); g.fillRect(8, 7, 3, 3); g.fillRect(5, 11, 2, 3); g.fillRect(8, 11, 3, 3);
+    return c;
+  }
   function wallMat(kind, win) {
     const k = kind + win;
-    if (!wallMats[k]) { const side = new THREE.MeshLambertMaterial({ map: tex(wallCanvas(kind, win)) }), cap = new THREE.MeshLambertMaterial({ map: tex(capCanvas(kind)) }); wallMats[k] = [side, side, cap, cap, side, side]; }
+    if (!wallMats[k]) { const side = new THREE.MeshLambertMaterial({ map: tex(wallCanvas(kind, win)) });
+      if (win) { side.emissiveMap = tex(windowGlow()); side.emissive = new THREE.Color(0xffb050); side.emissiveIntensity = 0; windowMats.push(side); }
+      const cap = new THREE.MeshLambertMaterial({ map: tex(capCanvas(kind)) }); wallMats[k] = [side, side, cap, cap, side, side]; }
     return wallMats[k];
   }
   // Each wall tile is a box. Walls facing the camera are kept in their own group so they can be cut away.
@@ -522,8 +540,9 @@ const Render = (() => {
   function placeLights(now, px, pz) {
     const near = LIGHT_SRC.map(s => [s, (s[0] - px) ** 2 + (s[2] - pz) ** 2]).filter(a => a[1] < 300).sort((a, b) => a[1] - b[1]);
     let i = 0;
+    if (!deep() && sky.night > .2) { const l = pool[i++]; l.color.set(0xffc890); l.intensity = sky.night * 1.4; l.distance = 6; l.position.set(px + .4, 2.2, pz + .4); }
     if (deep()) { const l = pool[i++]; l.color.set(0xffd0a0); l.intensity = 2.4; l.distance = 9; l.position.set(px + .6, 2.6, pz + .6); }
-    for (const [s] of near) { if (i >= pool.length) break; const l = pool[i++]; l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : .8); l.distance = deep() ? 6 : 4; l.position.set(s[0], s[1], s[2]); }
+    for (const [s] of near) { if (i >= pool.length) break; const l = pool[i++]; l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]); }
     for (; i < pool.length; i++) pool[i].intensity = 0;
   }
 
@@ -563,17 +582,57 @@ const Render = (() => {
   }
 
   // ---------- each frame ----------
+  // ---------- time of day ----------
+  // One day lasts 20 real minutes and follows the clock, so it keeps turning while the game is closed.
+  // Each key moment sets the sun (or moon), the sky light, the sea, a colour wash over the view and how dark it is.
+  const DAY_MS = 20 * 60 * 1000;
+  const KEYS = [
+    // at, sun colour, sun strength, sky light, ground light, sky strength, sea, colour wash, wash strength, night
+    [0.00, '#ffb68a', 1.3, '#c8b8e0', '#5a4a40', 1.05, '#3a5686', '#ff9a70', .30, .35],
+    [0.07, '#fff0d6', 2.4, '#dcebff', '#5c4a30', 1.5, '#2a5a8e', '#ffe0b0', .12, 0],
+    [0.50, '#fff0d6', 2.4, '#dcebff', '#5c4a30', 1.5, '#2a5a8e', '#ffe0b0', .12, 0],
+    [0.58, '#ffcf90', 2.2, '#ffe0c0', '#6a4a30', 1.35, '#355a88', '#ffb868', .26, 0],
+    [0.635, '#ff9466', 1.3, '#d8b0c4', '#4a3848', 1.1, '#3a4276', '#ff8060', .28, .4],
+    [0.69, '#a8c0ff', .95, '#8494d0', '#2c2c44', 1.08, '#1a2648', '#4060b8', .42, 1],
+    [0.93, '#a8c0ff', .95, '#8494d0', '#2c2c44', 1.08, '#1a2648', '#4060b8', .42, 1],
+    [1.00, '#ffb68a', 1.3, '#c8b8e0', '#5a4a40', 1.05, '#3a5686', '#ff9a70', .30, .35],
+  ].map(k => k.map(v => typeof v === 'string' ? new THREE.Color(v) : v));
+  let timeOverride = null;
+  const sky = { sun: new THREE.Color(), sunI: 0, hs: new THREE.Color(), hg: new THREE.Color(), hi: 0, sea: new THREE.Color(), wash: new THREE.Color(), washA: 0, night: 0, phase: 0, dir: new V3() };
+  const gradeEl = $('#grade');
+  function updateSky() {
+    const ph = sky.phase = timeOverride !== null ? timeOverride : (Date.now() % DAY_MS) / DAY_MS;
+    let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= ph) i++;
+    const a = KEYS[i], b = KEYS[i + 1], u = (ph - a[0]) / (b[0] - a[0] || 1), m = (x, y) => x + (y - x) * u;
+    sky.sun.copy(a[1]).lerp(b[1], u); sky.sunI = m(a[2], b[2]); sky.hs.copy(a[3]).lerp(b[3], u); sky.hg.copy(a[4]).lerp(b[4], u);
+    sky.hi = m(a[5], b[5]); sky.sea.copy(a[6]).lerp(b[6], u); sky.wash.copy(a[7]).lerp(b[7], u); sky.washA = m(a[8], b[8]); sky.night = m(a[9], b[9]);
+    // the sun crosses from the east (morning) to the west (evening); at night the moon hangs high in the south
+    const day = Math.max(0, Math.min(1, ph / 0.66)), sunDir = new V3(14 - 28 * day, 9 + 10 * Math.sin(Math.PI * day), 9 - 3 * Math.sin(Math.PI * day));
+    sky.dir.copy(sunDir).lerp(new V3(-6, 22, -8), Math.max(0, Math.min(1, (ph - .63) / .06)) * (ph < .97 ? 1 : 0));
+  }
   let lastNow = 0, waterFrame = 0, smokeAt = 0;
-  const flutter = [], jumps = []; let nextJump = 0;
+  const flutter = [], jumps = [], fireflies = []; let nextJump = 0;
   function draw(now, t) {
     const dt = Math.min(.05, (now - (lastNow || now)) / 1000); lastNow = now;
     t = Math.max(0, Math.min(1, t));
     const [px, pz] = entPos(P, t), py = heightAt(px, pz), dark = deep();
     camTarget.lerp(new V3(px, py, pz), camTarget.lengthSq() ? Math.min(1, dt * 12) : 1);
     cam.position.copy(camTarget).add(camOff); cam.lookAt(camTarget);
-    sun.position.copy(camTarget).add(new V3(-9, 22, 4)); sun.target.position.copy(camTarget);
-    scene.background = dark ? CAVE_BG : SEA;
-    hemi.intensity = dark ? .38 : 1.5; sun.intensity = dark ? 0 : 2.4;
+    updateSky();
+    sun.position.copy(camTarget).add(sky.dir); sun.target.position.copy(camTarget);
+    if (dark) { scene.background = CAVE_BG; hemi.intensity = .38; hemi.color.set(0xdcebff); hemi.groundColor.set(0x5c4a30); sun.intensity = 0; scene.fog = null; }
+    else {
+      scene.background = sky.sea; sun.color.copy(sky.sun); sun.intensity = sky.sunI;
+      hemi.color.copy(sky.hs); hemi.groundColor.copy(sky.hg); hemi.intensity = sky.hi;
+      fog.color.copy(sky.sea); scene.fog = fog;
+    }
+    // a colour wash over the whole view (warm in the evening, blue at night) and lamp-lit windows after dark
+    const washA = dark ? 0 : sky.washA;
+    gradeEl.style.background = `rgba(${Math.round(sky.wash.r * 255)},${Math.round(sky.wash.g * 255)},${Math.round(sky.wash.b * 255)},${washA.toFixed(3)})`;
+    const nightGlow = dark ? 0 : sky.night;
+    for (const wm of windowMats) wm.emissiveIntensity = nightGlow * 1.6;
+    // sunlight glints on the water by day; at night only a faint sheen
+    waterMat.specular.copy(sky.sun).multiplyScalar(.32 * (1 - sky.night * .9));
 
     // water shimmer
     const wf = Math.floor(now / 500) % 2; if (wf !== waterFrame) { waterFrame = wf; waterMat.map = waterTex[wf]; }
@@ -672,7 +731,24 @@ const Render = (() => {
     // butterflies over flower patches
     if (!dark) {
       if (!flutter.length) { const rand = Art.rng(77); for (let i = 0; i < 4000 && flutter.length < 45; i++) { const x = Math.floor(rand() * 118), y = Math.floor(rand() * 96); if (World.get(x, y) === T.FLOWER) flutter.push({ x, y, ph: rand() * 100, col: BFC[Math.floor(rand() * 5)] }); } }
+      // butterflies by day; at night they are gone and fireflies blink over the grass instead
+      const nt = sky.night;
+      if (nt > .3) {
+        if (!fireflies.length) { const rand = Art.rng(91); for (let i = 0; i < 60; i++) fireflies.push({ ox: rand() * 24 - 12, oz: rand() * 24 - 12, ph: rand() * 100, sp: .5 + rand() }); }
+        for (const f of fireflies) {
+          const tt = now / 1000 * f.sp + f.ph, bx = Math.round(px / 24) * 24 + f.ox, bz = Math.round(pz / 24) * 24 + f.oz;
+          const x = bx + Math.sin(tt * .7) * 1.5, z = bz + Math.cos(tt * .5) * 1.5, tl = World.get(Math.round(x), Math.round(z));
+          if (!GRASSY(tl)) continue;
+          const blink = Math.max(0, Math.sin(tt * 2.1)) ** 3 * Math.min(1, (nt - .3) / .4);
+          if (blink < .05) continue;
+          const [sx, sy] = toScreen(x, heightAt(x, z) + .5 + Math.sin(tt * 1.3) * .25, z);
+          g.globalAlpha = blink * .35; g.fillStyle = '#d8ff70'; g.fillRect(sx - s * 1.5, sy - s * 1.5, s * 4, s * 4);
+          g.globalAlpha = blink; g.fillStyle = '#f4ffb0'; g.fillRect(sx, sy, s, s);
+        }
+        g.globalAlpha = 1;
+      }
       for (const b of flutter) {
+        if (nt > .5) break;
         if (Math.abs(b.x - px) > 16 || Math.abs(b.y - pz) > 16) continue;
         const tt = now / 1000 + b.ph, x = b.x + Math.sin(tt * .8) * 1.2 + Math.sin(tt * 2.3) * .3, z = b.y + Math.cos(tt * .7) * 1.1, y = heightAt(b.x, b.y) + .55 + Math.sin(tt * 1.6) * .2;
         const [sx, sy] = toScreen(x, y, z), open = Math.floor(now / 110 + b.ph * 7) % 2;
@@ -833,7 +909,7 @@ const Render = (() => {
     });
   }
 
-  return { init, draw, resize, setZoom, setPixel, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;
