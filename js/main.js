@@ -106,9 +106,18 @@ function wantFull() {
   const d = document, el = d.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
   // only in the installed app: in a Chrome tab it would hide Chrome's own menu, which has Install app in it
   if (!isApp() || !req || d.fullscreenElement || d.webkitFullscreenElement) return;
+  if (matchMedia('(display-mode: fullscreen)').matches) return; // already full screen with the bars hidden
   if (!matchMedia('(pointer: coarse)').matches || innerWidth < innerHeight) return;
   try { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed here */ }
 }
 document.addEventListener('pointerup', wantFull, true);
+// The app opens full screen (see manifest.webmanifest) and turns itself sideways once it is running. Asking for
+// sideways in the manifest instead made Android restart the window on launch, which flashed Chrome's icon.
+function wantSideways() {
+  if (!isApp() || !matchMedia('(pointer: coarse)').matches || !screen.orientation || !screen.orientation.lock) return;
+  try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not allowed here */ }
+}
+wantSideways();
+document.addEventListener('pointerup', wantSideways, { once: true, capture: true });
 // boot() is called by js/render3d.js once the 3D view has loaded.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

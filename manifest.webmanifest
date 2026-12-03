@@ -4,8 +4,7 @@
   "description": "A single-player pixel-art skilling and adventure game.",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "standalone",
-  "orientation": "landscape",
+  "display": "fullscreen",
   "background_color": "#0d0b10",
   "theme_color": "#1b1814",
   "icons": [

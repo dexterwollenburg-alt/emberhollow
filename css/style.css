@@ -6,14 +6,16 @@ button:hover { background: #5b4e3f; }
 button.on { background: #7a4a1e; border-color: #ffb347; color: #fff; }
 [hidden] { display: none !important; }
 
-#app { display: flex; height: 100%; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+/* the game fills the whole screen, even beside a phone's camera hole; only the writing and buttons keep clear of it */
+#app { display: flex; height: 100%; }
+#side { padding-right: env(safe-area-inset-right); }
 #view { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #0d0b10; }
 #world { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; image-rendering: pixelated; }
 #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 /* time-of-day colour wash and a soft darkening toward the edges of the view */
 #grade { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light; }
 #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 48%, transparent 58%, rgba(10, 6, 14, .38) 100%); }
-#hover { position: absolute; left: 8px; top: 6px; font-size: 14px; color: #fff; text-shadow: 1px 1px 0 #000, 0 0 3px #000; pointer-events: none; }
+#hover { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: 6px; font-size: 14px; color: #fff; text-shadow: 1px 1px 0 #000, 0 0 3px #000; pointer-events: none; }
 #hover small { color: #cfc5ad; }
 
 #mapwrap { position: absolute; right: 8px; top: 8px; width: 150px; height: 150px; }
@@ -25,7 +27,7 @@ button.on { background: #7a4a1e; border-color: #ffb347; color: #fff; }
 .xpdrop img { width: 20px; height: 20px; }
 @keyframes xp { 0% { opacity: 0; transform: translateY(14px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
 
-#chat { position: absolute; left: 6px; bottom: 6px; width: min(520px, calc(100% - 12px)); max-height: 118px; overflow: hidden; padding: 5px 8px; background: rgba(20, 16, 12, .62); border: 1px solid rgba(110, 92, 70, .7); border-radius: 4px; pointer-events: none; text-shadow: 1px 1px 0 #000; display: flex; flex-direction: column; justify-content: flex-end; }
+#chat { position: absolute; left: calc(6px + env(safe-area-inset-left)); bottom: 6px; width: min(520px, calc(100% - 12px)); max-height: 118px; overflow: hidden; padding: 5px 8px; background: rgba(20, 16, 12, .62); border: 1px solid rgba(110, 92, 70, .7); border-radius: 4px; pointer-events: none; text-shadow: 1px 1px 0 #000; display: flex; flex-direction: column; justify-content: flex-end; }
 #chat div { flex: none; padding: 0; margin: 0; background: none; border: 0; }
 #chat .dim { color: #b9ad94; }
 #chat .lvl { color: #ffd23a; font-weight: bold; }
@@ -126,7 +128,8 @@ button.on { background: #7a4a1e; border-color: #ffb347; color: #fff; }
   #mapwrap, #minimap { width: 110px; height: 110px; } #xpdrops { right: 128px; } #chat { max-height: 84px; font-size: 12px; } #dialog { bottom: 98px; }
 }
 @media (orientation: portrait) {
-  #app { flex-direction: column; }
+  #app { flex-direction: column; padding-top: env(safe-area-inset-top); }
+  #side { padding-right: 0; padding-bottom: env(safe-area-inset-bottom); }
   #side { width: 100%; height: 44%; border-left: 0; border-top: 3px solid #5a4a38; }
   .grid.inv { grid-template-columns: repeat(7, 1fr); }
 }

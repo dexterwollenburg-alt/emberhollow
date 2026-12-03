@@ -1,5 +1,5 @@
 {
-  "build": 10,
-  "date": "2026-12-03 09:44",
-  "note": "Service worker installs instantly, like Scrapyard Orbit"
+  "build": 11,
+  "date": "2026-12-03 14:57",
+  "note": "Opens full screen with both bars hidden; turns sideways after launch; fills the camera-hole edge"
 }
