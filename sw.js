@@ -1,12 +1,17 @@
 // Emberhollow - offline support.
 // When you change any game file, raise the ?v= number on the links in index.html so browsers fetch the new files.
-// On install it downloads the whole game, so everything works with no connection.
-// When online it asks the network first, so a new version shows up on the next launch.
+// Installs at once with nothing that can fail (Chrome needs a working service worker to install the game as an app).
+// Then, in the background, it saves a copy of every game file so the game works with no connection; a file that
+// fails to download is simply fetched again later. When online it always asks the network first.
 const CACHE = 'emberhollow';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'version.json', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/data.js', 'js/art.js', 'js/world.js', 'js/game.js', 'js/music.js', 'js/ui.js', 'js/main.js', 'js/splash.js', 'js/render3d.js', 'fonts/Tannenberg.ttf', 'lib/three.module.js', 'lib/three.core.js'];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+  'js/data.js', 'js/art.js', 'js/world.js', 'js/game.js', 'js/music.js', 'js/ui.js', 'js/main.js', 'js/splash.js', 'js/render3d.js',
+  'fonts/Tannenberg.ttf', 'lib/three.module.js', 'lib/three.core.js'];
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => {
+  e.waitUntil(self.clients.claim());
+  caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.match(f, { ignoreSearch: true }).then(hit => hit || c.add(f)).catch(() => {})))).catch(() => {});
+});
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(res => {
