@@ -276,11 +276,19 @@ const Render = (() => {
   // Every cobbled tile is paved with real stones: low blocks with bevelled tops, laid in staggered rows on a
   // grid that runs across the whole square, so the courses line up from tile to tile. Merged per block of the map.
   const COBBLE_COL = ['#a59a88', '#988d7b', '#b0a592', '#9d917f', '#8f8676', '#aa9f8a'];
+    // stone shadows: uSun is how far a shadow reaches across the ground per unit of height, away from the sun
+  const cobSun = { value: new THREE.Vector2() };
+  const cobShadowMat = new THREE.MeshBasicMaterial({ color: 0x1a140c, transparent: true, opacity: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  cobShadowMat.onBeforeCompile = sh => {
+    sh.uniforms.uSun = cobSun;
+    sh.vertexShader = 'uniform vec2 uSun;\nattribute vec3 cs;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvec2 d = uSun * cs.z;\ntransformed.x += cs.x > .5 ? max(0., d.x) : min(0., d.x);\ntransformed.z += cs.y > .5 ? max(0., d.y) : min(0., d.y);');
+  };
   function buildCobbles() {
     const CX = 20, CZ = 16, ROWS = 4, SW = .3, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const isC = (x, y) => World.get(x, y) === T.COBBLE, c = new THREE.Color(), c2 = new THREE.Color();
     for (let bz = 0; bz < World.H; bz += CZ) for (let bx = 0; bx < World.W; bx += CX) {
-      const pos = [], col = [];
+      const pos = [], col = [], spos = [], scs = [];
       const quad = (a, b2, c3, d, cc) => { pos.push(...a, ...b2, ...c3, ...a, ...c3, ...d); for (let i = 0; i < 6; i++) col.push(cc.r, cc.g, cc.b); };
       for (let y = bz; y < Math.min(World.H, bz + CZ); y++) for (let x = bx; x < Math.min(World.W, bx + CX); x++) {
         if (!isC(x, y)) continue;
@@ -303,6 +311,9 @@ const Render = (() => {
             c.set(COBBLE_COL[(rnd >> 9) % COBBLE_COL.length]).multiplyScalar(.94 + ((rnd >> 12) % 8) * .015);
             const T0 = [a0 + bv, top, b0 + bv], T1 = [a1 - bv, top, b0 + bv], T2 = [a1 - bv, top, b1 - bv], T3 = [a0 + bv, top, b1 - bv];
             const B0 = [a0, g0, b0], B1 = [a1, g0, b0], B2 = [a1, g0, b1], B3 = [a0, g0, b1];
+            // its shadow: the footprint on the mortar, stretched away from the sun in the shader
+            const sy = g0 + .003, hh = top - g0, sh = [[a0, b0, 0, 0], [a1, b0, 1, 0], [a1, b1, 1, 1], [a0, b1, 0, 1]];
+            for (const q of [0, 2, 1, 0, 3, 2]) { const v = sh[q]; spos.push(v[0], sy, v[1]); scs.push(v[2], v[3], hh); }
             quad(T3, T2, T1, T0, c2.copy(c).multiplyScalar(1.06));         // top, catching the light
             quad(B3, B2, T2, T3, c2.copy(c).multiplyScalar(.9));           // south face, towards the camera
             quad(B1, B0, T0, T1, c2.copy(c).multiplyScalar(.7));           // north face
@@ -316,6 +327,9 @@ const Render = (() => {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       g.computeVertexNormals(); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m);
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(spos, 3)); sg.setAttribute('cs', new THREE.Float32BufferAttribute(scs, 3));
+      sg.boundingSphere = g.boundingSphere.clone(); sg.boundingSphere.radius += .3;
+      const sm = new THREE.Mesh(sg, cobShadowMat); sm.matrixAutoUpdate = false; sm.renderOrder = 1; scene.add(sm);
     }
   }
 
@@ -1702,6 +1716,8 @@ const Render = (() => {
     waterMat.specular.copy(sky.sun).multiplyScalar(.32 * (1 - sky.night * .9));
 
     grassTime.value = now / 1000;
+    { const d = sky.dir, k = 1 / Math.max(.35, d.y), L = Math.hypot(d.x, d.z) * k, m = L > 3.2 ? 3.2 / L : 1;
+      cobSun.value.set(-d.x * k * m, -d.z * k * m); cobShadowMat.opacity = (dark ? .12 : .42 * (1 - sky.night * .75)); }
     // water shimmer
     const wf = Math.floor(now / 500) % 2; if (wf !== waterFrame) { waterFrame = wf; waterMat.map = waterTex[wf]; }
     waterTex[wf].offset.set(Math.sin(now / 4000) * .05, now / 30000);
