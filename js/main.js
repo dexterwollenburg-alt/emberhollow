@@ -76,5 +76,15 @@ function frame(now) {
   if (UI.dirty && !UI.held) UI.refresh();
   requestAnimationFrame(frame);
 }
+// Full screen on phones held sideways: hides the status bar and the navigation buttons. A swipe in from the
+// edge shows them over the game for a moment. Browsers only allow this after a tap, so it is asked for on the
+// first tap, and again on a later tap if the player left full screen.
+function wantFull() {
+  const d = document, el = d.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req || d.fullscreenElement || d.webkitFullscreenElement) return;
+  if (!matchMedia('(pointer: coarse)').matches || innerWidth < innerHeight) return;
+  try { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed here */ }
+}
+document.addEventListener('pointerup', wantFull, true);
 // boot() is called by js/render3d.js once the 3D view has loaded.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
