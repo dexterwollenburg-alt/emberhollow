@@ -38,7 +38,41 @@ const Render = (() => {
       return this;
     }
     box(color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) { return this.add(BOX, color, M(x, y, z, w, h, d, ry, rx, rz)); }
+    // Two faces lying in the same plane flicker against each other (z-fighting): a band painted on a crate, a cap on a log,
+    // a trim flush with the thing it trims. Find faces that share a plane and overlap but differ in colour, and lift the later one
+    // (the trim, which is always added after what it sits on) a hair off the surface along its normal.
+    dezfight() {
+      const p = this.p, c = this.c, nt = p.length / 9, cells = new Map(), lift = new Float32Array(nt), info = new Float32Array(nt * 4);
+      for (let t = 0; t < nt; t++) {
+        const o = t * 9, ux = p[o + 3] - p[o], uy = p[o + 4] - p[o + 1], uz = p[o + 5] - p[o + 2], vx = p[o + 6] - p[o], vy = p[o + 7] - p[o + 1], vz = p[o + 8] - p[o + 2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const L = Math.hypot(nx, ny, nz); if (L < 1e-9) { info[t * 4 + 3] = NaN; continue; }
+        nx /= L; ny /= L; nz /= L; const d = nx * p[o] + ny * p[o + 1] + nz * p[o + 2];
+        info[t * 4] = nx; info[t * 4 + 1] = ny; info[t * 4 + 2] = nz; info[t * 4 + 3] = d;
+        const k = Math.round(nx * 40) + ',' + Math.round(ny * 40) + ',' + Math.round(nz * 40) + ',' + Math.round(d * 200) + ',' + Math.floor((p[o] + p[o + 3] + p[o + 6]) / 3) + ',' + Math.floor((p[o + 2] + p[o + 5] + p[o + 8]) / 3);
+        let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(t);
+      }
+      const P2 = (t, ux, uy, uz, wx, wy, wz) => { const o = t * 9, r = []; for (let i = 0; i < 3; i++) { const q = o + i * 3; r.push([p[q] * ux + p[q + 1] * uy + p[q + 2] * uz, p[q] * wx + p[q + 1] * wy + p[q + 2] * wz]); } return r; };
+      const sgn = (a, b, q) => (a[0] - q[0]) * (b[1] - q[1]) - (b[0] - q[0]) * (a[1] - q[1]);
+      const inTri = (q, A) => { const d1 = sgn(q, A[0], A[1]), d2 = sgn(q, A[1], A[2]), d3 = sgn(q, A[2], A[0]); return !((d1 < -1e-7 || d2 < -1e-7 || d3 < -1e-7) && (d1 > 1e-7 || d2 > 1e-7 || d3 > 1e-7)); };
+      const probe = (A) => { const cx = (A[0][0] + A[1][0] + A[2][0]) / 3, cy = (A[0][1] + A[1][1] + A[2][1]) / 3; return [[cx, cy], ...A.map(v => [cx + (v[0] - cx) * .85, cy + (v[1] - cy) * .85])]; };
+      for (const [k, list] of cells) {
+        const ks = k.split(','), near = [list]; for (const dd of [-1, 1]) { const l2 = cells.get(ks[0] + ',' + ks[1] + ',' + ks[2] + ',' + (+ks[3] + dd) + ',' + ks[4] + ',' + ks[5]); if (l2) near.push(l2); }
+        for (const t of list) {
+          const nx = info[t * 4], ny = info[t * 4 + 1], nz = info[t * 4 + 2], d = info[t * 4 + 3]; let rank = 0, A = null, U, Wv;
+          for (const l2 of near) for (const s of l2) {
+            if (s >= t || Math.abs(info[s * 4 + 3] - d) > .0015 || nx * info[s * 4] + ny * info[s * 4 + 1] + nz * info[s * 4 + 2] < .9995) continue;
+            if (c[t * 9] === c[s * 9] && c[t * 9 + 1] === c[s * 9 + 1] && c[t * 9 + 2] === c[s * 9 + 2]) continue;
+            if (!A) { const ax = Math.abs(nx) > .9 ? [0, 0, 1] : [1, 0, 0]; let ux = ny * ax[2] - nz * ax[1], uy = nz * ax[0] - nx * ax[2], uz = nx * ax[1] - ny * ax[0]; const l = Math.hypot(ux, uy, uz); U = [ux / l, uy / l, uz / l]; Wv = [ny * U[2] - nz * U[1], nz * U[0] - nx * U[2], nx * U[1] - ny * U[0]]; A = P2(t, ...U, ...Wv); }
+            const Bt = P2(s, ...U, ...Wv);
+            if (probe(A).some(q => inTri(q, Bt)) || probe(Bt).some(q => inTri(q, A))) rank = Math.max(rank, 1 + lift[s] / .004);
+          }
+          if (rank) { lift[t] = rank * .004; const o = t * 9; for (let i = 0; i < 3; i++) { p[o + i * 3] += nx * lift[t]; p[o + i * 3 + 1] += ny * lift[t]; p[o + i * 3 + 2] += nz * lift[t]; } }
+        }
+      }
+      return this;
+    }
     geometry() {
+      this.dezfight();
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
@@ -666,8 +700,20 @@ const Render = (() => {
           break;
         }
         case 'fountain': {
-          B.add(CYL12, '#a19e98', M(x, y + .18, z, 1.5, .36, 1.5)).add(CYL12, '#3b78c2', M(x, y + .33, z, 1.32, .04, 1.32)).add(CYL12, '#b3b0b8', M(x, y + .6, z, .2, .7, .2))
-            .add(CYL12, '#a19e98', M(x, y + .96, z, .66, .1, .66)).add(CYL12, '#4a8ac2', M(x, y + 1.0, z, .54, .03, .54)).add(CYL12, '#b3b0b8', M(x, y + 1.12, z, .1, .24, .1)).add(ICO, '#e8b923', M(x, y + 1.27, z, .12, .12, .12));
+          // a round stone basin: a low wall of dressed stones with a coping on top, holding water, and a bowl on a column
+          // in the middle that spills into it
+          const ring = (r, n, yy, hh, th, col, cap) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, len = 2 * Math.PI * r / n * 1.08;
+            B.box(i % 2 ? col : Art.shade(col, -.06), x + Math.cos(a) * r, y + yy, z + Math.sin(a) * r, th, hh, len, -a);
+            if (cap) B.box(cap, x + Math.cos(a) * r, y + yy + hh / 2 + .025, z + Math.sin(a) * r, th + .06, .05, len + .02, -a); } };
+          B.add(CYL12, '#8f8c86', M(x, y + .05, z, 1.62, .1, 1.62));
+          ring(.72, 16, .24, .34, .16, '#a19e98', '#b3b0b8');
+          B.add(CYL12, '#2f6aa8', M(x, y + .27, z, 1.34, .02, 1.34));
+          for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4, r = .35 + (i % 2) * .18; B.box('#9fd0ff', x + Math.cos(a) * r, y + .285, z + Math.sin(a) * r, .12, .01, .03, a); }
+          B.add(CYL12, '#b3b0b8', M(x, y + .6, z, .22, .8, .22)).add(CYL12, '#a19e98', M(x, y + .3, z, .34, .12, .34));
+          B.add(new THREE.CylinderGeometry(.5, .28, 1, 12), '#a19e98', M(x, y + .97, z, .72, .14, .72));
+          ring(.31, 12, 1.07, .06, .07, '#b3b0b8');
+          B.add(CYL12, '#4a8ac2', M(x, y + 1.075, z, .56, .02, .56));
+          B.add(CYL12, '#b3b0b8', M(x, y + 1.17, z, .1, .2, .1)).add(ICO, '#e8b923', M(x, y + 1.31, z, .12, .12, .12));
           anim.fountains.push([x, y, z]); break;
         }
         case 'lamp':
@@ -1150,11 +1196,11 @@ const Render = (() => {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), b = new Builder();
     if (type === 'dummy') {
       b.box('#6b4423', 0, .45, 0, .08, .9, .08).box('#6b4423', 0, .7, 0, .6, .07, .07).box('#d8c078', 0, .62, 0, .3, .36, .22).box('#c9a85a', 0, .62, .115, .22, .26, .01)
-        .box('#d8c078', 0, .92, 0, .2, .2, .2).box('#8a6a3a', 0, .78, 0, .32, .04, .24).box('#d8c078', -.3, .7, 0, .1, .1, .1).box('#d8c078', .3, .7, 0, .1, .1, .1).box('#5a4630', 0, .05, 0, .3, .1, .3);
+        .box('#d8c078', 0, .92, 0, .2, .2, .2).box('#8a6a3a', 0, .74, 0, .32, .04, .24).box('#d8c078', -.3, .7, 0, .1, .1, .1).box('#d8c078', .3, .7, 0, .1, .1, .1).box('#5a4630', 0, .05, 0, .3, .1, .3);
     } else {
       for (const s of [-1, 1]) b.box('#6b4423', s * .22, .4, -.12, .06, .8, .06, 0, -.2);
-      b.box('#6b4423', 0, .2, -.32, .06, .5, .06, 0, .5).add(CYL12, '#d8c078', M(0, .6, 0, .7, .14, .7, 0, Math.PI / 2)).add(CYL12, '#f4f1e8', M(0, .6, .072, .56, .01, .56, 0, Math.PI / 2))
-        .add(CYL12, '#c0392b', M(0, .6, .078, .42, .01, .42, 0, Math.PI / 2)).add(CYL12, '#f4f1e8', M(0, .6, .084, .28, .01, .28, 0, Math.PI / 2)).add(CYL12, '#e8b923', M(0, .6, .09, .13, .01, .13, 0, Math.PI / 2));
+      b.box('#6b4423', 0, .2, -.32, .06, .5, .06, 0, .5).add(CYL12, '#d8c078', M(0, .6, 0, .7, .14, .7, 0, Math.PI / 2)).add(CYL12, '#f4f1e8', M(0, .6, .076, .56, .012, .56, 0, Math.PI / 2))
+        .add(CYL12, '#c0392b', M(0, .6, .088, .42, .012, .42, 0, Math.PI / 2)).add(CYL12, '#f4f1e8', M(0, .6, .1, .28, .012, .28, 0, Math.PI / 2)).add(CYL12, '#e8b923', M(0, .6, .112, .13, .012, .13, 0, Math.PI / 2));
     }
     const bm = new THREE.Mesh(b.geometry(), mat); bm.castShadow = true; root.add(bm); root.scale.setScalar(1.3); root.rotation.order = 'YXZ';
     return { root, mat, legs: [], arms: [], head: null, height: 1.25, kind: 'animal', type };
@@ -1480,7 +1526,7 @@ const Render = (() => {
     // fires flicker, fishing spots ripple
     for (const f of anim.fires) { const k = 1 + Math.sin(now / 80 + f.seed) * .12 + Math.sin(now / 47 + f.seed) * .06; f.a.scale.y = .4 * f.k * k; f.b.scale.y = .26 * f.k * (2 - k); }
     for (const sl of anim.sails) sl.rotation.z = now / 1600;
-    if (now - (anim.sprayAt || 0) > 120) { anim.sprayAt = now; for (const [x, y, z] of anim.fountains) if (Math.abs(x - px) < 14 && Math.abs(z - pz) < 14) burstAt(x, y + .95, z, 'water', 1); }
+    if (now - (anim.sprayAt || 0) > 120) { anim.sprayAt = now; for (const [x, y, z] of anim.fountains) if (Math.abs(x - px) < 14 && Math.abs(z - pz) < 14) burstAt(x, y + 1.25, z, 'water', 1); }
     if (anim.boats) anim.boats.position.y = Math.sin(now / 900) * .025;
     for (const g of anim.glows) g.material.color.setHSL(.07, 1, .5 + Math.sin(now / 120) * .05);
     for (const f of fruits) if (f.m) f.m.visible = !f.o.dead;
@@ -1850,7 +1896,7 @@ const Render = (() => {
     });
   }
 
-  return { init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;

@@ -1,5 +1,5 @@
 {
-  "build": 35,
-  "date": "2026-12-03 22:36",
-  "note": "Detail pass: market bunting, flower tubs, door lanterns, props at the mine, camp, lake, dock and smithy; UI polish"
+  "build": 36,
+  "date": "2026-12-03 22:41",
+  "note": "No more flickering surfaces (z-fighting) on props, dummies and targets; the fountain holds water"
 }
