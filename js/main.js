@@ -99,12 +99,13 @@ async function installApp() {
 }
 document.addEventListener('click', e => { if (e.target && e.target.id === 'install') { e.stopPropagation(); installApp(); } }, true);
 
-// Full screen on phones held sideways: hides the status bar and the navigation buttons. A swipe in from the
+// Full screen in the installed app on phones held sideways: hides the status bar and the navigation buttons. A swipe in from the
 // edge shows them over the game for a moment. Browsers only allow this after a tap, so it is asked for on the
 // first tap, and again on a later tap if the player left full screen.
 function wantFull() {
   const d = document, el = d.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (!req || d.fullscreenElement || d.webkitFullscreenElement) return;
+  // only in the installed app: in a Chrome tab it would hide Chrome's own menu, which has Install app in it
+  if (!isApp() || !req || d.fullscreenElement || d.webkitFullscreenElement) return;
   if (!matchMedia('(pointer: coarse)').matches || innerWidth < innerHeight) return;
   try { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed here */ }
 }
