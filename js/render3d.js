@@ -216,6 +216,62 @@ const Render = (() => {
     foamMesh = new THREE.Mesh(fg, foamMat); scene.add(foamMesh);
   }
 
+  // ---------- low grass ----------
+  // Ankle-high blades over every open grass tile. Each blade is one triangle; they are merged into a mesh per
+  // block of the map, so the GPU draws a few dozen meshes and skips the blocks off screen. Their normals point
+  // straight up, so they light just like the ground under them, and their tips sway in the wind in the shader.
+  const grassTime = { value: 0 };
+  const GRASS_COL = { grass: '#4c8a3a', forest: '#447a33', upland: '#6a9440', heath: '#5a7e3c' };
+  function buildGrass() {
+    const lowEnd = (navigator.maxTouchPoints || 0) > 0, per = lowEnd ? 12 : 18, CX = 20, CZ = 16;
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uTime = grassTime;
+      sh.vertexShader = 'uniform float uTime;\nattribute float tip;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nfloat ph = position.x * .7 + position.z * .45;\n' +
+        'transformed.x += tip * (sin(uTime * 1.6 + ph) * .028 + sin(uTime * 3.7 + ph * 2.3) * .009);\n' +
+        'transformed.z += tip * sin(uTime * 1.3 + ph * 1.2) * .014;');
+    };
+    const blocked = (x, y) => { const t = World.get(x, y); return t === T.WALL || t === T.VOID; };
+    const c = new THREE.Color(), c2 = new THREE.Color(), TIP = new THREE.Color('#a9d062');
+    for (let bz = 0; bz < World.H; bz += CZ) for (let bx = 0; bx < World.W; bx += CX) {
+      const pos = [], col = [], tip = [];
+      for (let y = bz; y < Math.min(World.H, bz + CZ); y++) for (let x = bx; x < Math.min(World.W, bx + CX); x++) {
+        const t = World.get(x, y); if (!GRASSY(t) || World.obj(x, y)) continue;
+        if (blocked(x - 1, y) || blocked(x + 1, y) || blocked(x, y - 1) || blocked(x, y + 1)) continue;
+        const kind = x < 140 ? grassKind(x, y) : 'grass', rand = Art.rng(x * 7919 + y * 104729 + 17);
+        c.set(GRASS_COL[kind]);
+        // the same light and dark meadow patches the ground has, so the blades blend into it
+        const pt = Math.sin(x * .21 + 1.3) + Math.sin(y * .17) + Math.sin((x - y) * .11 + .5), k = 1 + Math.max(-1, Math.min(1, pt * .5)) * .1;
+        // blades grow in little tufts, a few to a tile, plus loose single blades between them
+        const tufts = t === T.FLOWER ? per >> 2 : per >> 1;
+        for (let q = 0; q < tufts; q++) {
+          const tx = x + (rand() - .5) * .9, tz = y + (rand() - .5) * .9, nb = q < tufts * .6 ? 3 + Math.floor(rand() * 3) : 1, spread = nb > 1 ? .07 : 0;
+          for (let i = 0; i < nb; i++) {
+            const px = tx + (rand() - .5) * spread, pz = tz + (rand() - .5) * spread, py = heightAt(px, pz) - .01;
+            const h = (.1 + rand() * .12 + (kind === 'upland' ? .04 : 0)) * (nb > 1 && i === 0 ? 1.25 : 1), w = .028 + rand() * .022;
+            // blades face the camera (south) give or take, fan out from the tuft and lean back a touch
+            const a = (rand() - .5) * 2.2, ca = Math.cos(a) * w, sa = Math.sin(a) * w;
+            const lx = (px - tx) * 1.2 + (rand() - .5) * .08, lz = (pz - tz) * 1.2 + (rand() - .5) * .06 - .05;
+            pos.push(px - ca, py, pz + sa, px + ca, py, pz - sa, px + lx, py + h, pz + lz);
+            c2.copy(c).multiplyScalar(k * (.6 + rand() * .1)); col.push(c2.r, c2.g, c2.b, c2.r, c2.g, c2.b);
+            c2.copy(c).lerp(TIP, .35 + rand() * .3).multiplyScalar(k); col.push(c2.r, c2.g, c2.b);
+            tip.push(0, 0, h / .2);
+          }
+        }
+      }
+      if (!pos.length) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.setAttribute('tip', new THREE.Float32BufferAttribute(tip, 1));
+      const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+      g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      g.computeBoundingSphere(); g.boundingSphere.radius += .2;
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m);
+    }
+  }
+
   // ---------- walls, roofs and signs ----------
   const WALL_H = 1.45, CAVE_H = .85;
   function wallCanvas(kind, win) {
@@ -1598,6 +1654,7 @@ const Render = (() => {
     // sunlight glints on the water by day; at night only a faint sheen
     waterMat.specular.copy(sky.sun).multiplyScalar(.32 * (1 - sky.night * .9));
 
+    grassTime.value = now / 1000;
     // water shimmer
     const wf = Math.floor(now / 500) % 2; if (wf !== waterFrame) { waterFrame = wf; waterMat.map = waterTex[wf]; }
     waterTex[wf].offset.set(Math.sin(now / 4000) * .05, now / 30000);
@@ -1910,7 +1967,7 @@ const Render = (() => {
   // ---------- input ----------
   let staticMesh;
   function init() {
-    buildHeights(); buildGround(); World.buildings.forEach(buildHouse); buildCaveWalls(); buildTrees(); buildRocks(); staticMesh = buildStatics();
+    buildHeights(); buildGround(); buildGrass(); World.buildings.forEach(buildHouse); buildCaveWalls(); buildTrees(); buildRocks(); staticMesh = buildStatics();
     for (const set of treeSets) for (const o of set.trees) placeTree(o, 0);
     resize(); window.addEventListener('resize', () => { resize(); if (!$('#bigmap').hidden) drawMap(); });
     const label = $('#hover');
