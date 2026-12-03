@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b1814">
+<title>Emberhollow</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css?v=5">
+</head>
+<body>
+<div id="app">
+  <div id="view">
+    <canvas id="world"></canvas>
+    <canvas id="fx"></canvas>
+    <div id="hover"></div>
+    <div id="mapwrap"><canvas id="minimap" width="150" height="150"></canvas><div id="orb" title="Health"></div><button id="mapbtn" title="World map (M)">Map</button></div>
+    <div id="xpdrops"></div>
+    <div id="chat"></div>
+    <div id="toast"></div>
+    <div id="dialog" hidden></div>
+    <div id="modal" hidden></div>
+    <div id="bigmap" hidden><div class="mhead"><b>Map of Emberhollow</b><button class="x">✕</button></div><canvas></canvas><div class="maphint">Tap anywhere on the map to walk there.</div></div>
+  </div>
+  <div id="side">
+    <div id="status"></div>
+    <div id="tabs"></div>
+    <div id="panel"></div>
+  </div>
+</div>
+<div id="ctx" hidden></div>
+<div id="title">
+  <div class="tcard">
+    <canvas id="tart" width="64" height="40"></canvas>
+    <h1>Emberhollow</h1>
+    <p class="tag">A quiet island, and every skill yours to master.</p>
+    <button id="play">Play</button>
+    <p class="tsmall">Click to walk &middot; Right-click for options &middot; M for the map</p>
+  </div>
+  <div class="embers"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<script src="js/data.js?v=5"></script>
+<script src="js/art.js?v=5"></script>
+<script src="js/world.js?v=5"></script>
+<script src="js/game.js?v=5"></script>
+<script src="js/ui.js?v=5"></script>
+<script src="js/main.js?v=5"></script>
+<script type="module" src="js/render3d.js?v=5"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+'use strict';
+// Emberhollow - saving, start-up and the main loop.
+const Save = {
+  KEY: 'emberhollow-save-v1',
+  save() {
+    if (!P) return;
+    let resume = null;
+    const a = P.action, g = P.goal;
+    if (a && a.kind === 'gather') resume = { k: 'g', x: a.obj.x, y: a.obj.y };
+    else if (g && g.kind === 'obj' && g.auto) resume = { k: 'g', x: g.obj.x, y: g.obj.y };
+    else if (a && a.kind === 'make') resume = { k: 'm', id: a.r.id, left: a.left, x: a.obj.x, y: a.obj.y };
+    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, resume, sound: Sfx.on };
+    try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) { /* storage full or blocked */ }
+  },
+  load() {
+    let d; try { d = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { d = null; }
+    if (!d || d.v !== 1) return false;
+    const ok = id => !!ITEMS[id];
+    Object.assign(P.xp, d.xp);
+    P.inv = d.inv.map(s => s && ok(s.id) ? s : null).slice(0, INV_SIZE); while (P.inv.length < INV_SIZE) P.inv.push(null);
+    P.bank = (d.bank || []).filter(b => ok(b.id));
+    P.equip = {}; for (const k in d.equip) if (ok(d.equip[k])) P.equip[k] = d.equip[k];
+    P.style = d.style || 'accurate'; P.quests = d.quests || {}; P.flags = d.flags || {};
+    if (!World.blocked(d.x, d.y)) { P.x = d.x; P.y = d.y; P.trail = [[d.x, d.y]]; }
+    P.hp = Math.max(1, Math.min(d.hp, maxHp())); Sfx.on = d.sound !== false;
+    const r = d.resume;
+    if (r) {
+      const o = World.obj(r.x, r.y);
+      if (o && r.k === 'g') P.goal = { kind: 'obj', obj: o, auto: true };
+      if (o && r.k === 'm') { const rec = RECIPES.find(x => x.id === r.id); if (rec && adj(P.x, P.y, o.x, o.y)) P.action = { kind: 'make', r: rec, left: r.left, cd: rec.ticks, obj: o }; }
+      fastForward(Math.floor((Date.now() - d.t) / TICK_MS));
+    }
+    return true;
+  },
+  reset() { P = null; localStorage.removeItem(this.KEY); location.reload(); },
+};
+
+function boot() {
+  World.build();
+  P = newPlayer();
+  G.mobs = World.mobSpawns.map(makeMob);
+  G.npcs = World.npcSpawns.map(([type, x, y]) => ({ type, x, y, hx: x, hy: y, dir: 2, trail: [[x, y]], still: 0 }));
+  UI.init();
+  const had = Save.load();
+  Render.init();
+  if (had) msg('Welcome back to Emberhollow.', 'quest');
+  else {
+    msg('Welcome to Emberhollow.', 'quest');
+    msg('Click the ground to walk. Click things to use them. Right-click (or long-press) for more options.');
+    msg('Elder Maren is standing just north-east of you. Talk to her to get started.');
+  }
+  G.lastTick = performance.now();
+  drawTitleArt();
+  $('#play').textContent = had ? 'Continue' : 'Begin your adventure';
+  $('#play').onclick = () => { $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 700); G.paused = false; Sfx.play('get'); };
+  G.paused = true;
+  setInterval(() => Save.save(), 8000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) Save.save(); });
+  window.addEventListener('pagehide', () => Save.save());
+  requestAnimationFrame(frame);
+}
+// A little scene for the title card: an oak, a campfire and the hero.
+function drawTitleArt() {
+  const c = $('#tart'), g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const fire = () => { g.clearRect(0, 0, 64, 40); g.drawImage(Art.obj({ t: 'tree', k: 'oak', x: 1, y: 0 }, 0), 4, 6); g.drawImage(Art.obj({ t: 'fire', x: 0, y: 0 }, Math.floor(performance.now() / 220)), 40, 22); g.drawImage(Art.human(playerLook(), 1, 0), 24, 13); };
+  fire(); const iv = setInterval(() => { if (!document.body.contains(c)) clearInterval(iv); else fire(); }, 220);
+}
+function frame(now) {
+  if (!P) return;
+  if (G.paused) G.lastTick = now;
+  let n = Math.floor((now - G.lastTick) / TICK_MS);
+  if (n > 5) { fastForward(n); G.lastTick = now; }
+  else while (n-- > 0) { tick(); G.lastTick += TICK_MS; }
+  Render.draw(now, (now - G.lastTick) / TICK_MS);
+  if (UI.dirty && !UI.held) UI.refresh();
+  requestAnimationFrame(frame);
+}
+// boot() is called by js/render3d.js once the 3D view has loaded.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

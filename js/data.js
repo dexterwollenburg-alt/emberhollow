@@ -1,0 +1,168 @@
+'use strict';
+// Emberhollow - game data: skills, items, recipes, resources, monsters, shops, quests.
+const TICK_MS = 600, INV_SIZE = 28;
+const XP_RATE = 1;   // every xp reward is multiplied by this. 1 = slow and classic, higher = faster levelling.
+
+const SKILLS = [
+  ['attack', 'Attack'], ['strength', 'Strength'], ['defence', 'Defence'], ['hitpoints', 'Hitpoints'],
+  ['woodcutting', 'Woodcutting'], ['mining', 'Mining'], ['fishing', 'Fishing'], ['cooking', 'Cooking'],
+  ['smithing', 'Smithing'], ['crafting', 'Crafting'],
+].map(([id, name]) => ({ id, name }));
+const SKILL_NAME = {}; SKILLS.forEach(s => SKILL_NAME[s.id] = s.name);
+const SKILL_ICON = {
+  attack: ['sword', '#cfd5dd'], strength: ['fist'], defence: ['shield', '#8b8f99'], hitpoints: ['heart'],
+  woodcutting: ['axe', '#b87a3d'], mining: ['pickaxe', '#8b8f99'], fishing: ['fish', '#8fa7b8'],
+  cooking: ['meat', '#a5602f'], smithing: ['bar', '#b87a3d'], crafting: ['needle'],
+};
+
+// Experience needed for each level (1-99). Each level takes about 10% more than the last.
+const XP_TABLE = [0, 0];
+{ let pts = 0; for (let l = 1; l < 99; l++) { pts += Math.floor(l + 300 * Math.pow(2, l / 7)); XP_TABLE[l + 1] = Math.floor(pts / 4); } }
+function levelForXp(xp) { let l = 1; while (l < 99 && xp >= XP_TABLE[l + 1]) l++; return l; }
+
+const TIERS = [
+  { id: 'bronze', name: 'Bronze', col: '#b87a3d', lvl: 1, smith: 1, sxp: 12.5, bar: 16 },
+  { id: 'iron', name: 'Iron', col: '#8b8f99', lvl: 10, smith: 15, sxp: 25, bar: 45 },
+  { id: 'steel', name: 'Steel', col: '#cfd5dd', lvl: 20, smith: 30, sxp: 37.5, bar: 110 },
+  { id: 'moonsilver', name: 'Moonsilver', col: '#7fd8ea', lvl: 40, smith: 50, sxp: 62.5, bar: 380 },
+];
+
+const ITEMS = {}, RECIPES = [];
+function def(id, name, icon, value, extra) { ITEMS[id] = Object.assign({ id, name, icon, value: Math.round(value) }, extra); }
+
+def('coins', 'Coins', ['coins'], 1, { stack: true, desc: 'Lovely money.' });
+[['logs', 'Logs', '#a06a34', 4], ['oak_logs', 'Oak logs', '#b58445', 10], ['willow_logs', 'Willow logs', '#8f8a4a', 22],
+ ['maple_logs', 'Maple logs', '#c06a30', 45], ['yew_logs', 'Yew logs', '#6a4030', 100]]
+  .forEach(([id, n, c, v]) => def(id, n, ['log', c], v));
+[['copper_ore', 'Copper ore', '#c8763a', 5], ['tin_ore', 'Tin ore', '#d5d5e0', 5], ['iron_ore', 'Iron ore', '#8a4f3c', 16],
+ ['coal', 'Coal', '#2a2730', 28], ['moonsilver_ore', 'Moonsilver ore', '#7fd8ea', 90]]
+  .forEach(([id, n, c, v]) => def(id, n, ['ore', c], v));
+TIERS.forEach(t => def(t.id + '_bar', t.name + ' bar', ['bar', t.col], t.bar));
+
+// Food: key, name, icon template, raw colour, cooked colour, cooking level, xp, heals, level you stop burning it, value
+const FOODS = [
+  ['shrimp', 'shrimp', 'shrimp', '#e8958a', '#f0a070', 1, 30, 3, 30, 4],
+  ['chicken', 'chicken', 'meat', '#e9b7a6', '#a5602f', 1, 30, 3, 30, 4],
+  ['beef', 'beef', 'meat', '#c9544a', '#8a4a2a', 1, 30, 4, 30, 5],
+  ['trout', 'trout', 'fish', '#8fa7b8', '#c98a4a', 15, 70, 7, 50, 18],
+  ['salmon', 'salmon', 'fish', '#e08a70', '#d07a3a', 25, 90, 9, 58, 30],
+  ['lobster', 'lobster', 'lobster', '#a8503e', '#e2552e', 40, 120, 12, 74, 70],
+  ['swordfish', 'swordfish', 'swordfish', '#6f86b5', '#c9925a', 45, 140, 14, 86, 110],
+];
+FOODS.forEach(([k, n, tpl, rc, cc, lvl, xp, heal, stop, v]) => {
+  def('raw_' + k, 'Raw ' + n, [tpl, rc], v);
+  def('cooked_' + k, 'Cooked ' + n, [tpl, cc], v * 1.5, { heal });
+  RECIPES.push({ id: 'cook_' + k, station: 'range', skill: 'cooking', lvl, xp, in: [['raw_' + k, 1]], out: ['cooked_' + k, 1], ticks: 4, stop, verb: 'cook' });
+});
+def('burnt_food', 'Burnt food', ['fish', '#2b2622'], 0, { desc: 'Oops.' });
+
+def('cowhide', 'Cowhide', ['hide', '#e9e4da', '#3a3530'], 6);
+def('leather', 'Leather', ['hide', '#a8703c', '#8f5c2e'], 12);
+def('fang', 'Fang', ['fang'], 20, { desc: 'Sharp. A shopkeeper might want it.' });
+
+// Smithed gear for every metal tier: key, name, bars, level offset
+const GEAR = [['dagger', 'dagger', 1, 0], ['axe', 'axe', 1, 1], ['pickaxe', 'pickaxe', 2, 2], ['sword', 'sword', 2, 4],
+              ['helm', 'helm', 2, 6], ['shield', 'shield', 3, 8], ['legs', 'platelegs', 3, 11], ['body', 'platebody', 5, 14]];
+const T_ATK = [5, 10, 16, 25], T_STR = [4, 9, 15, 24], T_DEF = [1, 1.9, 2.9, 4.3];
+TIERS.forEach((t, i) => {
+  RECIPES.push({ id: 'smelt_' + t.id, station: 'furnace', skill: 'smithing', lvl: t.smith, xp: [6, 12.5, 17.5, 30][i],
+    in: [[['copper_ore', 1], ['tin_ore', 1]], [['iron_ore', 1]], [['iron_ore', 1], ['coal', 2]], [['moonsilver_ore', 1], ['coal', 2]]][i],
+    out: [t.id + '_bar', 1], ticks: 4, verb: 'smelt' });
+  GEAR.forEach(([k, nm, bars, off]) => {
+    const id = t.id + '_' + k, ex = {}, D = T_DEF[i];
+    if (k === 'dagger') ex.equip = { slot: 'weapon', atk: Math.round(T_ATK[i] * .7), str: Math.round(T_STR[i] * .6), req: { attack: t.lvl } };
+    if (k === 'sword') ex.equip = { slot: 'weapon', atk: T_ATK[i], str: T_STR[i], req: { attack: t.lvl } };
+    if (k === 'helm') ex.equip = { slot: 'head', def: Math.round(3 * D), req: { defence: t.lvl } };
+    if (k === 'shield') ex.equip = { slot: 'shield', def: Math.round(5 * D), req: { defence: t.lvl } };
+    if (k === 'legs') ex.equip = { slot: 'legs', def: Math.round(6 * D), req: { defence: t.lvl } };
+    if (k === 'body') ex.equip = { slot: 'body', def: Math.round(9 * D), req: { defence: t.lvl } };
+    if (k === 'axe' || k === 'pickaxe') ex.tool = { type: k, tier: i, req: t.lvl };
+    ex.col = t.col;
+    def(id, t.name + ' ' + nm, [k, t.col], bars * t.bar * 1.3, ex);
+    RECIPES.push({ id: 'smith_' + id, station: 'anvil', skill: 'smithing', lvl: t.smith + off, xp: bars * t.sxp, in: [[t.id + '_bar', bars]], out: [id, 1], ticks: 5, verb: 'smith' });
+  });
+});
+const TOOL_MULT = [1, 1.2, 1.4, 1.7];
+
+// Leather gear
+const LEATHER = '#a8703c';
+[['leather_gloves', 'Leather gloves', 'gloves', 'hands', 1, 1, 13.8], ['leather_boots', 'Leather boots', 'boots', 'feet', 1, 7, 16.3],
+ ['leather_cowl', 'Leather cowl', 'helm', 'head', 2, 9, 18.5], ['leather_chaps', 'Leather chaps', 'legs', 'legs', 3, 14, 27],
+ ['leather_body', 'Leather body', 'body', 'body', 5, 18, 35]]
+  .forEach(([id, n, tpl, slot, d, lvl, xp]) => {
+    def(id, n, [tpl, LEATHER], 20 + d * 8, { equip: { slot, def: d }, col: LEATHER });
+    RECIPES.push({ id: 'craft_' + id, station: 'workbench', skill: 'crafting', lvl, xp, in: [['leather', 1]], out: [id, 1], ticks: 4, tool: 'needle', verb: 'craft' });
+  });
+
+def('small_net', 'Small fishing net', ['net'], 10);
+def('fishing_rod', 'Fishing rod', ['rod'], 25);
+def('lobster_cage', 'Lobster cage', ['cage'], 60);
+def('harpoon', 'Harpoon', ['harpoon'], 120);
+def('needle', 'Needle and thread', ['needle'], 5);
+def('amulet_vigor', 'Amulet of vigor', ['amulet', '#e04848'], 300, { equip: { slot: 'neck', atk: 3, str: 3, def: 1 }, desc: 'It hums with a warm energy.' });
+def('hollow_crown', 'Hollow crown', ['crown'], 2500, { equip: { slot: 'head', atk: 4, str: 4, def: 14, req: { defence: 30 } }, col: '#e8b923', desc: 'The crown of a king who would not rest.' });
+
+const EQUIP_SLOTS = [['head', 'Head'], ['neck', 'Neck'], ['body', 'Body'], ['legs', 'Legs'], ['hands', 'Hands'], ['feet', 'Feet'], ['weapon', 'Weapon'], ['shield', 'Shield']];
+
+// Gathering
+const TREES = {
+  tree: { name: 'Tree', lvl: 1, xp: 25, item: 'logs', base: 0.35, fell: .22, respawn: 14 },
+  oak: { name: 'Oak tree', lvl: 15, xp: 37.5, item: 'oak_logs', base: 0.27, fell: .14, respawn: 22 },
+  willow: { name: 'Willow tree', lvl: 30, xp: 67.5, item: 'willow_logs', base: 0.24, fell: .12, respawn: 22 },
+  maple: { name: 'Maple tree', lvl: 45, xp: 100, item: 'maple_logs', base: 0.18, fell: .12, respawn: 50 },
+  yew: { name: 'Yew tree', lvl: 60, xp: 175, item: 'yew_logs', base: 0.12, fell: .12, respawn: 90 },
+};
+const ROCKS = {
+  copper: { name: 'Copper rock', lvl: 1, xp: 17.5, item: 'copper_ore', base: 0.35, respawn: 5, col: '#c8763a' },
+  tin: { name: 'Tin rock', lvl: 1, xp: 17.5, item: 'tin_ore', base: 0.35, respawn: 5, col: '#d5d5e0' },
+  iron: { name: 'Iron rock', lvl: 15, xp: 35, item: 'iron_ore', base: 0.28, respawn: 9, col: '#8a4f3c' },
+  coal: { name: 'Coal rock', lvl: 30, xp: 50, item: 'coal', base: 0.18, respawn: 30, col: '#2a2730' },
+  moonsilver: { name: 'Moonsilver rock', lvl: 50, xp: 80, item: 'moonsilver_ore', base: 0.12, respawn: 60, col: '#7fd8ea' },
+};
+const FISHING = {
+  net: { act: 'Net', tool: 'small_net', base: .3, fish: [['raw_shrimp', 1, 10]] },
+  rod: { act: 'Lure', tool: 'fishing_rod', base: .26, fish: [['raw_trout', 20, 50], ['raw_salmon', 30, 70]] },
+  cage: { act: 'Cage', tool: 'lobster_cage', base: .2, fish: [['raw_lobster', 40, 90]] },
+  harpoon: { act: 'Harpoon', tool: 'harpoon', base: .17, fish: [['raw_swordfish', 50, 100]] },
+};
+
+// Monsters. drops: [item, min, max, chance]
+const MOBS = {
+  chicken: { name: 'Chicken', lvl: 1, hp: 3, att: 1, def: 1, max: 1, speed: 4, wander: 3, respawn: 25, drops: [['raw_chicken', 1, 1, 1]], desc: 'Yep, definitely a chicken.' },
+  rat: { name: 'Giant rat', lvl: 2, hp: 5, att: 2, def: 2, max: 1, speed: 4, wander: 4, respawn: 25, drops: [['coins', 1, 6, .5]], desc: 'Overgrown vermin.' },
+  cow: { name: 'Cow', lvl: 2, hp: 8, att: 1, def: 1, max: 1, speed: 5, wander: 3, respawn: 30, drops: [['raw_beef', 1, 1, 1], ['cowhide', 1, 1, 1]], desc: 'Converts grass to beef.' },
+  goblin: { name: 'Goblin', lvl: 4, hp: 10, att: 3, def: 3, max: 2, speed: 4, wander: 4, respawn: 35, drops: [['coins', 3, 18, .8], ['bronze_dagger', 1, 1, .06], ['bronze_helm', 1, 1, .05], ['copper_ore', 1, 2, .12], ['cooked_chicken', 1, 1, .1]], desc: 'An ugly green creature.' },
+  wolf: { name: 'Wolf', lvl: 14, hp: 22, att: 16, def: 12, max: 4, speed: 4, wander: 5, respawn: 40, aggro: true, drops: [['fang', 1, 1, .6], ['raw_beef', 1, 1, .4]], desc: 'It looks hungry.' },
+  spider: { name: 'Cave spider', lvl: 16, hp: 20, att: 18, def: 12, max: 4, speed: 4, wander: 4, respawn: 40, aggro: true, drops: [['fang', 1, 2, .6], ['coins', 5, 25, .4]], desc: 'Far too many legs.' },
+  bandit: { name: 'Bandit', lvl: 20, hp: 28, att: 22, def: 18, max: 5, speed: 4, wander: 4, respawn: 45, aggro: true, drops: [['coins', 10, 45, .9], ['iron_dagger', 1, 1, .06], ['iron_sword', 1, 1, .03], ['cooked_trout', 1, 2, .25], ['iron_bar', 1, 1, .1]], desc: 'He would like your coins.' },
+  skeleton: { name: 'Skeleton', lvl: 25, hp: 32, att: 28, def: 24, max: 6, speed: 4, wander: 4, respawn: 45, aggro: true, drops: [['coins', 10, 60, .8], ['iron_helm', 1, 1, .06], ['iron_shield', 1, 1, .05], ['steel_sword', 1, 1, .02], ['coal', 1, 2, .25]], desc: 'Rattling with malice.' },
+  golem: { name: 'Stone golem', lvl: 42, hp: 55, att: 42, def: 46, max: 9, speed: 5, wander: 3, respawn: 60, aggro: true, drops: [['moonsilver_ore', 1, 2, .5], ['coal', 1, 3, .6], ['coins', 30, 120, .7], ['steel_bar', 1, 1, .1]], desc: 'Living rock, veined with moonsilver.' },
+  king: { name: 'The Hollow King', lvl: 70, hp: 130, att: 58, def: 52, max: 14, speed: 4, wander: 2, respawn: 150, aggro: true, drops: [['coins', 300, 600, 1], ['moonsilver_bar', 2, 4, 1], ['hollow_crown', 1, 1, .25]], desc: 'A long-dead king who refuses to lie down.' },
+};
+
+const SHOPS = {
+  general: { name: "Odd's General Store", stock: ['small_net', 'fishing_rod', 'needle', 'bronze_axe', 'bronze_pickaxe', 'cooked_shrimp'] },
+  smith: { name: "Brenna's Forge", stock: ['bronze_dagger', 'bronze_sword', 'bronze_helm', 'bronze_shield', 'iron_axe', 'iron_pickaxe', 'iron_dagger', 'iron_sword', 'steel_axe', 'steel_pickaxe'] },
+  fishing: { name: "Old Gil's Tackle", stock: ['small_net', 'fishing_rod', 'lobster_cage', 'harpoon'] },
+};
+
+const QUESTS = [
+  { id: 'first', name: 'First Steps', done: 4, text: [
+    'Speak to Elder Maren in the village square to begin.',
+    'Bring Elder Maren 3 logs. Chop the trees west of the village.',
+    'Bring Elder Maren 2 cooked shrimp. Net shrimp at the lake south of the village, then cook them on the range in the kitchen.',
+    'Bring Elder Maren a bronze bar. Mine copper and tin north of the village, then smelt them at the furnace in the smithy.',
+    'Complete! Reward: 150 coins and an Amulet of vigor.'] },
+  { id: 'king', name: 'The Hollow King', done: 3, text: [
+    'Speak to Captain Rhoswen at the mine, north of the village. (Dangerous: combat level 40+ recommended.)',
+    'Climb down the ladder in the mine and slay the Hollow King in the deepest chamber.',
+    'The Hollow King is slain. Return to Captain Rhoswen.',
+    'Complete! Reward: 1,500 coins and a big helping of Attack, Strength and Defence xp.'] },
+];
+
+const OBJ_DESC = {
+  furnace: 'A hot furnace for smelting ore into bars.', anvil: 'For hammering bars into shape.', range: 'A cooking range. Much better than an open fire.',
+  bank: 'A sturdy bank chest. Your things are safe inside.', workbench: 'A workbench for leatherwork.', ladder: 'A ladder.',
+  fence: 'A wooden fence.', crate: 'A wooden crate.', barrel: 'A barrel. Smells of apples.', well: 'The village well.', bush: 'A leafy bush.',
+  fire: 'A crackling campfire.', bed: 'It looks comfy.', fish: 'I can see fish swimming in the water.',
+};

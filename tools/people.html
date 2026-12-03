@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>People sheet</title>
+<body style="background:#4c8a3a;margin:6px;font:12px sans-serif;color:#fff">
+<div id="out"></div>
+<script src="../js/data.js"></script><script src="../js/art.js"></script>
+<script>
+// A preview sheet of people in every direction and walk frame (dev tool). Add ?who=elder,captain&scale=5
+const q = new URLSearchParams(location.search), sc = +(q.get('scale') || 5);
+const P0 = { skin: '#e3b58c', hair: '#6b4423', shirt: '#3f6fb5', pants: '#5a4630' };
+const knight = { skin: '#e3b58c', hair: '#6b4423', shirt: '#cfd5dd', pants: '#cfd5dd', helm: '#cfd5dd', weapon: '#cfd5dd', shield: '#cfd5dd', boots: '#8b8f99' };
+const all = Object.assign({ player: P0, knight }, Art.LOOKS), who = (q.get('who') || 'player,knight').split(',');
+for (const n of who) {
+  const d = document.createElement('div'); d.textContent = n; document.getElementById('out').appendChild(d);
+  [[2,0],[2,1],[1,0],[1,1],[0,0],[0,1],[7,0],[6,0],[5,0],[4,0],[3,0]].forEach(([dir, f]) => {
+    const c = document.createElement('canvas'); c.width = 16 * sc; c.height = 25 * sc; c.style.margin = '2px';
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(Art.human(all[n], dir, f), 0, 0, 16 * sc, 25 * sc);
+    document.getElementById('out').appendChild(c);
+  });
+}
+</script>
