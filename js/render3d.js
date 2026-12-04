@@ -770,12 +770,16 @@ const Render = (() => {
             mk(geo, cylMat(kd, 0), p.cx, 0, p.cy, g); };
           part(0, 1, y0, sill); part(0, 1, top, y1); part(0, .22, sill, top); part(.78, 1, sill, top);
           const ow = 2 * R * Math.sin(dt * .28), gx = p.cx + Math.sin(mid) * R, gz = p.cy + Math.cos(mid) * R;
-          const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow, top - sill), glassMat); glass.position.set(gx, (sill + top) / 2, gz); glass.rotation.y = mid; g.add(glass);
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow, top - sill), glassMat); glass.position.set(gx, (sill + top) / 2, gz); glass.rotation.y = mid; hide(tm).add(glass);
           const fr = new Builder(), fc = '#6b4423', cyy = (sill + top) / 2, put = (a, y, w, h, d) => { const c = Math.cos(mid), sn = Math.sin(mid); fr.box(fc, gx + c * a, y, gz - sn * a, w, h, d, mid); };
           put(0, sill + .02, ow, .045, .1); put(0, top - .02, ow, .045, .1); put(-ow / 2, cyy, .045, top - sill, .1); put(ow / 2, cyy, .045, top - sill, .1); put(0, cyy, .03, top - sill, .06); put(0, cyy, ow, .03, .06);
-          fr.box(kd.startsWith('stone') ? '#8b8a94' : '#7d5230', gx, sill - .02, gz, ow + .12, .05, .3, mid); g.add(fr.mesh());
+          fr.box(kd.startsWith('stone') ? '#8b8a94' : '#7d5230', gx, sill - .02, gz, ow + .12, .05, .3, mid); hide(tm).add(fr.mesh());
         };
         storey(0, Math.min(hh, WALL_H), kind, k % 3 === 1, false);
+        // the curved wall is an open shell with no top of its own: in the split copy each slice gets a capped strip at its
+        // top, so when it drops to a stub it still shows the wall's top, like the straight walls do
+        if (split) { const cw = 2 * R * Math.sin(Math.PI / segs) * 1.06, ci = R - .14;
+          const cap = mk(BOX, wallMat(kind, 0), p.cx + Math.sin(mid) * ci, hh - .15, p.cy + Math.cos(mid) * ci, g); cap.scale.set(cw, .3, .3); cap.rotation.y = mid; }
         if (hh > WALL_H) storey(WALL_H, hh, kind + 'up', k % 3 === 2, true);
       }
     }
@@ -784,7 +788,9 @@ const Render = (() => {
     {
       const p = partOf(b.dx, b.dy), kind = p.kind || baseKind, h = p.ht || WALL_H;
       const [ox, oz] = !isIn(b.dx + 1, b.dy) ? [1, 0] : !isIn(b.dx, b.dy + 1) ? [0, 1] : !isIn(b.dx - 1, b.dy) ? [-1, 0] : [0, -1];
-      const dm = doorKey, g = side(dm), D = sd(dm);
+      // in the split copy the whole doorway (frame, door leaf, the wall over it) goes when it is cut, with no stub and
+      // no top, so the gap among the stubs shows where the door is
+      const dm = doorKey, g = side(dm), D = split ? new Builder() : sd(dm);
       // the wall over the door and its lintel go in a group of their own: when the house is cut away they vanish,
       // so the doorway shows as an open gap between the walls
       if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, 1.1 + (WALL_H - 1.1) / 2, b.dy, lintel).scale.set(1, WALL_H - 1.1, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, lintel).scale.set(1, h - WALL_H, 1);
@@ -796,6 +802,7 @@ const Render = (() => {
       mk(BOX, lintelMat, b.dx + ox * .5, 1.12, b.dy + oz * .5, lintel).scale.set(oz ? .96 : .1, .1, ox ? .96 : .1);
       D.box('#7d5230', b.dx - ox * .1 + sx * .4, .54, b.dy - oz * .1 + sz * .4, ox ? .7 : .06, 1.04, oz ? .7 : .06);
       b.out = [ox, oz];
+      if (split) hide(dm).add(D.mesh());
     }
     if (b.chimney) {
       const [cx, cz] = b.chimney, p = partOf(cx, cz), top = (p.ht || WALL_H) + 1.5 + Math.min(p.w || 4, p.h || 4) * .2;
@@ -803,7 +810,7 @@ const Render = (() => {
       b.smoke = new V3(cx, top + .2 + (b.level || 0), cz);
     }
     // in the split copy the wall over the door goes with the door's piece; seen from outside it is its own group
-    (split ? side(doorKey) : walls).add(lintel); if (RL.p.length) lintel.add(RL.mesh());
+    (split ? hide(doorKey) : walls).add(lintel); if (RL.p.length) lintel.add(RL.mesh());
     const parts = [];
     for (const m of new Set([...Object.keys(sides), ...Object.keys(SD), ...Object.keys(SR), ...Object.keys(HD)])) {
       const g = side(m); walls.add(g); if (SD[m] && SD[m].p.length) g.add(SD[m].mesh());
