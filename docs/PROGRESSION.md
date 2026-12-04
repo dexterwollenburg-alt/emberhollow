@@ -47,9 +47,16 @@ small pixel hit numbers, no screen-filling effects.
 - **Prayer:** the protection prayers cut that kind of damage by half (no longer all of it), so dodging still matters.
 - **Monsters** wander, notice you within a set range (aggressive ones attack, others only when hit), chase for a while and give up
   if you run. Bigger ones are slower to wind up but hit harder.
-- **No need to play fast:** an **Auto-fight** switch (Combat tab) makes you swing at whatever you lock on to by yourself, like now,
-  for weaker fights or playing one-handed; you still have to dodge the big hits yourself.
+- **Auto-fight for idle play:** a switch on the Combat tab that fights fully by itself: picks targets, swings, uses abilities,
+  **and dodges the wind-ups on its own**, trying its best not to get hit, so idle combat really is hands-off. It eats when low
+  and stops if it runs out of food. (It dodges a little less perfectly than a skilled player, so playing actively still pays.)
 - **Practice Yard and the tutorial** teach it: a dummy that wind-ups slowly so you learn to dodge.
+
+### 0.2b Later: weapon skill trees
+Not in the first combat pass; added once action combat is settled. Abilities stop being fixed per weapon and are
+learnt from a **skill tree for each kind of weapon**: swords, daggers, maces, two-handers, spears, bows, crossbows, staffs,
+shields. You earn points in a tree by fighting with that kind of weapon (on top of Attack/Strength/Defence xp), and spend
+them on new abilities, upgrades to the two you have equipped, and passive bonuses. You choose which two to put on your buttons.
 
 ### 0.3 Skilling with a little extra for playing actively
 - Skills still work exactly as now: click the tree, rock, fishing spot or bench and it carries on by itself while you do
