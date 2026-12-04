@@ -334,6 +334,13 @@ const Art = (() => {
     chisel(r) { for (let i = 0; i < 5; i++) r(4 + i, 12 - i, 2, 2, HANDLE); for (let i = 0; i < 4; i++) r(9 + i, 7 - i, 2, 1, '#a5a4ae'); r(13, 3, 1, 1, '#e4e4ee'); r(3, 13, 2, 1, HANDLE_D); },
     casket(r) { r(2, 6, 12, 7, '#8a5a2b'); r(2, 4, 12, 3, '#a8733a'); r(2, 4, 12, 1, '#c99a5a'); r(2, 7, 12, 1, '#5a3a1e'); r(2, 6, 1, 7, '#e8b923'); r(13, 6, 1, 7, '#e8b923'); r(7, 7, 2, 3, '#e8b923'); r(7, 8, 1, 1, '#5a3a1e'); r(2, 12, 12, 1, '#5a3a1e'); },
     lockpick(r) { for (let i = 0; i < 8; i++) r(4 + i, 11 - i, 1, 1, '#c9cdd6'); r(12, 3, 2, 1, '#c9cdd6'); r(13, 4, 1, 1, '#c9cdd6'); r(2, 11, 3, 3, '#7d5230'); r(3, 12, 1, 1, '#a8733a'); },
+    vial(r, c) { r(6, 1, 4, 2, '#a8733a'); r(7, 3, 2, 3, '#d8eaf0'); r(5, 6, 6, 1, '#d8eaf0'); r(4, 7, 8, 7, '#d8eaf0'); r(5, 9, 6, 5, c); r(4, 10, 8, 3, c); r(5, 13, 6, 1, shade(c, -.3)); r(5, 9, 6, 1, shade(c, .35)); r(5, 7, 1, 3, '#ffffff'); },
+    rune(r, c) { r(3, 3, 10, 10, '#9a958e'); r(4, 2, 8, 1, '#a8a39c'); r(4, 13, 8, 1, '#6f6a64'); r(2, 4, 1, 8, '#8a857e'); r(13, 4, 1, 8, '#7a756e'); r(3, 3, 10, 1, '#bcb7b0'); r(7, 5, 2, 6, c); r(5, 7, 6, 2, c); r(5, 5, 1, 1, c); r(10, 10, 1, 1, c); r(7, 5, 1, 2, shade(c, .5)); },
+    staff(r, c) { for (let i = 0; i < 10; i++) { r(2 + i, 14 - i, 1, 1, HANDLE); r(3 + i, 14 - i, 1, 1, HANDLE_D); } disc(r, 12, 4, 2, c); r(11, 3, 1, 1, shade(c, .6)); r(10, 6, 2, 1, '#c9a23a'); },
+    hat(r, c) { r(2, 11, 12, 2, c); r(4, 8, 8, 3, c); r(5, 5, 6, 3, c); r(6, 3, 4, 2, c); r(8, 1, 4, 2, c); r(11, 2, 2, 1, c); r(4, 10, 8, 1, '#e8b923'); r(6, 5, 1, 3, shade(c, .35)); r(2, 12, 12, 1, shade(c, -.3)); },
+    trowel(r) { for (let i = 0; i < 4; i++) r(2 + i, 13 - i, 2, 1, HANDLE); r(6, 9, 2, 1, '#9a9aa5'); r(7, 4, 5, 5, '#a5a4ae'); r(8, 3, 4, 1, '#a5a4ae'); r(12, 2, 1, 2, '#a5a4ae'); r(8, 4, 1, 4, '#d5d5e0'); r(11, 8, 1, 1, '#7d7a80'); },
+    pestle(r) { r(3, 9, 10, 4, '#a5a2a8'); r(4, 13, 8, 1, '#7d7a80'); r(3, 9, 10, 1, '#c9c6cc'); r(4, 10, 8, 1, '#5e5b62'); r(5, 12, 6, 1, '#8a8790'); for (let i = 0; i < 6; i++) r(6 + i, 9 - i, 2, 1, '#8a857e'); r(12, 3, 1, 1, '#b0aba4'); },
+    sprout(r) { r(2, 12, 12, 3, '#6b4a2b'); r(3, 12, 10, 1, '#8a6a40'); r(7, 6, 2, 6, '#3f7a30'); r(2, 5, 5, 3, '#6fb04f'); r(3, 4, 3, 1, '#8fd06a'); r(9, 3, 5, 3, '#5fa040'); r(10, 2, 3, 1, '#7fc05a'); r(6, 7, 1, 1, '#4c8a3a'); r(9, 6, 1, 1, '#4c8a3a'); },
     fist(r) { const c = '#e3b58c'; r(4, 5, 8, 7, c); r(3, 8, 1, 3, c); r(4, 5, 8, 1, shade(c, .3)); for (let x = 6; x < 12; x += 2) r(x, 6, 1, 3, shade(c, -.25)); r(5, 12, 6, 2, '#8a5a2b'); },
   };
   function icon(spec) { return memo('i' + spec.join(), () => outline(mk(16, 16, r => ICON[spec[0]](r, spec[1], spec[2])))); }
@@ -427,6 +434,10 @@ const Art = (() => {
   }
   const LOOKS = {
     goblin: { skin: '#6aa84f', hair: '#5c9645', shirt: '#7a5a3a', pants: '#5a4630', ears: true, weapon: '#8b8f99' },
+    mage: { skin: '#e3b58c', hair: '#c8c8d0', shirt: '#3a3a8a', pants: '#2e2e6a', belt: '#e8b923', cape: '#5a3a8a', beard: '#c8c8d0' },
+    runner: { skin: '#c98a5a', hair: '#2a1a10', shirt: '#c8a03a', pants: '#3a3a3a', belt: '#8a5a2b', boots: '#6b4423' },
+    apothecary: { skin: '#e3b58c', hair: '#5a3a5a', shirt: '#5a8a6a', pants: '#4a4a3a', belt: '#a8733a', cape: '#3f6a4a' },
+    gardener: { skin: '#d9a57a', hair: '#c88a3a', shirt: '#8a7a4a', pants: '#4a5a3a', belt: '#6b4423', boots: '#5a4024' },
     forager: { skin: '#d9a57a', hair: '#a85a2a', shirt: '#5a7a3a', pants: '#5a4630', belt: '#8a5a2b', cape: '#4a6a3a' },
     gemtrader: { skin: '#c98f66', hair: '#2a2018', shirt: '#7a3a8a', pants: '#3a3048', belt: '#e8b923' },
     stall1: { skin: '#e8bf98', hair: '#a8502a', shirt: '#3f7a5a', pants: '#4a3a2a', belt: '#e8e0c8' },

@@ -838,7 +838,7 @@ const Render = (() => {
 
   // ---------- everything else that stands still ----------
   const fruitMat = VC(), emberMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x7a2a08 }), fruits = [];
-  function fruit(o, mat) { const F = new Builder(); fruits.push({ o, F, mat: mat || fruitMat }); return F; }
+  function fruit(o, mat, show) { const F = new Builder(); fruits.push({ o, F, mat: mat || fruitMat, show }); return F; }
   const anim = { fires: [], spots: [], glows: [], sails: [], boats: null, fountains: [] }, LIGHT_SRC = [];
   // lamp glass and lit windows of the lighthouse: plain by day, glowing after dark
   const glowMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0xffb050, emissiveIntensity: 0 });
@@ -867,7 +867,7 @@ const Render = (() => {
   function slopeAt(x, z, r = .4) { return [(heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r), (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r)]; }
   // Tall upright things (posts, poles, towers) stay plumb and are set down to the low side so they never float;
   // everything else is tipped to lie flat against the hillside.
-  const UPRIGHT = new Set(['lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
+  const UPRIGHT = new Set(['agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
   function slopeMatrix(t, x, y, z) {
     const [sx, sz] = slopeAt(x, z); if (Math.abs(sx) + Math.abs(sz) < .03) return null;
     if (UPRIGHT.has(t)) { const low = Math.min(heightAt(x - .35, z - .35), heightAt(x + .35, z - .35), heightAt(x - .35, z + .35), heightAt(x + .35, z + .35)); return new THREE.Matrix4().makeTranslation(0, low - y, 0); }
@@ -1304,6 +1304,64 @@ const Render = (() => {
           F.add(CONE, '#ff8a3a', M(x, y + .06, z, .2, .14, .2, 0, Math.PI)).add(ICO, '#ffb040', M(x + .14, y + .04, z + .1, .08, .06, .08));
           LIGHT_SRC.push([x, y + .5, z, 0xff8a3a, 1.2, 1]); break;
         }
+        // ---- the newer skills ----
+        case 'patch': {
+          // a raised bed edged with planks; what grows in it is built apart, one piece for each stage of growth
+          B.box('#5a3a1e', x, y + .07, z - .44, .96, .14, .07).box('#5a3a1e', x, y + .07, z + .44, .96, .14, .07).box('#6b4423', x - .45, y + .07, z, .07, .14, .82).box('#6b4423', x + .45, y + .07, z, .07, .14, .82)
+            .box('#4a3020', x, y + .07, z, .84, .08, .82);
+          for (let i = 0; i < 3; i++) B.box('#3a2416', x, y + .115, z - .27 + i * .27, .78, .025, .09);
+          const stage = () => { const st = patchState(o); return !st ? -1 : st.ripe ? 2 : st.g < .4 ? 0 : 1; };
+          const sp = fruit(o, null, () => stage() === 0), gr = fruit(o, null, () => stage() >= 1);
+          const cr = fruit(o, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), f => { const st = patchState(o); if (st && f.col !== st.F.col) { f.col = st.F.col; f.mat.color.set(st.F.col); } return stage() === 2; });
+          for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+            const a = x - .27 + j * .27, b = z - .27 + i * .27, r = i * 3 + j;
+            sp.box('#5f9a40', a, y + .15, b, .035, .07, .035).box('#8fd06a', a + .02, y + .185, b, .07, .02, .04, r);
+            gr.box('#3f7a30', a, y + .15, b, .03, .1, .03).add(ICO, r % 2 ? '#4c8a3a' : '#5fa040', M(a, y + .23, b, .22, .17, .22, r));
+            cr.add(ICO, '#ffffff', M(a + .05, y + .31, b + .03, .1, .1, .1, r)).add(ICO, '#e0e0e0', M(a - .05, y + .28, b - .04, .08, .08, .08, r + 1));
+          }
+          break;
+        }
+        case 'compost':
+          B.box('#6b4423', x, y + .22, z - .4, .9, .44, .06).box('#6b4423', x - .43, y + .22, z, .06, .44, .86).box('#6b4423', x + .43, y + .22, z, .06, .44, .86).box('#5a3a1e', x, y + .14, z + .4, .9, .28, .06)
+            .add(ICO, '#3a2a1a', M(x, y + .3, z, .8, .4, .7, h)).add(ICO, '#4a5a2a', M(x + .15, y + .42, z - .1, .3, .14, .3)).add(ICO, '#8a6a30', M(x - .2, y + .4, z + .1, .24, .1, .24)); break;
+        case 'herbtable': {
+          B.box('#8a5a2b', x, y + .5, z, .92, .06, .6);
+          for (const a of [-.4, .4]) for (const b of [-.25, .25]) B.box('#6b4423', x + a, y + .24, z + b, .06, .48, .06);
+          B.box('#7d5230', x, y + .16, z, .84, .03, .5).add(CYL12, '#a5a2a8', M(x - .22, y + .58, z, .2, .1, .2)).add(CYL12, '#5e5b62', M(x - .22, y + .63, z, .16, .01, .16)).box('#8a857e', x - .17, y + .66, z, .04, .16, .04, 0, 0, -.5);
+          [['#e04848', .05, -.1], ['#4aa8e0', .17, .08], ['#d08a3a', .3, -.06], ['#6a9a48', .36, .14]].forEach(([c, a, b]) => B.add(CYL12, c, M(x + a, y + .6, z + b, .08, .14, .08)).add(CYL12, '#d8eaf0', M(x + a, y + .7, z + b, .035, .06, .035)));
+          B.box('#4c9a3a', x - .02, y + .55, z + .2, .18, .03, .08).box('#8ab0d8', x + .1, y + .55, z - .22, .14, .03, .07); break;
+        }
+        case 'potshelf':
+          B.box('#6b4423', x - .42, y + .55, z, .06, 1.1, .3).box('#6b4423', x + .42, y + .55, z, .06, 1.1, .3).box('#8a5a2b', x, y + .3, z, .86, .04, .3).box('#8a5a2b', x, y + .7, z, .86, .04, .3).box('#8a5a2b', x, y + 1.08, z, .9, .05, .32);
+          for (let i = 0; i < 10; i++) { const row = i % 2, a = x - .33 + Math.floor(i / 2) * .165; B.add(CYL12, ['#e04848', '#4aa8e0', '#d08a3a', '#a070e0', '#e8c040'][(i + h) % 5], M(a, y + .38 + row * .4, z, .09, .14, .09)); }
+          break;
+        case 'agilog': {
+          // a peeled log on two trestles; the player walks along its top
+          const n = +o.k.slice(1), ez = o.k[0] === 'n', L = n - .3, cx = ez ? x : x + (n - 1) / 2, cz = ez ? z - (n - 1) / 2 : z;
+          B.add(CYL, '#8a5a2b', M(cx, y + .2, cz, .26, L, .26, 0, ez ? Math.PI / 2 : 0, ez ? 0 : Math.PI / 2)).add(CYL, '#b58445', M(cx, y + .325, cz, .1, L, .05, 0, ez ? Math.PI / 2 : 0, ez ? 0 : Math.PI / 2));
+          for (const e of [0, n - 1]) { const tx = ez ? x : x + e, tz = ez ? z - e : z; B.box('#5a3a1e', tx, y + .07, tz, ez ? .6 : .1, .14, ez ? .1 : .6).add(CYL, '#c9a26b', M(ez ? tx : tx + (e ? .14 : -.14), y + .2, ez ? tz + (e ? -.14 : .14) : tz, .24, .02, .24, 0, ez ? Math.PI / 2 : 0, ez ? 0 : Math.PI / 2)); }
+          break;
+        }
+        case 'agilnet': {
+          // an A-frame of posts with a rope net down each side
+          for (const a of [-.5, .5]) B.box('#6b4423', x + a, y + .78, z, .08, 1.56, .08);
+          B.box('#5a3a1e', x, y + 1.5, z, 1.1, .07, .07);
+          for (const sd of [-1, 1]) {
+            const tilt = sd * Math.atan2(.46, 1.42), len = Math.hypot(.46, 1.42);
+            for (let i = 0; i < 6; i++) B.box('#c9b98a', x - .38 + i * .152, y + .76, z + sd * .23, .022, len, .022, 0, -tilt);
+            for (let k = 1; k < 6; k++) { const t = k / 6; B.box('#b8a878', x, y + 1.47 - t * 1.42, z + sd * t * .46, .82, .022, .022); }
+            B.box('#6b4423', x, y + .04, z + sd * .48, 1, .06, .06);
+          }
+          break;
+        }
+        case 'agilrope': {
+          // a post and a long beam over the pond, with a knotted rope hanging from its end
+          B.box('#6b4423', x, y + 1.35, z, .14, 2.7, .14).box('#5a3a1e', x - 1.2, y + 2.64, z, 2.6, .12, .12).box('#6b4423', x - .45, y + 2.2, z, .08, 1.05, .08, 0, 0, -.75)
+            .box('#5a3a1e', x + .3, y + .05, z, .5, .1, .3).add(CYL12, '#c9b98a', M(x - 2.3, y + 2.05, z, .04, 1.18, .04)).add(ICO, '#b8a878', M(x - 2.3, y + 1.45, z, .12, .12, .12));
+          break;
+        }
+        case 'agilwall':
+          B.box('#8b8a94', x, y + .28, z, .3, .56, .96).box('#9a99a3', x, y + .6, z, .36, .08, 1).box('#7a7984', x + .02, y + .16, z - .2, .32, .2, .3).box('#5f7d3a', x, y + .65, z + .3, .2, .03, .2); break;
         case 'basket':
           B.add(CYL12, '#a8834a', M(x, y + .14, z, .5, .28, .5)).add(CYL12, '#8a6a3a', M(x, y + .28, z, .54, .03, .54)).box('#8a6a3a', x, y + .42, z, .04, .03, .5, 0, 0, 0)
             .box('#8a6a3a', x, y + .35, z - .24, .04, .16, .03).box('#8a6a3a', x, y + .35, z + .24, .04, .16, .03)
@@ -1492,12 +1550,14 @@ const Render = (() => {
     if (L.ears) head.box(S, -.16, .15, 0, .08, .07, .04).box(S, .16, .15, 0, .08, .07, .04);
     if (L.beard) head.box(L.beard, 0, .03, .11, .24, .11, .05).box(L.beard, 0, -.04, .11, .14, .06, .05);
     if (L.mask) head.box('#2a2a33', 0, .055, .122, .27, .1, .02);
+    if (L.hat) head.box(L.hat, 0, .275, 0, .42, .03, .4).add(CONE, L.hat, M(0, .44, -.02, .3, .34, .3)).add(CONE, Art.shade(L.hat, -.15), M(0, .64, -.07, .14, .14, .14, 0, -.4)).box('#e8b923', 0, .3, 0, .3, .03, .29);
     if (L.helm) head.box(L.helm, 0, .145, 0, .3, .3, .28).box(d(L.helm, .3), 0, .3, 0, .22, .03, .2).box('#15121a', 0, .15, .141, .2, .03, .01).box('#15121a', 0, .1, .141, .04, .08, .01);
     if (L.crown) { head.box('#e8b923', 0, .3, 0, .29, .05, .27); for (const [a, b] of [[-.12, .12], [.12, .12], [-.12, -.12], [.12, -.12], [0, .13]]) head.box('#e8b923', a, .35, b, .04, .06, .03); head.box('#7fd8ea', 0, .3, .14, .05, .04, .01); }
     const headG = part(head, 0, .28, 0, mat);
     // a weapon rides in the right hand, a work tool can replace it
     const weapon = new THREE.Group(); weapon.position.y = .27 - ARM_FO; elR.add(weapon);
     if (L.weapon) { const w = new Builder().box(L.weapon, 0, -.27, .27, .03, .06, .42).box('#c9a23a', 0, -.27, .05, .14, .03, .03).box('#6b4423', 0, -.27, .0, .03, .03, .07); weapon.add(new THREE.Mesh(w.geometry(), mat)); }
+    if (L.staff) { const w = new Builder().box('#7d5230', 0, -.1, .05, .045, 1.08, .045).box('#c9a23a', 0, .42, .05, .07, .04, .07).add(ICO, L.staff, M(0, .5, .05, .13, .13, .13)); weapon.add(new THREE.Mesh(w.geometry(), mat)); }
     const tool = new THREE.Group(); tool.position.set(0, .27 - ARM_FO, -.1); elR.add(tool);
     // a bow rides in the left hand; it is turned every frame to stand upright whatever the arm is doing
     let bowG = null;
@@ -1512,7 +1572,7 @@ const Render = (() => {
     const torso = new THREE.Group(); torso.position.y = .36; torso.add(bm, armL, armR, headG);
     root.add(legL, legR, torso); root.scale.setScalar(scale); root.rotation.order = 'YXZ';
     root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    return { root, mat, legs: [legL, legR], arms: [armL, armR], elbows: [elL, elR], head: headG, torso, weapon, tool, bowG, toolKey: '', height: .95 * scale, kind: 'human', shield: !!L.shield, armed: !!L.weapon };
+    return { root, mat, legs: [legL, legR], arms: [armL, armR], elbows: [elL, elR], head: headG, torso, weapon, tool, bowG, toolKey: '', height: .95 * scale, kind: 'human', shield: !!L.shield, armed: !!(L.weapon || L.staff) };
   }
   function animalModel(type) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), b = new Builder(), legs = [];
@@ -1546,6 +1606,9 @@ const Render = (() => {
     if (type === 'dummy') {
       b.box('#6b4423', 0, .45, 0, .08, .9, .08).box('#6b4423', 0, .7, 0, .6, .07, .07).box('#d8c078', 0, .62, 0, .3, .36, .22).box('#c9a85a', 0, .62, .115, .22, .26, .01)
         .box('#d8c078', 0, .92, 0, .2, .2, .2).box('#8a6a3a', 0, .74, 0, .32, .04, .24).box('#d8c078', -.3, .7, 0, .1, .1, .1).box('#d8c078', .3, .7, 0, .1, .1, .1).box('#5a4630', 0, .05, 0, .3, .1, .3);
+    } else if (type === 'spellpost') {
+      b.box('#8b8a94', 0, .45, 0, .26, .9, .26).box('#9a99a3', 0, .92, 0, .32, .06, .32).box('#6f6e78', 0, .05, 0, .4, .1, .4).box('#7fa8ff', 0, .55, .135, .12, .2, .01).box('#7fa8ff', 0, .55, .135, .2, .05, .012)
+        .box('#7fa8ff', .135, .4, 0, .01, .14, .1).box('#7fa8ff', -.135, .4, 0, .01, .14, .1).add(ICO, '#b8d0ff', M(0, 1.05, 0, .16, .2, .16));
     } else {
       for (const s of [-1, 1]) b.box('#6b4423', s * .22, .4, -.12, .06, .8, .06, 0, -.2);
       b.box('#6b4423', 0, .2, -.32, .06, .5, .06, 0, .5).add(CYL12, '#d8c078', M(0, .6, 0, .7, .14, .7, 0, Math.PI / 2)).add(CYL12, '#f4f1e8', M(0, .6, .076, .56, .012, .56, 0, Math.PI / 2))
@@ -1699,7 +1762,9 @@ const Render = (() => {
     if (a.kind === 'gather' && FORAGE[a.obj.t]) return { kind: FORAGE[a.obj.t].pose, face: [a.obj.x, a.obj.y] };
     if (a.kind === 'gather') { const o = a.obj; return { kind: o.t === 'tree' ? 'chop' : o.t === 'rock' ? 'mine' : o.k === 'harpoon' ? 'harpoon' : o.k === 'rod' ? 'rod' : 'net', tool: a.tool, face: [o.x, o.y] }; }
     if (a.kind === 'make') { const st = a.r.station; return { kind: st === 'anvil' ? 'smith' : st === 'furnace' ? 'smelt' : st === 'range' ? 'stir' : 'craft', tool: st === 'anvil' ? 'hammer' : null, face: a.obj.x != null ? [a.obj.x, a.obj.y] : null }; }
-    if (a.kind === 'fire') return { kind: 'kneel' };
+    if (a.kind === 'fire' || a.kind === 'plant' || a.kind === 'harvest') return { kind: 'kneel', face: a.obj ? [a.obj.x, a.obj.y] : null };
+    if (a.kind === 'agil') return a.ob.t === 'agilnet' || a.ob.t === 'agilwall' ? { kind: 'reach' } : null;
+    if (a.kind === 'tele') return { kind: 'reach' };
     if (a.kind === 'offer') return { kind: 'kneel', face: [a.obj.x, a.obj.y] };
     if (a.kind === 'steal') return { kind: 'reach', face: [a.obj.x, a.obj.y] };
     if (a.kind === 'pick') return { kind: 'reach', face: [a.npc.x, a.npc.y] };
@@ -1881,14 +1946,19 @@ const Render = (() => {
     if (now - (anim.sprayAt || 0) > 120) { anim.sprayAt = now; for (const [x, y, z] of anim.fountains) if (Math.abs(x - px) < 14 && Math.abs(z - pz) < 14) burstAt(x, y + 1.25, z, 'water', 1); }
     if (anim.boats) anim.boats.position.y = Math.sin(now / 900) * .025;
     for (const g of anim.glows) g.material.color.setHSL(.07, 1, .5 + Math.sin(now / 120) * .05);
-    for (const f of fruits) if (f.m) f.m.visible = !f.o.dead;
+    for (const f of fruits) if (f.m) f.m.visible = f.show ? f.show(f) : !f.o.dead;
     for (const s of anim.spots) { const u = ((now / 1400 + s.seed / 100) % 1); s.ring.scale.setScalar(.6 + u * 1.4); s.ring.material.opacity = .75 * (1 - u); s.ring.position.x = s.o.x; s.ring.position.z = s.o.y; }
 
     // characters
     const seen = new Set();
     const show = (e, x, z) => {
       const m = modelOf(e); seen.add(e);
-      const moving = e.trail.length > 1 || (e === P && P.free && now - (P.movedAt || 0) < 90), y = heightAt(x, z);
+      const moving = e.trail.length > 1 || (e === P && P.free && now - (P.movedAt || 0) < 90); let y = heightAt(x, z);
+      // crossing an obstacle: up on the log, over the net, out over the pond on the rope
+      if (e === P) {
+        if (P.lift != null && P.agilBase) { const tgt = heightAt(P.agilBase[0], P.agilBase[1]) + P.lift; P._ly = P._lyOn ? P._ly + (tgt - P._ly) * Math.min(1, dt * 9) : y; P._lyOn = true; y = P._ly; }
+        else if (P._lyOn) { P._ly += (y - P._ly) * Math.min(1, dt * 9); if (Math.abs(P._ly - y) < .02) P._lyOn = false; else y = P._ly; }
+      }
       const work = e === P ? playerWork() : npcWork(e);
       let yawTo = e === P && P.free && !P.blendAt && P.yaw != null ? P.yaw : dirYaw(e.dir);
       if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
@@ -2044,6 +2114,13 @@ const Render = (() => {
       const sh = G.shots[i], u = (now - sh.t) / sh.dur; if (u >= 1) { G.shots.splice(i, 1); continue; }
       const [ax, az] = [px, pz], [bx, bz] = entPos(sh.b, t), h = Math.hypot(bx - ax, bz - az) * .12;
       const at = v => { const x = ax + (bx - ax) * v, z = az + (bz - az) * v; return toScreen(x, heightAt(x, z) + .85 + Math.sin(v * Math.PI) * h, z); };
+      if (sh.spell) {
+        const [x1, y1] = at(u), r = k * .2, grd = g.createRadialGradient(x1, y1, 0, x1, y1, r * 2.2);
+        grd.addColorStop(0, '#ffffff'); grd.addColorStop(.35, sh.col); grd.addColorStop(1, sh.col + '00');
+        g.fillStyle = grd; g.beginPath(); g.arc(x1, y1, r * 2.2, 0, 6.3); g.fill();
+        for (let j = 1; j < 4; j++) { const [tx, ty] = at(Math.max(0, u - j * .05)); g.globalAlpha = .5 - j * .12; g.fillStyle = sh.col; g.fillRect(tx - s, ty - s, 2 * s, 2 * s); }
+        g.globalAlpha = 1; continue;
+      }
       const [x0, y0] = at(Math.max(0, u - .1)), [x1, y1] = at(u);
       g.strokeStyle = '#6b4423'; g.lineWidth = 1.5 * s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
       g.fillStyle = sh.col || '#ccc'; g.fillRect(x1 - s, y1 - s, 2 * s, 2 * s); g.fillStyle = '#f4f1e8'; g.fillRect(x0 - s, y0 - s, 2 * s, 2 * s);

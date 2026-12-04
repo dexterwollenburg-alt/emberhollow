@@ -63,7 +63,7 @@ function newPlayer() {
   const xp = {}; SKILLS.forEach(s => xp[s.id] = 0); xp.hitpoints = XP_TABLE[10];
   const p = { x: SPAWN[0], y: SPAWN[1], trail: [[SPAWN[0], SPAWN[1]]], path: [], goal: null, action: null, hp: 10, xp,
     inv: new Array(INV_SIZE).fill(null), bank: [], equip: {}, style: 'accurate', atkCd: 0, eatAt: 0, quests: {}, flags: {}, dir: 2, anim: -9, lastHit: -99, swing: 0,
-    pp: 1, prayers: [], ammo: 0, stunUntil: 0, buryAt: 0, lessons: {} };
+    pp: 1, prayers: [], ammo: 0, stunUntil: 0, buryAt: 0, lessons: {}, farm: {}, boost: {}, spell: null };
   p.inv[0] = { id: 'bronze_axe', n: 1 }; p.inv[1] = { id: 'bronze_pickaxe', n: 1 }; p.inv[2] = { id: 'bronze_dagger', n: 1 }; p.inv[3] = { id: 'coins', n: 25 };
   p.inv[4] = { id: 'tinderbox', n: 1 }; p.inv[5] = { id: 'knife', n: 1 };
   return p;
@@ -71,7 +71,7 @@ function newPlayer() {
 const lvl = s => levelForXp(P.xp[s]);
 const maxHp = () => lvl('hitpoints');
 // combat level: toughness, plus whichever is better of fighting up close or with a bow
-const combatLevel = () => Math.floor(.25 * (lvl('defence') + lvl('hitpoints') + Math.floor(lvl('prayer') / 2)) + .325 * Math.max(lvl('attack') + lvl('strength'), Math.floor(lvl('ranged') * 1.5)));
+const combatLevel = () => Math.floor(.25 * (lvl('defence') + lvl('hitpoints') + Math.floor(lvl('prayer') / 2)) + .325 * Math.max(lvl('attack') + lvl('strength'), Math.floor(lvl('ranged') * 1.5), Math.floor(lvl('magic') * 1.5)));
 const totalLevel = () => SKILLS.reduce((a, s) => a + lvl(s.id), 0);
 const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
 function fx(x, y, kind, n, col) { if (!G.fast && typeof Render !== 'undefined') Render.burst(x, y, kind, n, col); }
@@ -116,7 +116,7 @@ function dropGround(id, n, x, y) {
   const g = ITEMS[id].stack && G.ground.find(g => g.id === id && g.x === x && g.y === y);
   if (g) { g.n += n; g.until = G.tick + 300; } else G.ground.push({ id, n, x, y, until: G.tick + 300 });
 }
-function bonuses() { const b = { atk: 0, str: 0, def: 0, rng: 0, rstr: 0 }; for (const k in P.equip) { const e = ITEMS[P.equip[k]].equip; for (const s in b) b[s] += e[s] || 0; } return b; }
+function bonuses() { const b = { atk: 0, str: 0, def: 0, rng: 0, rstr: 0, mag: 0 }; for (const k in P.equip) { const e = ITEMS[P.equip[k]].equip; for (const s in b) b[s] += e[s] || 0; } return b; }
 function equipItem(i) {
   const s = P.inv[i], e = ITEMS[s.id].equip;
   for (const k in (e.req || {})) if (lvl(k) < e.req[k]) { msg(`You need ${SKILL_NAME[k]} level ${e.req[k]} to use that.`); return; }
@@ -143,8 +143,8 @@ function eat(i) {
 function playerLook() {
   const c = s => P.equip[s] && ITEMS[P.equip[s]].col;
   const L = { skin: '#e3b58c', hair: '#6b4423', shirt: c('body') || '#3f6fb5', pants: c('legs') || '#5a4630' };
-  if (c('head')) L.helm = c('head'); if (c('feet')) L.boots = Art.shade(c('feet'), -.3);
-  if (weaponBow()) { L.bow = c('weapon'); L.bowLong = weaponBow().long; } else if (P.equip.weapon) L.weapon = c('weapon') || '#cfd5dd';
+  if (c('head')) { if (ITEMS[P.equip.head].hat) L.hat = c('head'); else L.helm = c('head'); } if (c('feet')) L.boots = Art.shade(c('feet'), -.3);
+  if (weaponBow()) { L.bow = c('weapon'); L.bowLong = weaponBow().long; } else if (P.equip.weapon && ITEMS[P.equip.weapon].staff) L.staff = c('weapon'); else if (P.equip.weapon) L.weapon = c('weapon') || '#cfd5dd';
   if (c('shield')) L.shield = c('shield');
   return L;
 }
@@ -184,13 +184,14 @@ function sell(i, q) {
 
 // ---------- movement and goals ----------
 function clearActivity() { P.goal = null; P.action = null; UI.closeModal(); }
-function walkTo(x, y) { clearActivity(); P.path = World.findPath(P.x, P.y, (a, b) => a === x && b === y, x, y) || []; }
-function setGoal(g) { clearActivity(); P.path = []; P.goal = g; }
+function walkTo(x, y) { if (agilBusy()) return; clearActivity(); P.path = World.findPath(P.x, P.y, (a, b) => a === x && b === y, x, y) || []; }
+function setGoal(g) { if (agilBusy()) return; clearActivity(); P.path = []; if (g.obj && g.obj.agil && !g.at) g.at = g.obj.agil.from; P.goal = g; }
 const adj = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by) === 1;
 const goalPos = g => g.obj || g.item || g.mob || g.npc;
-function reached(g) { const t = goalPos(g); return g.kind === 'ground' ? (P.x === t.x && P.y === t.y) : g.kind === 'mob' ? inRange(P.x, P.y, t) : adj(P.x, P.y, t.x, t.y); }
+function reached(g) { const t = goalPos(g); if (g.at) return P.x === g.at[0] && P.y === g.at[1]; return g.kind === 'ground' ? (P.x === t.x && P.y === t.y) : g.kind === 'mob' ? inRange(P.x, P.y, t) : adj(P.x, P.y, t.x, t.y); }
 function pathToGoal(g) {
   const t = goalPos(g);
+  if (g.at) return World.findPath(P.x, P.y, (a, b) => a === g.at[0] && b === g.at[1]);
   if (g.kind === 'mob') return World.findPath(P.x, P.y, (a, b) => inRange(a, b, t), t.x, t.y);
   return g.kind === 'ground' ? World.findPath(P.x, P.y, (a, b) => a === t.x && b === t.y) : World.findPath(P.x, P.y, (a, b) => adj(a, b, t.x, t.y));
 }
@@ -202,10 +203,12 @@ function teleport(x, y) { P.free = false; P.blendAt = 0; P.x = x; P.y = y; P.tra
 
 // ---------- what you can do to things ----------
 const cap = s => s[0].toUpperCase() + s.slice(1);
-function objName(o) { return FORAGE[o.t] ? FORAGE[o.t].name : o.t === 'tree' ? TREES[o.k].name : o.t === 'rock' ? ROCKS[o.k].name : o.t === 'stall' && STALLS[o.k] ? STALLS[o.k].name : OBJ_NAME[o.t] || cap(o.t); }
+function objName(o) { if (o.agil) return o.agil.name; if (o.t === 'patch') return patchName(o); return FORAGE[o.t] ? FORAGE[o.t].name : o.t === 'tree' ? TREES[o.k].name : o.t === 'rock' ? ROCKS[o.k].name : o.t === 'stall' && STALLS[o.k] ? STALLS[o.k].name : OBJ_NAME[o.t] || cap(o.t); }
 function objVerb(o) {
   if (FORAGE[o.t]) return FORAGE[o.t].act;
+  if (o.agil) return o.agil.verb;
   switch (o.t) {
+    case 'patch': return patchVerb(o); case 'herbtable': case 'mix': return 'Mix';
     case 'tree': return 'Chop down'; case 'rock': return 'Mine'; case 'fish': return FISHING[o.k].act;
     case 'furnace': return 'Smelt'; case 'anvil': return 'Smith'; case 'range': return 'Cook'; case 'workbench': return 'Craft';
     case 'bank': return 'Open'; case 'ladder': return 'Climb-' + o.k;
@@ -223,6 +226,8 @@ function objDesc(o) {
   if (o.t === 'gob_chest' && o.dead) return 'The chest is empty for now.';
   if (FORAGE[o.t]) return o.dead ? `${FORAGE[o.t].name}, picked clean for now. It will grow back.` : `${OBJ_DESC[o.t] || FORAGE[o.t].name + '.'} Needs Foraging level ${FORAGE[o.t].lvl}.`;
   if (o.t === 'sign' && o.k) return o.k;
+  if (o.t === 'patch') return patchDesc(o);
+  if (o.agil) return `${OBJ_DESC[o.t]} ${o.agil.c.name}, obstacle ${o.agil.i + 1} of ${o.agil.c.obs.length}. Needs Agility level ${o.agil.c.lvl}.`;
   return OBJ_DESC[o.t] || 'Nothing interesting.';
 }
 function optionsAt(tx, ty) {
@@ -238,10 +243,12 @@ function optionsAt(tx, ty) {
     ex.push({ label: 'Examine', name: d.name, col: '#ffe14a', fn: () => msg(d.desc) });
   }
   let o = World.obj(tx, ty);
+  if (o && o.part) o = o.part;
   if (!o) { const b = World.obj(tx, ty + 1); if (b && b.t === 'tree' && !b.dead) o = b; }
   if (o) {
     const v = objVerb(o), name = objName(o);
-    if (v) out.push({ label: v, name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o }) });
+    if (o.t === 'patch' && !patchState(o) && plantable().length) for (const id of plantable()) out.push({ label: 'Plant', name: ITEMS[id].name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, seed: id }) });
+    else if (v) out.push({ label: v, name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o }) });
     if (o.t === 'fire' && bestFireLog()) out.push({ label: 'Add-logs', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'feed' }) });
     if (o.t === 'altar' && (invCount('bones') || invCount('big_bones'))) out.push({ label: 'Offer-bones', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'offer' }) });
     ex.push({ label: 'Examine', name, col: '#6fe0e8', fn: () => msg(objDesc(o)) });
@@ -259,6 +266,8 @@ function invOptions(i) {
   } else {
     if (it.equip) o.push({ label: ['weapon', 'shield', 'ammo'].includes(it.equip.slot) ? 'Wield' : 'Wear', ...nm, fn: () => equipItem(i) });
     if (it.heal) o.push({ label: 'Eat', ...nm, fn: () => eat(i) });
+    if (it.drink) o.push({ label: 'Drink', ...nm, fn: () => drink(i) });
+    if (MIX_ITEMS.has(s.id)) o.push({ label: 'Mix', ...nm, fn: () => { if (!invCount('pestle')) { msg('You need a pestle and mortar to mix potions.'); return; } UI.openMake({ t: 'mix' }); } });
     if (it.bury) o.push({ label: 'Bury', ...nm, fn: () => bury(i) });
     if (it.open) o.push({ label: it.open, ...nm, fn: () => openLoot(i) });
     if (FIRE_LOGS[s.id] && invCount('tinderbox')) o.push({ label: 'Light', ...nm, fn: () => lightFire(s.id) });
@@ -272,7 +281,7 @@ function invOptions(i) {
 function itemDesc(it) {
   let d = it.desc || `${cap(an(it.name.toLowerCase()))}.`;
   if (it.heal) d += ` Heals ${it.heal}.`;
-  if (it.equip) { const e = it.equip, b = []; if (e.atk) b.push('+' + e.atk + ' attack'); if (e.str) b.push('+' + e.str + ' strength'); if (e.def) b.push('+' + e.def + ' defence'); d += ' ' + b.join(', ') + '.'; for (const k in (e.req || {})) if (e.req[k] > 1) d += ` Needs ${SKILL_NAME[k]} ${e.req[k]}.`; }
+  if (it.equip) { const e = it.equip, b = []; if (e.atk) b.push('+' + e.atk + ' attack'); if (e.str) b.push('+' + e.str + ' strength'); if (e.def) b.push('+' + e.def + ' defence'); if (e.mag) b.push('+' + e.mag + ' magic'); d += ' ' + b.join(', ') + '.'; for (const k in (e.req || {})) if (e.req[k] > 1) d += ` Needs ${SKILL_NAME[k]} ${e.req[k]}.`; }
   if (it.tool) d += ` Needs level ${it.tool.req} to use.`;
   return d;
 }
@@ -403,7 +412,7 @@ function nextResource(a) {
 function units(r) { let k = r.batch || 1; for (const [id, n] of r.in) k = Math.min(k, Math.floor(invCount(id) / n)); return k; }
 const needsKnife = r => r.station === 'fletch' && r.in.some(([id]) => FIRE_LOGS[id]);
 function canMake(r) { return lvl(r.skill) >= r.lvl && units(r) >= 1 && (!r.tool || invCount(r.tool) > 0) && (!needsKnife(r) || invCount('knife') > 0); }
-const stationOf = o => o.t === 'fire' ? 'range' : o.t;
+const stationOf = o => o.t === 'fire' ? 'range' : o.t === 'herbtable' ? 'mix' : o.t;
 function startMake(r, q, o) {
   if (lvl(r.skill) < r.lvl) { msg(`You need ${an(SKILL_NAME[r.skill])} level of ${r.lvl} to make that.`); return; }
   if (r.tool && !invCount(r.tool)) { msg(`You need ${an(ITEMS[r.tool].name.toLowerCase())} to make that.`); return; }
@@ -439,24 +448,24 @@ function splat(e, dmg, delay = 0) { if (!G.fast) G.splats.push({ e, dmg, t: perf
 // prayers raise a stat by a share: pray('atk') is 1.1 with a 10% attack prayer on
 const PRAYER_BY = {}; PRAYERS.forEach(p => PRAYER_BY[p.id] = p);
 function pray(stat) { let m = 1; for (const id of P.prayers) if (PRAYER_BY[id].stat === stat) m += PRAYER_BY[id].amt; return m; }
-const eff = (skill, stat) => Math.floor(lvl(skill) * pray(stat));
+const eff = (skill, stat) => Math.floor(boosted(skill) * pray(stat));
 // how far the player can hit from: next to the target, or a bow's range (longrange style reaches 2 further)
-function attackRange() { const b = weaponBow(); return b ? b.range + (P.style === 'defensive' ? 2 : 0) : 1; }
+function attackRange() { if (autoSpell()) return 7; const b = weaponBow(); return b ? b.range + (P.style === 'defensive' ? 2 : 0) : 1; }
 function inRange(x, y, m) {
   const r = attackRange(), d = Math.max(Math.abs(x - m.x), Math.abs(y - m.y));
   return r === 1 ? adj(x, y, m.x, m.y) : d >= 1 && d <= r;
 }
 // training dummies and archery targets: the right kind of attack only, and no xp past their cap
-function practiceOk(m, ranged) {
-  const tr = m.def.train; if (!tr) return true;
-  if (tr === 'ranged' && !ranged) { msg('Archery targets are for bows. Wield a bow and some arrows, then shoot from a distance.'); P.goal = null; return false; }
-  if (tr === 'melee' && ranged) { msg('Training dummies are for close combat. Take your bow off and wield a weapon, or use your fists.'); P.goal = null; return false; }
-  return true;
+function practiceOk(m, kind) {
+  const tr = m.def.train; if (!tr || tr === kind) return true;
+  msg({ ranged: 'Archery targets are for bows. Wield a bow and some arrows, then shoot from a distance.', melee: 'Training dummies are for close combat. Take your bow off, stop casting, and use a weapon or your fists.',
+    magic: 'Warding posts are for spells. Pick a combat spell on the Magic tab, then attack the post.' }[tr]);
+  P.goal = null; return false;
 }
 const capped = (m, skill) => m.def.cap && lvl(skill) >= m.def.cap;
 function capNote(m) { if (!P.flags.capSeen) { P.flags.capSeen = 1; msg(`You can learn no more from the ${m.def.name.toLowerCase()}. Go and fight something real!`); } }
 function playerAttack(m) {
-  if (!practiceOk(m, false)) return;
+  if (!practiceOk(m, 'melee')) return;
   const b = bonuses(), st = P.style;
   const aRoll = (eff('attack', 'atk') + (st === 'accurate' ? 3 : 0) + 8) * (b.atk + 64), dRoll = (m.def.def + 9) * 64;
   const max = Math.floor(1.3 + (eff('strength', 'str') + (st === 'aggressive' ? 3 : 0) + 8) * (b.str + 64) / 640);
@@ -470,7 +479,7 @@ function playerAttack(m) {
 }
 // a bow shot: costs an arrow, flies for a moment, and most arrows can be picked up again where they land
 function shoot(m) {
-  if (!practiceOk(m, true)) return;
+  if (!practiceOk(m, 'ranged')) return;
   const ammo = P.equip.ammo;
   if (!ammo || P.ammo <= 0) { msg('You have no arrows. Wield some arrows to fire your bow.'); P.goal = null; return; }
   if (--P.ammo <= 0) { delete P.equip.ammo; P.ammo = 0; msg('That was your last arrow.'); }
@@ -511,7 +520,7 @@ function mobAttack(m) {
   P.hp -= dmg; P.lastHit = G.tick; m.swing = performance.now(); if (dmg) P.hurtAt = performance.now(); else P.blockAt = performance.now(); splat(P, dmg); if (dmg) Sfx.play('hurt');
   UI.dirty = true;
   if (P.hp <= 0) { die(); return; }
-  if (!P.goal && !P.path.length) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
+  if (!P.goal && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
 }
 function die() {
   msg('Oh dear, you have been knocked out! You wake up back in the village.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
@@ -958,6 +967,9 @@ function arrive(g) {
     case 'gob_chest': startPicklock(o); break;
     case 'noticeboard': readNotices(); break;
     case 'stall': startSteal(o); break;
+    case 'patch': useFarmPatch(o, g.seed); break;
+    case 'herbtable': if (!invCount('pestle')) msg('You need a pestle and mortar to mix potions. Apothecary Sorrel sells them.'); else UI.openMake(o); break;
+    case 'agilog': case 'agilnet': case 'agilrope': case 'agilwall': startAgility(o); break;
     case 'bank': UI.openBank(); break;
     case 'ladder':
       if (o.k === 'down') { teleport(155, 48); msg('You climb down into the dark.'); } else { teleport(58, 10); msg('You climb back up to the mine.'); }
@@ -983,12 +995,13 @@ function freeClear(x, y) {
 }
 function freeMove(dt, now) {
   if (!P) return;
+  if (agilBusy()) return;
   if (!G.stick || G.paused || G.tick < P.stunUntil) { if (G.stick == null && P.free && !P.blendAt && (P.path.length || P.action || P.goal)) P.blendAt = now; return; }
   if (!P.free) { P.free = true; P.fx = P.x; P.fy = P.y; }
   P.blendAt = 0;
   if (P.goal || P.action || P.path.length || UI.mode || UI.dlg) { clearActivity(); P.path = []; }
   const [vx, vy] = G.stick, m = Math.hypot(vx, vy); if (m < .01) return;
-  const step = FREE_SPEED * Math.max(.4, Math.min(1, m)) * dt, ux = vx / m * step, uy = vy / m * step;
+  const step = FREE_SPEED * agilSpeed() * Math.max(.4, Math.min(1, m)) * dt, ux = vx / m * step, uy = vy / m * step;
   // slide along walls: try the whole step, then each half of it on its own (and never get stuck inside something)
   if (!freeClear(P.fx, P.fy)) { P.fx += ux; P.fy += uy; }
   else if (freeClear(P.fx + ux, P.fy + uy)) { P.fx += ux; P.fy += uy; }
@@ -1042,17 +1055,17 @@ function playerTick() {
   if (g && reached(g)) arrive(g);
   if (P.goal && P.goal.kind === 'mob') {
     const m = P.goal.mob;
-    if (reached(P.goal)) { face(P, m.x, m.y); if (P.atkCd <= 0) { const b = weaponBow(); if (b) { shoot(m); P.atkCd = b.speed - (P.style === 'aggressive' ? 1 : 0); } else { playerAttack(m); P.atkCd = 4; } } }
+    if (reached(P.goal)) { face(P, m.x, m.y); if (P.atkCd <= 0) { const b = weaponBow(), sp = autoSpell(); if (sp) { castAt(m, sp); P.atkCd = 5; } else if (b) { shoot(m); P.atkCd = b.speed - (P.style === 'aggressive' ? 1 : 0); } else { playerAttack(m); P.atkCd = 4; } } }
     return;
   }
   const a = P.action;
-  if (a) ({ gather: gatherTick, make: makeTick, fire: fireTick, offer: offerTick, steal: stealTick, pick: pickTick, feed: feedTick, lock: lockTick })[a.kind](a);
+  if (a) ({ gather: gatherTick, make: makeTick, fire: fireTick, offer: offerTick, steal: stealTick, pick: pickTick, feed: feedTick, lock: lockTick, plant: plantTick, harvest: harvestTick, agil: agilTick, tele: teleTick })[a.kind](a);
 }
 function tick() {
   G.tick++;
   playerTick();
   if (!G.fast) { mobsTick(); npcsTick(); }
-  firesTick(); motesTick(); spotsTick();
+  firesTick(); motesTick(); spotsTick(); boostTick();
   for (let i = G.depleted.length - 1; i >= 0; i--) if (G.tick >= G.depleted[i].dead) { G.depleted[i].dead = 0; G.depleted.splice(i, 1); }
   for (let i = G.ground.length - 1; i >= 0; i--) if (G.tick >= G.ground[i].until) G.ground.splice(i, 1);
 }

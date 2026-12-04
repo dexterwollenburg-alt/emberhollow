@@ -7,12 +7,12 @@ const img = spec => `<img src="${Art.iconUrl(spec)}" alt="" draggable="false">`;
 
 const UI = {
   dirty: true, tab: 'inv', mode: null, qty: 1, shop: null, station: null, selSkill: 'attack', dlg: null, resetArmed: false, held: false, pressed: 0,
-  TABS: [['inv', 'Items'], ['skills', 'Skills'], ['equip', 'Combat'], ['pray', 'Prayer'], ['quests', 'Quests'], ['opts', 'Menu']],
+  TABS: [['inv', 'Items'], ['skills', 'Skills'], ['equip', 'Combat'], ['pray', 'Prayer'], ['magic', 'Magic'], ['quests', 'Quests'], ['opts', 'Menu']],
 
   init() {
     const tabs = $('#tabs');
-    const TI = { inv: ['bag'], skills: ['star'], equip: ['sword', '#cfd5dd'], pray: ['prayer'], quests: ['scroll'], opts: ['gear'] };
-    this.TABS.forEach(([id, name]) => { const b = el('button', 'tab', `${img(TI[id])}<span>${name}</span>`); b.title = name; b.dataset.tab = id; b.onclick = () => { this.tab = id; this.resetArmed = false; this.dirty = true; }; tabs.appendChild(b); });
+    const TI = { inv: ['bag'], skills: ['star'], equip: ['sword', '#cfd5dd'], pray: ['prayer'], magic: ['staff', '#7fa8ff'], quests: ['scroll'], opts: ['gear'] };
+    this.TABS.forEach(([id, name]) => { const b = el('button', 'tab', `${img(TI[id])}<span>${name}</span>`); b.title = name; b.dataset.tab = id; b.onclick = () => { this.tab = id; this.resetArmed = false; if (id !== 'inv') this.castItem = null; this.dirty = true; }; tabs.appendChild(b); });
     document.addEventListener('pointerdown', e => { this.held = true; if (!e.target.closest('#ctx')) this.closeMenu(); }, true);
     ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { setTimeout(() => this.held = false, 0); }, true));
     document.addEventListener('keydown', e => {
@@ -171,7 +171,7 @@ const UI = {
     P.inv.forEach((s, i) => {
       const d = this.slot(s && ITEMS[s.id].icon, s ? s.n : 0, s && ITEMS[s.id].name);
       if (s) {
-        d.onclick = () => { if (performance.now() - this.pressed < 700) return; const o = invOptions(i); if (o.length) o[0].fn(); };
+        d.onclick = () => { if (performance.now() - this.pressed < 700) return; if (this.castItem && !this.mode) { castOnItem(i); return; } const o = invOptions(i); if (o.length) o[0].fn(); };
         d.oncontextmenu = e => { e.preventDefault(); this.menu(e.clientX, e.clientY, invOptions(i)); };
         let timer; d.ontouchstart = e => { const t = e.touches[0]; timer = setTimeout(() => { this.pressed = performance.now(); this.menu(t.clientX, t.clientY, invOptions(i)); }, 450); };
         d.ontouchend = d.ontouchmove = () => clearTimeout(timer);
@@ -179,13 +179,14 @@ const UI = {
       grid.appendChild(d);
     });
     p.appendChild(grid);
+    if (this.castItem && !this.mode) { const c = el('div', 'hint cast', `<b>${SPELL_BY[this.castItem].name}:</b> click an item to turn it into coins. <u>Cancel</u>`); c.onclick = () => { this.castItem = null; this.dirty = true; }; p.appendChild(c); }
     p.appendChild(el('div', 'hint', this.mode === 'bank' ? 'Click an item to deposit it.' : this.mode === 'shop' ? 'Click an item to sell it.' : `${INV_SIZE - invFree()} / ${INV_SIZE} slots used. Right-click (or long-press) an item for more options.`));
   },
   tab_skills(p) {
     const grid = el('div', 'skills');
     SKILLS.forEach(s => {
       const L = lvl(s.id), xa = XP_TABLE[L], xb = XP_TABLE[L + 1], pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (P.xp[s.id] - xa) / (xb - xa)));
-      const d = el('div', 'skill' + (this.selSkill === s.id ? ' on' : '') + (L >= 99 ? ' max' : ''), `${img(SKILL_ICON[s.id])}<span>${s.name}</span><b>${L}</b><i style="width:${pc}%"></i>`);
+      const bL = boosted(s.id), d = el('div', 'skill' + (this.selSkill === s.id ? ' on' : '') + (L >= 99 ? ' max' : ''), `${img(SKILL_ICON[s.id])}<span>${s.name}</span><b${bL !== L ? ' class="boost"' : ''}>${bL}</b><i style="width:${pc}%"></i>`);
       d.onclick = () => { this.selSkill = s.id; this.dirty = true; }; grid.appendChild(d);
     });
     p.appendChild(grid);
@@ -213,6 +214,10 @@ const UI = {
       case 'firemaking': return 'Use a tinderbox on logs to light a fire on open ground. You can cook on fires you light. ' + nx(Object.entries(FIRE_LOGS).map(([id, f]) => [f[0], ITEMS[id].name]));
       case 'fletching': return 'Use a knife on logs to carve arrow shafts and bows. Add feathers to shafts, then arrowtips smithed at an anvil. ' + nx(rec('fletch'));
       case 'foraging': return 'Pick what grows wild: berries, mushrooms, herbs, nuts and flowers. Plants are picked clean and grow back, and now and then a seed comes away for planting. ' + nx(Object.values(FORAGE).map(f => [f.lvl, f.name]));
+      case 'farming': return 'Plant seeds in garden patches with a trowel. They grow in real time, even while you are away; come back and harvest them when they are ripe. ' + nx(Object.values(FARM).map(f => [f.lvl, f.name.toLowerCase()]));
+      case 'herblore': return 'Mix potions from a vial of water, a herb and one more ingredient, with a pestle and mortar. Right-click a herb or vial and choose Mix. ' + nx(RECIPES.filter(r => r.station === 'mix').map(r => [r.lvl, ITEMS[r.out[0]].name]));
+      case 'agility': return 'Run laps of the Pondside Course, west of the chapel. Every obstacle gives xp, and a full lap in order gives a bonus. Higher Agility makes you quicker on your feet.';
+      case 'magic': return 'Cast spells with runes. Pick a combat spell on the Magic tab and attacking casts it. A staff improves your aim. ' + nx(SPELLS.map(x => [x.lvl, x.name]));
       case 'thieving': return 'Steal from the market stalls in the square, or pick the pockets of villagers, farmers and guards. Get caught and you will be stunned and hurt. ' + nx([...Object.values(STALLS).map(t => [t.lvl, t.name]), ...Object.entries(POCKETS).map(([k, t]) => [t.lvl, 'pickpocketing ' + NPCS[k].name.toLowerCase() + 's'])]);
     }
     return '';
@@ -227,7 +232,9 @@ const UI = {
     p.appendChild(grid);
     const b = bonuses();
     const bow = weaponBow();
-    p.appendChild(el('div', 'hint', `Bonuses: <b>+${b.atk}</b> attack · <b>+${b.str}</b> strength · <b>+${b.def}</b> defence` + (b.rng || b.rstr ? ` · <b>+${b.rng}</b> ranged · <b>+${b.rstr}</b> arrow strength` : '')));
+    p.appendChild(el('div', 'hint', `Bonuses: <b>+${b.atk}</b> attack · <b>+${b.str}</b> strength · <b>+${b.def}</b> defence` + (b.rng || b.rstr ? ` · <b>+${b.rng}</b> ranged · <b>+${b.rstr}</b> arrow strength` : '') + (b.mag ? ` · <b>+${b.mag}</b> magic` : '')));
+    const sp = autoSpell();
+    if (sp) { const c = el('div', 'hint cast', `Casting <b>${sp.name}</b> when you attack. <u>Stop casting</u>`); c.onclick = () => clickSpell(sp); p.appendChild(c); }
     p.appendChild(el('div', 'sub', 'Combat style' + (bow ? ' (bow)' : '')));
     (bow ? [['accurate', 'Accurate', 'Trains Ranged, hits more often'], ['aggressive', 'Rapid', 'Trains Ranged, shoots faster'], ['defensive', 'Longrange', 'Trains Ranged and Defence, reaches 2 further']]
          : [['accurate', 'Accurate', 'Trains Attack'], ['aggressive', 'Aggressive', 'Trains Strength'], ['defensive', 'Defensive', 'Trains Defence']]).forEach(([id, name, d]) => {
@@ -245,6 +252,19 @@ const UI = {
     });
     p.appendChild(pg);
     p.appendChild(el('div', 'hint', 'Click a prayer to turn it on or off. Prayers drain your points while they are on; pray at the chapel altar to recharge. Bury bones (or offer them at the altar) to raise your Prayer level.'));
+  },
+  tab_magic(p) {
+    p.appendChild(el('div', 'sub', `Spellbook <small>Magic level ${lvl('magic')}</small>`));
+    const list = el('div', 'spells');
+    SPELLS.forEach(sp => {
+      const locked = lvl('magic') < sp.lvl, on = P.spell === sp.id || this.castItem === sp.id;
+      const runes = sp.runes.map(([id, n]) => { const free = id === staffRune(), ok = free || invCount(id) >= n; return `<span class="rn${ok ? '' : ' no'}">${img(ITEMS[id].icon)}${free ? '∞' : n}</span>`; }).join('') || '<span class="rn">No runes</span>';
+      const what = sp.max != null ? `Max hit ${sp.max}` : sp.kind === 'home' && Date.now() < (P.flags.hearthAt || 0) ? `Recharging: ${Math.ceil((P.flags.hearthAt - Date.now()) / 60000)} min` : sp.desc;
+      const bt = el('button', 'spell' + (on ? ' on' : '') + (locked ? ' off' : ''), `<b>${sp.name}</b><small>${locked ? 'Level ' + sp.lvl : what}</small><div class="runes">${locked ? '' : runes}</div>`);
+      bt.onclick = () => clickSpell(sp); list.appendChild(bt);
+    });
+    p.appendChild(list);
+    p.appendChild(el('div', 'hint', 'Click a combat spell to fight with it (click again to stop). Teleports are cast at once; transmutes then ask for an item. Runes are sold by Magus Ilse at the Practice Yard.'));
   },
   tab_quests(p) {
     const done = LESSONS.filter(([sk]) => P.lessons[sk] === 2).length;

@@ -6,7 +6,7 @@ const World = (() => {
   const WALK = [0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1];
   const MINI = ['#0d0b10', '#4c8a3a', '#57963f', '#b89a62', '#dccb8c', '#3b78c2', '#9b6b3c', '#8b8a94', '#3a3840', '#8c8475', '#5a5262', '#8f6238', '#a59a88'];
   // decorations show on the minimap only when they are big
-  const MINI_OBJ = { stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
+  const MINI_OBJ = { patch: '#5a3a1e', agilog: '#8a5a2b', agilpart: '#8a5a2b', agilwall: '#8b8a94', stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
   const DECOR = new Set(['basket', 'stake', 'gobtower', 'totem', 'cage', 'gobhut', 'banner', 'bonepile', 'drum', 'hedge', 'washline', 'den', 'stump', 'mushrooms', 'hunterhut', 'trap', 'rockpile', 'wagon', 'table', 'chair', 'shelf', 'cupboard', 'fireplace', 'pots', 'plant', 'chest', 'altar', 'counter', 'hiderack', 'grindstone', 'grave', 'pew', 'ruin', 'fountain', 'lamp', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
   const ter = new Uint8Array(W * H), objs = new Array(W * H).fill(null);
   const mobSpawns = [], npcSpawns = [], reserved = new Set();
@@ -343,6 +343,27 @@ const World = (() => {
     // the bandits have put up a rough stake wall too
     for (const [x, y] of [[11, 72], [12, 71], [13, 71], [23, 72], [24, 73], [24, 77], [23, 79], [11, 79], [12, 80]]) if (!objs[idx(x, y)] && !reserved.has(idx(x, y)) && get(x, y) !== T.WATER) put(x, y, 'stake');
     deco(10, 76, 'wagon');
+    // --- the newer skills' places ---
+    // Pondside Course: an agility course looping round the little pond west of the chapel
+    for (let y = 22; y <= 35; y++) for (let x = 28; x <= 37; x++) { const o = objs[idx(x, y)]; if (o && o.t !== 'fence') objs[idx(x, y)] = null; }
+    for (const cid in COURSES) for (const ob of COURSES[cid].obs) {
+      const [x, y] = ob.at, o = put(x, y, ob.t, ob.k); o.agil = ob;
+      [ob.from, ...ob.path].forEach(([a, b]) => reserved.add(idx(a, b)));
+      if (ob.t === 'agilog') { const n = +ob.k.slice(1), [dx, dy] = ob.k[0] === 'e' ? [1, 0] : [0, -1]; for (let i = 1; i < n; i++) put(x + dx * i, y + dy * i, 'agilpart').part = o; }
+    }
+    const spawn = (...l) => l.forEach(n => { npcSpawns.push(n); reserved.add(idx(n[1], n[2])); });
+    spawn(['runner', 31, 27]); deco(28, 25, 'sign', 'Pondside Course. Agility lessons from Coach Pell. Log, net, rope, wall, log!');
+    // the apothecary's herb garden, between the chapel and the road
+    spawn(['apothecary', 53, 30]);
+    deco(52, 28, 'potshelf'); deco(54, 28, 'herbtable'); deco(53, 33, 'patch'); deco(55, 33, 'patch'); deco(52, 32, 'planter');
+    deco(55, 30, 'sign', 'Herb garden. Herblore lessons from Apothecary Sorrel.');
+    // the allotments east of the farm: free garden patches for anyone who will tend them
+    spawn(['gardener', 95, 35]);
+    for (const [x, y] of [[93, 29], [95, 29], [97, 29], [93, 32], [95, 32], [97, 32]]) { clear(x, y); deco(x, y, 'patch'); }
+    clear(92, 34); deco(92, 34, 'compost'); clear(98, 34); deco(98, 34, 'bucket'); clear(98, 27); deco(98, 27, 'sacks');
+    clear(93, 36); deco(93, 36, 'sign', 'The allotments. Farming lessons from Gardener Tamsin. Free patches for all.');
+    // magic at the Practice Yard: warding posts to cast at, and the mage who sells runes
+    mobs('spellpost', [[40, 56], [40, 59]]); spawn(['mage', 41, 57]);
     // --- dungeon (reached by the mine ladder) ---
     rect(152, 44, 11, 9, T.CAVE); rect(163, 47, 7, 3, T.CAVE); rect(170, 40, 15, 17, T.CAVE);
     rect(176, 28, 3, 12, T.CAVE); rect(168, 16, 21, 12, T.CAVE); rect(176, 57, 3, 9, T.CAVE); rect(168, 66, 21, 19, T.STONE);
@@ -414,7 +435,7 @@ const World = (() => {
       const dFarm = dist((x, y) => x >= 72 && x <= 92 && y >= 28 && y <= 44);
       const at = (d, i, j) => Math.min(d[idx(Math.max(0, Math.min(LW - 1, i - 1)), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.min(LW - 1, i), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.max(0, Math.min(LW - 1, i - 1)), Math.min(H - 1, j))], d[idx(Math.min(LW - 1, i), Math.min(H - 1, j))]);
       // places that sit on a flat piece of ground: [x, y, radius, height] (no height: flattened where it already is)
-      const PLAT = [[15, 9, 5, 1.9], [58, 14, 7, 1.1], [90, 17, 8, 1.6], [86, 74, 6, .15], [17, 76, 5, 1], [19, 44, 4], [36, 57, 6], [14, 58, 4], [9, 18, 3], [9, 40, 3], [98, 42, 2]];
+      const PLAT = [[15, 9, 5, 1.9], [58, 14, 7, 1.1], [90, 17, 8, 1.6], [86, 74, 6, .15], [17, 76, 5, 1], [19, 44, 4], [36, 57, 6], [14, 58, 4], [9, 18, 3], [9, 40, 3], [98, 42, 2], [32, 29, 6], [95, 31, 4], [54, 31, 3]];
       const raw = (i, j) => { const f = fbm(i, j), hill = .35 + Math.pow(Math.max(0, f - .2) / .8, 1.25) * 4.2;
         return hill * ss(1, 4.5, at(dWater, i, j)) * ss(2, 5.5, at(dBuild, i, j)) * ss(1.5, 5, at(dFarm, i, j)) * ss(7, 15, Math.hypot(i - 57, j - 48)); };
       const pv = PLAT.map(([x, y, r, h]) => h != null ? h : raw(x, y));
@@ -469,7 +490,7 @@ const World = (() => {
   }
 
   const REGIONS = {
-    surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Dock', 106, 44]] },
+    surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Pondside Course', 32, 21], ['Allotments', 95, 26], ['Dock', 106, 44]] },
     depths: { x: 147, y: 12, w: 46, h: 76, labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63]] },
   };
   return { bunting: [[53, 44, 60, 44], [53, 50, 60, 50], [53, 44, 53, 50], [60, 44, 60, 50]], W, H, T, build, get, obj, blocked, findPath, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
