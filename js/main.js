@@ -51,9 +51,10 @@ function boot() {
     // older saves: hand out the tools for the new skills once
     if (!P.flags.kit2) { P.flags.kit2 = 1; giveItem('tinderbox'); giveItem('knife'); msg('New skills have come to Emberhollow: Ranged, Prayer, Firemaking, Fletching and Thieving. You have been given a tinderbox and a knife.', 'quest'); }
     if (!P.flags.kit3) { P.flags.kit3 = 1; msg('Four new skills have come to Emberhollow: Magic, Agility, Herblore and Farming. Each has a teacher on the island: your Quests tab says where.', 'quest'); }
+    if (!P.flags.kit4) { P.flags.kit4 = 1; msg('Four more skills have come to Emberhollow: Runecrafting, Hunter, Slayer and Construction. Their teachers are on your Quests tab.', 'quest'); }
   }
   else {
-    P.flags.kit2 = 1; P.flags.kit3 = 1;
+    P.flags.kit2 = 1; P.flags.kit3 = 1; P.flags.kit4 = 1;
     msg('Welcome to Emberhollow.', 'quest');
     msg('Click the ground to walk. Click things to use them. Right-click (or long-press) for more options.');
     msg('Elder Maren is standing just north-east of you. Talk to her to get started.');

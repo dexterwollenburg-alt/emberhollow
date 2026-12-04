@@ -937,7 +937,7 @@ const Render = (() => {
   // ---------- everything else that stands still ----------
   const fruitMat = VC(), emberMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x7a2a08 }), fruits = [];
   function fruit(o, mat, show) { const F = new Builder(); fruits.push({ o, F, mat: mat || fruitMat, show }); return F; }
-  const anim = { fires: [], spots: [], glows: [], sails: [], boats: null, fountains: [] }, LIGHT_SRC = [];
+  const anim = { fires: [], spots: [], glows: [], sails: [], boats: null, fountains: [], spin: [] }, LIGHT_SRC = [];
   // lamp glass and lit windows of the lighthouse: plain by day, glowing after dark
   const glowMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0xffb050, emissiveIntensity: 0 });
   const crystalMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a8090 });
@@ -965,7 +965,7 @@ const Render = (() => {
   function slopeAt(x, z, r = .4) { return [(heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r), (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r)]; }
   // Tall upright things (posts, poles, towers) stay plumb and are set down to the low side so they never float;
   // everything else is tipped to lie flat against the hillside.
-  const UPRIGHT = new Set(['agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
+  const UPRIGHT = new Set(['runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
   function slopeMatrix(t, x, y, z) {
     const [sx, sz] = slopeAt(x, z); if (Math.abs(sx) + Math.abs(sz) < .03) return null;
     if (UPRIGHT.has(t)) { const low = Math.min(heightAt(x - .35, z - .35), heightAt(x + .35, z - .35), heightAt(x - .35, z + .35), heightAt(x + .35, z + .35)); return new THREE.Matrix4().makeTranslation(0, low - y, 0); }
@@ -995,6 +995,88 @@ const Render = (() => {
       const m = slopeMatrix(o.t, x, y, z); if (!m) return;
       [B, L, C, BT].forEach((Bd, i) => bend(Bd, mark[i], m));
       for (let i = nf; i < fruits.length; i++) bend(fruits[i].F, 0, m);
+    }
+    // a space on the homestead plot: pegs and string while it is empty, and a model for every piece that can be built
+    // there, each shown only while it is the one standing
+    function buildHotspot(o, x, y, z, h) {
+      const k = o.k, is = id => () => !!P && !!P.flags.house && P.flags.house[k] === id, none = () => !P || !P.flags.house || !P.flags.house[k];
+      const E = fruit(o, null, none);
+      for (const [a, b] of [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]]) E.box('#8a5a2b', x + a, y + .1, z + b, .05, .2, .05);
+      E.box('#e9e4da', x, y + .17, z - .4, .8, .012, .012).box('#e9e4da', x, y + .17, z + .4, .8, .012, .012).box('#e9e4da', x - .4, y + .17, z, .012, .012, .8).box('#e9e4da', x + .4, y + .17, z, .012, .012, .8);
+      const glow = col => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: new THREE.Color(col).multiplyScalar(.6) });
+      const legs = (F, c, w, d, hh, t = .06) => { for (const a of [-w / 2, w / 2]) for (const b of [-d / 2, d / 2]) F.box(c, x + a, y + hh / 2, z + b, t, hh, t); return F; };
+      switch (k) {
+        case 'seat': {
+          legs(fruit(o, null, is('bench')), '#8a5a2b', .7, .24, .26).box('#c9965a', x, y + .29, z, .86, .06, .32);
+          legs(fruit(o, null, is('oak_bench')), '#6b4423', .7, .26, .28).box('#a8733a', x, y + .31, z + .04, .88, .07, .34).box('#a8733a', x, y + .58, z - .15, .88, .26, .05).box('#6b4423', x - .43, y + .45, z - .15, .06, .3, .06).box('#6b4423', x + .43, y + .45, z - .15, .06, .3, .06);
+          legs(fruit(o, null, is('maple_settle')), '#b8864a', .82, .34, .3).box('#d8a860', x, y + .33, z + .04, .94, .08, .42).box('#d8a860', x, y + .7, z - .18, .94, .5, .06).box('#c8964a', x - .46, y + .45, z + .02, .06, .26, .42).box('#c8964a', x + .46, y + .45, z + .02, .06, .26, .42)
+            .box('#a83c3c', x - .2, y + .4, z + .04, .34, .06, .3).box('#a83c3c', x + .2, y + .4, z + .04, .34, .06, .3);
+          break;
+        }
+        case 'table': {
+          legs(fruit(o, null, is('table')), '#8a5a2b', .7, .5, .48).box('#c9965a', x, y + .5, z, .86, .06, .66);
+          legs(fruit(o, null, is('oak_table')), '#6b4423', .72, .54, .5).box('#a8733a', x, y + .53, z, .92, .07, .72).box('#e9e4da', x, y + .57, z, .4, .01, .7).add(CYL12, '#d8d0c0', M(x - .2, y + .6, z + .1, .16, .04, .16));
+          legs(fruit(o, null, is('maple_table')), '#b8864a', .76, .56, .5, .08).box('#d8a860', x, y + .54, z, .96, .07, .76).box('#3f6fb5', x, y + .58, z, .98, .012, .5)
+            .add(CYL12, '#e8b923', M(x + .2, y + .64, z, .1, .12, .1)).add(ICO, '#c8302a', M(x + .2, y + .72, z, .1, .08, .1)).add(CYL12, '#e9e4da', M(x - .22, y + .6, z - .1, .18, .04, .18));
+          break;
+        }
+        case 'hearth': {
+          const f1 = fruit(o, null, is('firepit'));
+          for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; f1.add(DODE, i % 2 ? '#7d7873' : '#8b8680', M(x + Math.cos(a) * .32, y + .07, z + Math.sin(a) * .32, .16, .12, .16, a)); }
+          f1.add(CYL, '#6b4423', M(x, y + .08, z, .08, .5, .08, 0, Math.PI / 2, .5)).add(CYL, '#553319', M(x, y + .08, z, .08, .5, .08, 0, Math.PI / 2, -.7));
+          fruit(o, emberMat, is('firepit')).add(ICO, '#ff8a3a', M(x, y + .14, z, .22, .14, .22));
+          const f2 = fruit(o, null, is('stone_hearth'));
+          f2.box('#8b8a94', x, y + .35, z - .1, .9, .7, .6).box('#7a7984', x, y + .74, z - .1, .96, .08, .66).box('#2a2226', x, y + .28, z + .2, .5, .36, .02).box('#8b8a94', x, y + 1.05, z - .2, .36, .6, .34);
+          fruit(o, emberMat, is('stone_hearth')).add(ICO, '#ff8a3a', M(x, y + .18, z + .14, .3, .12, .16));
+          const f3 = fruit(o, null, is('iron_range'));
+          f3.box('#3a3a44', x, y + .38, z - .05, .92, .76, .66).box('#4a4a55', x, y + .78, z - .05, .96, .06, .7).box('#2a2226', x - .2, y + .3, z + .29, .36, .3, .02).box('#5e5e6b', x + .25, y + .3, z + .29, .3, .3, .02)
+            .add(CYL12, '#2a2a33', M(x - .2, y + .83, z - .1, .26, .04, .26)).add(CYL12, '#2a2a33', M(x + .2, y + .83, z - .1, .22, .04, .22)).add(CYL12, '#3a3a44', M(x + .3, y + 1.25, z - .25, .16, .9, .16));
+          fruit(o, emberMat, is('iron_range')).box('#ff8a3a', x - .2, y + .3, z + .3, .3, .22, .01);
+          break;
+        }
+        case 'bench': {
+          for (const id of ['workbench', 'oak_workbench']) {
+            const F = fruit(o, null, is(id)), c = id === 'workbench' ? '#c9965a' : '#a8733a', d = id === 'workbench' ? '#8a5a2b' : '#6b4423';
+            legs(F, d, .74, .46, .5, .08).box(c, x, y + .52, z, .92, .08, .62).box(d, x, y + .16, z, .8, .04, .5)
+              .box('#5e5e6b', x - .32, y + .62, z - .2, .14, .12, .1).box('#c9cdd6', x + .05, y + .57, z + .1, .3, .02, .08, .5).box('#7d5230', x + .25, y + .58, z - .1, .2, .04, .04, -.4);
+            if (id === 'oak_workbench') F.add(CYL, '#6b4423', M(x + .3, y + .14, z + .55, .3, .28, .3)).box('#4a4a55', x + .3, y + .34, z + .55, .18, .12, .14).box('#5e5e6b', x + .3, y + .44, z + .55, .4, .1, .18).box('#5e5e6b', x + .54, y + .44, z + .55, .12, .06, .1);
+          }
+          break;
+        }
+        case 'pool': {
+          const F = fruit(o, null, is('pool'));
+          F.add(CYL12, '#9a99a3', M(x, y + .14, z, .96, .28, .96)).add(CYL12, '#b0afb8', M(x, y + .29, z, 1, .04, 1));
+          fruit(o, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x1a4a7a }), is('pool')).add(CYL12, '#5ab0f0', M(x, y + .318, z, .84, .02, .84)).add(ICO, '#b8e0ff', M(x, y + .36, z, .12, .08, .12));
+          break;
+        }
+        case 'larder': {
+          [['larder', '#c9965a', '#8a5a2b'], ['oak_larder', '#a8733a', '#6b4423'], ['maple_larder', '#d8a860', '#b8864a']].forEach(([id, c, d], i) => {
+            const F = fruit(o, null, is(id)), hh = .9 + i * .15;
+            F.box(c, x, y + hh / 2, z - .1, .84, hh, .5).box(d, x, y + hh + .03, z - .1, .9, .06, .56).box(d, x - .2, y + hh / 2, z + .16, .38, hh - .12, .02).box(d, x + .2, y + hh / 2, z + .16, .38, hh - .12, .02)
+              .box('#e8b923', x - .04, y + hh / 2, z + .18, .03, .08, .02).box('#e8b923', x + .04, y + hh / 2, z + .18, .03, .08, .02);
+            if (i) F.box('#c98a4a', x - .25, y + hh + .12, z - .1, .26, .16, .2).add(ICO, '#c8302a', M(x + .2, y + hh + .1, z - .1, .12, .12, .12));
+          });
+          break;
+        }
+        case 'altar': {
+          const F = fruit(o, null, is('oak_altar'));
+          F.box('#a8733a', x, y + .3, z, .9, .6, .5).box('#6b4423', x, y + .62, z, .96, .06, .56).box('#e9e4da', x, y + .655, z, .5, .01, .58).box('#e9e4da', x, y + .45, z + .27, .5, .4, .01)
+            .add(CYL12, '#f4f0e0', M(x - .32, y + .74, z, .06, .18, .06)).add(CYL12, '#f4f0e0', M(x + .32, y + .74, z, .06, .18, .06)).box('#e8b923', x, y + .5, z + .275, .06, .2, .01).box('#e8b923', x, y + .54, z + .275, .16, .05, .01);
+          const G2 = fruit(o, null, is('maple_altar'));
+          G2.box('#d8a860', x, y + .32, z, 1, .64, .56).box('#b8864a', x, y + .66, z, 1.06, .06, .62).box('#3f6fb5', x, y + .695, z, .56, .01, .64).box('#3f6fb5', x, y + .48, z + .3, .56, .42, .01)
+            .box('#e8b923', x, y + .52, z + .305, .06, .24, .01).box('#e8b923', x, y + .57, z + .305, .2, .05, .01).add(CYL12, '#e8b923', M(x - .36, y + .78, z, .08, .22, .08)).add(CYL12, '#e8b923', M(x + .36, y + .78, z, .08, .22, .08)).add(ICO, '#3b78c2', M(x, y + .76, z, .1, .1, .1));
+          break;
+        }
+        case 'portal': {
+          [['portal', '#a8733a', '#7fa8ff'], ['grand_portal', '#9a99a3', '#b080e0']].forEach(([id, frame, swirl], i) => {
+            const F = fruit(o, null, is(id));
+            F.box(frame, x - .42, y + .75, z, .14, 1.5, .2).box(frame, x + .42, y + .75, z, .14, 1.5, .2).box(frame, x, y + 1.54, z, 1.04, .14, .22).box(frame, x, y + .04, z, 1, .08, .4);
+            if (i) F.add(ICO, '#e8b923', M(x, y + 1.66, z, .12, .12, .12)).add(DODE, '#8b8a94', M(x - .42, y + 1.6, z, .2, .18, .24)).add(DODE, '#8b8a94', M(x + .42, y + 1.6, z, .2, .18, .24));
+            fruit(o, glow(swirl), is(id)).box(swirl, x, y + .76, z, .7, 1.36, .03).box('#ffffff', x, y + .76, z + .02, .3, .6, .01, .4);
+          });
+          break;
+        }
+      }
     }
     function buildObj(o, x, y, z) {
       const h = hash(x, z);
@@ -1460,6 +1542,24 @@ const Render = (() => {
         }
         case 'agilwall':
           B.box('#8b8a94', x, y + .28, z, .3, .56, .96).box('#9a99a3', x, y + .6, z, .36, .08, 1).box('#7a7984', x + .02, y + .16, z - .2, .32, .2, .3).box('#5f7d3a', x, y + .65, z + .3, .2, .03, .2); break;
+        // ---- runecrafting, hunting and building ----
+        case 'runealtar': {
+          // a low stone altar with the rune's sign cut in the top, and a crystal of its colour turning in the air above
+          const R = RC[o.k], c = R.col;
+          B.box('#7a7984', x, y + .12, z, .9, .24, .9).box('#8b8a94', x, y + .38, z, .7, .3, .7).box('#9a99a3', x, y + .56, z, .8, .08, .8)
+            .box(c, x, y + .605, z, .42, .015, .08).box(c, x, y + .605, z, .08, .015, .42).box(c, x - .16, y + .605, z - .16, .1, .015, .1).box(c, x + .16, y + .605, z + .16, .1, .015, .1);
+          for (const [a, b] of [[-.38, -.38], [.38, -.38], [-.38, .38], [.38, .38]]) B.add(DODE, '#6f6e78', M(x + a, y + .08, z + b, .18, .14, .18, a + b));
+          const gem = new THREE.Mesh(ICO, new THREE.MeshLambertMaterial({ color: c, flatShading: true, emissive: new THREE.Color(c).multiplyScalar(.55) }));
+          gem.scale.set(.22, .32, .22); gem.position.set(x, y + 1.05, z); gem.castShadow = true; scene.add(gem); anim.spin.push({ m: gem, y: y + 1.05, s: x * 3 + z });
+          LIGHT_SRC.push([x, y + 1, z, new THREE.Color(c).getHex(), 1.4, 1]); break;
+        }
+        case 'lumber':
+          for (let i = 0; i < 5; i++) B.box(i % 2 ? '#c9965a' : '#b58445', x, y + .05 + i * .08, z + (i % 2 ? .04 : -.04), .9, .07, .18 + (i % 3) * .04, (i - 2) * .03);
+          B.box('#a8733a', x - .3, y + .45, z, .4, .06, .14, .4).box('#6b4423', x - .4, y + .2, z + .3, .06, .4, .06).box('#6b4423', x + .4, y + .2, z + .3, .06, .4, .06); break;
+        case 'sawhorse':
+          for (const a of [-.32, .32]) { B.box(woodD, x + a, y + .22, z - .12, .06, .46, .06, 0, .3).box(woodD, x + a, y + .22, z + .12, .06, .46, .06, 0, -.3); }
+          B.box(wood, x, y + .44, z, .8, .07, .1).box('#c9965a', x + .1, y + .5, z, .7, .05, .2, .3).box('#c9cdd6', x - .1, y + .58, z + .05, .3, .1, .02, .3); break;
+        case 'hotspot': buildHotspot(o, x, y, z, h); break;
         case 'basket':
           B.add(CYL12, '#a8834a', M(x, y + .14, z, .5, .28, .5)).add(CYL12, '#8a6a3a', M(x, y + .28, z, .54, .03, .54)).box('#8a6a3a', x, y + .42, z, .04, .03, .5, 0, 0, 0)
             .box('#8a6a3a', x, y + .35, z - .24, .04, .16, .03).box('#8a6a3a', x, y + .35, z + .24, .04, .16, .03)
@@ -1690,6 +1790,12 @@ const Render = (() => {
       b.box('#7d8088', 0, .42, 0, .26, .22, .55).box('#9498a0', 0, .54, 0, .24, .04, .5).box('#8a8d96', 0, .54, .33, .2, .18, .18).box('#6a6d75', 0, .5, .46, .1, .08, .12).box('#111', 0, .52, .52, .04, .03, .02).box('#55585f', -.06, .66, .3, .05, .08, .04).box('#55585f', .06, .66, .3, .05, .08, .04)
         .box('#ffd23a', -.101, .57, .4, .01, .03, .03).box('#ffd23a', .101, .57, .4, .01, .03, .03).box('#6a6d75', 0, .46, -.34, .06, .06, .26, 0, .5).box('#b8bbc2', 0, .36, .24, .18, .08, .14);
       for (const [x, z] of [[-.09, .18], [.09, .18], [-.09, -.18], [.09, -.18]]) leg(x, .32, z, .07, .32, '#62656c'); height = .75;
+    } else if (type === 'crawler') {
+      // a pale grub of a thing: a row of humped segments on many short legs, with a pair of feelers
+      for (let i = 0; i < 5; i++) { const z = .3 - i * .15, sc = 1 - Math.abs(i - 1.5) * .12; b.box(i % 2 ? '#c8c0b4' : '#d8d0c4', 0, .2 * sc + .02, z, .3 * sc, .22 * sc, .16).box('#a89c8c', 0, .32 * sc + .02, z, .2 * sc, .03, .12); }
+      b.box('#e8e0d4', 0, .2, .42, .2, .16, .12).box('#2a1a1a', -.06, .24, .48, .04, .04, .02).box('#2a1a1a', .06, .24, .48, .04, .04, .02).box('#8a7a6a', -.07, .34, .5, .02, .16, .02, 0, .6).box('#8a7a6a', .07, .34, .5, .02, .16, .02, 0, .6);
+      for (let i = 0; i < 4; i++) for (const s of [-1, 1]) leg(s * .17, .1, .26 - i * .17, .03, .1, '#8a7a6a');
+      height = .45;
     } else if (type === 'spider') {
       b.box('#2c2433', 0, .24, -.14, .34, .24, .34).box('#3a3044', 0, .2, .13, .2, .14, .18).box('#a33', 0, .365, -.14, .08, .01, .2).box('#e33', -.05, .24, .225, .03, .03, .01).box('#e33', .05, .24, .225, .03, .03, .01);
       for (let i = 0; i < 8; i++) { const s = i < 4 ? -1 : 1, k = i % 4, z = .2 - k * .11, g = part(new Builder().box('#2c2433', s * .16, -.02, 0, .32, .03, .03, 0, 0, s * -.5).box('#2c2433', s * .3, -.15, 0, .03, .2, .03), s * .08, .22, z, mat); legs.push(g); root.add(g); }
@@ -2044,6 +2150,7 @@ const Render = (() => {
     if (now - (anim.sprayAt || 0) > 120) { anim.sprayAt = now; for (const [x, y, z] of anim.fountains) if (Math.abs(x - px) < 14 && Math.abs(z - pz) < 14) burstAt(x, y + 1.25, z, 'water', 1); }
     if (anim.boats) anim.boats.position.y = Math.sin(now / 900) * .025;
     for (const g of anim.glows) g.material.color.setHSL(.07, 1, .5 + Math.sin(now / 120) * .05);
+    for (const g of anim.spin) { g.m.rotation.y = now / 900 + g.s; g.m.position.y = g.y + Math.sin(now / 600 + g.s) * .06; }
     for (const f of fruits) if (f.m) f.m.visible = f.show ? f.show(f) : !f.o.dead;
     for (const s of anim.spots) { const u = ((now / 1400 + s.seed / 100) % 1); s.ring.scale.setScalar(.6 + u * 1.4); s.ring.material.opacity = .75 * (1 - u); s.ring.position.x = s.o.x; s.ring.position.z = s.o.y; }
 
@@ -2099,7 +2206,7 @@ const Render = (() => {
     const tgt = P.goal && P.goal.kind === 'mob' && !P.goal.mob.dead ? P.goal.mob : null;
     ring.visible = !!tgt;
     if (tgt) { const [x, z] = entPos(tgt, t); ring.position.set(x, heightAt(x, z) + .03, z); }
-    ground.sync(); syncFires();
+    ground.sync(); syncFires(); syncTraps();
 
     placeLights(now, px, pz);
     renderer.render(scene, cam);
@@ -2125,6 +2232,45 @@ const Render = (() => {
     for (const [o, r] of litFires) if (!G.fires.includes(o)) {
       scene.remove(r.g, r.f.a, r.f.b); r.g.geometry.dispose(); r.g.material.dispose();
       anim.fires.splice(anim.fires.indexOf(r.f), 1); LIGHT_SRC.splice(LIGHT_SRC.indexOf(r.light), 1); litFires.delete(o);
+    }
+  }
+  // hunting traps the player lays: a snare or a box trap, and whatever it has caught
+  const laidTraps = new Map();
+  function syncTraps() {
+    const list = G.htraps || [];
+    for (const o of list) if (!laidTraps.has(o)) {
+      const y = heightAt(o.x, o.y), b = new Builder();
+      if (o.k === 'snare') {
+        b.box('#6b4423', -.18, .14, 0, .04, .28, .04, 0, 0, .25).box('#8a5a2b', .02, .26, 0, .4, .03, .03, 0, 0, -.35);
+        for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; b.box('#c9b98a', .16 + Math.cos(a) * .1, .03, Math.sin(a) * .1, .05, .015, .015, -a); }
+        b.box('#c9b98a', .2, .14, 0, .012, .22, .012);
+      } else {
+        b.box('#a8733a', 0, .14, 0, .5, .26, .32).box('#c99a5a', 0, .275, 0, .52, .02, .34).box('#7d5230', -.12, .14, .162, .02, .24, .01).box('#7d5230', .12, .14, .162, .02, .24, .01)
+          .box('#6b4423', .2, .36, 0, .03, .2, .03).box('#6b4423', .08, .46, 0, .26, .03, .03);
+      }
+      const g = new THREE.Group(), base = new THREE.Mesh(b.geometry(), VC()); base.castShadow = true; g.add(base);
+      g.position.set(o.x, y, o.y); g.rotation.y = (hash(o.x, o.y) % 628) / 100; scene.add(g);
+      laidTraps.set(o, { g, catchMesh: null, kind: null });
+    }
+    for (const [o, r] of laidTraps) {
+      if (!list.includes(o)) { scene.remove(r.g); r.g.traverse(m => { if (m.geometry) m.geometry.dispose(); }); laidTraps.delete(o); continue; }
+      const c = o.tr.caught;
+      if (c !== r.kind) {
+        if (r.catchMesh) { r.g.remove(r.catchMesh); r.catchMesh.geometry.dispose(); r.catchMesh = null; }
+        r.kind = c;
+        if (c) {
+          const col = PREY[c].col, b = new Builder();
+          if (o.k === 'snare') {
+            if (c === 'grouse') b.box(col, .16, .1, 0, .16, .13, .22).box(Art.shade(col, .2), .16, .2, .1, .09, .09, .09).box('#e8a020', .16, .2, .16, .03, .03, .05).box(Art.shade(col, -.3), .16, .12, -.14, .1, .05, .1);
+            else b.box(col, .16, .08, 0, .14, .12, .22).box(col, .16, .14, .12, .1, .1, .1).box(Art.shade(col, .15), .13, .24, .12, .03, .1, .03).box(Art.shade(col, .15), .19, .24, .12, .03, .1, .03).box('#f4f0e8', .16, .1, -.12, .06, .06, .04);
+          } else b.box('#6b4423', 0, .14, .163, .44, .24, .02).box(col, 0, .3, .05, .1, .06, .1);
+          r.catchMesh = new THREE.Mesh(b.geometry(), VC()); r.catchMesh.castShadow = true; r.g.add(r.catchMesh);
+        }
+      }
+      // something in a box trap rattles it now and then
+      const now = performance.now();
+      r.g.rotation.z = c && o.k === 'box' && Math.sin(now / 400 + o.x) > .7 ? Math.sin(now / 30) * .05 : 0;
+      if (r.catchMesh && o.k === 'snare') r.catchMesh.position.y = Math.max(0, Math.sin(now / 180 + o.y)) * .03;
     }
   }
   // items on the ground are little floating icons

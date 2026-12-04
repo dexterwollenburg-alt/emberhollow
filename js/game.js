@@ -2,6 +2,9 @@
 // Emberhollow - game rules: the player, ticks, skilling, combat, items, NPCs and quests.
 const G = { tick: 0, mobs: [], npcs: [], ground: [], splats: [], depleted: [], fires: [], shots: [], motes: [], spots: [], lastTick: 0, fast: false };
 let P = null;
+// hooks for the later skills (skills2.js): their objects, actions, per-tick upkeep, kills, item options and attack rules
+const XOBJ = {}, XACT = {}, XTICK = [], XKILL = [], XINV = [], XATK = [], XMULT = [];
+const xMult = m => XMULT.reduce((a, f) => a * f(m), 1);
 const SPAWN = [55, 49];
 
 // ---------- sound ----------
@@ -203,8 +206,9 @@ function teleport(x, y) { P.free = false; P.blendAt = 0; P.x = x; P.y = y; P.tra
 
 // ---------- what you can do to things ----------
 const cap = s => s[0].toUpperCase() + s.slice(1);
-function objName(o) { if (o.agil) return o.agil.name; if (o.t === 'patch') return patchName(o); return FORAGE[o.t] ? FORAGE[o.t].name : o.t === 'tree' ? TREES[o.k].name : o.t === 'rock' ? ROCKS[o.k].name : o.t === 'stall' && STALLS[o.k] ? STALLS[o.k].name : OBJ_NAME[o.t] || cap(o.t); }
+function objName(o) { if (XOBJ[o.t]) return XOBJ[o.t].name(o); if (o.agil) return o.agil.name; if (o.t === 'patch') return patchName(o); return FORAGE[o.t] ? FORAGE[o.t].name : o.t === 'tree' ? TREES[o.k].name : o.t === 'rock' ? ROCKS[o.k].name : o.t === 'stall' && STALLS[o.k] ? STALLS[o.k].name : OBJ_NAME[o.t] || cap(o.t); }
 function objVerb(o) {
+  if (XOBJ[o.t]) return XOBJ[o.t].verb(o);
   if (FORAGE[o.t]) return FORAGE[o.t].act;
   if (o.agil) return o.agil.verb;
   switch (o.t) {
@@ -219,6 +223,7 @@ function objVerb(o) {
   return null;
 }
 function objDesc(o) {
+  if (XOBJ[o.t]) return XOBJ[o.t].desc(o);
   if (o.t === 'tree') return o.dead ? 'A tree stump.' : `${cap(an(TREES[o.k].name.toLowerCase()))}. Needs Woodcutting level ${TREES[o.k].lvl}.`;
   if (o.t === 'rock') return o.dead ? 'There is no ore left in this rock right now.' : `A rock containing ${ITEMS[ROCKS[o.k].item].name.toLowerCase()}. Needs Mining level ${ROCKS[o.k].lvl}.`;
   if (o.t === 'stall' && STALLS[o.k]) return o.dead ? OBJ_DESC.stall_empty : `A ${STALLS[o.k].name.toLowerCase()}. The stallholder is looking the other way. Needs Thieving level ${STALLS[o.k].lvl}.`;
@@ -249,6 +254,7 @@ function optionsAt(tx, ty) {
     const v = objVerb(o), name = objName(o);
     if (o.t === 'patch' && !patchState(o) && plantable().length) for (const id of plantable()) out.push({ label: 'Plant', name: ITEMS[id].name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, seed: id }) });
     else if (v) out.push({ label: v, name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o }) });
+    if (XOBJ[o.t] && XOBJ[o.t].more) XOBJ[o.t].more(o, out, name);
     if (o.t === 'fire' && bestFireLog()) out.push({ label: 'Add-logs', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'feed' }) });
     if (o.t === 'altar' && (invCount('bones') || invCount('big_bones'))) out.push({ label: 'Offer-bones', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'offer' }) });
     ex.push({ label: 'Examine', name, col: '#6fe0e8', fn: () => msg(objDesc(o)) });
@@ -270,6 +276,7 @@ function invOptions(i) {
     if (MIX_ITEMS.has(s.id)) o.push({ label: 'Mix', ...nm, fn: () => { if (!invCount('pestle')) { msg('You need a pestle and mortar to mix potions.'); return; } UI.openMake({ t: 'mix' }); } });
     if (it.bury) o.push({ label: 'Bury', ...nm, fn: () => bury(i) });
     if (it.open) o.push({ label: it.open, ...nm, fn: () => openLoot(i) });
+    XINV.forEach(f => f(s, i, o, nm));
     if (FIRE_LOGS[s.id] && invCount('tinderbox')) o.push({ label: 'Light', ...nm, fn: () => lightFire(s.id) });
     const fl = RECIPES.some(r => r.station === 'fletch' && r.in.some(([id]) => id === s.id)) || s.id === 'knife';
     if (fl) o.push({ label: 'Fletch', ...nm, fn: () => { if (!invCount('knife') && (FIRE_LOGS[s.id])) { msg('You need a knife to carve logs.'); return; } UI.openMake({ t: 'fletch' }); } });
@@ -327,7 +334,7 @@ function gatherTick(a) {
   addItem(item, 1); addXp(a.skill, xp); Sfx.play(o.t === 'fish' ? 'fish' : 'get'); fx(o.x, o.y, kind, 8, col); if (o.t === 'tree') fx(o.x, o.y, 'leaf', 4);
   msg(R.act ? R.msg : o.t === 'fish' ? `You catch ${an(ITEMS[item].name.toLowerCase().replace('raw ', ''))}.` : `You get some ${ITEMS[item].name.toLowerCase()}.`, 'dim');
   gatherBonus(o, a.skill, xp);
-  if (o.t === 'rock' || ((o.t === 'tree' || R.act) && Math.random() < R.fell)) { o.dead = G.tick + R.respawn; G.depleted.push(o); nextResource(a); }
+  if ((o.t === 'rock' && !R.endless) || ((o.t === 'tree' || R.act) && Math.random() < R.fell)) { o.dead = G.tick + R.respawn; G.depleted.push(o); nextResource(a); }
 }
 // Now and then a little extra turns up: a nest falls from the tree, a gem from the rock, a casket in the net.
 function gatherBonus(o, skill, xp) {
@@ -411,9 +418,10 @@ function nextResource(a) {
 // how many a recipe can make in one go (arrows are made in sets of up to 15)
 function units(r) { let k = r.batch || 1; for (const [id, n] of r.in) k = Math.min(k, Math.floor(invCount(id) / n)); return k; }
 const needsKnife = r => r.station === 'fletch' && r.in.some(([id]) => FIRE_LOGS[id]);
-function canMake(r) { return lvl(r.skill) >= r.lvl && units(r) >= 1 && (!r.tool || invCount(r.tool) > 0) && (!needsKnife(r) || invCount('knife') > 0); }
+function canMake(r) { if (r.can) return r.can(); return lvl(r.skill) >= r.lvl && units(r) >= 1 && (!r.tool || invCount(r.tool) > 0) && (!needsKnife(r) || invCount('knife') > 0); }
 const stationOf = o => o.t === 'fire' ? 'range' : o.t === 'herbtable' ? 'mix' : o.t;
 function startMake(r, q, o) {
+  if (r.run) { r.run(r, o); return; }
   if (lvl(r.skill) < r.lvl) { msg(`You need ${an(SKILL_NAME[r.skill])} level of ${r.lvl} to make that.`); return; }
   if (r.tool && !invCount(r.tool)) { msg(`You need ${an(ITEMS[r.tool].name.toLowerCase())} to make that.`); return; }
   if (needsKnife(r) && !invCount('knife')) { msg('You need a knife to carve logs.'); return; }
@@ -457,6 +465,7 @@ function inRange(x, y, m) {
 }
 // training dummies and archery targets: the right kind of attack only, and no xp past their cap
 function practiceOk(m, kind) {
+  for (const f of XATK) if (!f(m)) { P.goal = null; return false; }
   const tr = m.def.train; if (!tr || tr === kind) return true;
   msg({ ranged: 'Archery targets are for bows. Wield a bow and some arrows, then shoot from a distance.', melee: 'Training dummies are for close combat. Take your bow off, stop casting, and use a weapon or your fists.',
     magic: 'Warding posts are for spells. Pick a combat spell on the Magic tab, then attack the post.' }[tr]);
@@ -467,8 +476,8 @@ function capNote(m) { if (!P.flags.capSeen) { P.flags.capSeen = 1; msg(`You can 
 function playerAttack(m) {
   if (!practiceOk(m, 'melee')) return;
   const b = bonuses(), st = P.style;
-  const aRoll = (eff('attack', 'atk') + (st === 'accurate' ? 3 : 0) + 8) * (b.atk + 64), dRoll = (m.def.def + 9) * 64;
-  const max = Math.floor(1.3 + (eff('strength', 'str') + (st === 'aggressive' ? 3 : 0) + 8) * (b.str + 64) / 640);
+  const xm = xMult(m), aRoll = (eff('attack', 'atk') + (st === 'accurate' ? 3 : 0) + 8) * (b.atk + 64) * xm, dRoll = (m.def.def + 9) * 64;
+  const max = Math.floor((1.3 + (eff('strength', 'str') + (st === 'aggressive' ? 3 : 0) + 8) * (b.str + 64) / 640) * xm);
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
   dmg = Math.min(dmg, m.hp); m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = performance.now(); if (dmg) m.hurtAt = performance.now(); else m.blockAt = performance.now();
   splat(m, dmg); Sfx.play(dmg ? 'hit' : 'miss');
@@ -484,8 +493,8 @@ function shoot(m) {
   if (!ammo || P.ammo <= 0) { msg('You have no arrows. Wield some arrows to fire your bow.'); P.goal = null; return; }
   if (--P.ammo <= 0) { delete P.equip.ammo; P.ammo = 0; msg('That was your last arrow.'); }
   const b = bonuses(), st = P.style, L = eff('ranged', 'rng');
-  const aRoll = (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rng + 64), dRoll = (m.def.def + 9) * 64;
-  const max = Math.floor(1.3 + (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rstr + 64) / 640);
+  const xm = xMult(m), aRoll = (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rng + 64) * xm, dRoll = (m.def.def + 9) * 64;
+  const max = Math.floor((1.3 + (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rstr + 64) / 640) * xm);
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
   dmg = Math.min(dmg, m.hp);
   const now = performance.now(), delay = 140 + Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) * 70;
@@ -505,6 +514,7 @@ function shoot(m) {
 function killMob(m) {
   m.dead = true; m.diedAt = performance.now(); m.target = false; m.respawn = G.tick + m.def.respawn; fx(m.x, m.y, 'puff', 14);
   if (P.goal && P.goal.mob === m) P.goal = null;
+  XKILL.forEach(f => f(m));
   for (const [id, lo, hi, p] of m.def.drops) if (Math.random() < p) dropGround(id, lo + Math.floor(Math.random() * (hi - lo + 1)), m.x, m.y);
   if (m.type === 'king') {
     P.flags.king = true; msg('The Hollow King crumbles to dust. The dungeon falls silent.', 'lvl');
@@ -618,7 +628,7 @@ function offerTick(a) {
   P.anim = G.tick; if (--a.cd > 0) return; a.cd = 4;
   const id = invCount('big_bones') ? 'big_bones' : invCount('bones') ? 'bones' : null;
   if (!id) { msg('You have no more bones to offer.'); P.action = null; return; }
-  removeItem(id, 1); addXp('prayer', ITEMS[id].bury * 2); Sfx.play('chime'); fx(a.obj.x, a.obj.y, 'level', 10);
+  removeItem(id, 1); addXp('prayer', ITEMS[id].bury * (a.mult || 2)); Sfx.play('chime'); fx(a.obj.x, a.obj.y, 'level', 10);
   msg(`You offer the ${ITEMS[id].name.toLowerCase()} at the altar.`, 'dim');
 }
 
@@ -970,6 +980,7 @@ function arrive(g) {
     case 'patch': useFarmPatch(o, g.seed); break;
     case 'herbtable': if (!invCount('pestle')) msg('You need a pestle and mortar to mix potions. Apothecary Sorrel sells them.'); else UI.openMake(o); break;
     case 'agilog': case 'agilnet': case 'agilrope': case 'agilwall': startAgility(o); break;
+    default: if (XOBJ[o.t]) XOBJ[o.t].use(o, g); break;
     case 'bank': UI.openBank(); break;
     case 'ladder':
       if (o.k === 'down') { teleport(155, 48); msg('You climb down into the dark.'); } else { teleport(58, 10); msg('You climb back up to the mine.'); }
@@ -1059,13 +1070,13 @@ function playerTick() {
     return;
   }
   const a = P.action;
-  if (a) ({ gather: gatherTick, make: makeTick, fire: fireTick, offer: offerTick, steal: stealTick, pick: pickTick, feed: feedTick, lock: lockTick, plant: plantTick, harvest: harvestTick, agil: agilTick, tele: teleTick })[a.kind](a);
+  if (a) (XACT[a.kind] || { gather: gatherTick, make: makeTick, fire: fireTick, offer: offerTick, steal: stealTick, pick: pickTick, feed: feedTick, lock: lockTick, plant: plantTick, harvest: harvestTick, agil: agilTick, tele: teleTick }[a.kind])(a);
 }
 function tick() {
   G.tick++;
   playerTick();
   if (!G.fast) { mobsTick(); npcsTick(); }
-  firesTick(); motesTick(); spotsTick(); boostTick();
+  firesTick(); motesTick(); spotsTick(); boostTick(); XTICK.forEach(f => f());
   for (let i = G.depleted.length - 1; i >= 0; i--) if (G.tick >= G.depleted[i].dead) { G.depleted[i].dead = 0; G.depleted.splice(i, 1); }
   for (let i = G.ground.length - 1; i >= 0; i--) if (G.tick >= G.ground[i].until) G.ground.splice(i, 1);
 }

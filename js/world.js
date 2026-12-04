@@ -6,7 +6,7 @@ const World = (() => {
   const WALK = [0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1];
   const MINI = ['#0d0b10', '#4c8a3a', '#57963f', '#b89a62', '#dccb8c', '#3b78c2', '#9b6b3c', '#8b8a94', '#3a3840', '#8c8475', '#5a5262', '#8f6238', '#a59a88'];
   // decorations show on the minimap only when they are big
-  const MINI_OBJ = { patch: '#5a3a1e', agilog: '#8a5a2b', agilpart: '#8a5a2b', agilwall: '#8b8a94', stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
+  const MINI_OBJ = { runealtar: '#b080e0', hotspot: '#c9965a', htrap: '#c9b98a', lumber: '#c9965a', patch: '#5a3a1e', agilog: '#8a5a2b', agilpart: '#8a5a2b', agilwall: '#8b8a94', stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
   const DECOR = new Set(['basket', 'stake', 'gobtower', 'totem', 'cage', 'gobhut', 'banner', 'bonepile', 'drum', 'hedge', 'washline', 'den', 'stump', 'mushrooms', 'hunterhut', 'trap', 'rockpile', 'wagon', 'table', 'chair', 'shelf', 'cupboard', 'fireplace', 'pots', 'plant', 'chest', 'altar', 'counter', 'hiderack', 'grindstone', 'grave', 'pew', 'ruin', 'fountain', 'lamp', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
   const ter = new Uint8Array(W * H), objs = new Array(W * H).fill(null);
   const mobSpawns = [], npcSpawns = [], reserved = new Set();
@@ -364,6 +364,21 @@ const World = (() => {
     clear(93, 36); deco(93, 36, 'sign', 'The allotments. Farming lessons from Gardener Tamsin. Free patches for all.');
     // magic at the Practice Yard: warding posts to cast at, and the mage who sells runes
     mobs('spellpost', [[40, 56], [40, 59]]); spawn(['mage', 41, 57]);
+    // --- the latest skills' places ---
+    const wipe = (x, y) => { const o = objs[idx(x, y)]; if (o && o.t !== 'fence') objs[idx(x, y)] = null; };
+    // the Rune Circle west of the mine: essence rocks in the middle of a ring of five runic altars
+    ellipse(39, 11, 5.2, 4.6, (x, y, v) => { if (v < 1) wipe(x, y); });
+    [[38, 10], [40, 10], [39, 12]].forEach(([x, y]) => put(x, y, 'rock', 'essence'));
+    for (const k in RC_AT) { const [x, y] = RC_AT[k]; wipe(x, y); put(x, y, 'runealtar', k); }
+    spawn(['runewright', 39, 15]); deco(34, 11, 'sign', 'The Rune Circle. Runecrafting lessons from Runewright Corvin.');
+    // Hunter: the old lean-to in the West Woods gets its huntsman back
+    wipe(10, 38); spawn(['huntsman', 10, 38]); wipe(7, 39); deco(7, 39, 'sign', "Hunter's lean-to. Hunter lessons from Huntsman Brack.");
+    // Slayer: the slayer master keeps the north-west corner of the Practice Yard; gloom crawlers lurk in the tunnel below the mine
+    wipe(SLAYER_AT[0], SLAYER_AT[1]); spawn(['slayer', SLAYER_AT[0], SLAYER_AT[1]]); wipe(31, 51); deco(31, 51, 'sign', 'Slayer Master Vey. Tasks, rewards, and Slayer lessons.');
+    // the homestead plot east of the village: a paved floor with a space for each piece of furniture
+    for (let y = 51; y <= 57; y++) for (let x = 81; x <= 87; x++) { wipe(x, y); set(x, y, T.STONE); }
+    for (const k in HOUSE) { const [x, y] = HOUSE[k].at; put(x, y, 'hotspot', k); }
+    spawn(['builder', 80, 54]); wipe(80, 52); deco(80, 52, 'sign', 'Homestead plot. Construction lessons from Builder Moss.'); wipe(80, 57); deco(80, 57, 'lumber'); wipe(79, 56); deco(79, 56, 'sawhorse');
     // --- dungeon (reached by the mine ladder) ---
     rect(152, 44, 11, 9, T.CAVE); rect(163, 47, 7, 3, T.CAVE); rect(170, 40, 15, 17, T.CAVE);
     rect(176, 28, 3, 12, T.CAVE); rect(168, 16, 21, 12, T.CAVE); rect(176, 57, 3, 9, T.CAVE); rect(168, 66, 21, 19, T.STONE);
@@ -373,7 +388,7 @@ const World = (() => {
     [[184, 55], [173, 40], [181, 40]].forEach(([x, y]) => put(x, y, 'rock', 'iron'));
     [[155, 43], [160, 43], [173, 39], [181, 39], [172, 15], [184, 15], [172, 65], [184, 65]].forEach(([x, y]) => put(x, y, 'torch'));
     put(170, 68, 'fire'); put(186, 68, 'fire'); put(170, 82, 'fire'); put(186, 82, 'fire');
-    mobs('rat', [[158, 46], [160, 50]]); mobs('spider', [[172, 43], [175, 53], [182, 45]]);
+    mobs('rat', [[158, 46], [160, 50]]); mobs('crawler', [[156, 51], [161, 44], [166, 48]]); mobs('spider', [[172, 43], [175, 53], [182, 45]]);
     mobs('skeleton', [[178, 48], [181, 52], [174, 48], [182, 42], [172, 72], [184, 80]]);
     mobs('golem', [[172, 20], [180, 24], [185, 19]]); mobs('king', [[178, 76]]);
     // --- doorways: nothing may stand in or in front of a door, and every door gets a path to the nearest road ---
@@ -435,7 +450,7 @@ const World = (() => {
       const dFarm = dist((x, y) => x >= 72 && x <= 92 && y >= 28 && y <= 44);
       const at = (d, i, j) => Math.min(d[idx(Math.max(0, Math.min(LW - 1, i - 1)), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.min(LW - 1, i), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.max(0, Math.min(LW - 1, i - 1)), Math.min(H - 1, j))], d[idx(Math.min(LW - 1, i), Math.min(H - 1, j))]);
       // places that sit on a flat piece of ground: [x, y, radius, height] (no height: flattened where it already is)
-      const PLAT = [[15, 9, 5, 1.9], [58, 14, 7, 1.1], [90, 17, 8, 1.6], [86, 74, 6, .15], [17, 76, 5, 1], [19, 44, 4], [36, 57, 6], [14, 58, 4], [9, 18, 3], [9, 40, 3], [98, 42, 2], [32, 29, 6], [95, 31, 4], [54, 31, 3]];
+      const PLAT = [[15, 9, 5, 1.9], [58, 14, 7, 1.1], [90, 17, 8, 1.6], [86, 74, 6, .15], [17, 76, 5, 1], [19, 44, 4], [36, 57, 6], [14, 58, 4], [9, 18, 3], [9, 40, 3], [98, 42, 2], [32, 29, 6], [95, 31, 4], [54, 31, 3], [39, 11, 4], [84, 54, 4]];
       const raw = (i, j) => { const f = fbm(i, j), hill = .35 + Math.pow(Math.max(0, f - .2) / .8, 1.25) * 4.2;
         return hill * ss(1, 4.5, at(dWater, i, j)) * ss(2, 5.5, at(dBuild, i, j)) * ss(1.5, 5, at(dFarm, i, j)) * ss(7, 15, Math.hypot(i - 57, j - 48)); };
       const pv = PLAT.map(([x, y, r, h]) => h != null ? h : raw(x, y));

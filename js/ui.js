@@ -137,16 +137,17 @@ const UI = {
       body.appendChild(el('div', 'hint', `You have <b>${invCount('coins').toLocaleString()}</b> coins. Click an item to buy it. Click an item in your inventory to sell it.`));
     } else if (this.mode === 'make') {
       const o = this.station, verb = objVerb(o);
-      head.innerHTML = `<b>${verb} - what would you like to make?</b>`;
+      head.innerHTML = `<b>${o.title || verb + ' - what would you like to make?'}</b>`;
       const list = RECIPES.filter(r => r.station === stationOf(o)).map(r => ({ r, ok: canMake(r), have: r.in.some(([id]) => invCount(id) > 0) }));
       list.sort((a, b) => (b.ok - a.ok) || (b.have - a.have) || (a.r.lvl - b.r.lvl));
       list.forEach(({ r, ok }) => {
         const it = ITEMS[r.out[0]], low = lvl(r.skill) < r.lvl;
-        const needs = r.in.map(([id, n]) => `<span class="${invCount(id) >= n ? '' : 'no'}">${n}× ${ITEMS[id].name}</span>`).join(', ') + (r.tool ? `, <span class="${invCount(r.tool) ? '' : 'no'}">${ITEMS[r.tool].name}</span>` : '') + (needsKnife(r) ? `, <span class="${invCount('knife') ? '' : 'no'}">Knife</span>` : '');
-        const many = r.batch ? ` (up to ${r.batch} at a time)` : r.out[1] > 1 ? ` ×${r.out[1]}` : '';
+        const needs = r.needsText ? r.needsText() : r.in.map(([id, n]) => `<span class="${invCount(id) >= n ? '' : 'no'}">${n}× ${ITEMS[id].name}</span>`).join(', ') + (r.tool ? `, <span class="${invCount(r.tool) ? '' : 'no'}">${ITEMS[r.tool].name}</span>` : '') + (needsKnife(r) ? `, <span class="${invCount('knife') ? '' : 'no'}">Knife</span>` : '');
+        const many = r.run ? '' : r.batch ? ` (up to ${r.batch} at a time)` : r.out[1] > 1 ? ` ×${r.out[1]}` : '';
         const row = el('div', 'recipe' + (ok ? '' : ' off'), `${img(it.icon)}<div class="rinfo"><b>${it.name}${many}</b><small><span class="${low ? 'no' : ''}">Level ${r.lvl}</span> · ${needs}</small></div>`);
         const btns = el('div', 'rbtns');
-        [1, 5, 1e9].forEach(q => { const b = el('button', '', q > 1e6 ? 'All' : q); b.onclick = () => startMake(r, q, o); btns.appendChild(b); });
+        if (r.run) { const b = el('button', '', r.btn || 'Go'); b.onclick = () => startMake(r, 1, o); btns.appendChild(b); }
+        else [1, 5, 1e9].forEach(q => { const b = el('button', '', q > 1e6 ? 'All' : q); b.onclick = () => startMake(r, q, o); btns.appendChild(b); });
         row.appendChild(btns); body.appendChild(row);
       });
     }

@@ -216,8 +216,8 @@ function castAt(m, sp) {
   if (!hasRunes(sp)) { msg(`You do not have the runes to cast ${sp.name}.`); P.goal = null; return; }
   useRunes(sp);
   const b = bonuses(), L = Math.floor(boosted('magic'));
-  const aRoll = (L + 8) * (b.mag + 64), dRoll = (m.def.def + 9) * 64, hit = Math.random() < hitChance(aRoll, dRoll);
-  const dmg = hit ? Math.min(m.hp, Math.floor(Math.random() * (sp.max + 1))) : 0;
+  const xm = xMult(m), aRoll = (L + 8) * (b.mag + 64) * xm, dRoll = (m.def.def + 9) * 64, hit = Math.random() < hitChance(aRoll, dRoll);
+  const dmg = hit ? Math.min(m.hp, Math.floor(Math.random() * (Math.floor(sp.max * xm) + 1))) : 0;
   const now = performance.now(), delay = 160 + Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) * 80;
   if (!G.fast) G.shots.push({ a: P, b: m, t: now, dur: delay, col: sp.col, spell: true });
   m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = now; if (dmg) m.hurtAt = now + delay; else m.blockAt = now + delay;
