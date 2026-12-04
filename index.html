@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=75">
+<link rel="stylesheet" href="css/style.css?v=76">
 </head>
 <body>
 <div id="app">
@@ -25,7 +25,13 @@
     <div id="modal" hidden></div>
     <div id="stick" hidden><i></i></div>
     <button id="actbtn" hidden><b></b><small></small></button>
-    <button id="rollbtn" hidden title="Roll out of the way (Space)">Roll</button>
+    <div id="cbtns" hidden>
+      <button id="rollbtn" class="cb" title="Roll out of the way (Space)">Roll</button>
+      <button id="ab1" class="cb ab" hidden><b></b><small>1</small></button>
+      <button id="ab2" class="cb ab" hidden><b></b><small>2</small></button>
+      <button id="eatbtn" class="cb" hidden title="Quick-eat: the food that best fills your health (X)"><b>Eat</b><small></small></button>
+      <button id="autobtn" class="cb" title="Auto-fight: targets, swings, abilities, eating and dodging, by itself (V)">Auto</button>
+    </div>
     <div id="bigmap" hidden><div class="mhead"><b>Map of Emberhollow</b><button class="x">✕</button></div><canvas></canvas><div class="maphint">Tap anywhere on the map to walk there.</div></div>
   </div>
   <button id="paneltog" title="Inventory and menus (I)"></button>
@@ -48,20 +54,20 @@
   </div>
   <div class="embers"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
-<script src="js/data.js?v=75"></script>
-<script src="js/art.js?v=75"></script>
-<script src="js/world.js?v=75"></script>
-<script src="js/game.js?v=75"></script>
-<script src="js/skills.js?v=75"></script>
-<script src="js/music.js?v=75"></script>
-<script src="js/ui.js?v=75"></script>
-<script src="js/skills2.js?v=75"></script>
-<script src="js/skills3.js?v=75"></script>
-<script src="js/skills4.js?v=75"></script>
-<script src="js/links.js?v=75"></script>
-<script src="js/combat.js?v=75"></script>
-<script src="js/main.js?v=75"></script>
-<script src="js/splash.js?v=75"></script>
-<script type="module" src="js/render3d.js?v=75"></script>
+<script src="js/data.js?v=76"></script>
+<script src="js/art.js?v=76"></script>
+<script src="js/world.js?v=76"></script>
+<script src="js/game.js?v=76"></script>
+<script src="js/skills.js?v=76"></script>
+<script src="js/music.js?v=76"></script>
+<script src="js/ui.js?v=76"></script>
+<script src="js/skills2.js?v=76"></script>
+<script src="js/skills3.js?v=76"></script>
+<script src="js/skills4.js?v=76"></script>
+<script src="js/links.js?v=76"></script>
+<script src="js/combat.js?v=76"></script>
+<script src="js/main.js?v=76"></script>
+<script src="js/splash.js?v=76"></script>
+<script type="module" src="js/render3d.js?v=76"></script>
 </body>
 </html>

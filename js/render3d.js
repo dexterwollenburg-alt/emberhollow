@@ -2209,6 +2209,10 @@ const Render = (() => {
     if (type === 'dummy') {
       b.box('#6b4423', 0, .45, 0, .08, .9, .08).box('#6b4423', 0, .7, 0, .6, .07, .07).box('#d8c078', 0, .62, 0, .3, .36, .22).box('#c9a85a', 0, .62, .115, .22, .26, .01)
         .box('#d8c078', 0, .92, 0, .2, .2, .2).box('#8a6a3a', 0, .74, 0, .32, .04, .24).box('#d8c078', -.3, .7, 0, .1, .1, .1).box('#d8c078', .3, .7, 0, .1, .1, .1).box('#5a4630', 0, .05, 0, .3, .1, .3);
+    } else if (type === 'sparpost') {
+      // a thick post with a log arm across the top, padded with straw at both ends
+      b.box('#6b4423', 0, .5, 0, .16, 1, .16).box('#5a4630', 0, .05, 0, .44, .1, .44).box('#7d5230', 0, .84, 0, 1.4, .12, .12).box('#8a6a3a', 0, .84, 0, .22, .2, .22)
+        .box('#d8c078', .66, .84, 0, .2, .22, .2).box('#d8c078', -.66, .84, 0, .2, .22, .2).box('#c9a85a', 0, 1.0, 0, .12, .12, .12);
     } else if (type === 'spellpost') {
       b.box('#8b8a94', 0, .45, 0, .26, .9, .26).box('#9a99a3', 0, .92, 0, .32, .06, .32).box('#6f6e78', 0, .05, 0, .4, .1, .4).box('#7fa8ff', 0, .55, .135, .12, .2, .01).box('#7fa8ff', 0, .55, .135, .2, .05, .012)
         .box('#7fa8ff', .135, .4, 0, .01, .14, .1).box('#7fa8ff', -.135, .4, 0, .01, .14, .1).add(ICO, '#b8d0ff', M(0, 1.05, 0, .16, .2, .16));
@@ -2356,14 +2360,29 @@ const Render = (() => {
   ring.rotation.x = -Math.PI / 2; scene.add(hoverMesh, ring);
 
   // the red ground marks for monsters' wind-up moves: an outline of where the blow lands and a fill that grows to meet it
+  // (a circle, a wedge in front of the monster, or a long strip from it), all lying flat, pointing along +z before turning
   const windMarks = [], RING = new THREE.RingGeometry(.92, 1, 40).rotateX(-Math.PI / 2), DISC = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+  const STRIP = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, .5), SECTORS = {};
+  const sector = arc => SECTORS[arc] || (SECTORS[arc] = new THREE.CircleGeometry(1, 24, -Math.PI / 2 - arc / 2, arc).rotateX(-Math.PI / 2));
   function windMark(i) {
     if (!windMarks[i]) {
       const mat = o => new THREE.MeshBasicMaterial({ color: 0xff3a1c, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-      const g = new THREE.Group(), ring = new THREE.Mesh(RING, mat(.8)), fill = new THREE.Mesh(DISC, mat(.32));
-      ring.renderOrder = fill.renderOrder = 3; g.add(fill, ring); scene.add(g); windMarks[i] = { g, ring, fill };
+      const g = new THREE.Group(), base = new THREE.Mesh(DISC, mat(.16)), ring = new THREE.Mesh(RING, mat(.8)), fill = new THREE.Mesh(DISC, mat(.34));
+      base.renderOrder = 2; ring.renderOrder = fill.renderOrder = 3; g.add(base, fill, ring); scene.add(g); windMarks[i] = { g, base, ring, fill };
     }
     return windMarks[i];
+  }
+  function showWind(mk, w, u, now) {
+    const mv = w.mv, sh = mv.shape, sx = Math.sin(w.yaw), sz = Math.cos(w.yaw), far = sh === 'line' ? mv.len : mv.r;
+    // lie just above the highest ground under the shape
+    let gy = heightAt(w.x, w.y); for (const k of [.5, 1]) for (const o of sh === 'circle' ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[sx, sz]]) gy = Math.max(gy, heightAt(w.x + o[0] * far * k, w.y + o[1] * far * k));
+    mk.g.visible = true; mk.g.position.set(w.x, gy + .12, w.y); mk.g.rotation.y = sh === 'circle' ? 0 : w.yaw;
+    const geo = sh === 'circle' ? DISC : sh === 'cone' ? sector(mv.arc) : STRIP;
+    mk.base.geometry = mk.fill.geometry = geo; mk.ring.visible = sh === 'circle';
+    if (sh === 'line') { mk.base.scale.set(mv.w, 1, mv.len); mk.fill.scale.set(mv.w, 1, Math.max(.01, mv.len * u)); }
+    else { mk.base.scale.setScalar(mv.r); mk.fill.scale.setScalar(Math.max(.01, mv.r * u)); mk.ring.scale.setScalar(mv.r); }
+    const blink = u > .75 ? Math.abs(Math.sin(now / 45)) : 0;
+    mk.ring.material.opacity = .8 - blink * .3; mk.base.material.opacity = .16 + blink * .14;
   }
   function entPos(e, t) {
     if (e.free && e !== P) return [e.fx, e.fy]; // a monster in action combat, between the tiles
@@ -2571,7 +2590,7 @@ const Render = (() => {
       else { const t = now / 260; p.rx = -.7 + Math.sin(t) * .14; p.lx = -.7 - Math.sin(t) * .14; p.re = p.le = -.9; p.rz = -.15; p.lz = .15; p.tx = .22; }
     }
     // standing ready to fight: weapon up, shield forward
-    const fighting = e === P ? P.goal && P.goal.kind === 'mob' && !P.goal.mob.dead && inRange(P.x, P.y, P.goal.mob) : e.target;
+    const ft = e === P && fightTarget(), fighting = e === P ? ft && (Combat.on ? distTo(ft) <= playerReach() + .3 : inRange(P.x, P.y, ft)) : e.target;
     if (fighting && !moving && !work) {
       if (m.bowG) { p.lx = -1.62; p.le = -.05; p.lz = .05; p.rx = -1.6; p.re = -2.2; p.rz = -.25; p.ty = .35; p.legs = .25; }
       else { p.rx = -.35; p.re = -1.1; p.lx = -.45; p.le = m.shield ? -1.2 : -1.4; p.lz = .15; p.legs = .2; p.tx = .06; }
@@ -2800,9 +2819,7 @@ const Render = (() => {
       if (m.wind && !m.dead) {
         const w = m.wind, u = Math.max(0, Math.min(1, (now - w.start) / (w.end - w.start)));
         md.root.position.y += u * .2; md.root.position.x += Math.sin(now / 26) * .03 * u;
-        const mk = windMark(wi++), gy = Math.max(heightAt(w.x, w.y), heightAt(w.x - w.r * .7, w.y), heightAt(w.x + w.r * .7, w.y), heightAt(w.x, w.y - w.r * .7), heightAt(w.x, w.y + w.r * .7)) + .12;
-        mk.g.visible = true; mk.g.position.set(w.x, gy, w.y); mk.ring.scale.setScalar(w.r); mk.fill.scale.setScalar(Math.max(.01, w.r * u));
-        mk.ring.material.opacity = u > .75 ? .55 + .4 * Math.abs(Math.sin(now / 45)) : .8;
+        showWind(windMark(wi++), w, u, now);
       }
     }
     for (; wi < windMarks.length; wi++) windMarks[wi].g.visible = false;
@@ -2832,7 +2849,7 @@ const Render = (() => {
     // ground markers
     hoverMesh.visible = !!hover && !UI.mode;
     if (hover) hoverMesh.position.set(hover[0], heightAt(hover[0], hover[1]) + .03, hover[1]);
-    const tgt = P.goal && P.goal.kind === 'mob' && !P.goal.mob.dead ? P.goal.mob : null;
+    const tgt = fightTarget();
     ring.visible = !!tgt;
     if (tgt) { const [x, z] = entPos(tgt, t); ring.position.set(x, heightAt(x, z) + .03, z); }
     ground.sync(); syncFires(); syncTraps();
@@ -2986,7 +3003,8 @@ const Render = (() => {
     // arrows in flight: a short streak arcing from the bow to the target
     for (let i = G.shots.length - 1; i >= 0; i--) {
       const sh = G.shots[i], u = (now - sh.t) / sh.dur; if (u >= 1) { G.shots.splice(i, 1); continue; }
-      const [ax, az] = [px, pz], [bx, bz] = entPos(sh.b, t), h = Math.hypot(bx - ax, bz - az) * .12;
+      // from you (or from sh.from, a point), to whoever it is aimed at (or to sh.to, a point on the ground)
+      const [ax, az] = sh.from || [px, pz], [bx, bz] = sh.to || entPos(sh.b, t), h = Math.hypot(bx - ax, bz - az) * .12;
       const at = v => { const x = ax + (bx - ax) * v, z = az + (bz - az) * v; return toScreen(x, heightAt(x, z) + .85 + Math.sin(v * Math.PI) * h, z); };
       if (sh.spell) {
         const [x1, y1] = at(u), r = k * .2, grd = g.createRadialGradient(x1, y1, 0, x1, y1, r * 2.2);

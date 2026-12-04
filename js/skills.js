@@ -210,16 +210,19 @@ const staffRune = () => P.equip.weapon && ITEMS[P.equip.weapon].rune;
 const hasRunes = sp => sp.runes.every(([id, n]) => id === staffRune() || invCount(id) >= n);
 const useRunes = sp => sp.runes.forEach(([id, n]) => { if (id !== staffRune()) removeItem(id, n); });
 const autoSpell = () => P.spell && SPELL_BY[P.spell];
-function castAt(m, sp) {
+// o.fired: the spell was cast already (runes paid) and has just arrived (action combat); o.mul / o.acc: an ability's hit
+function castAt(m, sp, o = {}) {
   if (!practiceOk(m, 'magic')) return;
-  if (lvl('magic') < sp.lvl) { msg(`You need a Magic level of ${sp.lvl} to cast ${sp.name}.`); P.goal = null; return; }
-  if (!hasRunes(sp)) { msg(`You do not have the runes to cast ${sp.name}.`); P.goal = null; return; }
-  useRunes(sp);
+  if (!o.fired) {
+    if (lvl('magic') < sp.lvl) { msg(`You need a Magic level of ${sp.lvl} to cast ${sp.name}.`); P.goal = null; return; }
+    if (!hasRunes(sp)) { msg(`You do not have the runes to cast ${sp.name}.`); P.goal = null; return; }
+    useRunes(sp);
+  }
   const b = bonuses(), L = Math.floor(boosted('magic'));
-  const xm = xMult(m), aRoll = (L + 8) * (b.mag + 64) * xm, dRoll = (m.def.def + 9) * 64, hit = Math.random() < hitChance(aRoll, dRoll);
-  const dmg = hit ? Math.min(m.hp, Math.floor(Math.random() * (Math.floor(sp.max * xm) + 1))) : 0;
-  const now = performance.now(), delay = 160 + Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) * 80;
-  if (!G.fast) G.shots.push({ a: P, b: m, t: now, dur: delay, col: sp.col, spell: true });
+  const xm = xMult(m), aRoll = (L + 8) * (b.mag + 64) * xm * (o.acc || 1), dRoll = (m.def.def + 9) * 64, hit = Math.random() < hitChance(aRoll, dRoll);
+  const dmg = hit ? Math.min(m.hp, Math.floor(Math.random() * (Math.floor(sp.max * xm * (o.mul || 1)) + 1))) : 0;
+  const now = performance.now(), delay = o.fired ? 0 : 160 + Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) * 80;
+  if (!G.fast && !o.fired) G.shots.push({ a: P, b: m, t: now, dur: delay, col: sp.col, spell: true });
   m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = now; if (dmg) m.hurtAt = now + delay; else m.blockAt = now + delay;
   splat(m, dmg, delay); Sfx.play('whoosh'); if (dmg) setTimeout(() => Sfx.play('hit'), delay);
   if (!G.fast) setTimeout(() => fx(m.x, m.y, hit ? 'level' : 'puff', 8, sp.col), delay);

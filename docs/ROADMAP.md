@@ -88,4 +88,11 @@ equipment, loading meter). Tick steps off below as they land.
 - [x] A1.1 · [x] A1.2 · [x] A1.3 · [x] A1.4 (build 62: turning camera, cutaway from every side, compass)
 - [x] Build 63: house cutaway works like the Home Builder game: wall by wall, the pieces on the camera's side of you drop
   to a stub, the rest stay up, at any camera angle; a Cut / Up / Low button by the minimap (C on a keyboard).
-- [x] A2.1 · [x] A2.2 · [x] A2.3 (build 65: js/combat.js, Menu → Combat: Action; monsters chase freely and path round trees, swing on a clock; hold the action button or F to swing) · [x] A2.4 (build 67: goblin brutes slam — a red circle fills on the ground; Roll button or Space to tumble clear, safe while rolling; moves are a table, MOVES in js/combat.js) · [ ] A2.5 · [ ] A2.6 · [ ] A2.7 · [ ] A2.8 · [ ] A2.9 · [ ] A2.10
+- [x] A2.1 · [x] A2.2 · [x] A2.3 (build 65: js/combat.js, Menu → Combat: Action; monsters chase freely and path round trees, swing on a clock; hold the action button or F to swing) · [x] A2.4 (build 67: goblin brutes slam — a red circle fills on the ground; Roll button or Space to tumble clear, safe while rolling; moves are a table, MOVES in js/combat.js) · [x] A2.5 · [x] A2.6 · [x] A2.7 · [x] A2.8 · [x] A2.9 · [~] A2.10 (build 68: the whole action combat system, all in js/combat.js:
+  wind-up moves as a table (MOVES: slam, quake, swipe, peck, lunge, charge, shot; MOB_MOVES gives every monster its moves; the
+  goblin shaman fights from range); two abilities per weapon kind (ABILITIES: fists jab/shove, dagger flurry/lunge, sword
+  cleave/parry, bow volley/pin, staff nova/blink); arrows and spells fly the way you aim and can miss; quick-eat (X); Ward of
+  Iron halves every hit, big moves too; Agility shortens the roll's rest and dodging trains it; Auto-fight (V) picks targets,
+  swings, uses abilities, eats under half health and rolls out of shapes; a sparring post and Sergeant Bram's fighting tips
+  at the Practice Yard; action combat is now on for everyone. Still to do for A2.10: retune after play-testing, then remove
+  the Classic switch once the new combat is approved)

@@ -158,7 +158,7 @@ const World = (() => {
     mobs('chicken', [[74, 32], [77, 35], [75, 39], [79, 33], [78, 40]]);
     mobs('cow', [[83, 33], [87, 36], [84, 40], [88, 32]]);
     mobs('rat', [[50, 61], [54, 63], [60, 62], [66, 64]]);
-    mobs('dummy', [[33, 54], [35, 54], [33, 57]]); mobs('target', [[37, 54], [39, 54], [38, 56]]);
+    mobs('dummy', [[33, 54], [35, 54], [33, 57]]); mobs('sparpost', [[35, 59]]); mobs('target', [[37, 54], [39, 54], [38, 56]]);
     // --- the goblin camps ---
     // Redfang Camp, the big one east of the farm: a stake wall with two gates, lookout towers, and the chief's hut
     mobs('goblin', [[86, 17], [88, 14], [91, 16], [94, 18], [87, 20], [90, 21]]);

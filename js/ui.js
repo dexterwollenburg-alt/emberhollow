@@ -54,16 +54,31 @@ const UI = {
     ['pointerleave', 'pointercancel'].forEach(n => b.addEventListener(n, () => { clearTimeout(timer); Combat.hold = false; }));
     b.addEventListener('click', e => e.stopPropagation());
     b.addEventListener('contextmenu', e => { e.preventDefault(); const t = this.actTarget; if (t) this.menu(e.clientX, e.clientY - 40, optionsAt(t.x, t.y)); });
-    const rb = $('#rollbtn');
-    rb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); combatRoll(); });
-    rb.addEventListener('click', e => e.stopPropagation());
+    // the action combat buttons: each acts the moment it is pressed
+    const press = (id, fn) => { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); this.updateAction(); }); el.addEventListener('click', e => e.stopPropagation()); };
+    press('#rollbtn', () => combatRoll()); press('#ab1', () => useAbility(0)); press('#ab2', () => useAbility(1));
+    press('#eatbtn', () => quickEat()); press('#autobtn', () => Combat.setAuto(!Combat.auto));
     setInterval(() => this.updateAction(), 150);
   },
+  // action combat: Roll, the two abilities and Eat show while you are fighting; Auto-fight always (with a dark sweep
+  // over each button while it is resting)
+  combatButtons() {
+    const box = $('#cbtns'), now = performance.now();
+    box.hidden = !(Combat.on && P && !G.paused && !this.mode && !this.dlg && !P.flags.afloat);
+    if (box.hidden) return;
+    const fight = !!(Combat.focus || G.mobs.some(m => m.target && !m.dead) || G.mobs.some(m => m.def.spar && !m.dead && distTo(m) < 4));
+    const cool = (el, until, len) => { const left = Math.max(0, until - now); el.style.setProperty('--cd', left > 0 ? Math.min(1, left / len).toFixed(3) : 0); el.classList.toggle('cool', left > 0); };
+    const rb = $('#rollbtn'); rb.hidden = !fight; cool(rb, P.roll ? P.roll.end + rollRest() : (P.rollReady || 0), ROLL_MS + rollRest());
+    ABILITIES[weaponKind()].forEach((ab, i) => {
+      const el = $('#ab' + (i + 1)); el.hidden = !fight; if (el.dataset.id !== ab.id) { el.dataset.id = ab.id; el.firstChild.textContent = ab.name; el.title = ab.name + ' (' + (i + 1) + '): ' + ab.desc; }
+      cool(el, (P.abReady || {})[ab.id] || 0, ab.cd);
+    });
+    const eb = $('#eatbtn'), n = foodCount(); eb.hidden = !fight || !n; eb.lastChild.textContent = n; cool(eb, 0, 1);
+    $('#autobtn').classList.toggle('on', Combat.auto);
+  },
   updateAction() {
-    const b = $('#actbtn'), rb = $('#rollbtn');
-    // the Roll button: only in action combat, while something is fighting you
-    rb.hidden = !(Combat.on && P && !G.paused && !this.mode && !this.dlg && G.mobs.some(m => m.target && !m.dead));
-    rb.classList.toggle('cool', !!(P && (P.roll || performance.now() < (P.rollReady || 0))));
+    const b = $('#actbtn');
+    this.combatButtons();
     const ok = this.controls === 'stick' && P && !G.paused && !this.mode && !this.dlg;
     // action combat: a monster in reach turns the button into Attack; one out of reach is not offered (no walking up to it)
     const cm = ok && Combat.on ? combatTarget() : null;
@@ -321,7 +336,8 @@ const UI = {
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
     btn('Pixel look: ' + (Render.pixel ? 'On' : 'Off'), () => { Render.setPixel(!Render.pixel); this.dirty = true; });
     btn('Controls: ' + (this.controls === 'stick' ? 'Joystick + action button' : 'Tap to move'), () => this.setControls(this.controls === 'stick' ? 'tap' : 'stick'));
-    btn('Combat: ' + (Combat.on ? 'Action (being built)' : 'Classic'), () => Combat.set(!Combat.on));
+    btn('Combat: ' + (Combat.on ? 'Action' : 'Classic'), () => Combat.set(!Combat.on));
+    if (Combat.on) btn('Auto-fight: ' + (Combat.auto ? 'On' : 'Off'), () => Combat.setAuto(!Combat.auto));
     btn('Save now', () => { Save.save(); msg('Game saved.'); });
     btn(this.resetArmed ? 'Really erase everything? Click again' : 'Start over (erase save)', () => { if (this.resetArmed) Save.reset(); else { this.resetArmed = true; this.dirty = true; } }).classList.toggle('danger', this.resetArmed);
     if (isApp()) p.appendChild(el('div', 'hint', 'Running as an installed app.'));

@@ -261,13 +261,22 @@ body:not(.closed) #xpdrops { right: calc(var(--sidew) + 170px); }
 #actbtn.busy { animation: actpulse 1s ease-in-out infinite; }
 @keyframes actpulse { 50% { box-shadow: 0 0 26px rgba(255,170,60,.85), 0 3px 8px rgba(0,0,0,.6); } }
 body.closed #actbtn { right: calc(22px + env(safe-area-inset-right)); }
-/* the dodge roll, beside the action button while a monster is fighting you (action combat) */
-#rollbtn { position: fixed; z-index: 14; right: calc(var(--sidew) + 118px); bottom: 60px; width: 60px; height: 60px; padding: 0; border-radius: 50%; border: 3px solid #8fc8ff;
-  background: radial-gradient(circle at 50% 35%, #3a6a9a, #183048); color: #eaf4ff; font-weight: bold; font-size: 13px; font-family: inherit; text-shadow: 1px 1px 0 #000;
-  box-shadow: 0 0 12px rgba(90,170,255,.35), 0 3px 8px rgba(0,0,0,.6); transition: right .22s ease, opacity .15s; touch-action: none; user-select: none; -webkit-user-select: none; }
-#rollbtn[hidden] { display: none; }
-#rollbtn.cool { opacity: .45; }
-body.closed #rollbtn { right: calc(118px + env(safe-area-inset-right)); }
+/* action combat buttons, round the action button: roll, the weapon's two abilities, quick-eat and the Auto-fight switch */
+#cbtns { position: fixed; z-index: 14; right: calc(var(--sidew) + 22px); bottom: 74px; width: 84px; height: 84px; pointer-events: none; transition: right .22s ease; }
+#cbtns[hidden], #cbtns .cb[hidden] { display: none; }
+body.closed #cbtns { right: calc(22px + env(safe-area-inset-right)); }
+#cbtns .cb { position: absolute; pointer-events: auto; padding: 0; border-radius: 50%; color: #fff4dc; font-family: inherit; font-weight: bold; text-shadow: 1px 1px 0 #000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; touch-action: none; user-select: none; -webkit-user-select: none;
+  box-shadow: 0 3px 8px rgba(0,0,0,.6), inset 0 6px 10px rgba(255,255,255,.12); transition: opacity .15s; }
+#cbtns .cb::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: conic-gradient(rgba(10,8,6,.62) calc(var(--cd, 0) * 360deg), transparent 0); }
+#cbtns .cb b { font-size: 11px; line-height: 1.05; } #cbtns .cb small { font-size: 9px; line-height: 1; color: #ffe0b0; }
+#rollbtn { right: 96px; bottom: -14px; width: 60px; height: 60px; border: 3px solid #8fc8ff; background: radial-gradient(circle at 50% 35%, #3a6a9a, #183048); font-size: 13px; }
+#cbtns .ab { width: 56px; height: 56px; border: 3px solid #ffb347; background: radial-gradient(circle at 50% 35%, #8a4a8a, #3a1a48); }
+#ab1 { right: 84px; bottom: 58px; } #ab2 { right: 8px; bottom: 94px; }
+#eatbtn { right: 166px; bottom: -12px; width: 50px; height: 50px; border: 3px solid #9ad86a; background: radial-gradient(circle at 50% 35%, #4a8a3a, #1e3a16); }
+#autobtn { right: 2px; bottom: 160px; width: 64px; height: 28px; border-radius: 14px !important; border: 2px solid #8b8a94; background: #2a241c; font-size: 12px; opacity: .85; }
+#autobtn.on { border-color: #ffe14a; background: radial-gradient(circle at 50% 35%, #9a7a1a, #4a3608); opacity: 1; box-shadow: 0 0 12px rgba(255,220,80,.5), 0 3px 8px rgba(0,0,0,.6); }
+#cbtns .cool { opacity: .55; }
 @media (orientation: portrait) {
   #app { padding-top: 0; }
   #side { top: auto; left: 0; width: auto; height: 46%; transform: none; }
@@ -275,9 +284,10 @@ body.closed #rollbtn { right: calc(118px + env(safe-area-inset-right)); }
   #paneltog { right: 10px; bottom: calc(46% + 10px); transition: bottom .22s ease; }
   body.closed #paneltog { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
   #actbtn { right: 22px; bottom: calc(46% + 74px); }
-  body.closed #actbtn { bottom: calc(74px + env(safe-area-inset-bottom)); }
-  #rollbtn { right: 118px; bottom: calc(46% + 60px); }
-  body.closed #rollbtn { bottom: calc(60px + env(safe-area-inset-bottom)); }
+  /* on a phone the chat runs right across the bottom: keep the fighting buttons above it */
+  body.closed #actbtn { bottom: calc(140px + env(safe-area-inset-bottom)); }
+  #cbtns { right: 22px; bottom: calc(46% + 74px); }
+  body.closed #cbtns { bottom: calc(140px + env(safe-area-inset-bottom)); }
   body:not(.closed) #mapwrap { right: 6px; } body:not(.closed) #xpdrops { right: 80px; }
 }
 #world { touch-action: none; }

@@ -246,7 +246,7 @@ function optionsAt(tx, ty) {
   const out = [], ex = [];
   for (const m of G.motes) if (m.x === tx && m.y === ty) out.push({ label: 'Catch', name: 'Ember mote', col: '#ffb050', fn: () => catchMote(m) });
   for (const m of G.mobs) if (!m.dead && m.x === tx && m.y === ty) {
-    out.push({ label: 'Attack', name: m.def.name, sub: ` (level ${m.def.lvl})`, col: '#ffe14a', fn: () => setGoal({ kind: 'mob', mob: m }) });
+    out.push({ label: 'Attack', name: m.def.name, sub: ` (level ${m.def.lvl})`, col: '#ffe14a', fn: () => Combat.on && !m.def.still ? combatFocus(m) : setGoal({ kind: 'mob', mob: m }) });
     ex.push({ label: 'Examine', name: m.def.name, col: '#ffe14a', fn: () => msg(m.def.desc) });
   }
   for (const n of G.npcs) if (n.x === tx && n.y === ty) {
@@ -480,11 +480,12 @@ function practiceOk(m, kind) {
 }
 const capped = (m, skill) => m.def.cap && lvl(skill) >= m.def.cap;
 function capNote(m) { if (!P.flags.capSeen) { P.flags.capSeen = 1; msg(`You can learn no more from the ${m.def.name.toLowerCase()}. Go and fight something real!`); } }
-function playerAttack(m) {
+// o.mul / o.acc: an ability's harder or surer hit (action combat)
+function playerAttack(m, o = {}) {
   if (!practiceOk(m, 'melee')) return;
   const b = bonuses(), st = P.style;
-  const xm = xMult(m), aRoll = (eff('attack', 'atk') + (st === 'accurate' ? 3 : 0) + 8) * (b.atk + 64) * xm, dRoll = (m.def.def + 9) * 64;
-  const max = Math.floor((1.3 + (eff('strength', 'str') + (st === 'aggressive' ? 3 : 0) + 8) * (b.str + 64) / 640) * xm);
+  const xm = xMult(m), aRoll = (eff('attack', 'atk') + (st === 'accurate' ? 3 : 0) + 8) * (b.atk + 64) * xm * (o.acc || 1), dRoll = (m.def.def + 9) * 64;
+  const max = Math.max(1, Math.floor((1.3 + (eff('strength', 'str') + (st === 'aggressive' ? 3 : 0) + 8) * (b.str + 64) / 640) * xm * (o.mul || 1)));
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
   dmg = Math.min(dmg, m.hp); m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = performance.now(); if (dmg) m.hurtAt = performance.now(); else m.blockAt = performance.now();
   splat(m, dmg); Sfx.play(dmg ? 'hit' : 'miss');
@@ -494,18 +495,25 @@ function playerAttack(m) {
   if (m.hp <= 0) killMob(m);
 }
 // a bow shot: costs an arrow, flies for a moment, and most arrows can be picked up again where they land
-function shoot(m) {
-  if (!practiceOk(m, 'ranged')) return;
+// one arrow off the stack in your ammo slot; false (and a message) when there are none
+function takeArrow() {
   const ammo = P.equip.ammo;
-  if (!ammo || P.ammo <= 0) { msg('You have no arrows. Wield some arrows to fire your bow.'); P.goal = null; return; }
+  if (!ammo || P.ammo <= 0) { msg('You have no arrows. Wield some arrows to fire your bow.'); P.goal = null; return false; }
   if (--P.ammo <= 0) { delete P.equip.ammo; P.ammo = 0; msg('That was your last arrow.'); }
+  return true;
+}
+// o.fired: the arrow was loosed already and has just arrived (action combat: js/combat.js); o.mul / o.acc as for melee
+function shoot(m, o = {}) {
+  if (!practiceOk(m, 'ranged')) return;
+  const ammo = o.fired ? o.ammo || P.equip.ammo || 'bronze_arrow' : P.equip.ammo;
+  if (!o.fired && !takeArrow()) return;
   const b = bonuses(), st = P.style, L = eff('ranged', 'rng');
-  const xm = xMult(m), aRoll = (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rng + 64) * xm, dRoll = (m.def.def + 9) * 64;
-  const max = Math.floor((1.3 + (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rstr + 64) / 640) * xm);
+  const xm = xMult(m), aRoll = (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rng + 64) * xm * (o.acc || 1), dRoll = (m.def.def + 9) * 64;
+  const max = Math.max(1, Math.floor((1.3 + (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rstr + 64) / 640) * xm * (o.mul || 1)));
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
   dmg = Math.min(dmg, m.hp);
-  const now = performance.now(), delay = 140 + Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) * 70;
-  if (!G.fast) G.shots.push({ a: P, b: m, t: now, dur: delay, col: ITEMS[ammo].col });
+  const now = performance.now(), delay = o.fired ? 0 : 140 + Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) * 70;
+  if (!G.fast && !o.fired) G.shots.push({ a: P, b: m, t: now, dur: delay, col: ITEMS[ammo].col });
   m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = now; if (dmg) m.hurtAt = now + delay; else m.blockAt = now + delay;
   splat(m, dmg, delay); Sfx.play('miss'); if (dmg) setTimeout(() => Sfx.play('hit'), delay);
   if (Math.random() < .75) dropGround(ammo, 1, m.x, m.y);
@@ -538,12 +546,14 @@ function mobAttack(m, mul = 1, acc = 1) {
   P.hp -= dmg; P.lastHit = G.tick; m.swing = performance.now(); if (dmg) P.hurtAt = performance.now(); else P.blockAt = performance.now(); splat(P, dmg); if (dmg) Sfx.play('hurt');
   UI.dirty = true;
   if (P.hp <= 0) { die(); return; }
-  // fight back by yourself (classic combat, or tapping to move); with action combat and the joystick you swing yourself
-  if (!(Combat.on && UI.controls === 'stick') && !P.goal && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
+  // fight back by yourself: classic combat; in action combat while tapping to move, or with Auto-fight on (with the
+  // joystick and no Auto-fight you swing yourself)
+  if (Combat.on) { if (!Combat.focus && (UI.controls !== 'stick' || Combat.auto) && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); Combat.focus = m; } }
+  else if (!P.goal && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
 }
 function die() {
   msg('Oh dear, you have been knocked out! You wake up back in the village.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
-  teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2;
+  teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2; P.roll = null; Combat.focus = null; Combat.bolts = [];
   for (const m of G.mobs) m.target = false;
   UI.closeModal(); UI.dirty = true;
 }
@@ -1204,7 +1214,13 @@ const NPCS = {
   forester: { name: 'Forester Hale', opts: ['Learn'], act: [() => teach('forester')], desc: 'Smells of sawdust and pine.' },
   firekeeper: { name: 'Firekeeper Ash', opts: ['Learn'], act: [() => teach('firekeeper')], desc: 'Her eyebrows have been singed more than once.' },
   bowyer: { name: 'Bowyer Fenn', opts: ['Learn'], act: [() => teach('bowyer')], desc: 'Always whittling something.' },
-  instructor: { name: 'Sergeant Bram', opts: ['Learn'], act: [() => teach('instructor')], desc: 'Teaches the village to fight. Loudly.' },
+  instructor: { name: 'Sergeant Bram', opts: ['Learn', 'Fighting tips'], act: [() => teach('instructor'), () => UI.talk('Sergeant Bram', Combat.on ? [
+    'Out there, a fight does not wait for you. Monsters come at you and swing whenever they are ready, and so do you: hold the action button (F on a keyboard) to keep swinging.',
+    'Watch for the red shapes on the ground! A circle, a wedge or a long strip means something big is coming down there. Get out of it before it fills: Roll (Space) makes you safe while you tumble.',
+    'That sparring post by the dummies swings its arm round when you come close. Practise rolling out of it. Dodging big moves trains your Agility, and better Agility lets you roll again sooner.',
+    'Every kind of weapon has two tricks, on the buttons by the action button (1 and 2): fists jab and shove, daggers flurry and lunge, swords cleave and parry, bows loose volleys and pinning shots, staffs blast a nova and blink away.',
+    'Hurt? The food button (X) eats the best thing in your pack. And if you would rather watch, switch on Auto-fight (V): it picks targets, swings, uses your tricks, eats and dodges for you. Now get out there!']
+    : ['Fights here go turn by turn: click a monster and you will trade blows until one of you drops. You can switch to action combat on the Menu tab.'])], desc: 'Teaches the village to fight. Loudly.' },
   archer: { name: 'Archer Lin', opts: ['Learn'], act: [() => teach('archer')], desc: 'She never seems to miss.' },
   miner: { name: 'Miner Dunn', opts: ['Learn'], act: [() => teach('miner')], desc: 'There is rock dust in his beard.' },
   priest: { name: 'Brother Oswin', opts: ['Learn'], act: [() => teach('priest')], desc: 'Keeper of the chapel.' },

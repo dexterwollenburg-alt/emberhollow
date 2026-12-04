@@ -455,7 +455,7 @@ function petTick() {
   const p = G.pet; p.trail = [[p.x, p.y]];
   if (afloat()) { p.x = P.x; p.y = P.y; return; }
   const d = Math.max(Math.abs(p.x - P.x), Math.abs(p.y - P.y));
-  const g = P.goal && P.goal.kind === 'mob' && !P.goal.mob.dead ? P.goal.mob : null;
+  const g = fightTarget();
   if (d > 8 || World.blocked(p.x, p.y)) { G.pet = makePet(id); return; }
   // a fighting companion goes for whatever you are fighting
   if (g && (id === 'hound' || id === 'drake') && d < 6) {
