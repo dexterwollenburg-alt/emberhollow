@@ -2219,6 +2219,35 @@ const Render = (() => {
   }
   const HAMMER = () => new THREE.Mesh(new Builder().box('#7d5230', 0, -.27, .14, .03, .03, .28).box('#5e5e6b', 0, -.27, .3, .06, .1, .1).geometry(), VC());
   const ROD = () => new THREE.Mesh(new Builder().box('#7d5230', 0, -.27, .35, .025, .025, .7, 0, -.5).geometry(), VC());
+  // the tools you work with, each held in the right hand and pointing forward from it
+  const toolGroup = (b, tip) => { const g = new THREE.Group(); g.add(new THREE.Mesh(b.geometry(), VC())); if (tip) { const t = new THREE.Object3D(); t.name = 'tip'; t.position.set(...tip); g.add(t); } return g; };
+  const TOOL_MESH = {
+    // a fishing rod with a reel; the line runs from its tip (see fishLine)
+    rod: () => toolGroup(new Builder().box('#b58445', 0, -.27, .62, .022, .022, 1.25, 0, -.55).box('#5a3b1f', 0, -.27, .05, .035, .035, .22, 0, -.55).box('#8b8a94', 0, -.33, .14, .05, .07, .07).box('#3a3a44', .03, -.33, .14, .01, .03, .03), [0, .06, 1.15]),
+    // a hand net on a pole: a hoop and a bag of netting
+    net: () => { const b = new Builder().box('#7d5230', 0, -.27, .42, .03, .03, .84, 0, -.3), y = -.14, c = .86, h = '#8b7a52';
+      b.box(h, -.15, y, c, .025, .025, .3).box(h, .15, y, c, .025, .025, .3).box(h, 0, y, c - .15, .3, .025, .025).box(h, 0, y, c + .15, .3, .025, .025)
+        .box('#d8c89a', 0, y - .07, c, .26, .12, .26).box('#b8a87a', 0, y - .14, c, .16, .04, .16); return toolGroup(b); },
+    // a long harpoon with a barbed iron head
+    harpoon: () => toolGroup(new Builder().box('#7d5230', 0, -.27, .42, .03, .03, 1.05, 0, -.15).box('#c9b98a', 0, -.27, .05, .04, .04, .1).box('#c9cdd6', 0, -.17, 1.02, .04, .04, .2, 0, -.15)
+      .box('#c9cdd6', .05, -.19, .95, .02, .02, .09, .6, -.15).box('#c9cdd6', -.05, -.19, .95, .02, .02, .09, -.6, -.15), [0, -.15, 1.12]),
+    // a lobster pot hanging from the hand
+    cage: () => toolGroup(new Builder().box('#a8733a', 0, -.45, .1, .3, .2, .32).box('#6b4423', 0, -.34, .1, .32, .025, .34).box('#6b4423', 0, -.55, .1, .32, .025, .34)
+      .box('#6b4423', -.08, -.45, .1, .02, .2, .33).box('#6b4423', .08, -.45, .1, .02, .2, .33).box('#c9b98a', 0, -.3, .1, .015, .09, .015)),
+    spade: () => toolGroup(new Builder().box('#7d5230', 0, -.27, .3, .03, .03, .62, 0, -.3).box('#5a3b1f', 0, -.27, 0, .1, .03, .03).box('#a5a4ae', 0, -.1, .66, .14, .02, .17, 0, -.3)),
+    blowpipe: () => toolGroup(new Builder().box('#7d7a80', 0, -.27, .42, .022, .022, .85, 0, -.1).box('#ff9a30', 0, -.23, .86, .1, .1, .1).box('#ffd060', 0, -.2, .86, .05, .05, .05)),
+    lute: () => toolGroup(new Builder().box('#a8733a', 0, -.33, .12, .24, .06, .28, 0, 0, .3).box('#2a2018', .01, -.29, .1, .06, .01, .06, 0, 0, .3).box('#6b4423', -.12, -.28, .36, .045, .03, .32, 0, 0, .3)),
+    ward: () => toolGroup(new Builder().box('#e8e0c8', 0, -.3, .06, .17, .22, .02).box('#b8a0e8', 0, -.3, .072, .09, .09, .01).box('#ffffff', 0, -.3, .076, .03, .03, .01)),
+    quill: () => toolGroup(new Builder().box('#f4efe0', 0, -.2, .05, .015, .2, .03, 0, .5).box('#3a3a44', 0, -.31, .0, .01, .04, .01, 0, .5)),
+  };
+  // which model a held thing uses: fishing gear by name, anything else that is a real tool by its own shape
+  const FISH_GEAR = { small_net: 'net', fishing_rod: 'rod', harpoon: 'harpoon', lobster_cage: 'cage', spade: 'spade' };
+  function heldMesh(it) {
+    if (it === 'hammer') return HAMMER();
+    const k = typeof it === 'string' ? it : FISH_GEAR[it.id];
+    if (k && TOOL_MESH[k]) return TOOL_MESH[k]();
+    return it.tool ? toolMesh(it) : ROD();
+  }
   // screen direction (0 right .. 7 up-right) to a turn around the vertical axis
   function dirYaw(d) { const a = d * Math.PI / 4, sx = Math.cos(a), sy = Math.sin(a); return Math.atan2((sx + sy), (sy - sx)); }
   function turn(cur, to, k) { let d = to - cur; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return cur + d * k; }
@@ -2326,12 +2355,30 @@ const Render = (() => {
   // ---------- how characters move: skilling, fighting, blocking, idling ----------
   const ease = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * ease(u);
   // what the player is busy with right now, and the tool to hold for it
+  // how you look working at each kind of bench: [pose, what is in your hand]
+  const MAKE_POSE = { glassfurnace: ['smelt', null], glassbench: ['blow', 'blowpipe'], masonbench: ['chisel', 'hammer'], spinwheel: ['spin', null], loom: ['weave', null],
+    tinkerbench: ['chisel', 'hammer'], gembench: ['chisel', 'hammer'], scribedesk: ['write', 'quill'], stardesk: ['write', 'quill'], wardtable: ['write', 'quill'],
+    paperpress: ['press', null], tallowpot: ['stir', null], dipvat: ['dip', null], vat: ['stir', null] };
   function playerWork() {
     if (performance.now() - (P.kneel || -1e9) < 900) return { kind: 'kneel' };
-    const a = P.action; if (!a || G.tick - P.anim >= 2) return null;
+    const a = P.action; if (!a) return null;
+    // these actions keep going on their own between ticks, so they are always shown
+    const own = a.kind === 'observe' || a.kind === 'perform' || a.kind === 'banish' || a.kind === 'cave' || (a.kind === 'node' && a.obj.t === 'divespot');
+    if (!own && G.tick - P.anim >= 2) return null;
+    if (a.kind === 'node') { const o = a.obj, t = o.t, f = [o.x, o.y];
+      if (t === 'divespot') return { kind: 'dive', face: f, under: !(a.up > 0) };
+      if (t === 'sandpit') return { kind: 'dig', tool: 'spade', face: f };
+      if (t === 'quarry' || t === 'gemrock' || t === 'cavecrystal') return { kind: 'mine', tool: bestTool('pickaxe', 'mining'), face: f };
+      if (t === 'flax' || t === 'reedbed') return { kind: 'pull', face: f };
+      return { kind: 'kneel', face: f }; }
+    if (a.kind === 'observe') return { kind: 'observe', face: [a.obj.x, a.obj.y] };
+    if (a.kind === 'perform') return { kind: 'play', tool: 'lute', face: a.obj ? [a.obj.x, a.obj.y] : null };
+    if (a.kind === 'banish') return { kind: 'banish', tool: 'ward', face: [a.obj.x, a.obj.y] };
+    if (a.kind === 'cave') { const t = a.ob.t; return { kind: t === 'squeeze' || t === 'sump' ? 'crawl' : t === 'ledge' ? 'ledge' : 'climb' }; }
     if (a.kind === 'gather' && FORAGE[a.obj.t]) return { kind: FORAGE[a.obj.t].pose, face: [a.obj.x, a.obj.y] };
-    if (a.kind === 'gather') { const o = a.obj; return { kind: o.t === 'tree' ? 'chop' : o.t === 'rock' ? 'mine' : o.k === 'harpoon' ? 'harpoon' : o.k === 'rod' ? 'rod' : 'net', tool: a.tool, face: [o.x, o.y] }; }
-    if (a.kind === 'make') { const st = a.r.station; return { kind: st === 'anvil' ? 'smith' : st === 'furnace' ? 'smelt' : st === 'range' ? 'stir' : 'craft', tool: st === 'anvil' ? 'hammer' : null, face: a.obj.x != null ? [a.obj.x, a.obj.y] : null }; }
+    if (a.kind === 'gather') { const o = a.obj; return { kind: o.t === 'tree' ? 'chop' : o.t === 'rock' ? 'mine' : o.k === 'harpoon' ? 'harpoon' : o.k === 'rod' ? 'rod' : o.k === 'cage' ? 'cage' : 'net', tool: a.tool, face: [o.x, o.y] }; }
+    if (a.kind === 'make') { const st = a.r.station, M = MAKE_POSE[st] || [st === 'anvil' ? 'smith' : st === 'furnace' ? 'smelt' : st === 'range' ? 'stir' : 'craft', st === 'anvil' ? 'hammer' : null];
+      return { kind: M[0], tool: M[1], face: a.obj.x != null ? [a.obj.x, a.obj.y] : null }; }
     if (a.kind === 'fire' || a.kind === 'plant' || a.kind === 'harvest') return { kind: 'kneel', face: a.obj ? [a.obj.x, a.obj.y] : null };
     if (a.kind === 'agil') return a.ob.t === 'agilnet' || a.ob.t === 'agilwall' ? { kind: 'reach' } : null;
     if (a.kind === 'tele') return { kind: 'reach' };
@@ -2373,6 +2420,27 @@ const Render = (() => {
     let ang = Math.acos(Math.max(-1, Math.min(1, _ev.dot(_pp)))); if (D.dot(_h.copy(_ev).cross(_pp)) < 0) ang = -ang;
     m.arms[0].quaternion.copy(_qt.setFromAxisAngle(D, ang).multiply(_q1));
   }
+  // A fishing line from the rod tip to a float: it hangs at the tip while you wind up, flies out in an arc on the cast,
+  // bobs on the water (dipping when a fish bites) and comes back in as you reel.
+  const _tip = new V3(), LINE_N = 10;
+  function fishLine(m, work, p, now, x, z) {
+    const on = work && work.kind === 'rod' && work.face && m.tool.getObjectByName('tip');
+    if (!on) { if (m.fline) m.fline.visible = m.float.visible = false; return; }
+    if (!m.fline) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LINE_N * 3), 3));
+      m.fline = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xf0f0f4 })); m.fline.frustumCulled = false; scene.add(m.fline);
+      m.float = new THREE.Mesh(new Builder().box('#e83a2a', 0, .03, 0, .07, .06, .07).box('#f4f4f0', 0, -.02, 0, .07, .04, .07).geometry(), VC()); scene.add(m.float);
+    }
+    m.root.updateMatrixWorld(true); m.tool.getObjectByName('tip').getWorldPosition(_tip);
+    const f = p.line || 0, [fx, fz] = work.face, wy = -.1 + Math.sin(now / 500) * .015 - (p.tug || 0) * .08;
+    const bx = _tip.x + (fx - _tip.x) * f, bz = _tip.z + (fz - _tip.z) * f, by = f < .02 ? _tip.y - .35 : mix(_tip.y - .35, wy, f) + Math.sin(f * Math.PI) * (f < 1 ? .9 : 0);
+    if (f >= 1 && (m._fl || 0) < 1) burstAt(fx, -.1, fz, 'water', 5);
+    m._fl = f;
+    m.float.position.set(bx, by, bz); m.float.visible = m.fline.visible = true;
+    const a = m.fline.geometry.attributes.position;
+    for (let i = 0; i < LINE_N; i++) { const t = i / (LINE_N - 1); a.setXYZ(i, mix(_tip.x, bx, t), mix(_tip.y, by + .03, t) - Math.sin(t * Math.PI) * (f > .95 ? .25 : .06), mix(_tip.z, bz, t)); }
+    a.needsUpdate = true;
+  }
   function humanPose(m, e, now, moving, work) {
     const p = { lx: 0, rx: 0, lz: 0, rz: 0, le: -.15, re: -.15, tx: 0, ty: 0, fwd: 0, bob: 0, hx: 0, legs: 0, roll: 0, sink: 0, two: false };
     const seed = (e.hx || e.x || 0) * 7.3;
@@ -2383,9 +2451,62 @@ const Render = (() => {
       const k = work.kind;
       if (k === 'chop') { const [a, hit] = swingCurve((now % 1000) / 1000, -2.4, -.55, -.8); p.rx = a; p.re = -1.15 * (1 - hit) - .12; p.rz = -.42; p.ty = -.4 + hit * .65; p.tx = hit * .18; p.legs = .15; p.two = true; }
       else if (k === 'mine') { const [a, hit] = swingCurve((now % 1150) / 1150, -2.9, -.85, -1); p.rx = a; p.re = -1.1 * (1 - hit) - .15; p.rz = -.3; p.tx = -.12 + hit * .42; p.bob = -hit * .04; p.legs = .2; p.two = true; }
-      else if (k === 'harpoon') { const [a, hit] = swingCurve((now % 900) / 900, -2.6, -1.1, -1.4); p.rx = a; p.re = -.9 * (1 - hit) - .1; p.rz = -.3; p.tx = hit * .3; p.two = true; }
-      else if (k === 'rod') { const tug = Math.max(0, Math.sin(now / 1700 + seed)) ** 8; p.rx = -.75 - tug * .5 + Math.sin(now / 480) * .04; p.re = -.55 - tug * .3; p.rz = -.3; p.tx = -tug * .12; p.two = true; }
-      else if (k === 'net') { const u = (now % 2400) / 2400, a = u < .3 ? mix(-.4, -1.6, u / .3) : mix(-1.6, -.4, (u - .3) / .7); p.rx = p.lx = a; p.re = p.le = -.5; p.tx = .35 - Math.abs(a + 1) * .15; p.bob = -.06; p.legs = .3; }
+      // harpoon: lift it high in both hands, then drive it down into the water and haul it back up
+      else if (k === 'harpoon') { const u = p.u = ((now + seed * 97) % 1500) / 1500;
+        if (u < .45) { const q = ease(u / .45); p.rx = mix(-1.5, -2.75, q); p.re = mix(-.6, -.25, q); p.tx = mix(.15, -.12, q); p.ty = -.15 * q; }
+        else if (u < .55) { const q = (u - .45) / .1; p.rx = mix(-2.75, -.6, q); p.re = mix(-.25, -.05, q); p.tx = mix(-.12, .55, q); p.fwd = .12 * q; p.bob = -.06 * q; }
+        else { const q = ease((u - .55) / .45); p.rx = mix(-.6, -1.5, q); p.re = mix(-.05, -.6, q); p.tx = mix(.55, .15, q); p.fwd = .12 * (1 - q); p.bob = -.06 * (1 - q); }
+        p.rz = -.2; p.legs = .35; p.two = true; }
+      // rod: wind back over the shoulder, cast, wait for a bite with the line out, then reel it in
+      else if (k === 'rod') { const u = p.u = ((now + seed * 131) % 5200) / 5200; p.rz = -.25; p.legs = .2;
+        if (u < .18) { const q = ease(u / .18); p.rx = mix(-.8, -2.9, q); p.re = mix(-.5, -1.3, q); p.ty = -.35 * q; p.tx = -.1 * q; p.lx = -.6; p.le = -.9; p.lz = .2; }
+        else if (u < .26) { const q = (u - .18) / .08; p.rx = mix(-2.9, -.55, q); p.re = mix(-1.3, -.15, q); p.ty = mix(-.35, .1, q); p.tx = mix(-.1, .18, q); p.fwd = .06 * q; p.lx = -.6; p.le = -.9; p.lz = .2; }
+        else if (u < .76) { const tug = Math.max(0, Math.sin(now / 900 + seed)) ** 10; p.rx = -.8 - tug * .45; p.re = -.5 - tug * .3; p.tx = .08 - tug * .12; p.lx = -.75; p.le = -1.1; p.lz = .25; p.tug = tug; }
+        else { const t = now / 110; p.rx = -.85; p.re = -.55; p.tx = .02; p.lx = -.85 + Math.sin(t) * .22; p.le = -1.15 + Math.cos(t) * .25; p.lz = .3; }
+        p.line = u < .26 ? 0 : u < .42 ? ease((u - .26) / .16) : u < .76 ? 1 : 1 - ease((u - .76) / .24); }
+      // net: kneel at the water's edge and scoop the net through it
+      else if (k === 'net') { const u = ((now + seed * 53) % 2600) / 2600, q = u < .45 ? ease(u / .45) : 1 - ease((u - .45) / .55);
+        p.sink = -.2; p.legs = 1; p.tx = .55 + q * .12; p.rx = mix(-1.55, -.55, q); p.re = mix(-.6, -.15, q); p.rz = -.15; p.fwd = .1; p.two = true; }
+      // lobster pot: kneel, lower it into the water on its rope, then haul it back up
+      else if (k === 'cage') { const u = ((now + seed * 61) % 3200) / 3200, q = u < .5 ? ease(u / .5) : 1 - ease((u - .5) / .5);
+        p.sink = -.18; p.legs = .9; p.tx = .35 + q * .25; p.rx = mix(-1.3, -.3, q); p.re = mix(-.9, -.1, q); p.lx = mix(-1.2, -.35, q); p.le = mix(-1, -.2, q); p.lz = .15; p.rz = -.15; p.fwd = .08; }
+      // digging with a spade: stab it in, lean on it, lever the load up and toss it aside
+      else if (k === 'dig') { const u = ((now + seed * 41) % 1400) / 1400;
+        if (u < .35) { const q = ease(u / .35); p.rx = mix(-1.3, -.55, q); p.re = mix(-.8, -.3, q); p.tx = mix(.1, .38, q); p.bob = -.04 * q; }
+        else if (u < .65) { const q = ease((u - .35) / .3); p.rx = mix(-.55, -1.35, q); p.re = mix(-.3, -.9, q); p.tx = mix(.38, .1, q); p.ty = .3 * q; p.bob = -.04 * (1 - q); }
+        else { const q = ease((u - .65) / .35); p.rx = -1.35 + q * .05; p.re = -.9 + q * .1; p.tx = .1; p.ty = .3 * (1 - q); }
+        p.legs = .3; p.rz = -.2; p.two = true; }
+      // swimming: arms sweeping, out at the dive spot (the body is moved out over the water elsewhere)
+      else if (k === 'dive') { const t = now / 300 + seed; p.rx = -2.6 + Math.sin(t) * .5; p.lx = -2.6 - Math.sin(t) * .5; p.re = p.le = -.3; p.rz = -.5 - Math.cos(t) * .3; p.lz = .5 + Math.cos(t) * .3; p.legs = Math.sin(t * 1.6) * .5; p.tx = .2; }
+      // a telescope: bent to the eyepiece, both hands steadying it
+      else if (k === 'observe') { const t = now / 1400 + seed; p.tx = .32; p.rx = p.lx = -1.75; p.re = p.le = -1.9; p.rz = -.35; p.lz = .35; p.hx = .25; p.ty = Math.sin(t) * .1; p.legs = .15; }
+      // playing an instrument: the left hand on the neck, the right strumming, swaying to the tune
+      else if (k === 'play') { const t = now / 140 + seed; p.lx = -1.2; p.lz = .55; p.le = -.5; p.rx = -.55 + Math.sin(t) * .14; p.re = -1.35; p.rz = -.05; p.ty = Math.sin(now / 600) * .12; p.tx = .04; p.hx = Math.sin(now / 300) * .08; }
+      // banishing: the ward held high, the other hand out, a tremble as the words are spoken
+      else if (k === 'banish') { const t = now / 60; p.rx = -2.9 + Math.sin(t) * .03; p.re = -.1; p.rz = -.15; p.lx = -1.4; p.lz = .65; p.le = -.2; p.tx = -.14; p.hx = -.2; }
+      // chisel and hammer: left hand holds the chisel to the stone, right hand taps
+      else if (k === 'chisel') { const t = (now % 520) / 520, hit = t < .25 ? ease(t / .25) : 1 - ease((t - .25) / .75); p.tx = .3; p.lx = -1; p.le = -.9; p.lz = .25; p.rx = -1.55 + hit * .5; p.re = -1.3 + hit * .25; p.rz = -.1; }
+      // spinning wheel: one hand turns the wheel, the other feeds out the thread, a foot on the treadle
+      else if (k === 'spin') { const t = now / 260; p.rx = -1 + Math.sin(t) * .3; p.rz = -.2 + Math.cos(t) * .3; p.re = -.7; p.lx = -.9; p.le = -1.2 - Math.sin(t * .5) * .2; p.lz = .2; p.legs = Math.max(0, Math.sin(t)) * .3; p.tx = .15; }
+      // loom: throw the shuttle across, then beat the weft down with both hands
+      else if (k === 'weave') { const u = (now % 1300) / 1300, q = u < .5 ? Math.sin(u / .5 * Math.PI) : 0, b = u >= .5 ? Math.sin((u - .5) / .5 * Math.PI) : 0;
+        p.rx = -1.1 - b * .25; p.lx = -1.1 - b * .25; p.re = p.le = -.8 + b * .3; p.rz = -.2 - q * .5; p.lz = .2 - q * .5; p.ty = q * .2; p.tx = .15 + b * .1; }
+      // glassblowing: the pipe to the lips, turning it slowly in both hands
+      else if (k === 'blow') { const t = now / 500; p.rx = -1.45; p.lx = -1.35; p.re = -1.7; p.le = -1.5; p.rz = -.25 + Math.sin(t) * .08; p.lz = .3 - Math.sin(t) * .08; p.hx = -.08; p.tx = .05 + Math.max(0, Math.sin(t * 1.3)) * .06; }
+      // writing: bent over the desk, a small quick hand, the other holding the page
+      else if (k === 'write') { const t = now / 90; p.tx = .38; p.hx = .25; p.rx = -.95 + Math.sin(t) * .05; p.re = -1.3; p.rz = -.1 + Math.cos(t * .7) * .06; p.lx = -.85; p.le = -1.15; p.lz = .22; }
+      // press: lean in and push down with both hands
+      else if (k === 'press') { const u = (now % 1500) / 1500, q = u < .5 ? ease(u / .5) : 1 - ease((u - .5) / .5); p.rx = p.lx = mix(-1.5, -.9, q); p.re = p.le = mix(-1.1, -.25, q); p.rz = -.15; p.lz = .15; p.tx = .2 + q * .2; p.bob = -.03 * q; }
+      // dipping candles: lower the frame of wicks into the vat and lift it out to cool
+      else if (k === 'dip') { const u = (now % 2200) / 2200, q = u < .3 ? ease(u / .3) : u < .5 ? 1 : 1 - ease((u - .5) / .5); p.rx = p.lx = mix(-1.5, -.7, q); p.re = p.le = mix(-1.2, -.5, q); p.rz = -.25; p.lz = .25; p.tx = .15 + q * .2; }
+      // crawling through a squeeze, flat on the belly (the body is laid down elsewhere)
+      else if (k === 'crawl') { const t = now / 180; p.crawl = true; p.rx = -2.6 + Math.sin(t) * .5; p.lx = -2.6 - Math.sin(t) * .5; p.re = p.le = -.3; p.legs = Math.sin(t) * .4; p.hx = -.9; }
+      // climbing: hands reaching up one over the other
+      else if (k === 'climb') { const t = now / 220; p.rx = -2.7 + Math.sin(t) * .35; p.lx = -2.7 - Math.sin(t) * .35; p.re = -.4 - Math.max(0, Math.sin(t)) * .5; p.le = -.4 - Math.max(0, -Math.sin(t)) * .5; p.rz = -.2; p.lz = .2; p.legs = Math.sin(t) * .5; p.hx = -.3; }
+      // edging along a ledge, back to the wall, arms spread against the rock
+      else if (k === 'ledge') { const t = now / 300; p.lx = -.2; p.rx = -.2; p.lz = 1.2 + Math.sin(t) * .1; p.rz = -1.2 + Math.sin(t) * .1; p.le = p.re = -.2; p.tx = -.12; p.legs = Math.abs(Math.sin(t)) * .3; }
+      // pulling a plant: a firm two-handed tug
+      else if (k === 'pull') { const u = (now % 1100) / 1100, q = u < .6 ? ease(u / .6) : 1 - ease((u - .6) / .4); p.rx = p.lx = mix(-.6, -1.2, q); p.re = p.le = -.5; p.rz = -.15; p.lz = .15; p.tx = mix(.45, .05, q); p.legs = .35; }
       else if (k === 'smith') { const [a, hit] = swingCurve((now % 700) / 700, -1.9, -.6, -.8); p.rx = a; p.re = -1.2 * (1 - hit) - .25; p.lx = -.7; p.le = -.8; p.lz = .2; p.tx = .1 + hit * .12; }
       else if (k === 'stir') { const t = now / 300; p.rx = -.7 + Math.sin(t) * .12; p.re = -.9; p.rz = -.15 + Math.cos(t) * .18; p.lx = -.3; p.le = -1.2; p.tx = .18; }
       else if (k === 'kneel') { const t = now / 240; p.sink = -.16; p.legs = .9; p.tx = .45; p.rx = -1 + Math.sin(t) * .15; p.lx = -.9 - Math.sin(t) * .12; p.re = p.le = -.6; p.rz = -.1; p.lz = .1; }
@@ -2563,6 +2684,12 @@ const Render = (() => {
       const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
       m.root.rotation.set(p.pitch || 0, m.yaw, p.roll || 0);
       m.root.position.set(x + Math.sin(m.yaw) * p.fwd, y + p.bob + (p.sink || 0), z + Math.cos(m.yaw) * p.fwd);
+      if (work && work.kind === 'dive') {
+        const [fx, fz] = work.face, ty = -.12 - (work.under ? 1.25 : .78);
+        if (m._dy == null) m._dy = y; const was = m._dy > -.95; m._dy += (ty - m._dy) * Math.min(1, dt * 4);
+        if (was !== m._dy > -.95) burstAt(fx, -.1, fz, 'water', 14);
+        m.root.position.set(x + (fx - x) * .8, m._dy + Math.sin(now / 400) * .03, z + (fz - z) * .8);
+      } else m._dy = null;
       // asleep: lying on their back, in bed (head on the pillow) or on a bedroll on the floor
       const asleep = work && work.kind === 'sleep';
       if (asleep) {
@@ -2572,10 +2699,13 @@ const Render = (() => {
         if (!work.bed) { if (!m.roll) { m.roll = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({ color: 0x6a4a8a })); m.roll.scale.set(.62, 1.5, .06); m.roll.position.set(0, .62, -.2); m.root.add(m.roll); } m.roll.visible = true; }
         else if (m.roll) m.roll.visible = false;
       } else if (m.root.rotation.order !== 'XYZ') { m.root.rotation.order = 'XYZ'; m.root.rotation.set(p.pitch || 0, m.yaw, p.roll || 0); if (m.roll) m.roll.visible = false; }
+      if (p.crawl) { m.root.rotation.order = 'YXZ'; m.root.rotation.set(1.3, m.yaw, 0); m.root.position.y = y + .12 + p.bob; }
       if (e === P) {
         const it = work && work.tool, key = it ? (it.id || it) : '';
-        if (key !== m.toolKey) { m.tool.clear(); if (it === 'hammer') m.tool.add(HAMMER()); else if (it) m.tool.add(it.tool ? toolMesh(it) : ROD()); markSeen(m.tool); m.toolKey = key; m.weapon.visible = !it; }
-      } else if (m.kind === 'human' && work && work.tool && !m.toolKey) { m.tool.add(work.tool === 'hammer' ? HAMMER() : ROD()); m.toolKey = work.tool; }
+        if (key !== m.toolKey) { m.tool.clear(); if (it) m.tool.add(heldMesh(it)); markSeen(m.tool); m.toolKey = key; m.weapon.visible = !it; }
+      } else if (m.kind === 'human' && work && work.tool && !m.toolKey) { m.tool.add(heldMesh(work.tool)); m.toolKey = work.tool; }
+      fishLine(m, work, p, now, x, z);
+      if (work && work.kind === 'harpoon' && work.face) { if (p.u >= .55 && (m._hu || 0) < .55) burstAt(work.face[0], -.1, work.face[1], 'water', 10); m._hu = p.u; }
       const hk = now - (e.hurtAt || -1e9), flash = hk >= 0 && hk < 140;
       m.mat.emissive.setRGB(flash ? .6 : 0, 0, 0);
       if (e.type === 'golem' && !flash) m.mat.emissive.set(0x10181a);
