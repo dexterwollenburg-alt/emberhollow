@@ -723,14 +723,20 @@ const Render = (() => {
     for (const p of b.parts) if (p.r) {
       const segs = Math.max(10, Math.round(2 * Math.PI * p.r)), R = p.r + .05, hh = p.ht || WALL_H, kind = p.kind || baseKind;
       const doorHere = partOf(b.dx, b.dy) === p, dA = Math.atan2(b.dx - p.cx, b.dy - p.cy);
-      // each band is two halves, front and back, split where the wall slices are, so the front half vanishes with the
-      // front walls when the house is cut away
-      const ring = (r, y, hgt, col) => { const m = new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide });
-        mk(new THREE.CylinderGeometry(r, r, hgt, 15, 1, true, -Math.PI / 2, Math.PI * 1.5), m, p.cx, y, p.cy, lintel);
-        mk(new THREE.CylinderGeometry(r, r, hgt, 5, 1, true, Math.PI, Math.PI / 2), m, p.cx, y, p.cy, back); };
+      // the bands round the tower (a stone base, a beam at the eaves line, the top) are built slice by slice with the
+      // wall, so they follow it: missing inside the house, and the front ones vanish with it when the house is cut away
+      const bands = [kind === 'wood' && [R + .03, .14, .28, 0x8b8a94], hh > WALL_H && [R + .03, WALL_H, .08, 0x4a2e18], [R + .04, hh, .1, 0x5a3a1e]].filter(Boolean)
+        .map(([r, y, hgt, col]) => ({ r, y, hgt, m: new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide }) }));
+      // the curved wall is only the outside of the tower: where the house carries on beyond a slice, there is no wall
+      // (the tower opens into the house as one room instead of a round wall eating into it)
+      const intoHouse = mid => { const x = Math.round(p.cx + Math.sin(mid) * (R + .55)), y = Math.round(p.cy + Math.cos(mid) * (R + .55));
+        return isIn(x, y) && (World.get(x, y) !== T.WALL || !partOf(x, y).r); };
       for (let k = 0; k < segs; k++) {
         const t0 = k / segs * Math.PI * 2, mid = t0 + Math.PI / segs;
         let dd = Math.abs(mid - dA) % (Math.PI * 2); if (dd > Math.PI) dd = Math.PI * 2 - dd;
+        if (intoHouse(mid)) continue;
+        const bg = Math.sin(mid) + Math.cos(mid) > -1 ? lintel : back;
+        for (const d of bands) mk(new THREE.CylinderGeometry(d.r, d.r, d.hgt, 2, 1, true, t0, Math.PI * 2 / segs), d.m, p.cx, d.y, p.cy, bg);
         if (doorHere && dd < Math.PI / segs * 1.2) continue;
         // only the quarter of the tower farthest from the camera stays standing when the house is cut away, so the
         // curve of the wall at the sides never hides the room
@@ -754,10 +760,6 @@ const Render = (() => {
         storey(0, Math.min(hh, WALL_H), kind, k % 3 === 1, false);
         if (hh > WALL_H) storey(WALL_H, hh, kind + 'up', k % 3 === 2, true);
       }
-      // a stone base and a beam at the eaves line run all the way round, matching the house
-      if (kind === 'wood') ring(R + .03, .14, .28, 0x8b8a94);
-      if (hh > WALL_H) ring(R + .03, WALL_H, .08, 0x4a2e18);
-      ring(R + .04, hh, .1, 0x5a3a1e);
     }
     // the door: a frame, a lintel above it and an open door leaf
     {
