@@ -87,7 +87,7 @@ function frame(now) {
   let n = Math.floor((now - G.lastTick) / TICK_MS);
   if (n > 5) { fastForward(n); G.lastTick = now; }
   else while (n-- > 0) { tick(); G.lastTick += TICK_MS; }
-  freeMove(Math.min(.05, (now - (G.lastFrame || now)) / 1000), now); G.lastFrame = now;
+  { const fdt = Math.min(.05, (now - (G.lastFrame || now)) / 1000); freeMove(fdt, now); combatFrame(fdt, now); } G.lastFrame = now;
   Render.draw(now, (now - G.lastTick) / TICK_MS);
   if (G.whenReady) { const b = $('#play'); if (Render.warmed) { G.whenReady(); G.whenReady = null; } else { const l = $('#loadbar'); if (l) { const k = Math.round(Render.warmProgress * 100); l.querySelector('i').style.width = k + '%'; l.querySelector('span').textContent = `Loading the world... ${k}%`; } } }
   if (UI.dirty && !UI.held) UI.refresh();

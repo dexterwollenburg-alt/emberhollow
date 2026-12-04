@@ -534,7 +534,8 @@ function mobAttack(m) {
   P.hp -= dmg; P.lastHit = G.tick; m.swing = performance.now(); if (dmg) P.hurtAt = performance.now(); else P.blockAt = performance.now(); splat(P, dmg); if (dmg) Sfx.play('hurt');
   UI.dirty = true;
   if (P.hp <= 0) { die(); return; }
-  if (!P.goal && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
+  // fight back by yourself (classic combat, or tapping to move); with action combat and the joystick you swing yourself
+  if (!(Combat.on && UI.controls === 'stick') && !P.goal && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
 }
 function die() {
   msg('Oh dear, you have been knocked out! You wake up back in the village.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
@@ -961,6 +962,7 @@ function mobsTick() {
     const home = Math.max(Math.abs(m.x - m.sx), Math.abs(m.y - m.sy));
     if (!m.target && m.def.aggro && d <= 3 && cb <= m.def.lvl * 2) m.target = true;
     if (m.target) {
+      if (Combat.on) continue; // action combat moves and swings it every frame instead (js/combat.js)
       if (home > 12 || d > 10) { m.target = false; continue; }
       if (adj(m.x, m.y, P.x, P.y)) { face(m, P.x, P.y); if (m.cd <= 0) { mobAttack(m); m.cd = m.def.speed; } }
       else if (d === 0) { for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (mobStep(m, a, b)) break; }

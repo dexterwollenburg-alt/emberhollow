@@ -47,23 +47,28 @@ const UI = {
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation(); longed = false;
       const t = this.actTarget; if (!t) return;
+      if (t.combat) { Combat.hold = true; combatAttack(performance.now()); return; }
       timer = setTimeout(() => { longed = true; this.pressed = performance.now(); this.menu(e.clientX, e.clientY - 40, optionsAt(t.x, t.y)); }, 450);
     });
-    b.addEventListener('pointerup', e => { e.stopPropagation(); clearTimeout(timer); if (longed) return; const t = this.actTarget; if (t) { t.opt.fn(); Sfx.play('blip'); this.updateAction(); } });
-    ['pointerleave', 'pointercancel'].forEach(n => b.addEventListener(n, () => clearTimeout(timer)));
+    b.addEventListener('pointerup', e => { e.stopPropagation(); clearTimeout(timer); if (Combat.hold) { Combat.hold = false; return; } if (longed) return; const t = this.actTarget; if (t) { t.opt.fn(); Sfx.play('blip'); this.updateAction(); } });
+    ['pointerleave', 'pointercancel'].forEach(n => b.addEventListener(n, () => { clearTimeout(timer); Combat.hold = false; }));
     b.addEventListener('click', e => e.stopPropagation());
     b.addEventListener('contextmenu', e => { e.preventDefault(); const t = this.actTarget; if (t) this.menu(e.clientX, e.clientY - 40, optionsAt(t.x, t.y)); });
     setInterval(() => this.updateAction(), 150);
   },
   updateAction() {
     const b = $('#actbtn');
-    const t = this.controls === 'stick' && P && !G.paused && !this.mode && !this.dlg ? nearTarget() : null;
+    const ok = this.controls === 'stick' && P && !G.paused && !this.mode && !this.dlg;
+    // action combat: a monster in reach turns the button into Attack; one out of reach is not offered (no walking up to it)
+    const cm = ok && Combat.on ? combatTarget() : null;
+    let t = cm ? { combat: true, x: cm.x, y: cm.y, opt: { label: 'Attack', name: cm.def.name, col: '#ff9d2e' } } : ok ? nearTarget() : null;
+    if (t && !t.combat && Combat.on && t.opt.label === 'Attack') t = null;
     this.actTarget = t;
     if (!t) { b.hidden = true; return; }
     b.hidden = false;
     const key = t.opt.label + '|' + t.opt.name;
     if (b.dataset.key !== key) { b.dataset.key = key; b.firstChild.textContent = t.opt.label.replace('-', ' '); b.lastChild.textContent = t.opt.name; b.lastChild.style.color = t.opt.col || ''; }
-    b.classList.toggle('busy', isBusyWith(t));
+    b.classList.toggle('busy', t.combat ? Combat.hold : isBusyWith(t));
   },
 
   // ----- chat, toasts, xp drops -----
@@ -310,6 +315,7 @@ const UI = {
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
     btn('Pixel look: ' + (Render.pixel ? 'On' : 'Off'), () => { Render.setPixel(!Render.pixel); this.dirty = true; });
     btn('Controls: ' + (this.controls === 'stick' ? 'Joystick + action button' : 'Tap to move'), () => this.setControls(this.controls === 'stick' ? 'tap' : 'stick'));
+    btn('Combat: ' + (Combat.on ? 'Action (being built)' : 'Classic'), () => Combat.set(!Combat.on));
     btn('Save now', () => { Save.save(); msg('Game saved.'); });
     btn(this.resetArmed ? 'Really erase everything? Click again' : 'Start over (erase save)', () => { if (this.resetArmed) Save.reset(); else { this.resetArmed = true; this.dirty = true; } }).classList.toggle('danger', this.resetArmed);
     if (isApp()) p.appendChild(el('div', 'hint', 'Running as an installed app.'));

@@ -2349,6 +2349,7 @@ const Render = (() => {
   ring.rotation.x = -Math.PI / 2; scene.add(hoverMesh, ring);
 
   function entPos(e, t) {
+    if (e.free && e !== P) return [e.fx, e.fy]; // a monster in action combat, between the tiles
     const tr = e.trail, n = tr.length - 1;
     if (n <= 0) return [e.x, e.y];
     const f = Math.min(t * n, n - 1e-6), i = Math.floor(f), u = f - i;
@@ -2723,7 +2724,7 @@ const Render = (() => {
     const show = (e, x, z) => {
       const m = modelOf(e); seen.add(e); m.root.visible = true;
       const afl = e === P && P.flags.afloat;
-      const moving = !afl && (e.trail.length > 1 || (e === P && P.free && now - (P.movedAt || 0) < 90)); let y = heightAt(x, z);
+      const moving = !afl && (e.trail.length > 1 || (e.free && now - (e.movedAt || 0) < 90)); let y = heightAt(x, z);
       // standing in your boat, rocking on the swell; birds fly at your shoulder
       if (afl) y = -.1 + Math.sin(now / 700) * .02;
       if (e.fly) y += .95 + Math.sin(now / 260) * .07;
@@ -2733,7 +2734,7 @@ const Render = (() => {
         else if (P._lyOn) { P._ly += (y - P._ly) * Math.min(1, dt * 9); if (Math.abs(P._ly - y) < .02) P._lyOn = false; else y = P._ly; }
       }
       const work = e === P ? playerWork() : npcWork(e);
-      let yawTo = e === P && P.free && !P.blendAt && P.yaw != null ? P.yaw : dirYaw(e.dir);
+      let yawTo = e.free && !e.blendAt && e.yaw != null ? e.yaw : dirYaw(e.dir);
       if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
       m.yaw = turn(m.yaw, yawTo, Math.min(1, dt * 14));
       const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
