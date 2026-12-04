@@ -726,13 +726,15 @@ const Render = (() => {
       // each band is two halves, front and back, split where the wall slices are, so the front half vanishes with the
       // front walls when the house is cut away
       const ring = (r, y, hgt, col) => { const m = new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide });
-        mk(new THREE.CylinderGeometry(r, r, hgt, 10, 1, true, -Math.PI / 4, Math.PI), m, p.cx, y, p.cy, lintel);
-        mk(new THREE.CylinderGeometry(r, r, hgt, 10, 1, true, Math.PI * 3 / 4, Math.PI), m, p.cx, y, p.cy, back); };
+        mk(new THREE.CylinderGeometry(r, r, hgt, 15, 1, true, -Math.PI / 2, Math.PI * 1.5), m, p.cx, y, p.cy, lintel);
+        mk(new THREE.CylinderGeometry(r, r, hgt, 5, 1, true, Math.PI, Math.PI / 2), m, p.cx, y, p.cy, back); };
       for (let k = 0; k < segs; k++) {
         const t0 = k / segs * Math.PI * 2, mid = t0 + Math.PI / segs;
         let dd = Math.abs(mid - dA) % (Math.PI * 2); if (dd > Math.PI) dd = Math.PI * 2 - dd;
         if (doorHere && dd < Math.PI / segs * 1.2) continue;
-        const g = Math.sin(mid) + Math.cos(mid) > 0 ? front : back, slice = hgt => new THREE.CylinderGeometry(R, R, hgt, 2, 1, true, t0, Math.PI * 2 / segs);
+        // only the quarter of the tower farthest from the camera stays standing when the house is cut away, so the
+        // curve of the wall at the sides never hides the room
+        const g = Math.sin(mid) + Math.cos(mid) > -1 ? front : back, slice = hgt => new THREE.CylinderGeometry(R, R, hgt, 2, 1, true, t0, Math.PI * 2 / segs);
         // the same walls as the house it belongs to: the ground floor below, and a timber-framed upper floor above
         // a window is a real gap in the curved wall with a pane and frame in it; never in the slice beside the door
         const nextToDoor = doorHere && dd < Math.PI / segs * 3.2;
