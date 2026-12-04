@@ -440,7 +440,7 @@ function makeTick(a) {
   const name = ITEMS[r.out[0]].name.toLowerCase();
   if (r.out[1] * k > 1) {
     giveItem(r.out[0], r.out[1] * k); addXp(r.skill, r.xp * k); Sfx.play('make'); fx(P.x, P.y, 'puff', 6);
-    msg(`You ${r.verb} ${r.out[1] * k} ${name.endsWith('s') ? name : name + 's'}.`, 'dim'); maybeMote(r.skill, r.xp * k);
+    msg(`You ${r.verb} ${r.out[1] * k} ${ITEMS[r.out[0]].many || (name.endsWith('s') ? name : name + 's')}.`, 'dim'); maybeMote(r.skill, r.xp * k);
     if (--a.left <= 0) P.action = null; return;
   }
   let burnt = false;

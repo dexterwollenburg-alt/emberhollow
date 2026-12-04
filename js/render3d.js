@@ -987,7 +987,7 @@ const Render = (() => {
   function slopeAt(x, z, r = .4) { return [(heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r), (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r)]; }
   // Tall upright things (posts, poles, towers) stay plumb and are set down to the low side so they never float;
   // everything else is tipped to lie flat against the hillside.
-  const UPRIGHT = new Set(['berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
+  const UPRIGHT = new Set(['telescope', 'loom', 'spinwheel', 'bandstand', 'tradepost', 'paperpress', 'cavemouth', 'caverope', 'dipvat', 'tallowpot', 'glassfurnace', 'wisp', 'reedbed', 'flax', 'berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
   function slopeMatrix(t, x, y, z) {
     const [sx, sz] = slopeAt(x, z); if (Math.abs(sx) + Math.abs(sz) < .03) return null;
     if (UPRIGHT.has(t)) { const low = Math.min(heightAt(x - .35, z - .35), heightAt(x + .35, z - .35), heightAt(x - .35, z + .35), heightAt(x + .35, z + .35)); return new THREE.Matrix4().makeTranslation(0, low - y, 0); }
@@ -1669,6 +1669,165 @@ const Render = (() => {
           fruit(o).add(ICO, '#f1ede4', M(x - .05, y + .4, z, .1, .13, .1)).add(ICO, '#e8e0c8', M(x + .07, y + .4, z + .04, .1, .12, .1)).box('#f4f1e8', x + .2, y + .38, z - .15, .2, .01, .04, .6);
           break;
         }
+        // ---------- the Southreach skills ----------
+        case 'glassfurnace':
+          B.box('#a8503a', x, y + .5, z, .9, 1, .8).box('#8a4030', x, y + 1.02, z, .94, .06, .84).add(CYL12, '#7a3a2a', M(x + .2, y + 1.4, z - .15, .3, .8, .3)).box('#2a1a14', x, y + .38, z + .41, .46, .34, .02);
+          { const g = new THREE.Mesh(BOX, FLAME); g.scale.set(.38, .26, .02); g.position.set(x, y + .36, z + .42); scene.add(g); anim.glows.push(g); }
+          LIGHT_SRC.push([x, y + .5, z + .7, 0xff8a3a, 2.4]); break;
+        case 'glassbench':
+          B.box('#8a5a2b', x, y + .48, z, .9, .08, .55); for (const [a, b] of [[-.38, -.2], [.38, -.2], [-.38, .2], [.38, .2]]) B.box(woodD, x + a, y + .23, z + b, .07, .46, .07);
+          B.add(CYL, '#6b6a74', M(x - .1, y + .56, z, .03, .8, .03, 0, Math.PI / 2, .2)).add(ICO, '#ffb040', M(x + .28, y + .56, z - .05, .14, .12, .14)).add(CYL12, '#5a5a66', M(x - .3, y + .6, z + .12, .2, .18, .2))
+            .add(CYL12, '#8fd0e0', M(x + .05, y + .58, z + .15, .08, .14, .08)).add(CYL12, '#5ab080', M(x + .18, y + .57, z + .17, .07, .1, .07));
+          break;
+        case 'sandpit':
+          B.add(CYL12, '#c8b070', M(x, y + .02, z, .9, .04, .8)); fruit(o).add(ICO, '#e8d498', M(x, y + .1, z, .8, .2, .7, h % 4)).add(ICO, '#f0e0a8', M(x + .2, y + .15, z - .1, .35, .14, .3, h % 3));
+          B.box('#8a5a2b', x - .35, y + .3, z + .25, .04, .6, .04, 0, .4, .3).box('#7a7984', x - .43, y + .05, z + .32, .14, .02, .1, 0, .4, .3); break;
+        case 'kelpbed':
+          B.add(DODE, '#7a7670', M(x, y + .1, z, .6, .24, .5, h % 5)).add(DODE, '#8b8680', M(x + .25, y + .08, z + .2, .34, .16, .3, h % 3));
+          fruit(o).add(ICO, '#4a7a3a', M(x - .05, y + .24, z, .5, .08, .42, h % 4)).add(ICO, '#3a6a30', M(x + .2, y + .18, z + .18, .3, .06, .28)).add(ICO, '#5a7a3a', M(x - .25, y + .1, z - .2, .3, .05, .24)); break;
+        case 'quarry': {
+          const col = { limestone: '#d8d2c0', sandstone: '#d8a870', granite: '#8a8690', marble: '#eeeae6' }[o.k];
+          B.add(DODE, Art.shade(col, -.25), M(x, y + .3, z, .95, .6, .85, h % 5)).add(DODE, Art.shade(col, -.1), M(x - .2, y + .62, z - .1, .6, .4, .55, h % 3));
+          fruit(o).box(col, x + .15, y + .5, z + .2, .4, .3, .3, h % 2 * .3).box(Art.shade(col, .15), x - .2, y + .25, z + .35, .32, .24, .26, .6).box(col, x + .3, y + .2, z - .25, .26, .3, .3, .2);
+          break;
+        }
+        case 'gemrock': {
+          B.add(DODE, '#6d6872', M(x, y + .32, z, .95, .64, .85, h % 5)).add(DODE, '#7d7882', M(x + .15, y + .58, z - .1, .55, .4, .5, h % 3));
+          const cols = o.k === 'high' ? ['#3b5fe0', '#d8304a', '#2fb060'] : ['#e8e0f0', '#5ab080', '#e8a040'];
+          const F = fruit(o, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x222233 }));
+          cols.forEach((c, i) => F.add(CONE, c, M(x - .25 + i * .25, y + .45 + (i % 2) * .2, z + .3, .1, .2, .1, i, .3 * (i - 1))));
+          break;
+        }
+        case 'masonbench':
+          B.box('#8b8a94', x, y + .4, z, .95, .14, .6).box('#7a7984', x - .35, y + .17, z, .14, .34, .5).box('#7a7984', x + .35, y + .17, z, .14, .34, .5)
+            .box('#d8d2c0', x - .1, y + .55, z, .3, .16, .26).box('#8b8f99', x + .25, y + .5, z + .1, .16, .02, .03, .5).box('#6b4423', x + .3, y + .5, z - .1, .1, .05, .05);
+          break;
+        case 'spinwheel':
+          B.box(woodD, x, y + .2, z, .7, .06, .2).box(woodD, x - .25, y + .1, z, .05, .2, .3).box(woodD, x + .25, y + .1, z, .05, .2, .3).box(woodD, x + .1, y + .45, z, .04, .5, .04)
+            .add(CYL12, '#a8733a', M(x + .1, y + .7, z, .62, .04, .62, 0, Math.PI / 2)).add(CYL12, '#6b4423', M(x + .1, y + .7, z, .14, .1, .14, 0, Math.PI / 2)).add(CYL12, '#e8e0d0', M(x - .25, y + .42, z, .12, .18, .12)).box(woodD, x - .25, y + .3, z, .04, .2, .04);
+          break;
+        case 'loom':
+          for (const a of [-.42, .42]) B.box(woodD, x + a, y + .55, z, .07, 1.1, .5);
+          B.box('#8a5a2b', x, y + 1.08, z, .9, .07, .1).box('#8a5a2b', x, y + .5, z - .2, .9, .06, .06).box('#8a5a2b', x, y + .5, z + .22, .9, .06, .08)
+            .box('#a84a3a', x, y + .8, z + .02, .76, .5, .01).box('#e8e0d0', x, y + .62, z + .03, .76, .1, .01).box('#3a6a9a', x, y + .95, z + .02, .76, .08, .01).box('#6b4423', x, y + .42, z + .3, .7, .05, .2);
+          break;
+        case 'flax':
+          B.add(CYL, '#4a7a30', M(x, y + .3, z, .5, .04, .5));
+          { const F = fruit(o); for (let i = 0; i < 6; i++) { const a = i * 1.1 + h % 3, r = .12 + (i % 3) * .1, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; F.add(CYL, '#5a8a3a', M(px, y + .3, pz, .03, .6, .03)).add(ICO, '#8aa8d8', M(px, y + .62, pz, .1, .07, .1)); } }
+          break;
+        case 'gembench':
+          B.box('#5a3a7a', x, y + .5, z, .85, .08, .55); for (const [a, b] of [[-.36, -.2], [.36, -.2], [-.36, .2], [.36, .2]]) B.box(woodD, x + a, y + .24, z + b, .07, .48, .07);
+          B.box('#5e5e6b', x - .2, y + .6, z, .16, .14, .14).add(CYL12, '#9a99a3', M(x + .2, y + .62, z, .26, .04, .26, 0, Math.PI / 2)).add(CONE, '#3b5fe0', M(x - .2, y + .72, z, .06, .1, .06)).add(CONE, '#2fb060', M(x + .05, y + .57, z + .18, .05, .08, .05));
+          break;
+        case 'tinkerbench':
+          B.box('#8a5a2b', x, y + .5, z, .95, .08, .6); for (const [a, b] of [[-.4, -.24], [.4, -.24], [-.4, .24], [.4, .24]]) B.box(woodD, x + a, y + .24, z + b, .07, .48, .07);
+          B.add(CYL12, '#c9a23a', M(x - .2, y + .58, z, .24, .04, .24)).add(CYL12, '#a5a4ae', M(x + .05, y + .57, z + .1, .16, .03, .16)).box('#5e5e6b', x + .3, y + .6, z - .1, .2, .14, .16).box('#e8b040', x + .3, y + .7, z - .1, .06, .06, .06)
+            .box('#6b4423', x, y + .75, z - .28, .9, .5, .04).box('#8b8a94', x - .25, y + .8, z - .25, .2, .03, .03, .4).box('#8b8a94', x + .15, y + .85, z - .25, .03, .2, .03);
+          break;
+        case 'scrapheap': {
+          B.add(ICO, '#6a6058', M(x, y + .12, z, .95, .3, .85, h % 5));
+          const F = fruit(o); F.box('#7a7672', x - .2, y + .3, z, .4, .1, .2, .4, .3).box('#8b5a3a', x + .2, y + .3, z + .1, .3, .2, .1, 1.2).add(CYL12, '#5a5a66', M(x, y + .35, z - .2, .22, .2, .22, 0, .5))
+            .add(CYL12, '#c9a23a', M(x + .25, y + .28, z - .15, .16, .03, .16, 0, 1.2)).box('#a5a4ae', x - .3, y + .26, z + .25, .3, .04, .04, .7);
+          break;
+        }
+        case 'scribedesk':
+          B.box('#6b4423', x, y + .62, z - .05, .9, .06, .55, 0, -.25).box(woodD, x - .38, y + .3, z, .07, .6, .07).box(woodD, x + .38, y + .3, z, .07, .6, .07).box(woodD, x - .38, y + .25, z - .2, .07, .5, .07).box(woodD, x + .38, y + .25, z - .2, .07, .5, .07)
+            .box('#f4efe0', x - .1, y + .67, z - .05, .36, .01, .28, .1, -.25).add(CYL12, '#1a1a2a', M(x + .3, y + .7, z - .15, .08, .08, .08)).box('#f4efe0', x + .28, y + .78, z - .12, .02, .2, .05, 0, .3);
+          break;
+        case 'paperpress':
+          B.box(woodD, x - .3, y + .45, z, .08, .9, .4).box(woodD, x + .3, y + .45, z, .08, .9, .4).box('#8a5a2b', x, y + .9, z, .7, .1, .4).box('#8a5a2b', x, y + .3, z, .55, .2, .36)
+            .add(CYL12, '#5e5e6b', M(x, y + .7, z, .06, .4, .06)).box('#5e5e6b', x, y + 1.0, z, .5, .04, .04).box('#f4efe0', x, y + .43, z, .5, .06, .32);
+          break;
+        case 'reedbed':
+          B.add(CYL12, '#4a5a2a', M(x, y + .02, z, .8, .04, .8));
+          { const F = fruit(o); for (let i = 0; i < 9; i++) { const a = i * 2.1 + h % 5, r = .1 + (i % 3) * .14, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, hh = .6 + (i % 4) * .15; F.add(CYL, '#8a9a4a', M(px, y + hh / 2, pz, .03, hh, .03)); if (i % 3 === 0) F.add(CYL12, '#6a4a2a', M(px, y + hh, pz, .05, .14, .05)); } }
+          break;
+        case 'tallowpot':
+          B.add(CYL12, '#3a3a44', M(x, y + .35, z, .6, .4, .6)).add(CYL12, '#f0e8c8', M(x, y + .53, z, .52, .02, .52)).box('#5a5a66', x - .3, y + .1, z, .06, .2, .06).box('#5a5a66', x + .3, y + .1, z, .06, .2, .06)
+            .box('#8a5a2b', x + .1, y + .7, z, .04, .5, .04, 0, 0, .5); addFlame(x, y + .08, z, .35); LIGHT_SRC.push([x, y + .3, z + .3, 0xffa050, 1.2]); break;
+        case 'dipvat':
+          B.add(CYL12, '#8a5a2b', M(x, y + .3, z, .8, .6, .8)).add(CYL12, '#e8c060', M(x, y + .58, z, .72, .02, .72)).box(woodD, x, y + .95, z, .9, .05, .05).box(woodD, x - .42, y + .62, z, .05, .7, .05).box(woodD, x + .42, y + .62, z, .05, .7, .05);
+          for (let i = 0; i < 5; i++) B.add(CYL12, '#f0e0b0', M(x - .3 + i * .15, y + .8, z, .05, .26, .05));
+          break;
+        case 'divespot': {
+          const sy = -.14, k = o.k, deep = { shallows: 0, kelp: 1, coral: 2, dropoff: 3, trench: 4 }[k];
+          B.add(CYL12, '#e8e0d0', M(x, sy + .06, z, .36, .1, .36)).add(CYL12, ['#e85a3a', '#e8a030', '#c84a8a', '#3a5ac8', '#1a2a5a'][deep], M(x, sy + .13, z, .3, .06, .3)).add(CYL, '#4a4a55', M(x, sy + .32, z, .03, .35, .03))
+            .box(['#e85a3a', '#e8a030', '#c84a8a', '#3a5ac8', '#1a2a5a'][deep], x + .1, sy + .44, z, .2, .12, .01);
+          fruit(o).add(ICO, '#cfeef4', M(x - .2, sy + .05, z + .15, .1, .06, .1)).add(ICO, '#cfeef4', M(x + .22, sy + .04, z - .1, .08, .05, .08)).add(ICO, '#cfeef4', M(x - .05, sy + .04, z - .25, .07, .04, .07));
+          break;
+        }
+        case 'saltpan':
+          B.box('#a8a098', x, y + .04, z, .9, .08, .8).box('#6aa5c2', x, y + .07, z, .78, .02, .68); fruit(o).box('#f4f4f0', x - .1, y + .09, z + .05, .5, .03, .4, .3).add(ICO, '#f4f4f0', M(x + .2, y + .12, z - .2, .2, .08, .16));
+          break;
+        case 'squeeze': case 'sump':
+          B.add(DODE, '#4a4450', M(x, y + .5, z - .35, .9, 1, .4, h % 3)).add(DODE, '#4a4450', M(x, y + .5, z + .35, .9, 1, .4, h % 5)).add(DODE, '#3e3944', M(x, y + .95, z, .8, .3, .9));
+          if (o.t === 'sump') B.box('#2a4a6a', x, y + .03, z, .95, .04, .7); else B.add(ICO, '#5a5262', M(x, y + .05, z, .4, .08, .3));
+          break;
+        case 'caveboulder':
+          B.add(DODE, '#5a5262', M(x, y + .45, z, 1, .9, .95, h % 5)).add(DODE, '#4e4756', M(x + .2, y + .2, z + .3, .5, .4, .4)); break;
+        case 'ledge':
+          B.box('#5a5262', x, y + .3, z - .1, .96, .08, .3).add(DODE, '#3e3944', M(x, y + .7, z - .4, 1, 1.4, .3)).box('#2a2630', x, y - .05, z + .2, .96, .1, .6); break;
+        case 'ropedrop': case 'chimney':
+          B.add(DODE, '#4a4450', M(x - .4, y + .7, z, .3, 1.4, .9)).add(DODE, '#4a4450', M(x + .4, y + .7, z, .3, 1.4, .9));
+          if (o.t === 'ropedrop') B.add(CYL, '#b8945a', M(x, y + .3, z, .04, 1.2, .04)).box(iron, x, y + .9, z - .3, .1, .1, .1); else B.box('#5a5262', x, y + .4, z, .3, .06, .3).box('#5a5262', x, y + .9, z, .3, .06, .3);
+          break;
+        case 'cavemouth':
+          B.add(DODE, '#6d6872', M(x - .45, y + .6, z, .5, 1.2, .9, h % 4)).add(DODE, '#6d6872', M(x + .45, y + .6, z, .5, 1.2, .9, h % 3)).add(DODE, '#7d7882', M(x, y + 1.2, z, 1.3, .5, 1)).box('#0d0b10', x, y + .45, z + .3, .5, .9, .1)
+            .box('#6b4423', x - .3, y + .5, z + .42, .06, 1, .06).box('#6b4423', x + .3, y + .5, z + .42, .06, 1, .06).box('#6b4423', x, y + 1, z + .42, .7, .08, .06);
+          break;
+        case 'caverope':
+          B.add(CYL, '#b8945a', M(x, y + 1.5, z, .05, 3, .05)); for (let i = 0; i < 6; i++) B.add(ICO, '#8a6a3a', M(x, y + .3 + i * .45, z, .1, .08, .1)); break;
+        case 'crawlback':
+          B.add(DODE, '#3e3944', M(x, y + .45, z, .95, .9, .5)).box('#0d0b10', x, y + .18, z + .26, .5, .34, .02); break;
+        case 'cavecrystal': {
+          const c = o.k === 'deep' ? '#c8d8ff' : '#d8f0ff', F = fruit(o, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: new THREE.Color(c).multiplyScalar(.45) }));
+          B.add(DODE, '#4a4450', M(x, y + .15, z, .8, .3, .7));
+          for (let i = 0; i < (o.k === 'deep' ? 6 : 4); i++) { const a = i * 1.3 + h % 4; F.add(CONE, c, M(x + Math.cos(a) * .2, y + .4 + (i % 2) * .1, z + Math.sin(a) * .2, .14, .5 + (i % 3) * .2, .14, a, Math.cos(a) * .4, Math.sin(a) * .4)); }
+          LIGHT_SRC.push([x, y + .6, z, 0xa0d8ff, .9]); break;
+        }
+        case 'fungus': {
+          const col = { button: '#e8dcc8', inkcap: '#4a4a58', chanterelle: '#e8a040', ghostcap: '#d8e0f0', glowcap: '#7ae8c8', emberfungus: '#e8602a' }[o.k];
+          const lit = o.k === 'glowcap' || o.k === 'emberfungus', F = fruit(o, lit ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: new THREE.Color(col).multiplyScalar(.5) }) : null);
+          B.add(ICO, '#4a3a2a', M(x, y + .02, z, .6, .05, .5));
+          for (let i = 0; i < 5; i++) { const a = i * 1.5 + h % 5, r = .1 + (i % 2) * .16, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, s2 = .7 + (i % 3) * .2;
+            F.add(CYL12, '#e8e0d0', M(px, y + .08 * s2, pz, .05 * s2, .16 * s2, .05 * s2)).add(o.k === 'inkcap' ? CONE : CYL12, col, M(px, y + .19 * s2, pz, .2 * s2, (o.k === 'inkcap' ? .2 : .07) * s2, .2 * s2)); }
+          if (lit) LIGHT_SRC.push([x, y + .3, z, o.k === 'glowcap' ? 0x7ae8c8 : 0xff7a30, .8]);
+          break;
+        }
+        case 'shroombed': {
+          B.box('#6b4423', x, y + .12, z, .9, .24, .8).box('#3a2a1a', x, y + .25, z, .8, .02, .7);
+          for (let i = 0; i < 3; i++) B.add(CYL, '#7a5a3a', M(x, y + .3, z - .25 + i * .25, .1, .8, .1, 0, Math.PI / 2));
+          const F = fruit(o, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), f => { const b = P && P.flags.beds && P.flags.beds[o.k]; return !!(b && Date.now() >= b.at); });
+          for (let i = 0; i < 7; i++) F.add(CYL12, '#e8dcc8', M(x - .3 + (i % 4) * .2, y + .4, z - .25 + Math.floor(i / 4) * .4 + (i % 2) * .1, .12, .05, .12));
+          break;
+        }
+        case 'telescope':
+          for (let i = 0; i < 3; i++) { const a = i * 2.1; B.box(woodD, x + Math.cos(a) * .18, y + .4, z + Math.sin(a) * .18, .04, .85, .04, 0, Math.sin(a) * .25, -Math.cos(a) * .25); }
+          B.add(CYL12, '#c9a23a', M(x, y + .95, z, .14, .9, .14, 0, .9, .4)).add(CYL12, '#a8862a', M(x + .17, y + 1.27, z - .26, .18, .1, .18, 0, .9, .4)).add(CYL12, '#3a3a44', M(x - .15, y + .67, z + .22, .08, .1, .08, 0, .9, .4));
+          break;
+        case 'stardesk':
+          B.box('#2a3a6a', x, y + .55, z, .95, .06, .6); for (const [a, b] of [[-.4, -.24], [.4, -.24], [-.4, .24], [.4, .24]]) B.box(woodD, x + a, y + .26, z + b, .07, .52, .07);
+          B.box('#e8d9a0', x - .1, y + .59, z, .5, .01, .4, .2).add(ICO, '#c9a23a', M(x + .3, y + .7, z - .1, .16, .16, .16)).add(CYL, '#c9a23a', M(x + .3, y + .62, z - .1, .03, .1, .03));
+          break;
+        case 'bandstand': {
+          B.add(CYL12, '#e8e0d0', M(x, y + .15, z, 2.6, .3, 2.6)).add(CYL12, '#a8463a', M(x, y + .32, z, 2.5, .04, 2.5));
+          for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; B.add(CYL12, '#f4efe0', M(x + Math.cos(a) * 1.15, y + 1.05, z + Math.sin(a) * 1.15, .08, 1.5, .08)); }
+          B.add(CONE, '#3f7a5a', M(x, y + 2.15, z, 3, .8, 3)).add(CONE, '#2f6a4a', M(x, y + 2.18, z, 2.6, .7, 2.6)).add(ICO, '#e8b923', M(x, y + 2.62, z, .16, .16, .16));
+          for (let i = 0; i < 6; i++) { const a = (i + .5) / 6 * Math.PI * 2; B.box('#e8b923', x + Math.cos(a) * 1.2, y + 1.75, z + Math.sin(a) * 1.2, .5, .06, .04, -a + Math.PI / 2); }
+          break;
+        }
+        case 'wardtable':
+          B.box('#8b8a94', x, y + .45, z, .9, .1, .6).box('#7a7984', x, y + .2, z, .5, .4, .4).box('#b8a0e8', x, y + .505, z, .4, .005, .4).box('#e8e0c8', x - .25, y + .52, z + .1, .2, .02, .26, .3)
+            .add(CYL12, '#f4f0e8', M(x + .3, y + .55, z - .15, .06, .12, .06)); addFlame(x + .3, y + .63, z - .15, .2); break;
+        case 'wisp': {
+          const col = { faint: '#d8e8ff', restless: '#b8d0ff', wailing: '#c8a0e8', grave: '#a0e8c8', dread: '#e8a0b8' }[o.k];
+          fruit(o, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .75 })).add(ICO, col, M(x, y + .9, z, .32, .38, .32)).add(ICO, '#ffffff', M(x, y + .92, z, .16, .18, .16)).add(CONE, col, M(x, y + .6, z, .18, .4, .18, 0, Math.PI));
+          LIGHT_SRC.push([x, y + 1, z, 0xc8b8ff, 1, 1]); break;
+        }
+        case 'tradepost':
+          B.box('#8a5a2b', x, y + .45, z, .95, .9, .5).box('#a8733a', x, y + .92, z, 1, .06, .56).box('#6b4423', x, y + 1.4, z - .22, .06, 1, .06).box(o.k === 'larkford' ? '#8a6a9a' : '#a8733a', x, y + 1.75, z - .22, .9, .3, .04)
+            .box('#e8d9a0', x - .2, y + .96, z + .05, .3, .02, .22, .2).add(CYL12, '#e8b923', M(x + .25, y + .97, z, .14, .04, .14)).box('#a8733a', x + .5, y + .2, z + .3, .3, .4, .3, .3);
+          break;
         case 'slipway':
           B.box('#6b4423', x, y + .05, z, .5, .1, 1.6).box('#8a5a2b', x - .3, y + .2, z - .5, .08, .3, .08).box('#8a5a2b', x + .3, y + .2, z - .5, .08, .3, .08).box('#8a5a2b', x - .3, y + .2, z + .5, .08, .3, .08).box('#8a5a2b', x + .3, y + .2, z + .5, .08, .3, .08)
             .box('#7a4a26', x, y + .3, z, .1, .08, 1.5);
@@ -1961,6 +2120,11 @@ const Render = (() => {
       b.box('#efeae0', 0, .5, 0, .42, .32, .72).box('#2e2a28', .212, .52, .1, .01, .16, .2).box('#2e2a28', -.212, .48, -.15, .01, .18, .24).box('#2e2a28', 0, .662, -.1, .2, .01, .2).box('#efeae0', 0, .62, .44, .24, .24, .24).box('#e7b0a8', 0, .56, .57, .2, .1, .04).box('#c9c1a8', -.14, .76, .42, .08, .04, .04).box('#c9c1a8', .14, .76, .42, .08, .04, .04)
         .box('#1b1b22', -.121, .66, .5, .01, .04, .04).box('#1b1b22', .121, .66, .5, .01, .04, .04).box('#e7b0a8', 0, .33, -.15, .16, .06, .14).box('#2e2a28', 0, .45, -.39, .04, .25, .04);
       for (const [x, z] of [[-.13, .26], [.13, .26], [-.13, -.26], [.13, -.26]]) leg(x, .36, z, .1, .36, '#d9d2c4'); height = .85;
+    } else if (type === 'sheep') {
+      // a fat woolly body of lumps, with a dark face and legs
+      for (const [px, py, pz, sz] of [[0, .42, 0, .5], [-.1, .5, .16, .34], [.1, .5, -.14, .36], [0, .55, -.02, .38], [.12, .44, .16, .3], [-.12, .44, -.16, .3]]) b.add(ICO, '#f2eee4', M(px, py, pz, sz, sz * .85, sz));
+      b.box('#2e2a28', 0, .5, .34, .17, .2, .2).box('#2e2a28', -.11, .55, .33, .1, .04, .08).box('#2e2a28', .11, .55, .33, .1, .04, .08).box('#f2eee4', 0, .62, .3, .16, .07, .12).box('#e8e0d0', -.05, .53, .445, .02, .02, .01).box('#e8e0d0', .05, .53, .445, .02, .02, .01);
+      for (const [x, z] of [[-.11, .14], [.11, .14], [-.11, -.14], [.11, -.14]]) leg(x, .26, z, .07, .26, '#2e2a28'); height = .75;
     } else if (type === 'wolf') {
       b.box('#7d8088', 0, .42, 0, .26, .22, .55).box('#9498a0', 0, .54, 0, .24, .04, .5).box('#8a8d96', 0, .54, .33, .2, .18, .18).box('#6a6d75', 0, .5, .46, .1, .08, .12).box('#111', 0, .52, .52, .04, .03, .02).box('#55585f', -.06, .66, .3, .05, .08, .04).box('#55585f', .06, .66, .3, .05, .08, .04)
         .box('#ffd23a', -.101, .57, .4, .01, .03, .03).box('#ffd23a', .101, .57, .4, .01, .03, .03).box('#6a6d75', 0, .46, -.34, .06, .06, .26, 0, .5).box('#b8bbc2', 0, .36, .24, .18, .08, .14);
