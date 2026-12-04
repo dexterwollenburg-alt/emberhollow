@@ -330,7 +330,7 @@ let splashDoneRes; window.splashDone = new Promise(r => splashDoneRes = r);
   }
   function finish() {
     if (finished) return; finished = true; cancelAnimationFrame(raf);
-    root.classList.add('out'); setTimeout(() => { root.remove(); splashDoneRes(); }, 700);
+    root.classList.add('out'); setTimeout(() => { root.remove(); const s = document.querySelector('#loadbar span'); if (s) s.textContent = 'Building the island...'; requestAnimationFrame(() => requestAnimationFrame(splashDoneRes)); }, 700);
     if (Sfx.ctx && Sfx.ctx.state === 'running') Music.start();
   }
   // phones only allow sound after a touch, so with sound on the cards wait for one tap first

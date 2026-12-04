@@ -65,8 +65,8 @@ function boot() {
   drawTitleArt();
   // the world finishes loading behind the title card first (see warmUp in render3d.js): no playing until it has
   const label = had ? 'Continue' : 'Begin your adventure';
-  $('#play').disabled = true; $('#play').textContent = 'Loading the world...';
-  G.whenReady = () => { const b = $('#play'); if (b) { b.disabled = false; b.textContent = label; } };
+  $('#play').disabled = true; $('#play').textContent = 'Please wait';
+  G.whenReady = () => { const b = $('#play'), l = $('#loadbar'); if (b) { b.disabled = false; b.textContent = label; } if (l) { l.querySelector('i').style.width = '100%'; l.querySelector('span').textContent = 'The world is ready.'; l.classList.add('done'); } };
   $('#play').onclick = () => { $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 700); G.paused = false; Sfx.play('get'); Music.start(); };
   G.paused = true;
   setInterval(() => Save.save(), 8000);
@@ -89,7 +89,7 @@ function frame(now) {
   else while (n-- > 0) { tick(); G.lastTick += TICK_MS; }
   freeMove(Math.min(.05, (now - (G.lastFrame || now)) / 1000), now); G.lastFrame = now;
   Render.draw(now, (now - G.lastTick) / TICK_MS);
-  if (G.whenReady) { const b = $('#play'); if (Render.warmed) { G.whenReady(); G.whenReady = null; } else if (b) b.textContent = `Loading the world... ${Math.round(Render.warmProgress * 100)}%`; }
+  if (G.whenReady) { const b = $('#play'); if (Render.warmed) { G.whenReady(); G.whenReady = null; } else { const l = $('#loadbar'); if (l) { const k = Math.round(Render.warmProgress * 100); l.querySelector('i').style.width = k + '%'; l.querySelector('span').textContent = `Loading the world... ${k}%`; } } }
   if (UI.dirty && !UI.held) UI.refresh();
   requestAnimationFrame(frame);
 }
