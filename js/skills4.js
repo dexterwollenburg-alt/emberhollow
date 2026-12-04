@@ -449,16 +449,64 @@ for (const [id, name, l, m, v] of INSTR) item(id, name, ['lute', ['#c8a860', '#a
 const TUNES = [[1, 'a simple jig'], [10, 'a fishing song'], [20, 'a slow ballad'], [30, 'a reel'], [40, 'the Ballad of the Ember King'], [50, 'a dazzling air'], [60, 'a song of your own']];
 const NOTES = [262, 294, 330, 392, 440, 523, 587, 659];
 function bestInstr() { let b = null; for (const i of INSTR) if (owns(i[0]) && lvl('performance') >= i[2]) b = i; return b; }
-XOBJ.bandstand = { name: () => 'Bandstand', verb: () => 'Perform', desc: () => 'A painted bandstand. Anyone may play, and the townsfolk throw coins for a good tune.',
-  use: o => { const ins = bestInstr(); if (!ins) { msg('You need an instrument you can play. Bard Lirra sells them.'); return; } face(P, o.x, o.y); P.action = { kind: 'perform', ins, start: G.tick }; msg(`You strike up a tune on your ${ins[1].toLowerCase()}.`, 'dim'); } };
+XOBJ.bandstand = { name: () => 'Bandstand', verb: () => 'Perform', desc: () => 'A painted bandstand in the middle of Larkford. A tune played here draws a crowd from all over the square.',
+  use: o => startPerform(o) };
+// you can play anywhere, but coins only come from people who hear you: they walk up and drop them in your hat
+XINV.push((s, i, out, nm) => { const ins = INSTR.find(x => x[0] === s.id); if (ins) out.push({ label: 'Play', ...nm, fn: () => { if (agilBusy()) return; clearActivity(); P.path = []; startPerform(null, ins); } }); });
+function startPerform(o, pick) {
+  const ins = pick && lvl('performance') >= pick[2] ? pick : bestInstr();
+  if (!ins) { msg(pick ? `You need Performance level ${pick[2]} to play the ${pick[1].toLowerCase()} well.` : 'You need an instrument you can play. Bard Lirra sells them, or build one: strings, pegs and a body.'); return; }
+  if (o) face(P, o.x, o.y);
+  P.action = { kind: 'perform', ins, start: G.tick, obj: o || null, stage: !!o, tips: 0 };
+  msg(`You strike up a tune on your ${ins[1].toLowerCase()}.`, 'dim');
+  if (!audience(P.action).length) msg('Nobody is about to hear you. Play where people gather, like Larkford square, and they will come over and tip.', 'dim');
+}
+const hearRange = a => a.stage ? 13 : 8;
+// the townsfolk who can hear you: awake, out and about, not busy at a counter
+function audience(a) { return G.npcs.filter(n => n.role && n.role !== 'trader' && n.role !== 'seller' && !n.sleep && !(n.target && n.target.sleep) && near(n, hearRange(a))); }
+const playing = () => P.action && P.action.kind === 'perform' ? P.action : null;
+// called when a townsperson picks their next errand: a tune nearby draws them over to listen
+function listenTo(n) {
+  const a = playing(); if (!a || !near(n, hearRange(a)) || near(n, 3) || Math.random() > (a.stage ? .75 : .55)) return false;
+  for (let k = 0; k < 12; k++) {
+    const x = P.x + rnd(-3, 3), y = P.y + rnd(-3, 3);
+    if (Math.max(Math.abs(x - P.x), Math.abs(y - P.y)) < 2 || (a.obj && x === a.obj.x && y === a.obj.y) || !standable(x, y, n)) continue;
+    if (goTo(n, [x, y])) { n.target = { linger: [12, 30], face: [P.x, P.y], listen: true }; return true; }
+  }
+  return false;
+}
+const TIP_SAY = ['Lovely tune!', 'Play another!', 'Here, for your hat.', 'That takes me back.', 'Bravo!', 'You play well.', 'Again, again!'];
+// a listener has walked up to you: they drop coins in your hat if you are still playing
+function tipPerformer(n) {
+  const a = playing(); n.path = null;
+  if (!a || !near(n, 1)) { if (Math.random() < .5) say(n, 'Oh, they stopped.'); n.wait = G.tick + rnd(2, 6); return; }
+  face(n, P.x, P.y); const L = lvl('performance');
+  const c = Math.max(1, Math.round((1 + Math.random() * (2 + L / 4)) * a.ins[3] * (a.stage ? 1.3 : 1)));
+  giveItem('coins', c); Sfx.play('coin'); a.tips += c; say(n, TIP_SAY[Math.floor(Math.random() * TIP_SAY.length)]);
+  msg(`${(NPCS[n.type] && NPCS[n.type].name) || 'Someone'} drops ${c} coin${c > 1 ? 's' : ''} in your hat.`, 'dim');
+  n.tipped = G.tick; n.target = { linger: [6, 14], face: [P.x, P.y], listen: true }; n.wait = G.tick + rnd(6, 14);
+  // step back into the crowd after a moment
+  const t = [[2, 0], [0, 2], [-2, 0], [0, -2], [2, 2], [-2, 2], [2, -2], [-2, -2]].map(([x, y]) => [P.x + x, P.y + y]).find(([x, y]) => standable(x, y, n));
+  if (t) setTimeout(() => { if (!n.path && !n.sleep) goTo(n, t); }, 1200);
+}
 XACT.perform = a => {
   P.anim = G.tick; const ins = a.ins, t = G.tick - a.start;
   if (Sfx.on && Sfx.ctx && !G.fast) try { Sfx.tone(NOTES[(t * 3 + (t >> 2)) % NOTES.length] * (ins[0] === 'harp' ? 1 : .5), .35, ins[5], .025); } catch (e) {}
   if (t % 4 !== 3) return;
   const L = lvl('performance');
   if (Math.random() > .5 + L * .004) { if (Math.random() < .3) msg('You fumble a note. Someone winces.', 'dim'); return; }
-  const xp = (8 + L * .6) * ins[3]; addXp('performance', xp); maybeMote('performance', xp); fx(P.x, P.y, 'level', 4, '#ffe080');
-  if (Math.random() < .35) { const c = 1 + Math.floor(Math.random() * (2 + L / 4) * ins[3]); giveItem('coins', c); Sfx.play('coin'); msg(`Someone tosses you ${c} coin${c > 1 ? 's' : ''}. You play ${TUNES.filter(x => L >= x[0]).pop()[1]}.`, 'dim'); }
+  const crowd = audience(a);
+  // xp for the playing; a little more with people listening
+  const xp = (8 + L * .6) * ins[3] * (crowd.length ? 1.15 : 1); addXp('performance', xp); maybeMote('performance', xp); fx(P.x, P.y, 'level', 4, '#ffe080');
+  if (!crowd.length) { if (t % 40 === 39) msg('You play to nobody. Coins only come from listeners.', 'dim'); return; }
+  if (t % 24 === 3) msg(`You play ${TUNES.filter(x => L >= x[0]).pop()[1]}. ${crowd.length > 3 ? 'A crowd is gathering.' : crowd.length > 1 ? 'A few people stop to listen.' : 'Someone stops to listen.'}`, 'dim');
+  // someone who has been listening a while walks up with a coin; the nearer and the more of them, the more often
+  const chance = Math.min(.5, .1 + crowd.length * .035 + L * .002 + (a.stage ? .08 : 0));
+  if (Math.random() > chance || G.npcs.some(n => n.target && n.target.tip)) return;
+  const pick = shuffle(crowd.filter(n => !n.chat && !(n.tipped > G.tick - 40) && (!n.path || !n.path.length)))[0]; if (!pick) return;
+  const spot = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => [P.x + x, P.y + y]).find(([x, y]) => standable(x, y, pick) && !(a.obj && x === a.obj.x && y === a.obj.y));
+  if (near(pick, 1)) { tipPerformer(pick); return; }
+  if (spot && goTo(pick, spot)) { pick.target = { tip: true }; pick.work = null; }
 };
 
 // ============================== WARDING ==============================

@@ -2583,12 +2583,20 @@ const Render = (() => {
   // On the first frame, build every person and animal model and send the whole world to the graphics card at once,
   // while the game is still starting. Otherwise each new place you walk into is uploaded the moment it comes on screen,
   // and that shows up as a stutter, worst on phones.
-  let warmed = false, frameNo = 0;
+  // This runs a few models per frame behind the title card (whose Continue button waits for it), then sends it all at once.
+  let warmed = false, frameNo = 0, warmList = null, warmDone = 0;
+  const warmBuilt = [];
   function warmUp(px, pz) {
+    if (!warmList) warmList = [...G.mobs, ...G.npcs].filter(e => !models.has(e));
+    const t0 = performance.now();
+    while (warmDone < warmList.length && performance.now() - t0 < 12) {
+      const e = warmList[warmDone++];
+      try { if (!models.has(e)) { const m = modelOf(e); m.root.position.set(e.x, heightAt(e.x, e.y), e.y); m.root.visible = false; warmBuilt.push(m); } } catch (er) { console.warn('model skipped', er); }
+    }
+    if (warmDone < warmList.length) return;
     warmed = true;
     try {
-      const built = [];
-      for (const e of [...G.mobs, ...G.npcs]) if (!models.has(e)) { const m = modelOf(e); m.root.position.set(e.x, heightAt(e.x, e.y), e.y); built.push(m); }
+      const built = warmBuilt;
       const culled = [];
       scene.traverse(o => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
       for (const m of built) m.root.visible = true;
@@ -3106,8 +3114,9 @@ const Render = (() => {
     });
   }
 
-  return { get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;
-boot();
+// wait for the start-up cards to finish, then build the world behind the title card
+(window.splashDone || Promise.resolve()).then(() => setTimeout(boot, 30));

@@ -779,7 +779,8 @@ function lifeInit() {
       n.work = stations[0].work; continue;
     }
     if (n.type === 'stallholder' || n.type === 'gemtrader') { n.role = 'seller'; const o = stallOf(n); face(n, o ? 2 * o.x - n.x : 56, o ? 2 * o.y - n.y : 46); continue; }
-    if (n.type === 'villager') { n.role = 'folk'; n.homeB = B[homes[vill.length % homes.length]]; vill.push(n); n.wait = G.tick + rnd(2, 20); }
+    if (n.type === 'villager' && n.hy > 96) { n.role = 'folk'; n.town = TOWNS.larkford; n.homeB = bldAt(...n.town.homes[vill.length % n.town.homes.length]); vill.push(n); n.wait = G.tick + rnd(2, 20); }
+    else if (n.type === 'villager') { n.role = 'folk'; n.homeB = B[homes[vill.length % homes.length]]; vill.push(n); n.wait = G.tick + rnd(2, 20); }
     else if (n.type === 'farmer') { n.role = 'farmer'; n.wait = G.tick + rnd(2, 20); }
     else if (n.type === 'guard') { n.role = 'guard'; n.leg = Math.floor(Math.random() * PATROL.length); n.wait = G.tick + rnd(2, 10); }
   }
@@ -793,6 +794,7 @@ function lifeInit() {
     const r = Math.random();
     if (n.role === 'guard') { const [x, y] = PATROL[n.leg]; t = spotNear(x, y, 1, n); }
     else if (n.role === 'farmer') t = spotNear(n.hx, n.hy, 6, n, (x, y) => World.get(x, y) !== World.T.WATER);
+    else if (n.town) t = spotNear(n.town.x, n.town.y, n.town.r, n, n.town.ok);
     else if (r < .3) t = spotIn(n.homeB, n);
     else if (r < .55) t = spotIn(G.shopsB[Math.floor(Math.random() * G.shopsB.length)], n);
     else t = spotNear(56, 48, 13, n, (x, y) => World.get(x, y) === World.T.COBBLE || World.get(x, y) === World.T.PATH);
@@ -830,7 +832,17 @@ function nextErrand(n) {
     else { const b = G.shopsB[Math.floor(Math.random() * 3)], tr = G.npcs.find(t => t.bld === b); n.target = { linger: [8, 20] }; if (!goTo(n, spotIn(b, n, tr && tr.hx, tr && tr.hy))) n.wait = G.tick + 5; }
     return;
   }
-  // villagers
+  // villagers: first, a tune being played nearby draws a crowd
+  if (typeof listenTo === 'function' && listenTo(n)) return;
+  // Larkford's folk keep to their own town: the square, the shops, a chat
+  if (n.town) {
+    const T = n.town;
+    if (r < .35) { const b = bldAt(...T.homes[Math.floor(Math.random() * T.homes.length)]); n.target = { linger: [8, 22] }; if (b && goTo(n, spotIn(b, n))) return; }
+    if (r < .55) { const mate = shuffle(G.npcs.filter(m => m !== n && m.town === T && !m.chat && !(m.target && m.target.chat) && !bldAt(m.x, m.y) && !bldAt(n.x, n.y)))[0];
+      const t = mate && [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([a, b]) => [mate.x + a, mate.y + b]).find(([x, y]) => standable(x, y, n));
+      if (t && goTo(n, t)) { n.target = { chat: mate }; mate.wait = G.tick + n.path.length + 4; mate.path = null; mate.work = null; return; } }
+    n.target = { linger: [5, 16] }; if (!goTo(n, spotNear(T.x, T.y, T.r, n, T.ok))) n.wait = G.tick + 4; return;
+  }
   if (r < .3) { // find someone out and about to chat with: they stop and wait while you walk over
     const mate = shuffle(G.npcs.filter(m => m !== n && m.role === 'folk' && !m.chat && !(m.target && m.target.chat) && !bldAt(m.x, m.y) && !bldAt(n.x, n.y) && Math.max(Math.abs(m.x - n.x), Math.abs(m.y - n.y)) <= 16))[0];
     if (mate) {
@@ -854,6 +866,7 @@ function npcArrive(n) {
     const until = G.tick + rnd(10, 20); n.chat = { with: m, until }; m.chat = { with: n, until }; m.path = null; m.wait = until + 1; n.wait = until + 1;
     face(n, m.x, m.y); face(m, n.x, n.y); n.work = { kind: 'talk', face: [m.x, m.y] }; m.work = { kind: 'talk', face: [n.x, n.y] }; say(n, CHATTER[Math.floor(Math.random() * CHATTER.length)]); return;
   }
+  if (t.tip && typeof tipPerformer === 'function') { tipPerformer(n); return; }
   if (t.face) face(n, t.face[0], t.face[1]);
   n.work = t.work ? { kind: t.work } : null;
   n.wait = G.tick + rnd(...(t.linger || [4, 10]));
@@ -865,8 +878,11 @@ function stallFront(o) { const ax = 56.5 - o.x, ay = 46.5 - o.y, l = Math.hypot(
 // ---------- night: townsfolk go home to bed ----------
 // Villagers sleep in their own cottages, farmers and guards bed down at the inn. The first to bed gets the bed;
 // anyone else rolls out a bedroll on the floor. They get up again in the morning.
+// Larkford: the square round the bandstand, and the shops its folk drop into
+const TOWNS = { larkford: { x: 60, y: 113, r: 7, homes: [[52, 105], [66, 104], [48, 118], [72, 118], [59, 124]], ok: (x, y) => World.get(x, y) !== World.T.WATER } };
 function bedFor(n) {
   const b = n.role === 'folk' ? n.homeB : World.buildings[3];
+  if (!b) return null;
   G.beds = G.beds || new Map();
   for (const i of b.tiles) {
     const o = World.objs[i]; if (!o || o.t !== 'bed' || G.beds.has(o)) continue;
@@ -878,7 +894,8 @@ function bedFor(n) {
 }
 function goToBed(n) {
   n.chat && n.chat.with && (n.chat.with.chat = null); n.chat = null; n.work = null;
-  const s = bedFor(n); if (!s) { n.wait = G.tick + 10; return; }
+  const s = bedFor(n);
+  if (!s) { const t = n.town && spotIn(n.homeB, n); if (t && goTo(n, t)) { n.target = { sleep: { stand: t } }; return; } n.wait = G.tick + 10; return; }
   n.target = { sleep: s }; if (n.x === s.stand[0] && n.y === s.stand[1]) { npcArrive(n); return; }
   if (goTo(n, s.stand)) return;
   // no way to that spot (furniture in the way): find a corner at the inn instead

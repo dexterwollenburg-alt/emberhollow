@@ -63,7 +63,10 @@ function boot() {
   if (!P.flags.ctl) { P.flags.ctl = 1; msg(UI.controls === 'stick' ? 'Hold your thumb on the left of the screen to walk, and press the round button on the right to use what you are next to. The bag button opens your items and menus. You can switch back to tap-to-move on the Menu tab.' : 'The bag button in the corner opens and closes your items and menus (or press I). WASD or the arrow keys walk, and the Menu tab can switch on joystick controls.', 'quest'); }
   G.lastTick = performance.now();
   drawTitleArt();
-  $('#play').textContent = had ? 'Continue' : 'Begin your adventure';
+  // the world finishes loading behind the title card first (see warmUp in render3d.js): no playing until it has
+  const label = had ? 'Continue' : 'Begin your adventure';
+  $('#play').disabled = true; $('#play').textContent = 'Loading the world...';
+  G.whenReady = () => { const b = $('#play'); if (b) { b.disabled = false; b.textContent = label; } };
   $('#play').onclick = () => { $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 700); G.paused = false; Sfx.play('get'); Music.start(); };
   G.paused = true;
   setInterval(() => Save.save(), 8000);
@@ -86,6 +89,7 @@ function frame(now) {
   else while (n-- > 0) { tick(); G.lastTick += TICK_MS; }
   freeMove(Math.min(.05, (now - (G.lastFrame || now)) / 1000), now); G.lastFrame = now;
   Render.draw(now, (now - G.lastTick) / TICK_MS);
+  if (G.whenReady) { const b = $('#play'); if (Render.warmed) { G.whenReady(); G.whenReady = null; } else if (b) b.textContent = `Loading the world... ${Math.round(Render.warmProgress * 100)}%`; }
   if (UI.dirty && !UI.held) UI.refresh();
   requestAnimationFrame(frame);
 }

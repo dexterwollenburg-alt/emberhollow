@@ -465,6 +465,8 @@ const World = (() => {
       put(71, 117, 'tinkerbench'); put(74, 119, 'tinkerbench'); furn(74, 117, 'shelf'); spawn(['tinker', 72, 119]);
       put(56, 123, 'spinwheel'); put(57, 125, 'spinwheel'); put(61, 123, 'loom'); put(62, 125, 'loom'); spawn(['weaver', 59, 124]);
       put(60, 114, 'bandstand'); spawn(['bard', 62, 113]);
+      // townsfolk who potter about Larkford, and stop to listen (and tip) when someone plays
+      spawn(['villager', 57, 112, 'villager2'], ['villager', 63, 110, 'villager3'], ['villager', 55, 115, 'villager4'], ['villager', 66, 114, 'villager'], ['villager', 61, 118, 'villager2'], ['villager', 52, 111, 'villager3'], ['villager', 67, 120, 'villager4']);
       for (const [x, y, t, k] of [[56, 111, 'lamp'], [64, 117, 'lamp'], [55, 117, 'bench'], [65, 111, 'bench'], [57, 109, 'well'], [44, 115, 'wagon'], [76, 121, 'scrapheap', 'heap'], [77, 118, 'scrapheap', 'heap'], [76, 124, 'scrapheap', 'heap'], [43, 119, 'crate', 'pair'], [53, 109, 'barrel']]) { clear(x, y); put(x, y, t, k); }
       deco(58, 108, 'sign', 'Larkford. Candles, scrolls, trade, tinkering and weaving. The bandstand is free to play.');
       // --- the pastures and the flax field ---

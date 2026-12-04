@@ -207,6 +207,7 @@ button.on { background: linear-gradient(#8a5524, #6a3f18); }
 #title .tag { margin: 0 0 14px; color: #cfc5ad; font-style: italic; }
 #play { font-size: 18px; font-weight: bold; padding: 10px 28px; color: #fff4dc; background: linear-gradient(#b8652a, #7a3a14); border: 2px solid #ffb347; border-radius: 6px; box-shadow: 0 0 18px rgba(255,140,50,.35), inset 0 1px 0 rgba(255,255,255,.25); cursor: pointer; }
 #play:hover { background: linear-gradient(#d0763a, #8a4418); }
+#play:disabled { filter: grayscale(.7) brightness(.75); cursor: wait; }
 #install { display: block; margin: 10px auto 0; font-size: 13px; padding: 6px 16px; color: #ffe9a8; background: #2a231c; border: 1px solid #8a6a40; border-radius: 6px; cursor: pointer; }
 #install[hidden] { display: none; }
 #title .tsmall { margin: 12px 0 0; font-size: 11.5px; color: #8a7d66; }
@@ -339,3 +340,11 @@ body:not(.closed) #dialog { left: calc((100% - var(--sidew)) / 2); width: min(48
   body:not(.closed) #modal { left: 50%; width: min(430px, calc(100% - 16px)); top: 27%; max-height: calc(54% - 12px); }
   body:not(.closed) #dialog { left: 50%; width: min(480px, calc(100% - 24px)); bottom: calc(46% + 12px); }
 }
+
+/* the equipment paper doll */
+.doll { position: relative; width: 160px; height: 250px; margin: 4px auto 6px; }
+.dollfig { position: absolute; inset: 0; width: 160px; height: 250px; image-rendering: pixelated; pointer-events: none; }
+.dslot { position: absolute; width: 42px; height: 42px; aspect-ratio: auto; border: 1px solid #6a5844; }
+.dslot img { width: 32px; height: 32px; }
+.dslot.empty img { opacity: .4; filter: grayscale(1) brightness(.7); }
+.dslot .n { position: absolute; left: 2px; top: 0; font-size: 10px; color: #ffe14a; text-shadow: 1px 1px 0 #000; }

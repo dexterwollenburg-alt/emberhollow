@@ -3,6 +3,9 @@
 const $ = s => document.querySelector(s);
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 const fmt = n => n >= 1e7 ? Math.floor(n / 1e6) + 'M' : n >= 1e5 ? Math.floor(n / 1e3) + 'K' : String(n);
+// where each equipment slot sits on the paper doll: [column, row]
+const DOLL = { head: [1, 0], neck: [1, 1], ammo: [2, 1], weapon: [0, 2], body: [1, 2], shield: [2, 2], legs: [1, 3], hands: [0, 4], feet: [1, 4] };
+const DOLL_EMPTY = { head: ['helm', '#4a4034'], neck: ['amulet', '#4a4034'], ammo: ['arrow', '#4a4034'], weapon: ['sword', '#4a4034'], body: ['body', '#4a4034'], shield: ['shield', '#4a4034'], legs: ['legs', '#4a4034'], hands: ['gloves', '#4a4034'], feet: ['boots', '#4a4034'] };
 const img = spec => `<img src="${Art.iconUrl(spec)}" alt="" draggable="false">`;
 
 const UI = {
@@ -144,7 +147,7 @@ const UI = {
         const it = ITEMS[r.out[0]], low = lvl(r.skill) < r.lvl;
         const needs = r.needsText ? r.needsText() : r.in.map(([id, n]) => `<span class="${invCount(id) >= n ? '' : 'no'}">${n}× ${ITEMS[id].name}</span>`).join(', ') + (r.tool ? `, <span class="${invCount(r.tool) ? '' : 'no'}">${ITEMS[r.tool].name}</span>` : '') + (needsKnife(r) ? `, <span class="${invCount('knife') ? '' : 'no'}">Knife</span>` : '');
         const many = r.run ? '' : r.batch ? ` (up to ${r.batch} at a time)` : r.out[1] > 1 ? ` ×${r.out[1]}` : '';
-        const row = el('div', 'recipe' + (ok ? '' : ' off'), `${img(it.icon)}<div class="rinfo"><b>${it.name}${many}</b><small><span class="${low ? 'no' : ''}">Level ${r.lvl}</span> · ${needs}</small></div>`);
+        const row = el('div', 'recipe' + (ok ? '' : ' off'), `${img(it.icon)}<div class="rinfo"><b>${it.name}${many}</b><small><span class="${low ? 'no' : ''}">${SKILL_NAME[r.skill] || 'Level'} ${r.lvl}</span> · ${needs}</small></div>`);
         const btns = el('div', 'rbtns');
         if (r.run) { const b = el('button', '', r.btn || 'Go'); b.onclick = () => startMake(r, 1, o); btns.appendChild(b); }
         else [1, 5, 1e9].forEach(q => { const b = el('button', '', q > 1e6 ? 'All' : q); b.onclick = () => startMake(r, q, o); btns.appendChild(b); });
@@ -223,14 +226,30 @@ const UI = {
     }
     return '';
   },
+  // a paper doll: each slot sits on the part of you it covers, over a picture of you in what you are wearing
   tab_equip(p) {
-    const grid = el('div', 'equip');
+    const doll = el('div', 'doll'), fig = document.createElement('canvas');
+    fig.width = 160; fig.height = 250; fig.className = 'dollfig';
+    const g = fig.getContext('2d'); g.imageSmoothingEnabled = false;
+    // the lines joining the slots, like stitching on a pattern
+    const C = [26, 80, 134], R = [22, 72, 122, 172, 222], at = s => DOLL[s];
+    g.strokeStyle = '#5a4a38'; g.lineWidth = 3;
+    [['head', 'feet'], ['weapon', 'shield'], ['neck', 'ammo'], ['hands', 'feet']].forEach(([a, b]) => { const [c1, r1] = at(a), [c2, r2] = at(b); g.beginPath(); g.moveTo(C[c1], R[r1]); g.lineTo(C[c2], R[r2]); g.stroke(); });
+    g.globalAlpha = .45; g.drawImage(Art.human(playerLook(), 2, 0), 16, 14, 128, 200);
+    doll.appendChild(fig);
     EQUIP_SLOTS.forEach(([slot, name]) => {
-      const id = P.equip[slot], n = slot === 'ammo' && id ? ` (${P.ammo.toLocaleString()})` : '', d = el('div', 'eq', `<div class="slot">${id ? img(ITEMS[id].icon) : ''}</div><div><small>${name}</small><br>${id ? ITEMS[id].name + n : '<i>Nothing</i>'}</div>`);
-      if (id) { d.title = 'Click to remove'; d.onclick = () => unequip(slot); }
-      grid.appendChild(d);
+      const id = P.equip[slot], [c, r] = at(slot);
+      const d = el('div', 'slot dslot' + (id ? '' : ' empty'), id ? img(ITEMS[id].icon) : img(DOLL_EMPTY[slot]));
+      d.style.left = (C[c] - 21) + 'px'; d.style.top = (R[r] - 21) + 'px';
+      if (slot === 'ammo' && id) d.appendChild(el('span', 'n', P.ammo > 99999 ? Math.floor(P.ammo / 1000) + 'k' : P.ammo));
+      d.title = id ? `${name}: ${ITEMS[id].name}. Tap to take it off.` : `${name}: nothing`;
+      d.onclick = () => { if (id) unequip(slot); else msg(`Nothing worn on your ${name.toLowerCase()}.`, 'dim'); };
+      d.oncontextmenu = e => { e.preventDefault(); if (id) this.menu(e.clientX, e.clientY, [{ label: 'Remove', name: ITEMS[id].name, col: '#ffa94a', fn: () => unequip(slot) }, { label: 'Examine', name: ITEMS[id].name, col: '#ffa94a', fn: () => msg(itemDesc(ITEMS[id])) }]); };
+      doll.appendChild(d);
     });
-    p.appendChild(grid);
+    p.appendChild(doll);
+    const worn = EQUIP_SLOTS.filter(([s]) => P.equip[s]).map(([s]) => ITEMS[P.equip[s]].name);
+    p.appendChild(el('div', 'hint', worn.length ? `Wearing: ${worn.join(', ')}. Tap a piece to take it off.` : 'You are wearing nothing special. Equip things from your items.'));
     const b = bonuses();
     const bow = weaponBow();
     p.appendChild(el('div', 'hint', `Bonuses: <b>+${b.atk}</b> attack · <b>+${b.str}</b> strength · <b>+${b.def}</b> defence` + (b.rng || b.rstr ? ` · <b>+${b.rng}</b> ranged · <b>+${b.rstr}</b> arrow strength` : '') + (b.mag ? ` · <b>+${b.mag}</b> magic` : '')));

@@ -2,6 +2,8 @@
 // 1. "Made with Claude": a hammer strikes a glowing anvil three times, and the sparks fly up and forge the name.
 // 2. The studio card: RaggedyFool / Games stamp in, lightning strikes, "presents" crackles on.
 // 3. Emberhollow's own card: dusk over the island, embers rise from the hollow and the name is lit.
+// The game itself only starts loading once these cards are done (window.splashDone), so they play smoothly.
+let splashDoneRes; window.splashDone = new Promise(r => splashDoneRes = r);
 (function () {
   const root = document.createElement('div');
   root.id = 'splash';
@@ -328,7 +330,7 @@
   }
   function finish() {
     if (finished) return; finished = true; cancelAnimationFrame(raf);
-    root.classList.add('out'); setTimeout(() => root.remove(), 700);
+    root.classList.add('out'); setTimeout(() => { root.remove(); splashDoneRes(); }, 700);
     if (Sfx.ctx && Sfx.ctx.state === 'running') Music.start();
   }
   // phones only allow sound after a touch, so with sound on the cards wait for one tap first
