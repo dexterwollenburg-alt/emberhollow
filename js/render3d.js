@@ -2214,7 +2214,7 @@ const Render = (() => {
   }
   function toolMesh(item) {
     const c = item.col || '#b87a3d', b = new Builder().box('#7d5230', 0, -.27, .17, .03, .03, .36);
-    if (item.tool.type === 'axe') b.box(c, 0, -.22, .32, .03, .12, .08); else b.box(c, 0, -.27, .33, .03, .04, .2).box(c, 0, -.3, .42, .03, .06, .04).box(c, 0, -.24, .24, .03, .06, .04);
+    if (item.tool.type === 'axe') b.box('#3a3a42', 0, -.27, .32, .045, .06, .06).box(c, 0, -.31, .32, .035, .03, .04).box(c, 0, -.215, .32, .03, .05, .05).box(c, 0, -.165, .32, .026, .06, .1).box('#e8eef2', 0, -.13, .32, .028, .015, .12); else b.box(c, 0, -.27, .33, .03, .04, .2).box(c, 0, -.3, .42, .03, .06, .04).box(c, 0, -.24, .24, .03, .06, .04);
     return new THREE.Mesh(b.geometry(), VC());
   }
   const HAMMER = () => new THREE.Mesh(new Builder().box('#7d5230', 0, -.27, .14, .03, .03, .28).box('#5e5e6b', 0, -.27, .3, .06, .1, .1).geometry(), VC());

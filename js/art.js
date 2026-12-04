@@ -294,7 +294,11 @@ const Art = (() => {
     meat(r, c) { disc(r, 7, 8, 4, c); r(5, 6, 3, 2, shade(c, .3)); r(10, 10, 3, 2, '#eee6d8'); r(12, 11, 2, 2, '#eee6d8'); r(13, 10, 1, 1, '#eee6d8'); r(5, 11, 4, 1, shade(c, -.25)); },
     dagger(r, c) { blade(r, c, 5); },
     sword(r, c) { blade(r, c, 9); },
-    axe(r, c) { for (let i = 0; i < 10; i++) { r(2 + i, 14 - i, 1, 1, HANDLE); r(3 + i, 14 - i, 1, 1, HANDLE_D); } r(9, 4, 2, 3, shade(c, -.3)); r(11, 3, 1, 5, c); r(12, 2, 1, 7, c); r(13, 1, 1, 9, c); r(14, 0, 1, 11, shade(c, .45)); r(12, 2, 2, 1, shade(c, .3)); r(11, 7, 2, 1, shade(c, -.25)); r(13, 9, 1, 1, shade(c, -.3)); r(7, 5, 2, 1, shade(c, -.2)); },
+    // a side-on axe: straight haft, an iron eye round its top, a short poll behind and a bearded blade with a curved bright edge
+    axe(r, c) { r(8, 2, 1, 13, HANDLE); r(9, 2, 1, 13, HANDLE_D); r(7, 14, 3, 2, HANDLE_D); r(8, 1, 2, 1, HANDLE);
+      r(7, 2, 4, 4, shade(c, -.3)); r(7, 2, 4, 1, shade(c, -.1)); r(11, 3, 2, 2, shade(c, -.15)); r(11, 3, 2, 1, shade(c, .15));
+      r(5, 3, 2, 3, c); r(4, 2, 1, 6, c); r(3, 1, 1, 9, c); r(2, 1, 1, 10, c); r(1, 2, 1, 8, shade(c, .5)); r(2, 10, 1, 1, shade(c, .5));
+      r(2, 1, 3, 1, shade(c, .3)); r(5, 3, 2, 1, shade(c, .3)); r(3, 9, 1, 1, shade(c, -.3)); r(4, 7, 1, 1, shade(c, -.3)); r(5, 5, 2, 1, shade(c, -.3)); r(3, 4, 1, 3, shade(c, .2)); },
     pickaxe(r, c) { for (let i = 0; i < 10; i++) { r(2 + i, 14 - i, 1, 1, HANDLE); r(3 + i, 14 - i, 1, 1, HANDLE_D); }
       [[4, 2], [6, 2], [7, 3], [8, 3], [9, 4], [10, 5], [11, 6], [12, 7], [12, 9], [13, 11]].forEach(([x, y]) => r(x, y, 2, 2, c)); r(3, 1, 2, 1, c); r(14, 13, 1, 1, c);
       [[4, 2], [6, 2], [7, 3], [9, 4]].forEach(([x, y]) => r(x, y, 1, 1, shade(c, .45))); r(13, 8, 1, 3, shade(c, .3)); r(10, 7, 2, 1, shade(c, -.3)); r(9, 5, 2, 2, shade(c, -.25)); },
