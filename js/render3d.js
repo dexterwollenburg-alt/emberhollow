@@ -122,6 +122,14 @@ const Render = (() => {
       if (!any && grass && !flat[j * (World.W + 1) + i]) h += Math.max(0, Math.sin(i * .23) + Math.sin(j * .19 + 1) + Math.sin((i + j) * .11)) * .09;
       corner[j * (World.W + 1) + i] = h + World.elev[j * (World.W + 1) + i];
     }
+    // every building stands on a flat floor: the ground under it is levelled to its lowest corner (b.level), and the
+    // house is raised to that height. So no wall is ever buried in a slope, and the cutaway stubs always show above the floor.
+    for (const b of World.buildings) {
+      let lv = Infinity;
+      for (let j = b.y; j <= b.y + b.h; j++) for (let i = b.x; i <= b.x + b.w; i++) lv = Math.min(lv, corner[j * (World.W + 1) + i]);
+      b.level = Math.max(0, lv);
+      for (let j = b.y; j <= b.y + b.h; j++) for (let i = b.x; i <= b.x + b.w; i++) corner[j * (World.W + 1) + i] = b.level;
+    }
   }
   const ch = (i, j) => corner[Math.max(0, Math.min(World.H, j)) * (World.W + 1) + Math.max(0, Math.min(World.W, i))];
   function heightAt(x, z) {
@@ -792,7 +800,7 @@ const Render = (() => {
     if (b.chimney) {
       const [cx, cz] = b.chimney, p = partOf(cx, cz), top = (p.ht || WALL_H) + 1.5 + Math.min(p.w || 4, p.h || 4) * .2;
       sd(K('t' + (cz * World.W + cx), cx, cz)).box('#8b8a94', cx, top / 2, cz, .5, top, .5).box('#6d6975', cx, top + .04, cz, .58, .1, .58);
-      b.smoke = new V3(cx, top + .2, cz);
+      b.smoke = new V3(cx, top + .2 + (b.level || 0), cz);
     }
     // in the split copy the wall over the door goes with the door's piece; seen from outside it is its own group
     (split ? side(doorKey) : walls).add(lintel); if (RL.p.length) lintel.add(RL.mesh());
@@ -803,7 +811,7 @@ const Render = (() => {
       if (HD[m]) walls.add(HD[m]);
       parts.push({ c: ctr[m], g, relief, hide: HD[m] || null, cur: 1 });
     }
-    if (split) { scene.add(walls); return { grp: walls, parts }; }
+    if (split) { walls.position.y = b.level || 0; scene.add(walls); return { grp: walls, parts }; }
     // roofs
     const mat = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true, side: THREE.DoubleSide });
     const gmat = new THREE.MeshLambertMaterial({ color: baseKind === 'stone' ? 0x9b96a2 : 0xe4d6b2, transparent: true, side: THREE.DoubleSide });
@@ -897,7 +905,7 @@ const Render = (() => {
       // second sign on their south wall, in line with the door
       if (oz < 0) { let y = b.dy; while (isIn(b.dx, y + 1)) y++; hang(b.dx + .72, y + .5, 0, 1); }
     }
-    scene.add(grp);
+    grp.position.y = b.level || 0; scene.add(grp);
     houses.push({ b, walls, roof, fade: 1, split: null });
   }
   // dungeon walls: any empty space beside a cave floor becomes a rock wall
