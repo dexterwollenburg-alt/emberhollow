@@ -86,4 +86,6 @@ then towns and villages, then camps and points of interest, then its underground
 equipment, loading meter). Tick steps off below as they land.
 
 - [x] A1.1 · [x] A1.2 · [x] A1.3 · [x] A1.4 (build 62: turning camera, cutaway from every side, compass)
+- [x] Build 63: house cutaway works like the Home Builder game: wall by wall, the pieces on the camera's side of you drop
+  to a stub, the rest stay up, at any camera angle; a Cut / Up / Low button by the minimap (C on a keyboard).
 - [ ] A2.1 · [ ] A2.2 · [ ] A2.3 · [ ] A2.4 · [ ] A2.5 · [ ] A2.6 · [ ] A2.7 · [ ] A2.8 · [ ] A2.9 · [ ] A2.10

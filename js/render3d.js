@@ -459,7 +459,9 @@ const Render = (() => {
   }
 
   // ---------- walls, roofs and signs ----------
-  const WALL_H = 1.45, CAVE_H = .85;
+  const WALL_H = 1.45, CAVE_H = .85, WALL_STUB = .2;
+  // how the house you're in is cut away: 0 Cut (the near side), 1 Up (all walls up), 2 Low (all walls low)
+  let wallMode = +localStorage.getItem('emberhollow-walls') || 0;
   function wallCanvas(kind, win) {
     const c = document.createElement('canvas'); c.width = 16; c.height = 24; const g = c.getContext('2d');
     const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
@@ -679,23 +681,20 @@ const Render = (() => {
       }
     }
   }
-  // the four diagonal views the camera can be nearest to; viewOf gives the index for a camera angle
-  const TAU = Math.PI * 2, VIEWS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
-  const viewOf = a => (Math.cos(a) >= 0 ? 0 : 1) + (Math.sin(a) >= 0 ? 0 : 2);
-  function buildHouse(b) {
-    const grp = new THREE.Group(), roof = new THREE.Group(), lintel = new THREE.Group();
-    // The camera can turn, so a wall is "in front" for some views and not others. Each piece is tagged with a mask of the
-    // four diagonal views (VIEWS) it stands in front of, and goes in the group for that mask; when the house is cut away,
-    // every group whose mask has the current view drops, so all front parts are hidden whichever way you look.
+  const TAU = Math.PI * 2;
+  // A house is built twice. Seen from outside, its walls are a few merged meshes (cheap to draw). When you walk up to it,
+  // a second copy is built with every wall tile and tower slice as a piece of its own (split), so the cutaway can lower
+  // each piece by itself: the ones on the camera's side of you drop to a low stub, the ones behind you stay up, from
+  // any camera angle. K(key, x, z) names the piece a part belongs to and remembers where that piece stands.
+  function buildHouse(b, split = false) {
+    const grp = new THREE.Group(), walls = new THREE.Group(), roof = new THREE.Group(), lintel = new THREE.Group(); grp.add(walls);
+    const ctr = {}, K = split ? (key, x, z) => { if (!ctr[key]) ctr[key] = [x, z]; return key; } : () => 'all';
     const sides = {}, SD = {}, SR = {}, HD = {};
     const side = m => sides[m] || (sides[m] = new THREE.Group()), sd = m => SD[m] || (SD[m] = new Builder());
     const sr = m => SR[m] || (SR[m] = Object.assign(new Builder(), { noFix: true })), hide = m => HD[m] || (HD[m] = new THREE.Group());
     const baseKind = b.kind || (b.floor === T.STONE ? 'stone' : 'wood'), isIn = (x, y) => b.tiles.has(y * World.W + x);
     const inPart = (p, x, y) => p.r ? (x - p.cx) ** 2 + (y - p.cy) ** 2 <= (p.r + .5) ** 2 : x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h;
     const partOf = (x, y) => { let best = null; for (const p of b.parts) if (inPart(p, x, y) && (!best || (p.ht || WALL_H) > (best.ht || WALL_H))) best = p; return best; };
-    const maskOf = (x, y) => VIEWS.reduce((m, [sx, sz], q) => m | (!isIn(x + sx, y) || !isIn(x, y + sz) || !isIn(x + sx, y + sz) ? 1 << q : 0), 0);
-    const faceMask = (ox, oz) => VIEWS.reduce((m, [sx, sz], q) => m | (ox * sx > 0 || oz * sz > 0 ? 1 << q : 0), 0);
-    const towerMask = mid => VIEWS.reduce((m, [sx, sz], q) => m | (sx * Math.sin(mid) + sz * Math.cos(mid) > -1 ? 1 << q : 0), 0);
     const RL = new Builder(); RL.noFix = true;
     const wallAt = (a, c) => isIn(a, c) && World.get(a, c) === T.WALL, isDoor = (a, c) => a === b.dx && c === b.dy;
     // a face shows if the tile beyond it is not wall (a room or outdoors); faces into the doorway are its frame
@@ -706,7 +705,7 @@ const Render = (() => {
       const x = i % World.W, y = (i / World.W) | 0;
       if (World.get(x, y) !== T.WALL) continue;
       const p = partOf(x, y); if (p.r) continue; // round towers get curved walls below
-      const kind = p.kind || baseKind, h = p.ht || WALL_H, fm = maskOf(x, y), g = side(fm);
+      const kind = p.kind || baseKind, h = p.ht || WALL_H, fm = K('t' + i, x, y), g = side(fm);
       const outX = !isIn(x + 1, y) || !isIn(x - 1, y), outZ = !isIn(x, y + 1) || !isIn(x, y - 1), corner = outX && outZ;
       // a window only goes in a straight run of wall: wall on both ends (never at a corner, a doorway or the end of a wall)
       // and room on one face, outdoors on the other, so it looks from the inside straight out
@@ -725,7 +724,7 @@ const Render = (() => {
         D.box('#4a2e18', x, WALL_H, y, 1.04, .08, 1.04); }
       // flower boxes under the windows of wooden houses
       if (win && kind === 'wood') {
-        const [ox, oz] = !isIn(x + 1, y) ? [1, 0] : !isIn(x, y + 1) ? [0, 1] : !isIn(x - 1, y) ? [-1, 0] : !isIn(x, y - 1) ? [0, -1] : [0, 0], FB = sd(faceMask(ox, oz));
+        const [ox, oz] = !isIn(x + 1, y) ? [1, 0] : !isIn(x, y + 1) ? [0, 1] : !isIn(x - 1, y) ? [-1, 0] : !isIn(x, y - 1) ? [0, -1] : [0, 0], FB = sd(fm);
         if (ox || oz) { FB.box('#6b4423', x + ox * .6, .3, y + oz * .6, oz ? .6 : .14, .12, ox ? .6 : .14);
           for (let k = 0; k < 3; k++) FB.box(['#e85a6a', '#f2e15a', '#f08ab0'][(x + k) % 3], x + ox * .6 + oz * (k - 1) * .18, .4, y + oz * .6 + ox * (k - 1) * .18, .1, .08, .1); }
       }
@@ -746,7 +745,7 @@ const Render = (() => {
         const t0 = k / segs * Math.PI * 2, mid = t0 + Math.PI / segs;
         let dd = Math.abs(mid - dA) % (Math.PI * 2); if (dd > Math.PI) dd = Math.PI * 2 - dd;
         if (intoHouse(mid)) continue;
-        const tm = towerMask(mid), bg = hide(tm);
+        const tm = K('r' + p.cx + ',' + p.cy + ',' + k, p.cx + Math.sin(mid) * R, p.cy + Math.cos(mid) * R), bg = hide(tm);
         for (const d of bands) mk(new THREE.CylinderGeometry(d.r, d.r, d.hgt, 2, 1, true, t0, Math.PI * 2 / segs), d.m, p.cx, d.y, p.cy, bg);
         if (doorHere && dd < Math.PI / segs * 1.2) continue;
         // only the quarter of the tower farthest from the camera stays standing when the house is cut away, so the
@@ -773,10 +772,11 @@ const Render = (() => {
       }
     }
     // the door: a frame, a lintel above it and an open door leaf
+    const doorKey = K('t' + (b.dy * World.W + b.dx), b.dx, b.dy);
     {
       const p = partOf(b.dx, b.dy), kind = p.kind || baseKind, h = p.ht || WALL_H;
       const [ox, oz] = !isIn(b.dx + 1, b.dy) ? [1, 0] : !isIn(b.dx, b.dy + 1) ? [0, 1] : !isIn(b.dx - 1, b.dy) ? [-1, 0] : [0, -1];
-      const dm = faceMask(ox, oz), g = side(dm), D = sd(dm);
+      const dm = doorKey, g = side(dm), D = sd(dm);
       // the wall over the door and its lintel go in a group of their own: when the house is cut away they vanish,
       // so the doorway shows as an open gap between the walls
       if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, 1.1 + (WALL_H - 1.1) / 2, b.dy, lintel).scale.set(1, WALL_H - 1.1, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, lintel).scale.set(1, h - WALL_H, 1);
@@ -791,17 +791,19 @@ const Render = (() => {
     }
     if (b.chimney) {
       const [cx, cz] = b.chimney, p = partOf(cx, cz), top = (p.ht || WALL_H) + 1.5 + Math.min(p.w || 4, p.h || 4) * .2;
-      sd(0).box('#8b8a94', cx, top / 2, cz, .5, top, .5).box('#6d6975', cx, top + .04, cz, .58, .1, .58);
+      sd(K('t' + (cz * World.W + cx), cx, cz)).box('#8b8a94', cx, top / 2, cz, .5, top, .5).box('#6d6975', cx, top + .04, cz, .58, .1, .58);
       b.smoke = new V3(cx, top + .2, cz);
     }
-    grp.add(lintel); if (RL.p.length) lintel.add(RL.mesh());
+    // in the split copy the wall over the door goes with the door's piece; seen from outside it is its own group
+    (split ? side(doorKey) : walls).add(lintel); if (RL.p.length) lintel.add(RL.mesh());
     const parts = [];
-    for (const m of new Set([...Object.keys(sides), ...Object.keys(SD), ...Object.keys(SR), ...Object.keys(HD)].map(Number))) {
-      const g = side(m); grp.add(g); if (SD[m] && SD[m].p.length) g.add(SD[m].mesh());
+    for (const m of new Set([...Object.keys(sides), ...Object.keys(SD), ...Object.keys(SR), ...Object.keys(HD)])) {
+      const g = side(m); walls.add(g); if (SD[m] && SD[m].p.length) g.add(SD[m].mesh());
       let relief = null; if (SR[m] && SR[m].p.length) g.add(relief = SR[m].mesh());
-      if (HD[m]) grp.add(HD[m]);
-      parts.push({ m, g, relief, hide: HD[m] || null });
+      if (HD[m]) walls.add(HD[m]);
+      parts.push({ c: ctr[m], g, relief, hide: HD[m] || null, cur: 1 });
     }
+    if (split) { scene.add(walls); return { grp: walls, parts }; }
     // roofs
     const mat = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true, side: THREE.DoubleSide });
     const gmat = new THREE.MeshLambertMaterial({ color: baseKind === 'stone' ? 0x9b96a2 : 0xe4d6b2, transparent: true, side: THREE.DoubleSide });
@@ -896,7 +898,7 @@ const Render = (() => {
       if (oz < 0) { let y = b.dy; while (isIn(b.dx, y + 1)) y++; hang(b.dx + .72, y + .5, 0, 1); }
     }
     scene.add(grp);
-    houses.push({ b, parts, roof, lintel, fade: 1 });
+    houses.push({ b, walls, roof, fade: 1, split: null });
   }
   // dungeon walls: any empty space beside a cave floor becomes a rock wall
   function buildCaveWalls() {
@@ -2675,14 +2677,25 @@ const Render = (() => {
     for (const set of treeSets) for (const o of set.trees) if (o._dead !== !!o.dead || o === chopping || o._wob) { placeTree(o, o === chopping ? Math.sin(now / 50) * .025 : 0); o._wob = o === chopping; }
     for (const r of rocks) r.ore.visible = !r.o.dead;
 
-    // houses: roofs lift away and the near walls drop when you are close (near: facing the camera, whichever way it turns)
-    const qb = 1 << viewOf(camYaw);
+    // houses: when you are close the roof lifts away and the house is cut away round you, wall piece by wall piece
+    // (Cut: pieces on the camera's side of you drop to a stub, the rest stay up; Up: all walls up; Low: all walls low)
+    const cdl = Math.hypot(camOff.x, camOff.z) || 1, cdx = camOff.x / cdl, cdz = camOff.z / cdl, wk = Math.min(1, dt * 8);
     for (const hs of houses) {
       const b = hs.b, near = px >= b.x - 2.5 && px <= b.x + b.w + 1.5 && pz >= b.y - 2.5 && pz <= b.y + b.h + 1.5;
       hs.fade += ((near ? 0 : 1) - hs.fade) * Math.min(1, dt * 7);
       hs.roof.visible = hs.fade > .02; hs.roof.traverse(o => { if (o.material) o.material.opacity = hs.fade; });
-      hs.lintel.visible = hs.fade > .6;
-      for (const pt of hs.parts) { const on = pt.m & qb; pt.g.scale.y = on ? .18 + .82 * hs.fade : 1; if (pt.relief) pt.relief.visible = !on || hs.fade > .6; if (pt.hide) pt.hide.visible = !on || hs.fade > .6; }
+      // the piece-by-piece copy is made as you come up to the house, so it is ready by the time you reach it
+      const close = px >= b.x - 7 && px <= b.x + b.w + 6 && pz >= b.y - 7 && pz <= b.y + b.h + 6;
+      if (close && !hs.split) { hs.split = buildHouse(b, true); hs.split.grp.visible = false; }
+      if (hs.split) {
+        let up = true;
+        for (const pt of hs.split.parts) {
+          const goal = !near || wallMode === 1 ? 1 : wallMode === 2 || (pt.c && (pt.c[0] - px) * cdx + (pt.c[1] - pz) * cdz > -1.2) ? WALL_STUB : 1;
+          pt.cur += (goal - pt.cur) * wk; if (Math.abs(pt.cur - 1) < .01) pt.cur = 1; else up = false;
+          pt.g.scale.y = pt.cur; const tall = pt.cur > .9; if (pt.relief) pt.relief.visible = tall; if (pt.hide) pt.hide.visible = tall;
+        }
+        const show = near || !up; hs.split.grp.visible = show; hs.walls.visible = !show;
+      }
       if (b.smoke && now - smokeAt > 260 && Math.random() < .6) burstAt(b.smoke.x, b.smoke.y, b.smoke.z, 'smoke', 1);
     }
     if (now - smokeAt > 260) smokeAt = now;
@@ -3062,7 +3075,7 @@ const Render = (() => {
   // ---------- input ----------
   let staticMesh;
   function init() {
-    buildHeights(); buildGround(); buildGrass(); buildCobbles(); World.buildings.forEach(buildHouse); buildCaveWalls(); buildTrees(); buildRocks(); staticMesh = buildStatics();
+    buildHeights(); buildGround(); buildGrass(); buildCobbles(); World.buildings.forEach(b => buildHouse(b)); buildCaveWalls(); buildTrees(); buildRocks(); staticMesh = buildStatics();
     for (const set of treeSets) for (const o of set.trees) placeTree(o, 0);
     resize(); window.addEventListener('resize', () => { resize(); if (!$('#bigmap').hidden) drawMap(); });
     const label = $('#hover');
@@ -3154,6 +3167,11 @@ const Render = (() => {
     document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if ((k === 'q' && yawSpin > 0) || (k === 'e' && yawSpin < 0)) yawSpin = 0; });
     window.addEventListener('blur', () => { yawSpin = 0; });
     $('#compass').addEventListener('click', e => { e.stopPropagation(); yawGoal = Math.PI / 4; });
+    // the walls button cycles Cut / Up / Low (C on a keyboard)
+    const WALLS = ['Cut', 'Up', 'Low'], wb = $('#wallsbtn'), setWalls = m => { wallMode = m; localStorage.setItem('emberhollow-walls', m); if (wb) { wb.textContent = WALLS[m]; wb.title = ['Walls: cut away on your near side', 'Walls: all up', 'Walls: all low'][m] + ' (tap or C to change)'; } };
+    setWalls(wallMode);
+    if (wb) wb.addEventListener('click', e => { e.stopPropagation(); setWalls((wallMode + 1) % 3); });
+    document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) setWalls((wallMode + 1) % 3); });
     cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
     mm.addEventListener('click', e => {
       if (compact()) { openMap(); return; }
