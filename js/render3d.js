@@ -723,7 +723,11 @@ const Render = (() => {
     for (const p of b.parts) if (p.r) {
       const segs = Math.max(10, Math.round(2 * Math.PI * p.r)), R = p.r + .05, hh = p.ht || WALL_H, kind = p.kind || baseKind;
       const doorHere = partOf(b.dx, b.dy) === p, dA = Math.atan2(b.dx - p.cx, b.dy - p.cy);
-      const ring = (r, y, hgt, col, g) => mk(new THREE.CylinderGeometry(r, r, hgt, 20, 1, true), new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide }), p.cx, y, p.cy, g);
+      // each band is two halves, front and back, split where the wall slices are, so the front half vanishes with the
+      // front walls when the house is cut away
+      const ring = (r, y, hgt, col) => { const m = new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide });
+        mk(new THREE.CylinderGeometry(r, r, hgt, 10, 1, true, -Math.PI / 4, Math.PI), m, p.cx, y, p.cy, lintel);
+        mk(new THREE.CylinderGeometry(r, r, hgt, 10, 1, true, Math.PI * 3 / 4, Math.PI), m, p.cx, y, p.cy, back); };
       for (let k = 0; k < segs; k++) {
         const t0 = k / segs * Math.PI * 2, mid = t0 + Math.PI / segs;
         let dd = Math.abs(mid - dA) % (Math.PI * 2); if (dd > Math.PI) dd = Math.PI * 2 - dd;
@@ -749,9 +753,9 @@ const Render = (() => {
         if (hh > WALL_H) storey(WALL_H, hh, kind + 'up', k % 3 === 2, true);
       }
       // a stone base and a beam at the eaves line run all the way round, matching the house
-      if (kind === 'wood') ring(R + .03, .14, .28, 0x8b8a94, back);
-      if (hh > WALL_H) ring(R + .03, WALL_H, .08, 0x4a2e18, back);
-      ring(R + .04, hh, .1, 0x5a3a1e, back);
+      if (kind === 'wood') ring(R + .03, .14, .28, 0x8b8a94);
+      if (hh > WALL_H) ring(R + .03, WALL_H, .08, 0x4a2e18);
+      ring(R + .04, hh, .1, 0x5a3a1e);
     }
     // the door: a frame, a lintel above it and an open door leaf
     {
