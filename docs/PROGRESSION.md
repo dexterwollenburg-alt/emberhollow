@@ -10,6 +10,82 @@ XP stays at Old School pace (same curve): level 50 = 101,333 xp, 70 = 737,627, 9
 
 ---
 
+## 0. First: how the game plays (do this before the world grows)
+
+Three changes to the feel of the game, made now while the world is still one island, so every place built later
+is built for them. Action combat in the style of the phone action-RPGs (a joystick on the left, a big attack button on
+the right with a few ability buttons round it, auto-aim at the nearest enemy), but kept plain and old-school:
+small pixel hit numbers, no screen-filling effects.
+
+### 0.1 A camera you can turn
+- **Phone:** drag one finger on open ground to turn the camera round you; pinch to zoom in and out; a small compass
+  button in the corner snaps back to north. The joystick zone and buttons are left alone.
+- **Computer:** right-drag or Q/E to turn, the mouse wheel to zoom, the compass to reset.
+- The tilt stays within a range (no looking straight down or up at the sky).
+- **What has to change with it:** the building cutaway works out which walls are "in front" from the camera's
+  direction instead of assuming one fixed view (towers still round only outside, every front part hidden); the joystick
+  steers relative to the camera; the minimap turns with the camera (with the compass showing north); labels and hit numbers
+  face the camera.
+
+### 0.2 Action combat
+- **Controls:** joystick to move. On the right: a big **Attack** button (tap to swing, hold to keep swinging), a **Dodge**
+  button (a quick roll), two **ability** buttons that come from your weapon, and a **quick-eat** button for your best food.
+  On a computer: WASD to move, Space or click to attack, Shift to dodge, 1–2 for abilities, F to eat.
+- **Targeting:** attacks aim at the nearest enemy in front of you; tap an enemy to lock on to it.
+- **What stays from the classic rules:** your Attack decides how often you hit, Strength your biggest hit, Defence how often
+  you are missed; equipment bonuses; the combat styles (Accurate trains Attack, Aggressive trains Strength, Defensive trains Defence,
+  plus the bow styles); Hitpoints rising as you deal damage; Prayer boosts; Slayer tasks; xp the same per damage dealt.
+- **Weapons feel different:** daggers are quick with short reach, swords even, maces slow with a stun chance, battleaxes and
+  two-handers slow with a wide swing, spears long; bows keep you at range and shoot where you face; staffs cast your chosen spell.
+  Each weapon kind gives two abilities with cooldowns, e.g. sword: *sweep* (hits all around) and *lunge*; dagger: *flurry* and
+  *backstep*; mace: *crush* (stun); bow: *volley* and *pinning shot*; staff: *blast* and *ward*.
+- **Enemies telegraph what they do**, in plain pixel style: they wind up (a short pose and a flat shape on the ground showing
+  where it lands), then strike. Kinds: a swipe (an arc in front), a charge (a line), a slam (a circle), a thrown or fired shot
+  (dodge sideways), and for bosses a sequence of these. Step out of the shape or dodge through it to avoid the hit.
+- **Dodge:** a short roll with a moment where nothing can hit you, then a cooldown (about 1.5 seconds). Agility shortens it a little:
+  another skill link.
+- **Prayer:** the protection prayers cut that kind of damage by half (no longer all of it), so dodging still matters.
+- **Monsters** wander, notice you within a set range (aggressive ones attack, others only when hit), chase for a while and give up
+  if you run. Bigger ones are slower to wind up but hit harder.
+- **No need to play fast:** an **Auto-fight** switch (Combat tab) makes you swing at whatever you lock on to by yourself, like now,
+  for weaker fights or playing one-handed; you still have to dodge the big hits yourself.
+- **Practice Yard and the tutorial** teach it: a dummy that wind-ups slowly so you learn to dodge.
+
+### 0.3 Skilling with a little extra for playing actively
+- Skills still work exactly as now: click the tree, rock, fishing spot or bench and it carries on by itself while you do
+  something else. **Nothing is ever lost by leaving it idle.**
+- While a skill runs, now and then (every 8–15 seconds) a small prompt appears: hit it in time for **bonus xp on that action
+  (about +10%, working out at roughly +5–8% if you catch most of them)**, and sometimes a little extra (a quicker success, less burning).
+  Miss it and nothing bad happens.
+- One kind of prompt per skill, short and simple:
+
+| Skill | Prompt |
+|---|---|
+| Woodcutting | Tap the glowing notch on the trunk |
+| Mining | Tap the crack as it opens in the rock |
+| Fishing | Tap when the float dips (rod), haul when the net fills (net), strike as the fish passes (harpoon) |
+| Cooking | Take it off the heat when the meter is in the gold (less chance to burn) |
+| Smithing | Strike in time with the hammer rhythm (three taps) |
+| Firemaking | Hold to blow on the embers until it catches |
+| Fletching / Crafting / Weaving / Tinkering | A short rhythm or a line to trace |
+| Herblore / Brewing | Stir until the colour matches |
+| Farming / Foraging / Mycology | Pick out the weed or the best one of three |
+| Hunter | Tap as the trap snaps |
+| Thieving | Tap in the window (better success chance) |
+| Agility | Tap at the edge for a cleaner jump |
+| Performance | Hit the notes: more tips from the crowd |
+| Others (Masonry, Glassblowing, Scribing, Candlemaking, Gemcutting, Archaeology, Diving, Spelunking, Astronomy, Warding) | One each, in the same spirit |
+
+- Prompts can be turned off on the Menu tab for people who just want to idle.
+
+### 0.4 Order
+1. The turning camera (combat aiming and the cutaway depend on it).
+2. Action combat: controls, weapon kinds and abilities, enemy wind-ups, dodge, auto-fight; retune every monster.
+3. Skilling prompts, a few skills at a time.
+4. Then the Tutorial Island pass, teaching all three.
+
+---
+
 ## 1. The world, by level band
 
 Each region below is a whole land with a capital, towns, villages, camps, landmarks and 4–7 underground areas, and
@@ -313,7 +389,8 @@ Bigger crowds at Port Varrow and the Bards' College (50). 99 cloak.
 
 ## 7. Build order (suggested)
 
-1. **Tutorial Island pass** (the ten ideas already agreed).
+0. **How the game plays** (§0): the turning camera, action combat, skilling prompts.
+1. **Tutorial Island pass** (the ten ideas already agreed), teaching the new combat and prompts too.
 2. **Fill the gaps in EH/SR up to ~50** in every skill (silver/gold, sprats/perch/eel, hazel, missing prayers 37–55,
    cooking/herblore gaps, studded/boarhide). This makes the first two regions feel complete.
 3. **Saltcliff Coast & Port Varrow** (40–60), the first guilds, Sailing 30 cutter.
