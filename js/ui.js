@@ -33,7 +33,7 @@ const UI = {
     document.addEventListener('keydown', e => { if ((e.key === 'i' || e.key === 'I' || e.key === 'Tab') && !e.ctrlKey && !e.altKey) { e.preventDefault(); this.setPanel(document.body.classList.contains('closed')); } });
     // controls: tap the world to walk and act, or a joystick on the left and an action button on the right
     this.controls = localStorage.getItem('emberhollow-controls') || (touch ? 'stick' : 'tap');
-    this.initActionButton();
+    this.initActionButton(); this.initChat();
   },
   setPanel(open, quiet) {
     document.body.classList.toggle('closed', !open);
@@ -94,9 +94,24 @@ const UI = {
 
   // ----- chat, toasts, xp drops -----
   log(text, cls) {
-    const c = $('#chat'); c.appendChild(el('div', cls || '', text));
+    const c = $('#chat'), d = el('div', (cls || '') + ' fresh', text); c.appendChild(d);
     while (c.children.length > 50) c.firstChild.remove();
+    // folded, a message shows for a few seconds (only the newest three at once), and the Chat button counts what you missed
+    setTimeout(() => d.classList.remove('fresh'), 7000);
+    const fresh = c.querySelectorAll('.fresh'); for (let i = 0; i < fresh.length - 3; i++) fresh[i].classList.remove('fresh');
+    if (document.body.classList.contains('chatmin')) { const b = $('#chattog i'); b.textContent = Math.min(99, (+b.textContent || 0) + 1); }
     c.scrollTop = c.scrollHeight;
+  },
+  // the chat folds away (remembered); opening it shows everything since
+  setChat(open) {
+    document.body.classList.toggle('chatmin', !open); localStorage.setItem('emberhollow-chat', open ? 'open' : 'min');
+    $('#chattog i').textContent = ''; const c = $('#chat'); c.scrollTop = c.scrollHeight;
+  },
+  initChat() {
+    this.setChat(localStorage.getItem('emberhollow-chat') === 'open');
+    $('#chattog').addEventListener('click', e => { e.stopPropagation(); this.setChat(document.body.classList.contains('chatmin')); });
+    $('#chat').addEventListener('click', e => e.stopPropagation());
+    document.addEventListener('keydown', e => { if (e.key === 'Enter' && !this.dlg && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) this.setChat(document.body.classList.contains('chatmin')); });
   },
   toast(skill, level) {
     const t = $('#toast'); t.innerHTML = `${img(SKILL_ICON[skill])}<div><b>Level up!</b><br>${SKILL_NAME[skill]} is now level ${level}</div>`;

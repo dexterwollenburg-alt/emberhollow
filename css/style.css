@@ -27,8 +27,18 @@ button.on { background: #7a4a1e; border-color: #ffb347; color: #fff; }
 .xpdrop img { width: 20px; height: 20px; }
 @keyframes xp { 0% { opacity: 0; transform: translateY(14px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
 
-#chat { position: absolute; left: calc(6px + env(safe-area-inset-left)); bottom: 6px; width: min(520px, calc(100% - 12px)); max-height: 118px; overflow: hidden; padding: 5px 8px; background: rgba(20, 16, 12, .62); border: 1px solid rgba(110, 92, 70, .7); border-radius: 4px; pointer-events: none; text-shadow: 1px 1px 0 #000; display: flex; flex-direction: column; justify-content: flex-end; }
+/* the chat sits top left, under its Chat button. Folded (the default) only the newest messages show, for a few seconds
+   each; open, it is a box you can scroll back through */
+#chattog { position: absolute; z-index: 13; left: calc(6px + env(safe-area-inset-left)); top: calc(6px + env(safe-area-inset-top)); height: 26px; padding: 0 10px; border-radius: 13px;
+  border: 1px solid rgba(140,115,85,.8); background: rgba(24,19,14,.78); color: #e8dcc0; font: inherit; font-size: 12px; font-weight: bold; text-shadow: 1px 1px 0 #000; cursor: pointer; }
+#chattog i { font-style: normal; margin-left: 5px; padding: 0 5px; border-radius: 8px; background: #c0392b; color: #fff; font-size: 10px; }
+#chattog i:empty { display: none; }
+#chat { position: absolute; z-index: 12; left: calc(6px + env(safe-area-inset-left)); top: calc(38px + env(safe-area-inset-top)); width: min(440px, calc(100% - 180px)); max-height: 150px; overflow-y: auto; pointer-events: auto; padding: 5px 8px; background: rgba(20, 16, 12, .62); border: 1px solid rgba(110, 92, 70, .7); border-radius: 4px; text-shadow: 1px 1px 0 #000; display: block; }
 #chat div { flex: none; padding: 0; margin: 0; background: none; border: 0; }
+body.chatmin #chat { background: none !important; border-color: transparent !important; box-shadow: none !important; pointer-events: none; overflow: hidden; padding: 0; }
+body.chatmin #chat div:not(.fresh) { display: none; }
+body.chatmin #chat div.fresh { padding: 2px 7px; margin-bottom: 2px; border-radius: 4px; background: rgba(20,16,12,.62); width: fit-content; max-width: 100%; animation: chatfade 7s forwards; }
+@keyframes chatfade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 #chat .dim { color: #b9ad94; }
 #chat .lvl { color: #ffd23a; font-weight: bold; }
 #chat .quest { color: #7fe0ea; }
@@ -148,7 +158,7 @@ button.on { background: #7a4a1e; border-color: #ffb347; color: #fff; }
 
 @media (max-height: 520px) {
   #side { width: 226px; } #status { padding: 4px 6px; } .cb { display: none; } .tab { padding: 6px 0; } #panel { padding: 5px; }
-  #mapwrap, #minimap { width: 110px; height: 110px; } #xpdrops { right: 128px; } #chat { max-height: 84px; font-size: 12px; } #dialog { bottom: 98px; }
+  #mapwrap, #minimap { width: 110px; height: 110px; } #xpdrops { right: 128px; } #chat { max-height: 96px; font-size: 12px; } #dialog { bottom: 98px; }
 }
 @media (orientation: portrait) {
   #app { flex-direction: column; padding-top: env(safe-area-inset-top); }
@@ -263,13 +273,13 @@ body:not(.closed) #xpdrops { right: calc(var(--sidew) + 170px); }
 body.closed #actbtn { right: calc(22px + env(safe-area-inset-right)); }
 /* action combat buttons, round the action button: roll, the weapon's two abilities, quick-eat and the Auto-fight switch */
 #cbtns { position: fixed; z-index: 14; right: calc(var(--sidew) + 22px); bottom: 74px; width: 84px; height: 84px; pointer-events: none; transition: right .22s ease; }
-#cbtns[hidden], #cbtns .cb[hidden] { display: none; }
+#cbtns[hidden], #cbtns .fb[hidden] { display: none; }
 body.closed #cbtns { right: calc(22px + env(safe-area-inset-right)); }
-#cbtns .cb { position: absolute; pointer-events: auto; padding: 0; border-radius: 50%; color: #fff4dc; font-family: inherit; font-weight: bold; text-shadow: 1px 1px 0 #000;
+#cbtns .fb { position: absolute; pointer-events: auto; padding: 0; border-radius: 50%; color: #fff4dc; font-family: inherit; font-weight: bold; text-shadow: 1px 1px 0 #000;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; touch-action: none; user-select: none; -webkit-user-select: none;
   box-shadow: 0 3px 8px rgba(0,0,0,.6), inset 0 6px 10px rgba(255,255,255,.12); transition: opacity .15s; }
-#cbtns .cb::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: conic-gradient(rgba(10,8,6,.62) calc(var(--cd, 0) * 360deg), transparent 0); }
-#cbtns .cb b { font-size: 11px; line-height: 1.05; } #cbtns .cb small { font-size: 9px; line-height: 1; color: #ffe0b0; }
+#cbtns .fb::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: conic-gradient(rgba(10,8,6,.62) calc(var(--cd, 0) * 360deg), transparent 0); }
+#cbtns .fb b { font-size: 11px; line-height: 1.05; } #cbtns .fb small { font-size: 9px; line-height: 1; color: #ffe0b0; }
 #rollbtn { right: 96px; bottom: -14px; width: 60px; height: 60px; border: 3px solid #8fc8ff; background: radial-gradient(circle at 50% 35%, #3a6a9a, #183048); font-size: 13px; }
 #cbtns .ab { width: 56px; height: 56px; border: 3px solid #ffb347; background: radial-gradient(circle at 50% 35%, #8a4a8a, #3a1a48); }
 #ab1 { right: 84px; bottom: 58px; } #ab2 { right: 8px; bottom: 94px; }
@@ -284,10 +294,9 @@ body.closed #cbtns { right: calc(22px + env(safe-area-inset-right)); }
   #paneltog { right: 10px; bottom: calc(46% + 10px); transition: bottom .22s ease; }
   body.closed #paneltog { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
   #actbtn { right: 22px; bottom: calc(46% + 74px); }
-  /* on a phone the chat runs right across the bottom: keep the fighting buttons above it */
-  body.closed #actbtn { bottom: calc(140px + env(safe-area-inset-bottom)); }
+  body.closed #actbtn { bottom: calc(74px + env(safe-area-inset-bottom)); }
   #cbtns { right: 22px; bottom: calc(46% + 74px); }
-  body.closed #cbtns { bottom: calc(140px + env(safe-area-inset-bottom)); }
+  body.closed #cbtns { bottom: calc(74px + env(safe-area-inset-bottom)); }
   body:not(.closed) #mapwrap { right: 6px; } body:not(.closed) #xpdrops { right: 80px; }
 }
 #world { touch-action: none; }

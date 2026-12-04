@@ -1,5 +1,5 @@
 {
-  "build": 68,
-  "date": "2026-12-04 21:15",
-  "note": "Action combat, feature complete: every monster has wind-up moves (circles, wedges, strips), weapon abilities, aimed arrows and spells, quick-eat, Auto-fight, a sparring post; on for everyone"
+  "build": 69,
+  "date": "2026-12-04 22:05",
+  "note": "Chat moves to the top left and folds away behind a Chat button (new messages still show for a few seconds); fight buttons back down"
 }
