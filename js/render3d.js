@@ -113,8 +113,11 @@ const Render = (() => {
     const flat = new Uint8Array((World.W + 1) * (World.H + 1));
     for (const b of World.buildings) for (let j = b.y - 2; j <= b.y + b.h + 2; j++) for (let i = b.x - 2; i <= b.x + b.w + 2; i++) if (i >= 0 && j >= 0 && i <= World.W && j <= World.H) flat[j * (World.W + 1) + i] = 1;
     for (let j = 0; j <= World.H; j++) for (let i = 0; i <= World.W; i++) {
-      let h = 0, any = false, grass = true;
-      for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b); if (t === T.WATER) any = true; if (!GRASSY(t) || World.obj(a, b) && World.obj(a, b).t === 'fence') grass = false; h = Math.min(h, tileH(a, b)); }
+      let h = 0, any = 0, grass = true;
+      for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b); if (t === T.WATER) any++; if (!GRASSY(t) || World.obj(a, b) && World.obj(a, b).t === 'fence') grass = false; h = Math.min(h, tileH(a, b)); }
+      // a corner with water in only one of its four tiles is the tip of a step in the shore: it sits only just
+      // under the surface, so the waterline cuts across it on a slant and the shore runs in curves, not stairs
+      if (any === 1) h = Math.max(h, -.2);
       if (!any && grass && !flat[j * (World.W + 1) + i]) h += Math.max(0, Math.sin(i * .23) + Math.sin(j * .19 + 1) + Math.sin((i + j) * .11)) * .09;
       corner[j * (World.W + 1) + i] = h + World.elev[j * (World.W + 1) + i];
     }
@@ -141,21 +144,112 @@ const Render = (() => {
   let woods = null;
   function grassKind(x, y) {
     if (!woods) { woods = new Uint8Array(World.W * World.H); for (let j = 0; j < World.H; j++) for (let i = 0; i < 140; i++) { const o = World.obj(i, j); if (o && o.t === 'tree') for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (i + a >= 0 && j + b >= 0) woods[(j + b) * World.W + i + a]++; } }
-    const e = World.elev[y * (World.W + 1) + x], jit = ((hash(x, y) >> 3) % 100) / 100 - .5;
+    const e = World.elev[y * (World.W + 1) + x], jit = ((hash(x, y) >>> 3) % 100) / 100 - .5;
     if (e + jit * .5 > 2.1) return 'heath';
     if (woods[y * World.W + x] + jit * 2 >= 3) return 'forest';
     if (e + jit * .6 > 1.1) return 'upland';
     return 'grass';
   }
+  // How much of each kind of ground (woodland, upland, heath) is around each tile corner: the kinds of the tiles
+  // nearby, averaged over a soft window, so the colours fade over a few tiles. Plain meadow is what is left.
+  let gw = null;
+  const GK = { forest: 0, upland: 1, heath: 2 };
+  function grassWeights() {
+    if (gw) return gw;
+    const W = World.W, kinds = new Int8Array(W * World.H).fill(-2);
+    for (let y = 0; y < World.H; y++) for (let x = 0; x < 140; x++) if (GRASSY(World.get(x, y))) { const k = grassKind(x, y); kinds[y * W + x] = k in GK ? GK[k] : -1; }
+    gw = new Float32Array((W + 1) * (World.H + 1) * 3);
+    const R = 3;
+    for (let j = 0; j <= World.H; j++) for (let i = 0; i <= 141 && i <= W; i++) {
+      let tot = 0; const acc = [0, 0, 0];
+      for (let b = j - R; b < j + R; b++) for (let a = i - R; a < i + R; a++) {
+        if (a < 0 || b < 0 || a >= W || b >= World.H) continue;
+        const k = kinds[b * W + a]; if (k === -2) continue;
+        const dx = a + .5 - i, dy = b + .5 - j, wt = Math.max(0, 1 - (dx * dx + dy * dy) / (R * R)); if (!wt) continue;
+        tot += wt; if (k >= 0) acc[k] += wt;
+      }
+      const o = (j * (W + 1) + i) * 3; if (tot) for (let k = 0; k < 3; k++) gw[o + k] = acc[k] / tot;
+    }
+    return gw;
+  }
+  // the colour of the grass anywhere: meadow green shifted toward woodland, upland or heath by how much is around
+  const GTINT = [[.895, .884, .879], [1.395, 1.072, 1.103], [1.184, .913, 1.034]];
+  function grassTint(px, pz, out) {
+    const w = grassWeights(), W = World.W + 1, fx = Math.max(0, Math.min(World.W, px + .5)), fz = Math.max(0, Math.min(World.H, pz + .5));
+    const i = Math.min(World.W - 1, Math.floor(fx)), j = Math.min(World.H - 1, Math.floor(fz)), u = fx - i, v = fz - j;
+    out[0] = out[1] = out[2] = 1; let f = 0, up = 0;
+    for (let k = 0; k < 3; k++) {
+      const q = (w[(j * W + i) * 3 + k] * (1 - u) + w[(j * W + i + 1) * 3 + k] * u) * (1 - v) + (w[((j + 1) * W + i) * 3 + k] * (1 - u) + w[((j + 1) * W + i + 1) * 3 + k] * u) * v;
+      for (let c = 0; c < 3; c++) out[c] += (GTINT[k][c] - 1) * q;
+      if (k === 0) f = q; if (k === 1) up = q;
+    }
+    out.f = f; out.up = up; return out;
+  }
+  const _gt = [1, 1, 1];
+  // Where grass meets bare ground (paths, sand, the mine's rock, lake beds), every tile corner gets how much of it
+  // is grass: the share of the four tiles around it. Inside a tile that is blended between its corners and
+  // wobbled a little, so the edge runs smoothly across the tiles (diagonally, round corners) instead of in steps.
+  const BARE = new Set([T.PATH, T.SAND, T.ROCKY, T.WATER]);
+  const blendT = t => GRASSY(t) ? 1 : BARE.has(t) ? 0 : -1;
+  let gc = null;
+  function grassCorners() {
+    if (gc) return gc;
+    const W = World.W + 1; gc = new Float32Array(W * (World.H + 1));
+    for (let j = 0; j <= World.H; j++) for (let i = 0; i <= World.W; i++) {
+      let n = 0, g = 0;
+      for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const k = blendT(World.get(a, b)); if (k >= 0) { n++; g += k; } }
+      gc[j * W + i] = n ? g / n : -1;
+    }
+    return gc;
+  }
+  // how grassy the ground is at a point (-1 where neither grass nor bare ground is about)
+  function grassAt(px, pz) {
+    const c = grassCorners(), W = World.W + 1, fx = px + .5, fz = pz + .5, i = Math.max(0, Math.min(World.W - 1, Math.floor(fx))), j = Math.max(0, Math.min(World.H - 1, Math.floor(fz))), u = fx - i, v = fz - j;
+    const q = [c[j * W + i], c[j * W + i + 1], c[(j + 1) * W + i], c[(j + 1) * W + i + 1]], own = blendT(World.get(i, j));
+    for (let k = 0; k < 4; k++) if (q[k] < 0) q[k] = own < 0 ? 1 : own;
+    return (q[0] * (1 - u) + q[1] * u) * (1 - v) + (q[2] * (1 - u) + q[3] * u) * v;
+  }
+  const wobble = (wx, wz) => (Math.sin(wx * 2.9 + wz * .7) + Math.sin(wz * 3.7 - wx * 1.3) + Math.sin((wx + wz) * 6.1)) * .07;
+  const pix = {};
+  function pixels(name, v) { const k = name + v; if (!pix[k]) pix[k] = Art.terrain(name, v).getContext('2d').getImageData(0, 0, 16, 16).data; return pix[k]; }
   function tileSlot(x, y) {
-    const t = World.get(x, y), name = t === T.GRASS && x < 140 ? grassKind(x, y) : TER[t], v = hash(x, y) % 4;
+    const t = World.get(x, y), v = hash(x, y) % 4;
+    let name = TER[t];
+    // grass tiles all share the meadow picture; woodland litter, dry tufts or heather are sprinkled on by chance,
+    // more often the deeper into that kind of ground, so the details thin out gradually at the edges
+    if (t === T.GRASS && x < 140) {
+      const w = grassWeights(), o = (y * (World.W + 1) + x) * 3, o2 = ((y + 1) * (World.W + 1) + x + 1) * 3, r = ((hash(x, y) >>> 5) % 1000) / 1000;
+      const wf = (w[o] + w[o2]) / 2, wu = (w[o + 1] + w[o2 + 1]) / 2, wh = (w[o + 2] + w[o2 + 2]) / 2;
+      name = r < wf ? 'forestd' : r < wf + wu ? 'uplandd' : r < wf + wu + wh ? 'heathd' : 'grass';
+    }
     let mask = 0;
-    if (t === T.PATH || t === T.SAND || t === T.ROCKY || t === T.COBBLE) for (let d = 0; d < 4; d++) if (GRASSY(World.get(x + DX[d], y + DY[d]))) mask |= 1 << d;
+    if (t === T.COBBLE) for (let d = 0; d < 4; d++) if (GRASSY(World.get(x + DX[d], y + DY[d]))) mask |= 1 << d;
     const deco = GRASSY(t) && !World.obj(x, y) && hash(x, y) % 61 === 3 ? 'p' : '';
-    return slot(name + v + 'm' + mask + deco, (g, px, py) => {
+    // the blend: corner grassiness, and the picture on the other side of the edge
+    const own = blendT(t); let bl = '';
+    if (own >= 0) {
+      const c = grassCorners(), W = World.W + 1, q = [c[y * W + x], c[y * W + x + 1], c[(y + 1) * W + x], c[(y + 1) * W + x + 1]].map(a => a < 0 ? own : a);
+      if (q.some(a => a !== own)) {
+        let other = own ? null : 'grass';
+        if (own) { const cnt = {}; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const n = World.get(x + a, y + b); if (BARE.has(n)) cnt[TER[n]] = (cnt[TER[n]] || 0) + 1; } other = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; }
+        if (other) bl = q.map(a => Math.round(a * 4)).join('') + other + ((hash(x, y) >>> 7) % 3);
+      }
+    }
+    return slot(name + v + 'm' + mask + deco + bl, (g, px, py) => {
       g.drawImage(Art.terrain(name, v), px, py);
-      for (let d = 0; d < 4; d++) if (mask & (1 << d)) g.drawImage(Art.fringe(d, (hash(x, y) >> 4) % 3), px, py);
+      for (let d = 0; d < 4; d++) if (mask & (1 << d)) g.drawImage(Art.fringe(d, (hash(x, y) >>> 4) % 3), px, py);
       if (deco) g.drawImage(Art.decal('pebbles'), px, py);
+      if (bl) {
+        const q = bl.slice(0, 4).split('').map(Number).map(a => a / 4), other = bl.slice(4, -1), ov = +bl.slice(-1), src = pixels(other, ov % 4), oy = ov * 5.3;
+        const img = g.getImageData(px, py, 16, 16), d = img.data;
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+          const u = (i + .5) / 16, w = (j + .5) / 16, gr = (q[0] * (1 - u) + q[1] * u) * (1 - w) + (q[2] * (1 - u) + q[3] * u) * w + wobble(u * 3 + oy, w * 3 - oy) * Math.sin(Math.PI * u) * Math.sin(Math.PI * w) * 2.2 - .5;
+          const k = (j * 16 + i) * 4;
+          if (own ? gr < 0 : gr > 0) { d[k] = src[k]; d[k + 1] = src[k + 1]; d[k + 2] = src[k + 2]; }
+          else if (Math.abs(gr) < .06 && (own ? gr >= 0 : gr <= 0) && own) { d[k] *= .78; d[k + 1] *= .82; d[k + 2] *= .78; } // a thin dark lip where the grass ends
+        }
+        g.putImageData(img, px, py);
+      }
     });
   }
   // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
@@ -165,7 +259,7 @@ const Render = (() => {
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
     return 1 - Math.min(.42, n * .13);
   }
-  let groundMesh, waterMesh, foamMesh, waterMat, waterTex, foamMat;
+  let groundMesh, waterMesh, waterMat, waterTex; const foamLap = { value: 0 };
   function buildGround() {
     const pos = [], uv = [], col = [], idx = [], wpos = [], wuv = [], fpos = [];
     let n = 0;
@@ -185,23 +279,30 @@ const Render = (() => {
       const e = (World.elev[y * (World.W + 1) + x] + World.elev[(y + 1) * (World.W + 1) + x + 1]) / 2;
       const w = GRASSY(t) ? Math.sin(x * .09 + Math.sin(y * .07) * 2) * .5 + Math.sin(y * .13 - x * .05) * .5 + Math.min(1.2, e * .4) : 0;
       if (GRASSY(t) || t === T.ROCKY) k *= 1 + Math.min(.12, e * .04);
-      for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) { const q = k * ao(cx, cy); col.push(q * (1 + w * .07), q * (1 + w * .02), q * (1 - w * .1)); }
+      for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) { const q = k * ao(cx, cy); let tn = [1, 1, 1];
+        if (blendT(t) >= 0 && x < 140) { grassTint(cx - .5, cy - .5, _gt); const ga = Math.max(0, Math.min(1, grassAt(cx - .5, cy - .5))); tn = [0, 1, 2].map(z => 1 + (_gt[z] - 1) * ga); } col.push(q * (1 + w * .07) * tn[0], q * (1 + w * .02) * tn[1], q * (1 - w * .1) * tn[2]); }
       idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4;
-      if (t === T.WATER) {
-        wpos.push(x - .5, -.14, y - .5, x + .5, -.14, y - .5, x - .5, -.14, y + .5, x + .5, -.14, y + .5);
-        wuv.push(x, -y, x + 1, -y, x, -y - 1, x + 1, -y - 1);
-        const land = (a, b) => { const q = World.get(a, b); return q !== T.WATER && q !== T.VOID; };
-        const w = .07;
-        if (land(x, y - 1)) fpos.push([x - .5, y - .5 + .02, x + .5, y - .5 + .02 + w]);
-        if (land(x, y + 1)) fpos.push([x - .5, y + .5 - .02 - w, x + .5, y + .5 - .02]);
-        if (land(x - 1, y)) fpos.push([x - .5 + .02, y - .5, x - .5 + .02 + w, y + .5]);
-        if (land(x + 1, y)) fpos.push([x + .5 - .02 - w, y - .5, x + .5 - .02, y + .5]);
-      }
+    }
+    // the water is one sheet over the whole island: the land sloping down into it makes the shoreline, so shores
+    // follow the lie of the ground in smooth curves instead of the edges of tiles (cut into strips, for culling)
+    for (let z0 = -.5; z0 < World.H - .5; z0 += 16) for (let x0 = -.5; x0 < 139.5; x0 += 20) {
+      const x1 = Math.min(139.5, x0 + 20), z1 = Math.min(World.H - .5, z0 + 16);
+      wpos.push(x0, -.14, z0, x1, -.14, z0, x0, -.14, z1, x1, -.14, z1); wuv.push(x0 + .5, -z0 - .5, x1 + .5, -z0 - .5, x0 + .5, -z1 - .5, x1 + .5, -z1 - .5);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    groundMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex(atlas), vertexColors: true }));
+    // a line of foam on the ground just where it rises out of the water, lapping in and out
+    const gm = new THREE.MeshLambertMaterial({ map: tex(atlas), vertexColors: true });
+    gm.onBeforeCompile = sh => {
+      sh.uniforms.uFoam = foamLap;
+      sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = transformed;');
+      sh.fragmentShader = 'uniform float uFoam;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        float wl = -.14 + uFoam * .012 + sin(vWP.x * 3.1 + vWP.z * 2.3) * .004;
+        float fb = smoothstep(wl - .012, wl, vWP.y) * (1. - smoothstep(wl + .018, wl + .045, vWP.y)) * step(vWP.x, 140.);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, 1.), fb * .6);`);
+    };
+    groundMesh = new THREE.Mesh(g, gm);
     groundMesh.receiveShadow = true; scene.add(groundMesh);
     // water surface: a see-through layer above the lake bed
     const wi = []; for (let i = 0; i < wpos.length / 12; i++) wi.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3);
@@ -209,11 +310,6 @@ const Render = (() => {
     waterTex = [0, 1].map(f => tex(Art.terrain('water', f), true));
     waterMat = new THREE.MeshPhongMaterial({ map: waterTex[0], transparent: true, opacity: .8, specular: 0xfff4dd, shininess: 90 });
     waterMesh = new THREE.Mesh(wg, waterMat); waterMesh.receiveShadow = true; scene.add(waterMesh);
-    const fp = [], fi = [];
-    fpos.forEach(([x0, z0, x1, z1], i) => { fp.push(x0, -.13, z0, x1, -.13, z0, x0, -.13, z1, x1, -.13, z1); fi.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3); });
-    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setIndex(fi); fg.computeVertexNormals();
-    foamMat = new THREE.MeshBasicMaterial({ color: 0xeef7ff, transparent: true, opacity: .5 });
-    foamMesh = new THREE.Mesh(fg, foamMat); scene.add(foamMesh);
   }
 
   // ---------- low grass ----------
@@ -259,19 +355,21 @@ const Render = (() => {
     for (let bz = 0; bz < World.H; bz += CZ) for (let bx = 0; bx < World.W; bx += CX) {
       const sets = [[], [], []];
       for (let y = bz; y < Math.min(World.H, bz + CZ); y++) for (let x = bx; x < Math.min(World.W, bx + CX); x++) {
-        const t = World.get(x, y); if (!GRASSY(t) || World.obj(x, y)) continue;
+        const t = World.get(x, y); if (blendT(t) < 0 || World.obj(x, y)) continue;
         if (blocked(x - 1, y) || blocked(x + 1, y) || blocked(x, y - 1) || blocked(x, y + 1)) continue;
-        const kind = x < 140 ? grassKind(x, y) : 'grass', rand = Art.rng(x * 7919 + y * 104729 + 17);
+        const rand = Art.rng(x * 7919 + y * 104729 + 17);
         const pt = Math.sin(x * .21 + 1.3) + Math.sin(y * .17) + Math.sin((x - y) * .11 + .5), k = 1 + Math.max(-1, Math.min(1, pt * .5)) * .1;
-        const n = t === T.FLOWER ? per >> 1 : per;
+        const n = t === T.FLOWER ? per >> 1 : per, edge = !GRASSY(t) || [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => grassCorners()[(y + b) * (World.W + 1) + x + a] < 1);
+        if (!GRASSY(t) && t === T.WATER) continue;
         // clumps on a jittered grid, so the tile is covered evenly with no bald patches
         const gn = Math.ceil(Math.sqrt(n));
         for (let i = 0; i < n; i++) {
           const px = x - .5 + ((i % gn) + .15 + rand() * .7) / gn, pz = y - .5 + (Math.floor(i / gn) % gn + .15 + rand() * .7) / gn;
-          const sc = (.8 + rand() * .45) * (kind === 'upland' ? 1.15 : kind === 'forest' ? .9 : 1);
+          if (edge && grassAt(px, pz) < .55) continue;
+          const tn = x < 140 ? grassTint(px, pz, _gt) : null, sc = (.8 + rand() * .45) * (tn ? 1 + .15 * tn.up - .1 * tn.f : 1);
           Q.setFromAxisAngle(UP, (rand() - .5) * 1.1); V.set(px, heightAt(px, pz) - .01, pz); S.set(sc, sc * (.85 + rand() * .3), sc);
           M.compose(V, Q, S);
-          c.set(GRASS_COL[kind]).multiplyScalar(k * (.94 + rand() * .12));
+          c.set(GRASS_COL.grass).multiplyScalar(k * (.94 + rand() * .12)); if (tn) { c.r *= tn[0]; c.g *= tn[1]; c.b *= tn[2]; }
           sets[Math.floor(rand() * 3)].push(M.clone(), c.clone());
         }
       }
@@ -1923,7 +2021,7 @@ const Render = (() => {
     // water shimmer
     const wf = Math.floor(now / 500) % 2; if (wf !== waterFrame) { waterFrame = wf; waterMat.map = waterTex[wf]; }
     waterTex[wf].offset.set(Math.sin(now / 4000) * .05, now / 30000);
-    foamMat.opacity = .35 + Math.sin(now / 700) * .15;
+    foamLap.value = Math.sin(now / 900);
 
     // trees: show stumps, and wobble the one being chopped
     const chopping = P.action && P.action.kind === 'gather' && P.action.obj.t === 'tree' && G.tick - P.anim < 2 ? P.action.obj : null;
