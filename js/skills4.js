@@ -684,6 +684,13 @@ Object.entries({ tallow: 'lumps of tallow', beeswax: 'cakes of beeswax', chalk: 
     scroll_village: ['scroll', '#e8a020'], scroll_larkford: ['scroll', '#6a9ae8'], scroll_dock: ['scroll', '#2a6ab0'],
     scroll_fen: ['scroll', '#4c8a3a'], scroll_dunes: ['scroll', '#d8b060'], scroll_highlands: ['scroll', '#8a8690'],
   }).forEach(([id, ic]) => set(id, ic));
+  // glass and carved stone each get their own shape, keeping their colour
+  const keep = (id, shape, extra) => { if (ITEMS[id]) ITEMS[id].icon = [shape, ITEMS[id].icon[1] || '#c8d8e8'].concat(extra || []); };
+  keep('glass_bead', 'beads'); keep('glass_lens', 'lens'); keep('star_lens', 'lens', [1]); keep('glass_float', 'floatball'); keep('glass_orb', 'orb'); keep('crystal_vase', 'vase');
+  keep('millstone', 'millstone'); keep('stone_pillar', 'pillar'); keep('marble_bust', 'bust'); keep('gargoyle', 'gargoyle');
+  keep('fiddle', 'fiddle'); keep('harp', 'harp'); keep('woven_rug', 'rug'); keep('tapestry', 'tapestry'); keep('wool_scarf', 'scarf');
+  set('reed_pipe', ['panpipe']); set('music_box', ['musicbox']); set('scrap_metal', ['scrap']); set('crystal_shard', ['shard', '#d8f0ff']);
+  set('stained_glass', ['pane']); set('molten_glass', ['molten']); set('shears', ['shears']); set('f_pool', ['pool']);
   // a beast's calling whistle, in the colour of its egg or kit
   for (const id in ITEMS) if (id.startsWith('call_')) ITEMS[id].icon = ['whistle', ITEMS[id].icon[1] || '#a8733a'];
 })();

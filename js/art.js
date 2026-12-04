@@ -275,13 +275,17 @@ const Art = (() => {
 
   // ---------- item icons ----------
   const HANDLE = '#7d5230', HANDLE_D = '#5a3b1f';
-  const blade = (r, c, len) => { for (let i = 0; i < len; i++) { r(5 + i, 10 - i, 2, 1, c); r(5 + i, 10 - i, 1, 1, shade(c, .4)); } r(5 + len, 10 - len, 1, 1, c); r(2, 13, 1, 1, HANDLE_D); r(3, 12, 1, 1, HANDLE); r(4, 11, 1, 1, HANDLE); r(2, 10, 1, 1, '#c9a23a'); r(3, 10, 1, 1, '#c9a23a'); r(4, 12, 1, 1, '#c9a23a'); r(5, 12, 1, 1, '#c9a23a'); r(5, 13, 1, 1, '#c9a23a'); };
+  // a sword or dagger on the diagonal: a broad blade with a bright edge, a gold crossguard, a leather grip and a pommel
+  const blade = (r, c, len) => { for (let i = 0; i < len; i++) { r(6 + i, 9 - i, 2, 2, c); r(6 + i, 9 - i, 1, 1, shade(c, .45)); r(7 + i, 10 - i, 1, 1, shade(c, -.25)); } r(6 + len, 9 - len, 1, 1, shade(c, .3));
+    [[3, 8], [4, 9], [5, 10], [6, 11], [7, 12]].forEach(([x, y]) => r(x, y, 1, 1, '#c9a23a')); r(3, 8, 1, 1, '#e8c860'); r(4, 11, 1, 1, HANDLE); r(3, 12, 1, 1, HANDLE_D); r(1, 13, 2, 2, '#c9a23a'); r(1, 13, 1, 1, '#e8c860'); };
   const shaft = (r, c) => { for (let i = 0; i < 9; i++) { r(3 + i, 13 - i, 1, 1, c); r(4 + i, 13 - i, 1, 1, shade(c, -.25)); } };
   const fishBody = (r, c) => { r(4, 6, 8, 5, c); r(3, 7, 1, 3, c); r(5, 5, 6, 1, shade(c, -.2)); r(5, 11, 6, 1, shade(c, .3)); r(12, 7, 1, 3, c); r(13, 5, 2, 3, shade(c, -.2)); r(13, 9, 2, 3, shade(c, -.2)); r(5, 7, 1, 1, '#111'); r(7, 8, 4, 1, shade(c, .25)); };
   const ICON = {
     coins(r) { [[3, 10], [8, 11], [5, 6], [9, 7]].forEach(([x, y]) => { r(x, y, 5, 3, '#e8b923'); r(x, y, 5, 1, '#ffe066'); r(x, y + 2, 5, 1, '#b8860b'); }); },
     log(r, c) { r(2, 6, 11, 5, c); r(2, 6, 11, 1, shade(c, .2)); r(2, 10, 11, 1, shade(c, -.3)); r(12, 5, 3, 7, shade(c, .45)); r(13, 7, 1, 3, shade(c, .1)); r(5, 8, 3, 1, shade(c, -.25)); r(8, 9, 2, 1, shade(c, -.25)); },
-    ore(r, c) { disc(r, 8, 9, 5, '#67625f'); disc(r, 7, 8, 4, '#827d79'); r(5, 7, 2, 2, c); r(9, 6, 2, 2, c); r(8, 10, 2, 2, c); r(4, 10, 2, 1, c); r(11, 9, 1, 2, c); r(5, 7, 1, 1, shade(c, .35)); r(9, 6, 1, 1, shade(c, .35)); },
+    // a heap of ore chunks in the ore's own colour, catching the light on their faces
+    ore(r, c) { const d = shade(c, -.38); r(2, 9, 6, 5, shade(c, -.08)); r(7, 7, 6, 6, c); r(5, 4, 5, 5, shade(c, .12)); r(10, 11, 4, 3, shade(c, -.15)); r(2, 13, 12, 1, d);
+      r(3, 10, 2, 1, shade(c, .45)); r(8, 8, 2, 1, shade(c, .5)); r(6, 5, 2, 1, shade(c, .6)); r(11, 12, 1, 1, shade(c, .35)); r(7, 10, 1, 3, d); r(9, 6, 1, 2, d); r(5, 11, 1, 1, d); r(12, 9, 1, 2, d); },
     bar(r, c) { r(4, 5, 9, 2, shade(c, .35)); r(5, 5, 4, 1, shade(c, .6)); r(3, 6, 1, 1, shade(c, .2)); r(13, 6, 1, 1, shade(c, -.1)); r(2, 7, 13, 4, c); r(2, 10, 13, 1, shade(c, -.35)); r(14, 7, 1, 4, shade(c, -.25)); r(4, 8, 5, 1, shade(c, .2)); },
     fish: fishBody,
     swordfish(r, c) { fishBody(r, c); r(0, 8, 3, 1, shade(c, -.3)); r(7, 3, 3, 2, shade(c, -.2)); },
@@ -290,19 +294,23 @@ const Art = (() => {
     meat(r, c) { disc(r, 7, 8, 4, c); r(5, 6, 3, 2, shade(c, .3)); r(10, 10, 3, 2, '#eee6d8'); r(12, 11, 2, 2, '#eee6d8'); r(13, 10, 1, 1, '#eee6d8'); r(5, 11, 4, 1, shade(c, -.25)); },
     dagger(r, c) { blade(r, c, 5); },
     sword(r, c) { blade(r, c, 9); },
-    axe(r, c) { shaft(r, HANDLE); r(8, 2, 5, 5, c); r(12, 4, 2, 5, c); r(8, 2, 5, 1, shade(c, .4)); r(13, 8, 1, 1, shade(c, -.3)); },
-    pickaxe(r, c) { shaft(r, HANDLE); r(5, 2, 8, 2, c); r(3, 3, 2, 2, c); r(12, 3, 2, 3, c); r(13, 6, 2, 2, c); r(5, 2, 8, 1, shade(c, .4)); },
-    helm(r, c) { r(4, 5, 8, 8, c); r(5, 4, 6, 1, c); r(5, 4, 3, 2, shade(c, .4)); r(4, 9, 8, 1, shade(c, -.5)); r(7, 9, 2, 4, c); r(4, 12, 8, 1, shade(c, -.25)); },
-    shield(r, c) { r(4, 3, 8, 7, c); r(5, 10, 6, 2, c); r(6, 12, 4, 1, c); r(7, 13, 2, 1, c); r(4, 3, 1, 7, shade(c, .35)); r(4, 3, 8, 1, shade(c, .35)); r(11, 4, 1, 6, shade(c, -.3)); r(7, 6, 2, 2, shade(c, .5)); },
+    axe(r, c) { for (let i = 0; i < 10; i++) { r(2 + i, 14 - i, 1, 1, HANDLE); r(3 + i, 14 - i, 1, 1, HANDLE_D); } r(9, 4, 2, 3, shade(c, -.3)); r(11, 3, 1, 5, c); r(12, 2, 1, 7, c); r(13, 1, 1, 9, c); r(14, 0, 1, 11, shade(c, .45)); r(12, 2, 2, 1, shade(c, .3)); r(11, 7, 2, 1, shade(c, -.25)); r(13, 9, 1, 1, shade(c, -.3)); r(7, 5, 2, 1, shade(c, -.2)); },
+    pickaxe(r, c) { for (let i = 0; i < 10; i++) { r(2 + i, 14 - i, 1, 1, HANDLE); r(3 + i, 14 - i, 1, 1, HANDLE_D); }
+      [[4, 2], [6, 2], [7, 3], [8, 3], [9, 4], [10, 5], [11, 6], [12, 7], [12, 9], [13, 11]].forEach(([x, y]) => r(x, y, 2, 2, c)); r(3, 1, 2, 1, c); r(14, 13, 1, 1, c);
+      [[4, 2], [6, 2], [7, 3], [9, 4]].forEach(([x, y]) => r(x, y, 1, 1, shade(c, .45))); r(13, 8, 1, 3, shade(c, .3)); r(10, 7, 2, 1, shade(c, -.3)); r(9, 5, 2, 2, shade(c, -.25)); },
+    helm(r, c) { r(5, 2, 6, 1, c); r(4, 3, 8, 2, c); r(3, 5, 10, 7, c); r(3, 12, 3, 2, c); r(10, 12, 3, 2, c); r(7, 0, 2, 2, shade(c, -.2)); r(5, 3, 3, 1, shade(c, .5)); r(4, 5, 1, 4, shade(c, .3));
+      r(4, 8, 3, 1, '#1a1a20'); r(9, 8, 3, 1, '#1a1a20'); r(7, 7, 2, 6, shade(c, .15)); r(3, 11, 10, 1, shade(c, -.35)); r(12, 5, 1, 6, shade(c, -.25)); },
+    shield(r, c) { r(3, 2, 10, 7, c); r(4, 9, 8, 2, c); r(5, 11, 6, 2, c); r(7, 13, 2, 2, c); r(2, 2, 1, 6, shade(c, -.3)); r(13, 2, 1, 6, shade(c, -.3)); r(3, 1, 10, 1, shade(c, -.3));
+      r(3, 2, 10, 1, shade(c, .4)); r(3, 2, 1, 6, shade(c, .3)); r(7, 3, 2, 10, shade(c, .35)); r(4, 5, 8, 2, shade(c, .35)); r(7, 5, 2, 2, '#e8b923'); r(11, 3, 1, 6, shade(c, -.2)); },
     body(r, c) { r(4, 4, 8, 9, c); r(2, 4, 2, 5, c); r(12, 4, 2, 5, c); r(7, 4, 2, 1, shade(c, -.5)); r(4, 12, 8, 1, shade(c, -.3)); r(5, 5, 2, 3, shade(c, .35)); r(2, 8, 2, 1, shade(c, -.3)); r(12, 8, 2, 1, shade(c, -.3)); },
     legs(r, c) { r(4, 3, 8, 3, c); r(4, 6, 3, 8, c); r(9, 6, 3, 8, c); r(4, 3, 8, 1, shade(c, .35)); r(4, 13, 3, 1, shade(c, -.3)); r(9, 13, 3, 1, shade(c, -.3)); r(5, 6, 1, 6, shade(c, .3)); },
-    gloves(r, c) { r(5, 4, 6, 8, c); r(3, 7, 2, 3, c); r(5, 11, 6, 2, shade(c, -.3)); r(6, 5, 1, 4, shade(c, .3)); r(8, 4, 1, 3, shade(c, -.2)); },
+    gloves(r, c) { r(4, 3, 2, 5, c); r(6, 2, 2, 6, c); r(8, 2, 2, 6, c); r(10, 3, 2, 5, c); r(4, 7, 8, 5, c); r(2, 7, 2, 3, c); r(3, 9, 2, 2, c); r(4, 12, 8, 2, shade(c, -.3)); r(4, 12, 8, 1, shade(c, -.15)); r(6, 2, 1, 4, shade(c, .3)); r(8, 2, 1, 4, shade(c, .3)); r(6, 8, 1, 3, shade(c, -.2)); r(9, 8, 1, 3, shade(c, -.2)); },
     boots(r, c) { r(5, 3, 4, 9, c); r(5, 10, 8, 3, c); r(5, 13, 8, 1, shade(c, -.45)); r(5, 3, 4, 1, shade(c, .35)); r(6, 5, 1, 5, shade(c, .25)); },
     hide(r, c, c2) { r(3, 4, 10, 8, c); r(2, 5, 1, 3, c); r(13, 6, 1, 4, c); r(4, 12, 2, 2, c); r(10, 12, 2, 2, c); r(4, 2, 2, 2, c); r(10, 2, 2, 2, c); r(5, 6, 3, 2, c2); r(9, 8, 3, 3, c2); },
     net(r) { const c = '#c9b98a'; r(6, 2, 8, 1, c); r(6, 9, 8, 1, c); r(6, 2, 1, 8, c); r(13, 2, 1, 8, c); for (let i = 8; i < 13; i += 2) { r(i, 3, 1, 6, '#9c8f68'); r(7, i - 5, 6, 1, '#9c8f68'); } for (let i = 0; i < 5; i++) r(5 - i, 10 + i, 1, 1, HANDLE); },
-    rod(r) { for (let i = 0; i < 11; i++) r(2 + i, 13 - i, 1, 1, HANDLE); r(13, 3, 1, 8, '#e0e0e0'); r(12, 11, 2, 1, '#9a9aa5'); r(12, 10, 1, 1, '#9a9aa5'); r(2, 13, 2, 2, HANDLE_D); },
-    cage(r) { r(3, 5, 10, 8, '#a8733a'); for (let x = 5; x < 13; x += 3) r(x, 5, 1, 8, '#6b4423'); r(3, 8, 10, 1, '#6b4423'); r(3, 12, 10, 1, '#6b4423'); r(3, 5, 10, 1, '#6b4423'); r(6, 3, 4, 1, '#c9b98a'); r(6, 4, 1, 1, '#c9b98a'); r(9, 4, 1, 1, '#c9b98a'); },
-    harpoon(r) { shaft(r, '#9a9aa5'); r(10, 3, 4, 1, '#d5d5e0'); r(13, 3, 1, 4, '#d5d5e0'); r(12, 4, 1, 1, '#d5d5e0'); r(3, 13, 2, 1, HANDLE); },
+    rod(r) { for (let i = 0; i < 11; i++) r(2 + i, 14 - i, 1, 1, i < 4 ? HANDLE_D : '#b58445'); for (let i = 0; i < 4; i++) r(3 + i, 14 - i, 1, 1, HANDLE); r(4, 9, 3, 3, '#8b8a94'); r(5, 10, 1, 1, '#3a3a44'); r(4, 9, 1, 1, '#c9cdd6'); r(13, 3, 1, 9, '#e8e8f0'); r(13, 6, 1, 2, '#d33b3b'); r(13, 12, 1, 1, '#c9cdd6'); r(12, 13, 1, 1, '#c9cdd6'); r(11, 12, 1, 1, '#c9cdd6'); },
+    cage(r) { const f = '#a8733a', n = '#c9b98a'; r(5, 3, 6, 1, f); r(4, 4, 1, 2, f); r(11, 4, 1, 2, f); r(3, 6, 1, 6, f); r(12, 6, 1, 6, f); r(6, 4, 1, 8, '#8a5a2b'); r(9, 4, 1, 8, '#8a5a2b'); r(4, 7, 8, 1, n); r(4, 10, 8, 1, n); r(7, 8, 2, 2, '#d33b3b'); r(6, 8, 1, 1, '#d33b3b'); r(2, 12, 12, 2, '#6b4423'); r(2, 12, 12, 1, '#8a5a2b'); },
+    harpoon(r) { const m = '#c9cdd6'; for (let i = 0; i < 9; i++) { r(2 + i, 14 - i, 1, 1, HANDLE); r(3 + i, 14 - i, 1, 1, HANDLE_D); } r(4, 11, 2, 2, '#c9b98a'); r(13, 1, 2, 1, m); r(12, 2, 3, 1, m); r(11, 3, 3, 2, m); r(10, 5, 2, 1, m); r(9, 3, 2, 1, m); r(13, 5, 1, 2, m); r(14, 1, 1, 1, '#ffffff'); r(12, 2, 1, 1, '#f4f4fa'); },
     needle(r) { for (let i = 0; i < 8; i++) r(5 + i, 10 - i, 1, 1, '#d5d5e0'); r(13, 2, 1, 1, '#d5d5e0'); r(4, 11, 1, 1, '#d5d5e0'); r(3, 12, 1, 2, '#d33b3b'); r(4, 14, 3, 1, '#d33b3b'); r(7, 13, 1, 1, '#d33b3b'); r(8, 12, 2, 1, '#d33b3b'); },
     fang(r) { const c = '#f0ead8'; r(6, 3, 5, 3, c); r(7, 6, 4, 3, c); r(8, 9, 2, 3, c); r(9, 12, 1, 1, c); r(6, 3, 5, 1, '#c9c1a8'); r(10, 4, 1, 5, '#d8d0b8'); },
     amulet(r, c) { const g = '#e8b923'; r(5, 3, 1, 5, g); r(10, 3, 1, 5, g); r(6, 2, 4, 1, g); r(6, 8, 1, 1, g); r(9, 8, 1, 1, g); r(7, 9, 2, 4, c); r(6, 10, 4, 2, c); r(7, 10, 1, 1, shade(c, .5)); },
@@ -316,7 +324,7 @@ const Art = (() => {
     bow(r, c, long) { const L = long ? 1 : 0, d = shade(c, -.3); for (let i = 0; i < 4 + L; i++) { r(9 - i + L, 2 + i - L, 2, 1, c); r(9 - i + L, 13 - i + L, 2, 1, c); } r(5 - L, 6, 2, 4, c); r(5 - L, 7, 1, 2, '#6b4423'); r(11 + L, 1, 1, 14, '#e8e4d8'); r(10 + L, 1 - L, 1, 1, d); r(10 + L, 14 + L, 1, 1, d); },
     arrow(r, c) { for (let i = 0; i < 9; i++) r(4 + i, 12 - i, 1, 1, '#b58445'); r(2, 12, 2, 1, '#f4f1e8'); r(3, 13, 1, 2, '#f4f1e8'); r(4, 13, 1, 1, '#d33b3b'); r(2, 14, 1, 1, '#d33b3b'); if (c) { r(12, 2, 2, 2, c); r(13, 3, 1, 1, shade(c, .4)); r(11, 3, 1, 1, c); r(13, 1, 1, 1, shade(c, .3)); } },
     shaft(r) { for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) r(2 + i + k * 2, 13 - i, 1, 1, k === 1 ? '#c9965a' : '#b58445'); },
-    tips(r, c) { [[3, 9], [8, 10], [6, 5], [10, 4]].forEach(([x, y]) => { r(x, y, 3, 2, c); r(x + 1, y - 1, 1, 1, c); r(x, y, 1, 1, shade(c, .4)); }); },
+    tips(r, c) { [[3, 8], [9, 9], [5, 2], [11, 3]].forEach(([x, y]) => { r(x + 1, y, 1, 1, shade(c, .45)); r(x, y + 1, 3, 2, c); r(x - 1, y + 3, 5, 1, c); r(x, y + 1, 1, 2, shade(c, .35)); r(x + 1, y + 4, 1, 1, shade(c, -.45)); }); },
     feather(r) { for (let i = 0; i < 9; i++) { r(5 + i - 1, 12 - i, 3, 1, '#f4f1e8'); } for (let i = 0; i < 10; i++) r(4 + i, 13 - i, 1, 1, '#c9c1a8'); r(3, 14, 1, 1, '#c9c1a8'); r(9, 6, 2, 1, '#ddd6c6'); },
     tinderbox(r) { r(3, 5, 10, 7, '#7d7a80'); r(3, 5, 10, 1, '#a5a2a8'); r(3, 11, 10, 1, '#55525a'); r(5, 7, 6, 3, '#5e5b62'); r(7, 8, 2, 1, '#e8a020'); r(12, 3, 2, 3, '#d33b3b'); r(12, 3, 1, 1, '#f0a070'); },
     knife(r) { for (let i = 0; i < 6; i++) { r(6 + i, 8 - i, 2, 1, '#d5d5e0'); r(6 + i, 8 - i, 1, 1, '#f4f4fa'); } r(12, 2, 1, 1, '#d5d5e0'); r(3, 11, 1, 1, HANDLE_D); r(4, 10, 1, 1, HANDLE); r(5, 9, 1, 1, HANDLE); r(2, 12, 2, 2, HANDLE_D); },
@@ -409,44 +417,61 @@ const Art = (() => {
     comb(r) { const c = '#efe8d6'; r(3, 4, 10, 4, c); r(3, 4, 10, 1, '#ffffff'); r(3, 7, 10, 1, '#c9c1a8'); for (let x = 3; x < 13; x += 2) r(x, 8, 1, 5, c); r(6, 5, 4, 1, '#c9c1a8'); },
     tablet(r, c) { r(3, 2, 10, 12, '#8a857e'); r(4, 3, 8, 10, '#a8a39c'); r(3, 2, 10, 1, '#c0bbb4'); r(3, 13, 10, 1, '#6f6a64'); r(6, 5, 4, 1, c); r(7, 5, 1, 6, c); r(5, 9, 6, 1, c); r(9, 7, 1, 1, shade(c, .5)); },
     chalice(r, c) { r(4, 2, 8, 4, c); r(5, 6, 6, 1, c); r(6, 7, 4, 1, c); r(7, 8, 2, 4, shade(c, -.2)); r(5, 12, 6, 2, shade(c, -.1)); r(4, 2, 8, 1, shade(c, .4)); r(5, 3, 1, 3, shade(c, .3)); r(7, 3, 2, 2, '#e04848'); r(5, 13, 6, 1, shade(c, -.35)); },
+    // ---- glass ----
+    lens(r, c, star) { disc(r, 8, 8, 6, '#c9a23a'); disc(r, 8, 8, 5, c); r(5, 5, 2, 2, '#ffffff'); r(10, 11, 2, 1, shade(c, -.25)); r(11, 10, 1, 1, shade(c, -.25)); r(13, 12, 2, 2, '#a8733a'); if (star) { r(8, 5, 1, 7, '#fff6c0'); r(5, 8, 7, 1, '#fff6c0'); r(7, 7, 3, 3, '#ffffff'); } },
+    orb(r, c) { disc(r, 8, 7, 5, c); r(5, 4, 2, 2, '#ffffff'); r(6, 3, 1, 1, '#ffffff'); r(9, 9, 3, 2, shade(c, -.25)); r(6, 12, 4, 1, '#a8733a'); r(4, 13, 8, 2, '#8a5a2b'); r(4, 13, 8, 1, '#a8733a'); },
+    floatball(r, c) { disc(r, 8, 9, 5, c); r(5, 6, 2, 2, '#ffffff'); const n = '#c9b98a'; r(3, 9, 11, 1, n); r(8, 4, 1, 11, n); r(4, 6, 1, 1, n); r(12, 6, 1, 1, n); r(4, 12, 1, 1, n); r(12, 12, 1, 1, n); r(7, 1, 3, 1, n); r(7, 2, 1, 2, n); r(9, 2, 1, 2, n); },
+    pane(r) { const f = '#4a4a55'; r(5, 0, 6, 1, f); r(4, 1, 8, 1, f); r(3, 2, 10, 13, f); r(4, 2, 3, 5, '#e04848'); r(8, 2, 4, 5, '#3b78c2'); r(4, 8, 3, 6, '#e8c040'); r(8, 8, 4, 6, '#4caa48'); r(5, 1, 6, 1, '#b070d0'); r(4, 2, 1, 1, '#f08080'); r(8, 2, 1, 1, '#7fb0f0'); r(4, 8, 1, 1, '#fff080'); r(8, 8, 1, 1, '#8fe08a'); },
+    vase(r, c) { r(6, 1, 4, 1, c); r(7, 2, 2, 3, c); r(5, 5, 6, 2, c); r(4, 7, 8, 5, c); r(5, 12, 6, 1, c); r(6, 13, 4, 2, shade(c, -.25)); r(5, 7, 1, 4, '#ffffff'); r(6, 5, 1, 1, '#ffffff'); r(9, 8, 1, 3, shade(c, .3)); r(10, 9, 1, 3, shade(c, -.2)); },
+    beads(r, c) { r(3, 3, 1, 9, '#e8e0d0'); for (let k = 0; k < 10; k++) { const t = k / 10 * Math.PI * 2, x = Math.round(8 + Math.cos(t) * 5), y = Math.round(8 + Math.sin(t) * 5); r(x - 1, y - 1, 2, 2, k % 2 ? c : shade(c, .35)); } r(7, 12, 2, 3, '#e8e0d0'); },
+    molten(r) { for (let i = 0; i < 8; i++) r(2 + i, 14 - i, 1, 1, '#7d7a80'); r(3, 14, 2, 1, '#55525a'); disc(r, 11, 5, 3, '#ff8a20'); disc(r, 11, 5, 2, '#ffc040'); r(10, 4, 2, 1, '#fff0a0'); r(14, 3, 1, 1, '#ff5a10'); },
+    // ---- carved stone ----
+    millstone(r, c) { disc(r, 8, 8, 6, c); disc(r, 8, 8, 2, '#3a3028'); r(3, 8, 3, 1, shade(c, -.25)); r(11, 8, 3, 1, shade(c, -.25)); r(8, 3, 1, 3, shade(c, -.25)); r(8, 11, 1, 3, shade(c, -.25)); r(5, 4, 3, 1, shade(c, .3)); },
+    pillar(r, c) { r(3, 1, 10, 2, c); r(4, 3, 8, 1, shade(c, -.2)); r(5, 4, 6, 9, c); r(6, 4, 1, 9, shade(c, -.2)); r(9, 4, 1, 9, shade(c, -.2)); r(5, 4, 1, 9, shade(c, .3)); r(4, 13, 8, 1, shade(c, -.15)); r(3, 14, 10, 1, c); r(3, 1, 10, 1, shade(c, .3)); },
+    bust(r, c) { disc(r, 8, 5, 3, c); r(5, 2, 6, 1, shade(c, -.12)); r(7, 5, 1, 1, shade(c, -.35)); r(9, 5, 1, 1, shade(c, -.35)); r(8, 6, 1, 1, shade(c, -.2)); r(7, 8, 2, 2, c); r(3, 10, 10, 3, c); r(3, 10, 10, 1, shade(c, .2)); r(5, 13, 6, 2, shade(c, -.3)); },
+    gargoyle(r, c) { r(2, 3, 4, 6, shade(c, -.25)); r(3, 2, 2, 1, shade(c, -.25)); r(5, 7, 6, 5, c); r(9, 3, 4, 5, c); r(9, 1, 1, 2, c); r(12, 1, 1, 2, c); r(10, 4, 1, 1, '#e04848'); r(12, 4, 1, 1, '#e04848'); r(10, 6, 3, 1, '#2a2226'); r(5, 12, 2, 1, c); r(9, 12, 2, 1, c); r(3, 13, 10, 2, '#5e5b62'); r(5, 7, 4, 1, shade(c, .25)); },
+    // ---- odds and ends ----
+    shears(r) { const a = '#d5d5e0', b = '#9a9aa5'; for (let i = 0; i < 6; i++) { r(8 + i, 7 - i, 2, 1, a); r(9 + i, 9 - i, 1, 2, b); } r(13, 1, 1, 1, '#ffffff'); r(6, 8, 3, 3, '#8b8a94'); r(3, 10, 4, 2, HANDLE); r(5, 12, 2, 3, HANDLE); r(2, 12, 2, 2, '#8b8a94'); r(3, 14, 2, 1, '#8b8a94'); },
+    pool(r) { r(1, 6, 14, 8, '#8b8a94'); r(1, 6, 14, 1, '#b0aba4'); r(2, 7, 12, 5, '#3b78c2'); r(4, 8, 3, 1, '#8fc0f0'); r(9, 10, 3, 1, '#8fc0f0'); r(1, 13, 14, 1, '#5e5b62'); r(6, 3, 1, 3, '#c8e0ff'); r(9, 2, 1, 4, '#c8e0ff'); },
+    // ---- instruments ----
+    panpipe(r) { const c = '#d8c080'; [10, 9, 8, 7, 5, 4].forEach((h, k) => { r(2 + k * 2, 3, 2, h, k % 2 ? c : shade(c, .15)); r(2 + k * 2, 3, 1, 1, '#2a2018'); }); r(2, 6, 12, 2, '#8a5a2b'); r(2, 6, 12, 1, '#a8733a'); },
+    fiddle(r, c) { r(6, 0, 3, 1, shade(c, -.4)); r(6, 1, 2, 5, shade(c, -.35)); r(4, 6, 6, 3, c); r(5, 9, 4, 1, c); r(3, 10, 8, 4, c); r(4, 14, 6, 1, c); r(4, 6, 1, 3, shade(c, .3)); r(5, 10, 1, 2, '#2a1a10'); r(8, 10, 1, 2, '#2a1a10'); r(6, 12, 2, 1, '#e8d8a8'); r(7, 2, 1, 10, '#e8e0d0');
+      for (let i = 0; i < 6; i++) r(9 + i, 13 - i * 2, 1, 2, HANDLE); r(15, 2, 1, 1, '#e8e0d0'); },
+    harp(r, c) { r(3, 2, 2, 12, c); r(5, 1, 6, 2, c); r(11, 2, 2, 2, c); for (let i = 0; i < 9; i++) r(12 - i, 4 + i, 2, 1, shade(c, -.15)); r(6, 3, 1, 8, '#f4e8c8'); r(8, 3, 1, 6, '#f4e8c8'); r(10, 4, 1, 3, '#f4e8c8'); r(2, 13, 9, 2, shade(c, -.35)); r(3, 2, 1, 11, shade(c, .3)); r(5, 1, 6, 1, shade(c, .3)); },
+    musicbox(r) { r(2, 7, 11, 7, '#8a5a2b'); r(2, 5, 11, 2, '#a8733a'); r(2, 5, 11, 1, '#c99a5a'); r(2, 9, 11, 1, '#c9a23a'); r(6, 10, 3, 2, '#c9a23a'); r(13, 10, 2, 1, '#c9cdd6'); r(14, 8, 1, 3, '#c9cdd6'); const n = '#f4e8c8'; r(5, 0, 1, 4, n); r(4, 3, 2, 2, n); r(9, 1, 1, 3, n); r(8, 3, 2, 1, n); r(5, 0, 5, 1, n); },
+    // ---- odds and ends ----
+    scrap(r) { r(2, 10, 6, 3, '#7d7a80'); r(2, 10, 6, 1, '#a5a2a8'); r(6, 7, 5, 2, '#a5a2a8'); r(4, 5, 2, 5, '#8b8a94'); r(9, 4, 4, 2, '#9a6a4a'); r(11, 3, 2, 1, '#b8805a'); disc(r, 12, 10, 2, '#8b8a94'); r(12, 10, 1, 1, '#3a3a44'); r(2, 13, 12, 1, '#4a4a55'); },
+    shard(r, c) { r(7, 1, 1, 1, c); r(6, 2, 3, 10, c); r(7, 3, 1, 7, '#ffffff'); r(3, 6, 1, 1, shade(c, -.15)); r(3, 7, 3, 6, shade(c, -.15)); r(11, 3, 1, 1, shade(c, .1)); r(10, 4, 3, 8, shade(c, .1)); r(11, 5, 1, 4, '#ffffff'); r(2, 12, 12, 2, '#6a6a78'); r(2, 12, 12, 1, '#8a8a98'); },
+    rug(r, c) { r(2, 6, 11, 5, c); r(2, 6, 11, 1, shade(c, .25)); r(2, 10, 11, 1, shade(c, -.3)); r(5, 6, 1, 5, shade(c, -.3)); r(9, 6, 1, 5, '#e8c040'); disc(r, 13, 8, 2, shade(c, .15)); r(13, 8, 1, 1, shade(c, -.45)); for (let y = 6; y < 11; y += 2) r(1, y, 1, 1, '#e8e0d0'); },
+    tapestry(r, c) { r(1, 1, 14, 1, '#7d5230'); r(2, 2, 12, 11, c); r(2, 2, 12, 1, '#e8c040'); r(2, 12, 12, 1, '#e8c040'); r(7, 6, 2, 5, '#6b4423'); disc(r, 8, 5, 2, '#4c8a3a'); r(4, 10, 8, 1, shade(c, -.25)); r(3, 13, 1, 2, '#e8c040'); r(8, 13, 1, 2, '#e8c040'); r(12, 13, 1, 2, '#e8c040'); },
+    scarf(r, c) { const d = shade(c, -.25); r(3, 2, 10, 2, c); r(2, 4, 2, 3, c); r(12, 4, 2, 3, c); r(3, 7, 10, 2, d); r(3, 2, 10, 1, shade(c, .25)); r(8, 8, 3, 6, c); r(11, 8, 2, 5, d); r(8, 10, 3, 1, d); r(11, 10, 2, 1, c); r(8, 14, 1, 1, c); r(10, 14, 1, 1, c); r(11, 13, 1, 1, d); },
     fist(r) { const c = '#e3b58c'; r(4, 5, 8, 7, c); r(3, 8, 1, 3, c); r(4, 5, 8, 1, shade(c, .3)); for (let x = 6; x < 12; x += 2) r(x, 6, 1, 3, shade(c, -.25)); r(5, 12, 6, 2, '#8a5a2b'); },
   };
   function icon(spec) { return memo('i' + spec.join(), () => polish(mk(16, 16, r => ICON[spec[0]](r, spec[1], spec[2])))); }
-  // Item icons are drawn as 16-pixel art, then doubled with the Scale2x rule (which rounds off stair-step edges into
-  // smooth diagonals), lit from the top left (a bright rim up and left, a dark rim down and right), given an outline
-  // in a deep shade of whatever colour it touches rather than plain black, and a soft shadow.
+  // Item icons are 16-pixel art, kept blocky: each pixel on the top or left edge is lit, each on the bottom or right edge
+  // shaded, then a 1-pixel outline in a deep shade of the colour it touches (not plain black), and a faint drop shadow.
   function polish(src) {
-    const w = 16, W2 = 32, a = new Uint32Array(src.getContext('2d').getImageData(0, 0, w, w).data.buffer.slice(0));
-    for (let i = 0; i < a.length; i++) if ((a[i] >>> 24) < 128) a[i] = 0; else a[i] |= 0xff000000;
-    const P = (x, y) => x < 0 || y < 0 || x >= w || y >= w ? 0 : a[y * w + x];
-    const b = new Uint32Array(W2 * W2);
-    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
-      const E = P(x, y), B = P(x, y - 1), D = P(x - 1, y), F = P(x + 1, y), H = P(x, y + 1);
-      let e0 = E, e1 = E, e2 = E, e3 = E;
-      if (B !== H && D !== F) { if (D === B) e0 = D; if (B === F) e1 = F; if (D === H) e2 = D; if (H === F) e3 = F; }
-      const i = y * 2 * W2 + x * 2; b[i] = e0; b[i + 1] = e1; b[i + W2] = e2; b[i + W2 + 1] = e3;
-    }
+    const W2 = 16, b = new Uint32Array(src.getContext('2d').getImageData(0, 0, W2, W2).data.buffer.slice(0));
+    for (let i = 0; i < b.length; i++) if ((b[i] >>> 24) < 128) b[i] = 0; else b[i] |= 0xff000000;
     const Q = (x, y) => x < 0 || y < 0 || x >= W2 || y >= W2 ? 0 : b[y * W2 + x];
     // colour maths on 0xAABBGGRR words
     const mix = (c, t, k) => { const ch = s => { const v = (c >>> s) & 255; return Math.round(v + (t - v) * k) & 255; }; return (0xff000000 | (ch(16) << 16) | (ch(8) << 8) | ch(0)) >>> 0; };
     const out = new Uint32Array(W2 * W2);
     for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) {
       const c = Q(x, y); if (!c) continue;
-      const lit = !Q(x - 1, y) || !Q(x, y - 1), dark = !Q(x + 1, y) || !Q(x, y + 1) || !Q(x + 1, y + 1);
-      out[y * W2 + x] = lit && !dark ? mix(c, 255, .22) : dark && !lit ? mix(c, 0, .22) : c;
+      const lit = !Q(x - 1, y) || !Q(x, y - 1), dark = !Q(x + 1, y) || !Q(x, y + 1);
+      out[y * W2 + x] = lit && !dark ? mix(c, 255, .14) : dark && !lit ? mix(c, 0, .16) : c;
     }
-    // outline: each empty pixel next to the art takes a deep shade of its neighbour
     const line = new Uint32Array(out);
     for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) {
       if (out[y * W2 + x]) continue;
       const n = Q(x, y - 1) || Q(x - 1, y) || Q(x + 1, y) || Q(x, y + 1);
-      if (n) line[y * W2 + x] = mix(mix(n, 0, .62), 0x30, .25);
+      if (n) line[y * W2 + x] = mix(mix(n, 0, .66), 0x28, .25);
     }
-    // a soft shadow down and to the right
     const fin = new Uint32Array(line);
-    for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) if (!line[y * W2 + x] && x && y && (line[(y - 1) * W2 + x - 1] || (y > 1 && x > 1 && line[(y - 2) * W2 + x - 2]))) fin[y * W2 + x] = 0x55000000;
+    for (let y = 1; y < W2; y++) for (let x = 1; x < W2; x++) if (!line[y * W2 + x] && line[(y - 1) * W2 + x - 1]) fin[y * W2 + x] = 0x50000000;
     const c = document.createElement('canvas'); c.width = c.height = W2;
-    const g = c.getContext('2d'); g.putImageData(new ImageData(new Uint8ClampedArray(fin.buffer), W2, W2), 0, 0);
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(fin.buffer), W2, W2), 0, 0);
     return c;
   }
   const urls = {};
