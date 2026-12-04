@@ -1057,7 +1057,7 @@ function playerTick() {
     const p = pathToGoal(g);
     if (!p) { if (!g.auto) msg("I can't reach that."); P.goal = g = null; P.path = []; } else P.path = p;
   }
-  for (let i = 0; i < 2 && P.path.length && !stunned; i++) {
+  for (let i = 0, n = stepsPerTick(); i < n && P.path.length && !stunned; i++) {
     const [nx, ny] = P.path.shift();
     if (World.blocked(nx, ny)) { P.path = []; break; }
     face(P, nx, ny); P.x = nx; P.y = ny; P.trail.push([nx, ny]);
@@ -1072,6 +1072,8 @@ function playerTick() {
   const a = P.action;
   if (a) (XACT[a.kind] || { gather: gatherTick, make: makeTick, fire: fireTick, offer: offerTick, steal: stealTick, pick: pickTick, feed: feedTick, lock: lockTick, plant: plantTick, harvest: harvestTick, agil: agilTick, tele: teleTick }[a.kind])(a);
 }
+// how many tiles you move each tick (a boat can be quicker than running)
+function stepsPerTick() { return 2; }
 function tick() {
   G.tick++;
   playerTick();

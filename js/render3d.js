@@ -91,6 +91,7 @@ const Render = (() => {
   // ---------- ground ----------
   const GRASSY = t => t === T.GRASS || t === T.FLOWER;
   const deep = () => P.x > 145;
+  const SURFACE_CLIP = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 145)], DEEP_CLIP = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -145)];
   let depthMap = null;
   function depth(x, y) {
     if (!depthMap) {
@@ -300,7 +301,12 @@ const Render = (() => {
       sh.fragmentShader = 'uniform float uFoam;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         float wl = -.14 + uFoam * .012 + sin(vWP.x * 3.1 + vWP.z * 2.3) * .004;
         float fb = smoothstep(wl - .012, wl, vWP.y) * (1. - smoothstep(wl + .018, wl + .045, vWP.y)) * step(vWP.x, 140.);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, 1.), fb * .6);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, 1.), fb * .6);`).replace('#include <fog_fragment>', `#include <fog_fragment>
+        // the sea bed fades into the sky at the edges of the map, like the water above it (but never the dungeon)
+        float edge = vWP.x > 141. || vWP.y > -.16 ? 0. : max(max(smoothstep(133., 139.5, vWP.x), smoothstep(3.5, -.5, vWP.x)), max(smoothstep(2.5, -.5, vWP.z), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWP.z)));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge);`);
+      sh.uniforms.uSea = { value: sky.sea };
+      sh.fragmentShader = 'uniform vec3 uSea;\n' + sh.fragmentShader;
     };
     groundMesh = new THREE.Mesh(g, gm);
     groundMesh.receiveShadow = true; scene.add(groundMesh);
@@ -309,6 +315,14 @@ const Render = (() => {
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2)); wg.setIndex(wi); wg.computeVertexNormals();
     waterTex = [0, 1].map(f => tex(Art.terrain('water', f), true));
     waterMat = new THREE.MeshPhongMaterial({ map: waterTex[0], transparent: true, opacity: .8, specular: 0xfff4dd, shininess: 90 });
+    // out at the edges of the map the sea fades into the sky, so it seems to go on for ever
+    waterMat.onBeforeCompile = sh => {
+      sh.uniforms.uSea = { value: sky.sea };
+      sh.vertexShader = 'varying vec2 vWXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWXZ = transformed.xz;');
+      sh.fragmentShader = 'uniform vec3 uSea;\nvarying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>
+        float edge = max(max(smoothstep(133., 139.5, vWXZ.x), smoothstep(3.5, -.5, vWXZ.x)), max(smoothstep(2.5, -.5, vWXZ.y), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWXZ.y)));
+        gl_FragColor = vec4(mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge), mix(gl_FragColor.a, 1., edge));`);
+    };
     waterMesh = new THREE.Mesh(wg, waterMat); waterMesh.receiveShadow = true; scene.add(waterMesh);
   }
 
@@ -965,7 +979,7 @@ const Render = (() => {
   function slopeAt(x, z, r = .4) { return [(heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r), (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r)]; }
   // Tall upright things (posts, poles, towers) stay plumb and are set down to the low side so they never float;
   // everything else is tipped to lie flat against the hillside.
-  const UPRIGHT = new Set(['runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
+  const UPRIGHT = new Set(['berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
   function slopeMatrix(t, x, y, z) {
     const [sx, sz] = slopeAt(x, z); if (Math.abs(sx) + Math.abs(sz) < .03) return null;
     if (UPRIGHT.has(t)) { const low = Math.min(heightAt(x - .35, z - .35), heightAt(x + .35, z - .35), heightAt(x - .35, z + .35), heightAt(x + .35, z + .35)); return new THREE.Matrix4().makeTranslation(0, low - y, 0); }
@@ -978,6 +992,30 @@ const Render = (() => {
     for (let i = from; i < Bd.p.length; i += 3) {
       v.set(Bd.p[i], Bd.p[i + 1], Bd.p[i + 2]).applyMatrix4(m); Bd.p[i] = v.x; Bd.p[i + 1] = v.y; Bd.p[i + 2] = v.z;
       v.set(Bd.n[i], Bd.n[i + 1], Bd.n[i + 2]).applyMatrix3(nm).normalize(); Bd.n[i] = v.x; Bd.n[i + 1] = v.y; Bd.n[i + 2] = v.z;
+    }
+  }
+  // Your boat: a skiff, a cutter or a sloop, built along its length (bow toward +z before turning by r) into F.
+  function boatParts(F, tier, cx, cy, cz, r) {
+    const cs = Math.cos(r), sn = Math.sin(r);
+    const p = (col, a, yy, b, w, hh, d) => F.box(col, cx + a * cs + b * sn, cy + yy, cz - a * sn + b * cs, w, hh, d, r);
+    const L = [0, 1.2, 1.9, 2.5][tier], W = [0, .5, .76, .96][tier], H = [0, .18, .24, .3][tier], dk = '#6b4423', hull = tier === 3 ? '#f1ede4' : '#8a5a2b';
+    p('#7a4a26', 0, .02, 0, W - .04, .06, L);
+    for (const s of [-1, 1]) p(hull, s * W / 2, H / 2 + .02, -.05, .06, H, L - .1);
+    for (const s of [-1, 1]) p('#a8733a', s * W / 2, H + .03, -.05, .08, .03, L - .1);
+    p(hull, 0, H / 2 + .02, -L / 2 + .02, W, H, .06);
+    // the bow narrows to a point
+    for (const s of [-1, 1]) p(hull, s * W * .28, H / 2 + .04, L / 2 - .07, .06, H + .02, .26);
+    p(dk, 0, H / 2 + .06, L / 2 + .03, .12, H + .06, .12);
+    p(tier === 1 ? '#a8733a' : tier === 2 ? '#3b78c2' : '#c9a23a', 0, .05, 0, W + .04, .04, L - .2);
+    if (tier === 1) { p('#c9965a', 0, .14, -.25, W - .04, .04, .14); for (const s of [-1, 1]) p('#c9965a', s * (W / 2 + .12), .2, -.05, .04, .04, .8); return; }
+    const mh = tier === 2 ? 1.9 : 2.5;
+    p(dk, 0, mh / 2, .2, .07, mh, .07); p(dk, 0, .5, -.15, .05, .05, L * .45);
+    p('#f4f1e8', 0, .55 + (mh - .7) / 2, -.12, .02, mh - .7, L * .38);
+    p('#e8e0d0', 0, .45 + (mh - .9) / 2, .2 + L * .2, .02, mh - .95, L * .18);
+    p('#c0392b', 0, mh + .05, .32, .02, .1, .2);
+    if (tier === 3) {
+      p('#a8733a', 0, .35, -L / 2 + .45, .6, .3, .55); p(dk, 0, .52, -L / 2 + .45, .66, .05, .61); p('#3a4a6a', .301, .36, -L / 2 + .45, .01, .1, .2);
+      p(dk, 0, 1.6 / 2, L / 2 - .5, .06, 1.6, .06); p('#f4f1e8', 0, .5 + .45, L / 2 - .65, .02, .9, .4);
     }
   }
   function buildStatics() {
@@ -1560,6 +1598,135 @@ const Render = (() => {
           for (const a of [-.32, .32]) { B.box(woodD, x + a, y + .22, z - .12, .06, .46, .06, 0, .3).box(woodD, x + a, y + .22, z + .12, .06, .46, .06, 0, -.3); }
           B.box(wood, x, y + .44, z, .8, .07, .1).box('#c9965a', x + .1, y + .5, z, .7, .05, .2, .3).box('#c9cdd6', x - .1, y + .58, z + .05, .3, .1, .02, .3); break;
         case 'hotspot': buildHotspot(o, x, y, z, h); break;
+        // ---- sailing, archaeology, brewing and beastcraft ----
+        case 'berth': {
+          // a tarred post standing out of the water, and your boat tied up beside it while you are ashore
+          const sy = -.14, top = sy + .55, Bh = BERTHS[o.k];
+          B.add(CYL12, '#4a3020', M(x, (y + top) / 2, z, .2, top - y, .2)).add(CYL12, '#3a2418', M(x, top + .02, z, .24, .04, .24)).add(CYL12, '#c9b98a', M(x, sy + .3, z, .26, .06, .26));
+          if (Bh) {
+            const [sx, sz] = Bh.sea, r = sz !== z ? Math.PI / 2 : 0;
+            B.box('#c9b98a', (x + sx) / 2, sy + .25, (z + sz) / 2, sz !== z ? .03 : .9, .03, sz !== z ? .9 : .03);
+            for (const t of [1, 2, 3]) boatParts(fruit(o, null, () => !!P && !P.flags.afloat && P.flags.boat === t && (P.flags.moored || 'dock') === o.k), t, sx, sy - .02, sz, r);
+          }
+          break;
+        }
+        case 'wreck': {
+          const sy = -.14, k = o.k, dk = '#4a3020', md = '#6b4423', F = fruit(o);
+          if (k === 'drift') {
+            for (let i = 0; i < 4; i++) B.add(CYL, i % 2 ? '#8a6a4a' : '#7a5a3a', M(x + Math.cos(i * 1.7) * .2, sy + .02, z + Math.sin(i * 1.7) * .2, .12, 1 - i * .12, .12, 0, Math.PI / 2, i * .8));
+            B.add(ICO, '#3f6a3a', M(x + .2, sy + .04, z - .1, .3, .06, .2)).add(ICO, '#4a7a3a', M(x - .25, sy + .03, z + .2, .22, .05, .18));
+            F.box('#a8733a', x + .35, sy + .06, z + .3, .22, .16, .22, .4).add(CYL12, '#8a5a2b', M(x - .35, sy + .04, z - .3, .2, .26, .2, 0, Math.PI / 2, .9));
+          } else if (k === 'sunk') {
+            B.box(md, x, sy + .05, z, .5, .3, 1.1, .5, -.35, .25).box('#8a5a2b', x + .05, sy + .25, z + .3, .36, .06, .3, .5, -.35, .25).box(dk, x - .1, sy + .2, z - .2, .05, .4, .05, 0, .3, .4);
+            F.box('#a8733a', x - .4, sy + .06, z + .3, .2, .14, .2, .7).add(CYL12, '#8a5a2b', M(x + .4, sy + .04, z - .35, .18, .24, .18, 0, Math.PI / 2, .3));
+          } else {
+            // a big hull keeled over, its masts broken off; the grander the ship, the more there is to it
+            const big = k === 'merchant' ? 1 : k === 'warship' ? 1.2 : 1.35, hull = k === 'warship' ? '#3a3036' : k === 'galleon' ? '#5a2a1e' : md, trim = k === 'galleon' ? '#e8b923' : k === 'warship' ? '#8a2a2a' : '#a8733a';
+            B.box(hull, x, sy + .1 * big, z, .9 * big, .55 * big, 2.2 * big, 0, 0, .45).box(trim, x - .18 * big, sy + .38 * big, z, .06, .08, 2.2 * big, 0, 0, .45)
+              .box(hull, x + .05, sy + .25 * big, z + 1.05 * big, .6 * big, .5 * big, .4 * big, 0, -.3, .45).box('#5a4a3a', x + .15, sy + .32 * big, z, .7 * big, .04, 1.9 * big, 0, 0, .45)
+              .box(dk, x - .25, sy + .9 * big, z + .3, .1, 1.5 * big, .1, 0, .15, .7).box(dk, x + .1, sy + .5 * big, z - .7 * big, .08, .7 * big, .08, 0, -.2, .3);
+            if (k === 'galleon' || k === 'warship') B.box(hull, x, sy + .4 * big, z - .95 * big, .9 * big, .6 * big, .5 * big, 0, 0, .45).box(trim, x - .2, sy + .72 * big, z - .95 * big, .5 * big, .05, .52 * big, 0, 0, .45);
+            if (k === 'warship') for (const b of [-.5, 0, .5]) B.add(CYL12, '#2a2a30', M(x - .48 * big, sy + .25, z + b * big, .1, .4, .1, 0, Math.PI / 2, 0));
+            B.box(k === 'galleon' ? '#c8b8a0' : '#d8d0c0', x - .5, sy + 1.2 * big, z + .3, .03, .6 * big, .5 * big, 0, .15, .7);
+            F.box('#a8733a', x + .9 * big, sy + .06, z + .6, .26, .18, .26, .3).add(CYL12, '#8a5a2b', M(x + .8 * big, sy + .05, z - .7, .22, .3, .22, 0, Math.PI / 2, .6)).box('#c9b98a', x - .9 * big, sy + .02, z - .2, .3, .04, .3, .9);
+            if (k === 'galleon') { F.box('#8a5a2b', x + .7, sy + .1, z + 1.1, .3, .2, .22).box('#e8b923', x + .7, sy + .21, z + 1.1, .24, .03, .16); LIGHT_SRC.push([x + .7, sy + .5, z + 1.1, 0xffd060, .8, 1]); }
+          }
+          break;
+        }
+        case 'seamark': {
+          if (World.get(x, z) === T.WATER) {
+            // a striped buoy with a lamp on top
+            const sy = -.14;
+            B.add(CYL12, '#e8b923', M(x, sy + .1, z, .5, .26, .5)).add(CONE, '#e8b923', M(x, sy + .45, z, .34, .5, .34)).box('#2a2a30', x, sy + .45, z, .3, .08, .3).add(CYL, '#4a4a55', M(x, sy + .78, z, .04, .25, .04));
+            L.add(ICO, '#fff0b0', M(x, sy + .93, z, .1, .1, .1)); LIGHT_SRC.push([x, sy + .9, z, 0xffe0a0, .9, 1]);
+          } else {
+            // a cairn of piled stones with a marker pole
+            for (let i = 0; i < 5; i++) B.add(DODE, ['#8b8680', '#7d7873', '#9a958e'][i % 3], M(x + (i % 2 ? .1 : -.1) * (i < 3 ? 1 : 0), y + .12 + i * .14, z + (i % 3 - 1) * .08 * (i < 3 ? 1 : 0), .42 - i * .06, .2, .4 - i * .06, i));
+            B.add(CYL, '#6b4423', M(x, y + .95, z, .04, .7, .04)).box('#c8382e', x + .13, y + 1.18, z, .24, .14, .02);
+          }
+          break;
+        }
+        case 'zonebuoy': {
+          const sy = -.14, c = o.k === 3 ? '#c8382e' : '#e8b923';
+          B.add(CYL12, c, M(x, sy + .1, z, .44, .3, .44)).add(CYL12, '#f1ede4', M(x, sy + .3, z, .3, .12, .3)).add(CYL12, c, M(x, sy + .46, z, .22, .22, .22)).add(CYL, '#4a4a55', M(x, sy + .66, z, .03, .2, .03)).add(CONE, c, M(x, sy + .8, z, .14, .14, .14));
+          break;
+        }
+        case 'cargodrop':
+          B.box('#8a6a4a', x, y + .03, z, .9, .06, .9).box('#a8733a', x - .15, y + .2, z - .1, .4, .34, .4).box('#8a5a2b', x + .22, y + .16, z + .18, .34, .26, .34, .3).box('#c99a5a', x - .1, y + .48, z - .08, .3, .24, .3, .5)
+            .add(CYL, '#6b4423', M(x + .36, y + .7, z - .32, .05, 1.4, .05)).box('#3b78c2', x + .52, y + 1.25, z - .32, .3, .18, .02);
+          break;
+        case 'gullnest': {
+          for (let i = 0; i < 3; i++) B.add(DODE, ['#8b8680', '#7d7873', '#9a958e'][i], M(x + (i - 1) * .28, y + .12, z - .2 + (i % 2) * .3, .4, .26, .36, i + h % 4));
+          B.add(CYL12, '#8a7a5a', M(x, y + .32, z, .42, .1, .42)).add(CYL12, '#5a4a2a', M(x, y + .36, z, .3, .03, .3));
+          fruit(o).add(ICO, '#f1ede4', M(x - .05, y + .4, z, .1, .13, .1)).add(ICO, '#e8e0c8', M(x + .07, y + .4, z + .04, .1, .12, .1)).box('#f4f1e8', x + .2, y + .38, z - .15, .2, .01, .04, .6);
+          break;
+        }
+        case 'slipway':
+          B.box('#6b4423', x, y + .05, z, .5, .1, 1.6).box('#8a5a2b', x - .3, y + .2, z - .5, .08, .3, .08).box('#8a5a2b', x + .3, y + .2, z - .5, .08, .3, .08).box('#8a5a2b', x - .3, y + .2, z + .5, .08, .3, .08).box('#8a5a2b', x + .3, y + .2, z + .5, .08, .3, .08)
+            .box('#7a4a26', x, y + .3, z, .1, .08, 1.5);
+          for (let i = 0; i < 5; i++) { const b = -.6 + i * .3, w = .55 - Math.abs(i - 2) * .07; for (const s of [-1, 1]) B.box('#c9965a', x + s * w / 2, y + .48, z + b, .05, .36, .05, 0, 0, s * .45); }
+          B.box('#c9965a', x - .25, y + .5, z, .04, .04, 1.3).box('#c9965a', x + .25, y + .5, z, .04, .04, 1.3);
+          break;
+        case 'digspot': {
+          const k = o.k, F = fruit(o);
+          if (k === 'midden') {
+            B.add(ICO, '#5a3e26', M(x, y + .08, z, .8, .26, .7, h % 5)).add(ICO, '#6a4a30', M(x + .2, y + .12, z - .1, .4, .2, .36, h % 3));
+            F.box('#c8a07a', x - .15, y + .2, z + .1, .12, .03, .1, .5).box('#e8dcc8', x + .1, y + .22, z + .15, .1, .03, .06, 1.2).box('#8a6a4a', x - .2, y + .18, z - .15, .08, .05, .08, .3);
+          } else if (k === 'footings') {
+            for (const [a, b, w, d] of [[-.3, 0, .14, .8], [0, -.3, .7, .14], [.3, .1, .14, .5]]) B.box('#8b8a94', x + a, y + .08, z + b, w, .16, d).box('#9a99a3', x + a, y + .17, z + b, w * .9, .03, d * .9);
+            B.add(ICO, '#5a3e26', M(x + .1, y + .03, z + .2, .4, .08, .35));
+            F.box('#b8603a', x + .05, y + .1, z + .1, .16, .04, .1, .4).add(DODE, '#7d7a80', M(x - .1, y + .08, z + .25, .08, .06, .08));
+          } else if (k === 'barrow') {
+            B.add(ICO, '#4c8a3a', M(x, y + .18, z - .05, 1, .5, .9, h % 4)).box('#8b8a94', x - .18, y + .2, z + .38, .08, .36, .08).box('#8b8a94', x + .18, y + .2, z + .38, .08, .36, .08).box('#9a99a3', x, y + .42, z + .38, .5, .08, .12)
+              .box('#1a1418', x, y + .18, z + .41, .28, .3, .02);
+            F.box('#b87a3d', x + .1, y + .04, z + .48, .12, .04, .06).add(ICO, '#c9c1a8', M(x - .1, y + .04, z + .5, .1, .05, .08));
+          } else if (k === 'cache') {
+            B.add(ICO, '#cbb27c', M(x, y + .06, z, .8, .2, .7, h % 5)).box('#4a3020', x + .05, y + .14, z, .5, .2, .34, .3, 0, .15).box('#c9a23a', x + .05, y + .25, z, .52, .03, .36, .3, 0, .15);
+            F.add(ICO, '#e8b923', M(x - .2, y + .14, z + .2, .08, .06, .08)).add(ICO, '#e8b923', M(x - .1, y + .13, z + .26, .07, .05, .07));
+          } else {
+            // the sunken vault: steps cut down to a stone hatch, ringed with old carved stones
+            B.box('#6f6e78', x, y + .02, z, .9, .04, .9).box('#3a3840', x, y + .03, z, .6, .02, .6).box('#8b8a94', x, y + .06, z - .15, .5, .06, .14).box('#7a7984', x, y + .04, z + .02, .5, .04, .14);
+            for (const [a, b] of [[-.42, -.42], [.42, -.42], [-.42, .42], [.42, .42]]) B.box('#9a99a3', x + a, y + .2, z + b, .14, .4, .14).box('#7fd8ea', x + a, y + .3, z + b + (b > 0 ? .071 : -.071), .06, .1, .005);
+            F.add(ICO, '#7fd8ea', M(x, y + .1, z + .15, .1, .08, .1));
+            C.add(ICO, '#a8ecf6', M(x + .2, y + .07, z + .2, .06, .05, .06));
+          }
+          break;
+        }
+        case 'findbench':
+          B.box('#8a5a2b', x, y + .4, z, .9, .06, .55).box('#6b4423', x - .38, y + .2, z - .2, .06, .4, .06).box('#6b4423', x + .38, y + .2, z - .2, .06, .4, .06).box('#6b4423', x - .38, y + .2, z + .2, .06, .4, .06).box('#6b4423', x + .38, y + .2, z + .2, .06, .4, .06)
+            .add(CYL12, '#c9c1a8', M(x - .2, y + .47, z, .24, .08, .24)).add(CYL12, '#6aa5e2', M(x - .2, y + .5, z, .2, .02, .2)).box('#c8a07a', x + .1, y + .46, z - .1, .1, .04, .08).box('#8b8a94', x + .25, y + .46, z + .05, .12, .05, .1, .5)
+            .box('#d8c078', x + .05, y + .45, z + .15, .2, .02, .04, .3).box('#6b4423', x + .05, y + .45, z + .15, .07, .03, .05, .3);
+          break;
+        case 'sieve':
+          for (const a of [-.3, .3]) B.box('#6b4423', x + a, y + .25, z, .05, .5, .05, 0, 0, a > 0 ? -.2 : .2);
+          B.box('#8a5a2b', x, y + .45, z, .7, .05, .5).box('#b8b0a0', x, y + .47, z, .6, .01, .42).add(ICO, '#5a3e26', M(x, y + .05, z, .5, .1, .4));
+          break;
+        case 'dugsoil':
+          B.add(ICO, '#5a3e26', M(x, y + .14, z, .9, .4, .8, h % 5)).add(ICO, '#6a4a30', M(x + .15, y + .24, z + .05, .5, .24, .44, h % 3)).box('#7d5230', x - .2, y + .3, z + .1, .04, .6, .04, 0, .3, .3);
+          break;
+        case 'vat': {
+          // a broad oak vat bound with iron, its brew shown in the colour of whatever is working inside
+          B.add(CYL12, '#8a5a2b', M(x, y + .36, z, .86, .72, .86)).add(CYL12, '#4a4a55', M(x, y + .12, z, .88, .05, .88)).add(CYL12, '#4a4a55', M(x, y + .6, z, .88, .05, .88)).add(CYL12, '#6b4423', M(x, y + .73, z, .9, .04, .9))
+            .box('#4a4a55', x + .44, y + .22, z, .06, .06, .06).box('#c9b98a', x + .42, y + .9, z - .2, .04, .4, .04, 0, 0, .4);
+          const liq = new THREE.MeshLambertMaterial({ color: 0xd8a040 });
+          fruit(o, liq, f => { const v = P && P.flags.vats && P.flags.vats[o.k], B2 = v && BREW[v.id]; if (B2 && f.col !== B2.col) { f.col = B2.col; f.mat.color.set(B2.col); } return !!B2; }).add(CYL12, '#ffffff', M(x, y + .68, z, .78, .02, .78));
+          break;
+        }
+        case 'hopvine': {
+          B.add(CYL, '#6b4423', M(x, y + 1.15, z, .07, 2.3, .07)).box('#c9b98a', x, y + 2.2, z, .6, .02, .02);
+          for (let i = 0; i < 6; i++) { const a = i * 2.3 + h % 3; B.add(ICO, i % 2 ? '#3f7a30' : '#4f8f3a', M(x + Math.cos(a) * .14, y + .35 + i * .3, z + Math.sin(a) * .14, .42, .36, .42, a)); }
+          const F = fruit(o); for (let i = 0; i < 7; i++) { const a = i * 1.9 + h % 5; F.add(CONE, '#b8e070', M(x + Math.cos(a) * .24, y + .45 + i * .26, z + Math.sin(a) * .24, .12, .18, .12, a, Math.PI)); }
+          break;
+        }
+        case 'nestbox':
+          B.box('#8a5a2b', x, y + .2, z, .7, .4, .55).box('#6b4423', x, y + .41, z, .74, .03, .59).box('#d8c078', x, y + .44, z, .6, .04, .45).add(CYL, '#4a4a55', M(x + .3, y + .7, z - .2, .04, .6, .04)).box('#4a4a55', x + .2, y + 1, z - .2, .24, .03, .03);
+          L.add(ICO, '#ffc870', M(x + .1, y + .93, z - .2, .1, .12, .1));
+          fruit(o, null, () => !!P && !!P.flags.hatch).add(ICO, '#e8dcc0', M(x - .08, y + .52, z, .14, .18, .14)).add(ICO, '#d8ccb0', M(x + .1, y + .5, z + .06, .12, .15, .12));
+          break;
+        case 'kennel':
+          B.box('#8a5a2b', x, y + .3, z, .8, .6, .7).box('#1a1418', x, y + .22, z + .351, .3, .36, .01).add(CYL12, '#1a1418', M(x, y + .4, z + .352, .3, .01, .3, 0, Math.PI / 2))
+            .box('#8a3a2a', x - .22, y + .74, z, .52, .05, .8, 0, 0, .7).box('#8a3a2a', x + .22, y + .74, z, .52, .05, .8, 0, 0, -.7).box('#d8c078', x, y + .04, z + .5, .5, .05, .3).box('#e8e4d8', x, y + .5, z + .38, .3, .08, .01);
+          break;
         case 'basket':
           B.add(CYL12, '#a8834a', M(x, y + .14, z, .5, .28, .5)).add(CYL12, '#8a6a3a', M(x, y + .28, z, .54, .03, .54)).box('#8a6a3a', x, y + .42, z, .04, .03, .5, 0, 0, 0)
             .box('#8a6a3a', x, y + .35, z - .24, .04, .16, .03).box('#8a6a3a', x, y + .35, z + .24, .04, .16, .03)
@@ -1800,6 +1967,33 @@ const Render = (() => {
       b.box('#2c2433', 0, .24, -.14, .34, .24, .34).box('#3a3044', 0, .2, .13, .2, .14, .18).box('#a33', 0, .365, -.14, .08, .01, .2).box('#e33', -.05, .24, .225, .03, .03, .01).box('#e33', .05, .24, .225, .03, .03, .01);
       for (let i = 0; i < 8; i++) { const s = i < 4 ? -1 : 1, k = i % 4, z = .2 - k * .11, g = part(new Builder().box('#2c2433', s * .16, -.02, 0, .32, .03, .03, 0, 0, s * -.5).box('#2c2433', s * .3, -.15, 0, .03, .2, .03), s * .08, .22, z, mat); legs.push(g); root.add(g); }
       height = .5;
+    } else if (type === 'hound') {
+      // a ginger hound with a white chest and a curled tail
+      b.box('#b8743a', 0, .3, 0, .2, .17, .42).box('#c88a4a', 0, .39, 0, .18, .03, .38).box('#b8743a', 0, .4, .25, .16, .15, .15).box('#f1e4d0', 0, .36, .34, .09, .07, .1).box('#1b1b22', 0, .39, .395, .035, .03, .02)
+        .box('#8a5428', -.07, .5, .22, .05, .08, .04, 0, 0, .3).box('#8a5428', .07, .5, .22, .05, .08, .04, 0, 0, -.3).box('#1b1b22', -.081, .43, .3, .01, .025, .025).box('#1b1b22', .081, .43, .3, .01, .025, .025)
+        .box('#f1e4d0', 0, .25, .17, .14, .1, .1).box('#b8743a', 0, .42, -.26, .05, .05, .16, 0, .9).box('#c0392b', 0, .34, .2, .17, .03, .06);
+      for (const [x, z] of [[-.06, .14], [.06, .14], [-.06, -.14], [.06, -.14]]) leg(x, .22, z, .05, .22, '#9a6030'); height = .55;
+    } else if (type === 'magpie') {
+      b.box('#1b1b22', 0, .14, 0, .1, .1, .16).box('#f4f1e8', 0, .12, .01, .104, .06, .1).box('#1b1b22', 0, .2, .09, .08, .08, .08).box('#2a2a30', 0, .19, .14, .03, .02, .05).box('#ffd23a', -.041, .215, .11, .01, .015, .015).box('#ffd23a', .041, .215, .11, .01, .015, .015)
+        .box('#2a3a6a', -.06, .16, -.02, .02, .06, .14).box('#2a3a6a', .06, .16, -.02, .02, .06, .14).box('#1b1b22', 0, .15, -.17, .03, .02, .2, 0, -.2);
+      leg(-.02, .09, 0, .015, .09, '#2a2a30'); leg(.02, .09, 0, .015, .09, '#2a2a30'); height = .3;
+    } else if (type === 'otter') {
+      b.box('#6a4a30', 0, .12, 0, .16, .13, .4).box('#a8835a', 0, .09, .05, .14, .06, .3).box('#6a4a30', 0, .15, .24, .13, .11, .12).box('#c8a888', 0, .13, .3, .08, .05, .04).box('#1b1b22', 0, .15, .325, .03, .02, .01)
+        .box('#1b1b22', -.045, .19, .29, .02, .02, .01).box('#1b1b22', .045, .19, .29, .02, .02, .01).box('#5a3a24', 0, .1, -.3, .07, .05, .26, 0, .2);
+      for (const [x, z] of [[-.06, .12], [.06, .12], [-.06, -.12], [.06, -.12]]) leg(x, .06, z, .04, .06, '#4a3020'); height = .32;
+    } else if (type === 'mole') {
+      b.box('#3a3438', 0, .1, 0, .18, .14, .24).box('#4a4448', 0, .16, -.02, .16, .04, .2).box('#e89aa8', 0, .1, .15, .05, .04, .07).box('#e89aa8', -.1, .05, .08, .07, .02, .06).box('#e89aa8', .1, .05, .08, .07, .02, .06);
+      for (const [x, z] of [[-.06, -.08], [.06, -.08]]) leg(x, .04, z, .04, .04, '#2a2428'); height = .26;
+    } else if (type === 'eagle') {
+      b.box('#5a3a24', 0, .22, 0, .16, .15, .3).box('#f4f1e8', 0, .32, .16, .12, .12, .12).box('#e8b923', 0, .3, .24, .04, .04, .06).box('#1b1b22', -.061, .34, .18, .01, .02, .02).box('#1b1b22', .061, .34, .18, .01, .02, .02)
+        .box('#4a2e1a', -.24, .26, -.02, .34, .03, .18, 0, 0, -.15).box('#4a2e1a', .24, .26, -.02, .34, .03, .18, 0, 0, .15).box('#f4f1e8', 0, .2, -.2, .12, .03, .14);
+      leg(-.04, .14, .02, .03, .1, '#e8b923'); leg(.04, .14, .02, .03, .1, '#e8b923'); height = .42;
+    } else if (type === 'drake') {
+      // a small red drake: horned head on a curving neck, folded wings and a spiked tail
+      b.box('#b83a1a', 0, .26, 0, .2, .18, .36).box('#e8a040', 0, .2, .02, .16, .06, .3).box('#b83a1a', 0, .38, .2, .1, .16, .1, 0, -.4).box('#c84a20', 0, .46, .29, .13, .1, .17).box('#e8a040', 0, .43, .38, .08, .04, .04)
+        .box('#ffd23a', -.066, .49, .31, .01, .025, .025).box('#ffd23a', .066, .49, .31, .01, .025, .025).box('#f1e4d0', -.04, .54, .24, .025, .08, .025, 0, -.5).box('#f1e4d0', .04, .54, .24, .025, .08, .025, 0, -.5)
+        .box('#8a2a12', -.14, .36, -.02, .05, .16, .26, 0, 0, .5).box('#8a2a12', .14, .36, -.02, .05, .16, .26, 0, 0, -.5).box('#b83a1a', 0, .24, -.3, .08, .07, .22, 0, .3).box('#b83a1a', 0, .2, -.46, .05, .05, .14, 0, .4).box('#e8a040', 0, .24, -.54, .07, .02, .07, Math.PI / 4);
+      for (const [x, z] of [[-.08, .1], [.08, .1], [-.08, -.1], [.08, -.1]]) leg(x, .18, z, .06, .18, '#8a2a12'); height = .62;
     }
     const bm = new THREE.Mesh(b.geometry(), mat); bm.castShadow = true; root.add(bm); root.scale.setScalar(1.3); height *= 1.3; root.rotation.order = 'YXZ';
     return { root, mat, legs, arms: [], head: null, height, kind: 'animal', type };
@@ -2092,6 +2286,7 @@ const Render = (() => {
   }
   let lastNow = 0, waterFrame = 0, smokeAt = 0;
   const flutter = [], jumps = [], fireflies = [], birds = []; let nextJump = 0, nextFlock = 0;
+  let pBoat = null;
   function draw(now, t) {
     const dt = Math.min(.05, (now - (lastNow || now)) / 1000); lastNow = now;
     t = Math.max(0, Math.min(1, t));
@@ -2101,7 +2296,9 @@ const Render = (() => {
       if (P.blendAt) { const k = Math.min(1, (now - P.blendAt) / 220), e = k * k * (3 - 2 * k); px = P.fx + (px - P.fx) * e; pz = P.fy + (pz - P.fy) * e; if (k >= 1) { P.free = false; P.blendAt = 0; } }
       else { px = P.fx; pz = P.fy; }
     }
-    const py = heightAt(px, pz), dark = deep();
+    const py = P.flags.afloat ? -.14 : heightAt(px, pz), dark = deep();
+    // the dungeon lies past the east edge of the world: each side is cut away while you are in the other
+    renderer.clippingPlanes = dark ? DEEP_CLIP : SURFACE_CLIP;
     camTarget.lerp(new V3(px, py, pz), camTarget.lengthSq() ? Math.min(1, dt * 12) : 1);
     cam.position.copy(camTarget).add(camOff); cam.lookAt(camTarget);
     updateSky();
@@ -2158,7 +2355,11 @@ const Render = (() => {
     const seen = new Set();
     const show = (e, x, z) => {
       const m = modelOf(e); seen.add(e);
-      const moving = e.trail.length > 1 || (e === P && P.free && now - (P.movedAt || 0) < 90); let y = heightAt(x, z);
+      const afl = e === P && P.flags.afloat;
+      const moving = !afl && (e.trail.length > 1 || (e === P && P.free && now - (P.movedAt || 0) < 90)); let y = heightAt(x, z);
+      // standing in your boat, rocking on the swell; birds fly at your shoulder
+      if (afl) y = -.1 + Math.sin(now / 700) * .02;
+      if (e.fly) y += .95 + Math.sin(now / 260) * .07;
       // crossing an obstacle: up on the log, over the net, out over the pond on the rope
       if (e === P) {
         if (P.lift != null && P.agilBase) { const tgt = heightAt(P.agilBase[0], P.agilBase[1]) + P.lift; P._ly = P._lyOn ? P._ly + (tgt - P._ly) * Math.min(1, dt * 9) : y; P._lyOn = true; y = P._ly; }
@@ -2197,7 +2398,15 @@ const Render = (() => {
       if (n.role === 'seller' && n.trail.length < 2) { const o = stallOf(n); if (o) { const d = Math.hypot(o.x - x, o.y - z), u = Math.max(0, 1 - .6 / d); x += (o.x - x) * u; z += (o.y - z) * u; } }
       if ((x - px) ** 2 + (z - pz) ** 2 < R2) show(n, x, z);
     }
+    if (G.pet && !P.flags.afloat) { const [x, z] = entPos(G.pet, t); show(G.pet, x, z); }
     show(P, px, pz);
+    // your boat, while you are out on the water
+    if (P.flags.afloat) {
+      const tier = P.flags.boat || 1;
+      if (!pBoat || pBoat.tier !== tier) { if (pBoat) scene.remove(pBoat.m); const F = new Builder(); boatParts(F, tier, 0, 0, 0, 0); pBoat = { tier, m: F.mesh() }; scene.add(pBoat.m); }
+      const pm0 = models.get(P);
+      pBoat.m.visible = true; pBoat.m.position.set(px, -.16 + Math.sin(now / 700) * .02, pz); pBoat.m.rotation.set(Math.sin(now / 900) * .03, pm0 ? pm0.yaw : 0, Math.sin(now / 1100) * .04);
+    } else if (pBoat) pBoat.m.visible = false;
     for (const [e, m] of models) if (!seen.has(e)) { if (e.dead) burstAt(e.x, heightAt(e.x, e.y), e.y, 'puff', 0); scene.remove(m.root); models.delete(e); }
 
     // ground markers

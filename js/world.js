@@ -6,7 +6,7 @@ const World = (() => {
   const WALK = [0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1];
   const MINI = ['#0d0b10', '#4c8a3a', '#57963f', '#b89a62', '#dccb8c', '#3b78c2', '#9b6b3c', '#8b8a94', '#3a3840', '#8c8475', '#5a5262', '#8f6238', '#a59a88'];
   // decorations show on the minimap only when they are big
-  const MINI_OBJ = { runealtar: '#b080e0', hotspot: '#c9965a', htrap: '#c9b98a', lumber: '#c9965a', patch: '#5a3a1e', agilog: '#8a5a2b', agilpart: '#8a5a2b', agilwall: '#8b8a94', stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
+  const MINI_OBJ = { wreck: '#5a3a1e', berth: '#8a5a2b', seamark: '#e8b923', zonebuoy: '#e8b923', cargodrop: '#a8733a', digspot: '#6a4a2a', vat: '#a8733a', hopvine: '#5a8a3a', nestbox: '#c9a84a', kennel: '#8a5a2b', runealtar: '#b080e0', hotspot: '#c9965a', htrap: '#c9b98a', lumber: '#c9965a', patch: '#5a3a1e', agilog: '#8a5a2b', agilpart: '#8a5a2b', agilwall: '#8b8a94', stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
   const DECOR = new Set(['basket', 'stake', 'gobtower', 'totem', 'cage', 'gobhut', 'banner', 'bonepile', 'drum', 'hedge', 'washline', 'den', 'stump', 'mushrooms', 'hunterhut', 'trap', 'rockpile', 'wagon', 'table', 'chair', 'shelf', 'cupboard', 'fireplace', 'pots', 'plant', 'chest', 'altar', 'counter', 'hiderack', 'grindstone', 'grave', 'pew', 'ruin', 'fountain', 'lamp', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
   const ter = new Uint8Array(W * H), objs = new Array(W * H).fill(null);
   const mobSpawns = [], npcSpawns = [], reserved = new Set();
@@ -15,7 +15,9 @@ const World = (() => {
   const idx = (x, y) => y * W + x, inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const get = (x, y) => inb(x, y) ? ter[idx(x, y)] : T.VOID;
   const obj = (x, y) => inb(x, y) ? objs[idx(x, y)] : null;
-  const blocked = (x, y) => !inb(x, y) || !WALK[ter[idx(x, y)]] || !!objs[idx(x, y)];
+  // while the player is out in a boat, the game swaps in a test where only open water can be crossed
+  let sea = null;
+  const blocked = (x, y) => sea ? sea(x, y) : !inb(x, y) || !WALK[ter[idx(x, y)]] || !!objs[idx(x, y)];
   function set(x, y, t) { if (inb(x, y)) ter[idx(x, y)] = t; }
   function rect(x, y, w, h, t) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, t); }
   function ellipse(cx, cy, rx, ry, fn) { for (let y = Math.floor(cy - ry * 1.6); y <= cy + ry * 1.6; y++) for (let x = Math.floor(cx - rx * 1.6); x <= cx + rx * 1.6; x++) { const v = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; fn(x, y, v); } }
@@ -379,6 +381,51 @@ const World = (() => {
     for (let y = 51; y <= 57; y++) for (let x = 81; x <= 87; x++) { wipe(x, y); set(x, y, T.STONE); }
     for (const k in HOUSE) { const [x, y] = HOUSE[k].at; put(x, y, 'hotspot', k); }
     spawn(['builder', 80, 54]); wipe(80, 52); deco(80, 52, 'sign', 'Homestead plot. Construction lessons from Builder Moss.'); wipe(80, 57); deco(80, 57, 'lumber'); wipe(79, 56); deco(79, 56, 'sawhorse');
+    // --- the newest skills' places ---
+    const isLand = (x, y) => [T.GRASS, T.FLOWER, T.SAND, T.PATH].includes(get(x, y));
+    const onLand = (x, y, t, k) => isLand(x, y) && !objs[idx(x, y)] ? put(x, y, t, k) : null;
+    const atSea = (x, y, t, k) => get(x, y) === T.WATER && !objs[idx(x, y)] ? put(x, y, t, k) : null;
+    // a footpath that clears its own way through the trees, and bridges any water it crosses
+    const footpath = pts => { road(pts, .75); for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 3); for (let k = 0; k <= n; k++) { const px = ax + (bx - ax) * k / n, py = ay + (by - ay) * k / n; for (let y = Math.floor(py - .75); y <= py + .75; y++) for (let x = Math.floor(px - .75); x <= px + .75; x++) if ((x - px) ** 2 + (y - py) ** 2 <= .5625) wipe(x, y); } } };
+    // Sailing: Shipwright Odell and his slipway by the east dock, and a mooring at the end of the quay
+    wipe(96, 46); spawn(['shipwright', 96, 46]); wipe(95, 44); deco(95, 44, 'slipway'); wipe(94, 46); deco(94, 46, 'sign', 'The east dock. Sailing lessons, boats and cargo runs from Shipwright Odell.');
+    const berth = (id, name, x, y, land, sea) => { objs[idx(x, y)] = null; put(x, y, 'berth', id); BERTHS[id] = { name, land, sea, at: [x, y] }; reserved.add(idx(land[0], land[1])); reserved.add(idx(sea[0], sea[1])); };
+    berth('dock', 'the east dock', 104, 49, [104, 48], [104, 50]);
+    // three islets out in the eastern sea, each with a mooring on its west shore, a jetty store and a cairn
+    for (const k in ISLES) {
+      const I = ISLES[k], [cx, cy] = I.at, [rx, ry] = I.r;
+      ellipse(cx, cy, rx, ry, (x, y, v) => { const w = v + Math.sin(x * 1.7 + y * .9) * .08; if (w < .5) set(x, y, (x * 7 + y * 13) % 23 ? T.GRASS : T.FLOWER); else if (w < 1) set(x, y, T.SAND); });
+      let lx = Math.floor(cx - rx * 1.6); while (get(lx, cy) === T.WATER) lx++;
+      berth(k, I.name, lx - 1, cy, [lx, cy], [lx - 2, cy]);
+      onLand(lx + 1, cy + 1, 'cargodrop', k); onLand(cx, cy - 1, 'seamark', k);
+    }
+    { const [gx, gy] = ISLES.gull.at; onLand(gx + 2, gy + 1, 'gullnest'); onLand(gx + 1, gy - 1, 'gullnest'); onLand(gx - 1, gy + 1, 'gullnest'); }
+    { const [tx, ty] = ISLES.tern.at; onLand(tx + 2, ty - 1, 'tree', 'oak'); onLand(tx + 2, ty + 1, 'tree', 'oak'); onLand(tx, ty + 1, 'tree', 'oak'); onLand(tx + 3, ty, 'tree', 'tree'); }
+    { const [lx, ly] = ISLES.lantern.at; onLand(lx + 2, ly - 2, 'lighthouse'); onLand(lx + 1, ly + 1, 'digspot', 'cache'); onLand(lx + 3, ly + 1, 'digspot', 'cache'); onLand(lx - 1, ly + 2, 'digspot', 'cache'); }
+    // wrecks to salvage, buoys to chart, and buoys marking where the deeper waters start
+    for (const [x, y, k] of [[106, 34, 'drift'], [110, 62, 'drift'], [104, 84, 'drift'], [112, 10, 'sunk'], [113, 79, 'sunk'], [121, 28, 'merchant'], [120, 86, 'merchant'], [131, 58, 'warship'], [135, 14, 'warship'], [134, 86, 'galleon']]) atSea(x, y, 'wreck', k);
+    for (const [x, y, k] of [[108, 8, 'seal'], [107, 90, 'narrows'], [122, 52, 'whale'], [132, 6, 'north'], [137, 76, 'shoal']]) atSea(x, y, 'seamark', k);
+    for (const z of [2, 3]) for (let y = 3; y < H - 3; y += 7) atSea(ZONE_X[z], y, 'zonebuoy', z);
+    // Archaeology: the Barrow Field, south of the West Woods, with Antiquarian Fenn's camp at its north end
+    ellipse(34, 84, 7, 3.8, (x, y, v) => { if (v < 1) { wipe(x, y); if (get(x, y) === T.FLOWER) set(x, y, T.GRASS); } });
+    for (const [x, y, w, h] of [[27, 83, 4, 3], [32, 82, 3, 1], [32, 86, 3, 1], [36, 82, 3, 1], [35, 84, 6, 1], [37, 86, 3, 1]]) rect(x, y, w, h, T.PATH);
+    for (const [x, y, k] of [[28, 83, 'midden'], [28, 85, 'midden'], [30, 84, 'midden'], [32, 82, 'footings'], [34, 82, 'footings'], [33, 86, 'footings'], [37, 82, 'barrow'], [38, 86, 'barrow'], [36, 84, 'vault'], [40, 84, 'vault']]) put(x, y, 'digspot', k);
+    [[30, 80], [29, 80], [27, 81], [32, 80], [26, 83], [39, 81], [31, 86], [41, 86]].forEach(([x, y]) => wipe(x, y));
+    spawn(['antiquarian', 31, 81]); put(29, 80, 'findbench'); deco(27, 81, 'tent', '#a8834a'); deco(32, 80, 'sign', 'The Barrow Field. Archaeology lessons from Antiquarian Fenn.');
+    deco(26, 83, 'dugsoil'); deco(39, 81, 'dugsoil'); deco(31, 86, 'sieve'); deco(41, 86, 'dugsoil');
+    footpath([[36, 61], [35, 68], [33, 75], [31, 79]]);
+    // Brewing: a brewhouse north of the chapel, with hop vines climbing their poles beside it
+    for (let y = 18; y <= 24; y++) for (let x = 35; x <= 48; x++) { wipe(x, y); if (get(x, y) === T.FLOWER || get(x, y) === T.ROCKY) set(x, y, T.GRASS); }
+    building({ parts: [{ x: 41, y: 19, w: 7, h: 5 }], floor: T.WOOD, door: [44, 23], roof: '#8a3a2a', sign: ['tankard', '#d8a040'], chimney: [46, 19] });
+    put(42, 20, 'vat', 0); put(44, 20, 'vat', 1); put(46, 20, 'vat', 2); furn(46, 22, 'barrel'); spawn(['brewer', 42, 22]);
+    for (const [x, y] of [[36, 20], [38, 20], [36, 22], [38, 22]]) put(x, y, 'hopvine');
+    deco(40, 24, 'sign', 'The brewhouse. Brewing lessons from Brewmaster Hollis.');
+    // Beastcraft: Beastkeeper Wren's pens on the eastern meadows, below the dock
+    for (let y = 51; y <= 57; y++) for (let x = 90; x <= 98; x++) { wipe(x, y); if (get(x, y) === T.FLOWER) set(x, y, T.GRASS); }
+    for (let x = 91; x <= 97; x++) { if (x !== 94) put(x, 51, 'fence'); put(x, 57, 'fence'); }
+    for (let y = 52; y < 57; y++) { put(91, y, 'fence').v = 1; put(97, y, 'fence').v = 1; }
+    put(93, 53, 'nestbox'); put(95, 53, 'kennel'); deco(92, 55, 'trough'); deco(96, 56, 'haybale');
+    wipe(93, 50); spawn(['beastkeeper', 93, 50]); reserved.add(idx(94, 51)); reserved.add(idx(94, 52)); deco(90, 50, 'sign', 'The beast pens. Beastcraft lessons from Beastkeeper Wren.');
     // --- dungeon (reached by the mine ladder) ---
     rect(152, 44, 11, 9, T.CAVE); rect(163, 47, 7, 3, T.CAVE); rect(170, 40, 15, 17, T.CAVE);
     rect(176, 28, 3, 12, T.CAVE); rect(168, 16, 21, 12, T.CAVE); rect(176, 57, 3, 9, T.CAVE); rect(168, 66, 21, 19, T.STONE);
@@ -450,7 +497,7 @@ const World = (() => {
       const dFarm = dist((x, y) => x >= 72 && x <= 92 && y >= 28 && y <= 44);
       const at = (d, i, j) => Math.min(d[idx(Math.max(0, Math.min(LW - 1, i - 1)), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.min(LW - 1, i), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.max(0, Math.min(LW - 1, i - 1)), Math.min(H - 1, j))], d[idx(Math.min(LW - 1, i), Math.min(H - 1, j))]);
       // places that sit on a flat piece of ground: [x, y, radius, height] (no height: flattened where it already is)
-      const PLAT = [[15, 9, 5, 1.9], [58, 14, 7, 1.1], [90, 17, 8, 1.6], [86, 74, 6, .15], [17, 76, 5, 1], [19, 44, 4], [36, 57, 6], [14, 58, 4], [9, 18, 3], [9, 40, 3], [98, 42, 2], [32, 29, 6], [95, 31, 4], [54, 31, 3], [39, 11, 4], [84, 54, 4]];
+      const PLAT = [[15, 9, 5, 1.9], [58, 14, 7, 1.1], [90, 17, 8, 1.6], [86, 74, 6, .15], [17, 76, 5, 1], [19, 44, 4], [36, 57, 6], [14, 58, 4], [9, 18, 3], [9, 40, 3], [98, 42, 2], [32, 29, 6], [95, 31, 4], [54, 31, 3], [39, 11, 4], [84, 54, 4], [94, 54, 4], [34, 84, 6], [44, 21, 5]];
       const raw = (i, j) => { const f = fbm(i, j), hill = .35 + Math.pow(Math.max(0, f - .2) / .8, 1.25) * 4.2;
         return hill * ss(1, 4.5, at(dWater, i, j)) * ss(2, 5.5, at(dBuild, i, j)) * ss(1.5, 5, at(dFarm, i, j)) * ss(7, 15, Math.hypot(i - 57, j - 48)); };
       const pv = PLAT.map(([x, y, r, h]) => h != null ? h : raw(x, y));
@@ -508,5 +555,5 @@ const World = (() => {
     surface: { x: 0, y: 0, w: 118, h: 96, labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Pondside Course', 32, 21], ['Allotments', 95, 26], ['Dock', 106, 44]] },
     depths: { x: 147, y: 12, w: 46, h: 76, labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63]] },
   };
-  return { bunting: [[53, 44, 60, 44], [53, 50, 60, 50], [53, 44, 53, 50], [60, 44, 60, 50]], W, H, T, build, get, obj, blocked, findPath, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
+  return { bunting: [[53, 44, 60, 44], [53, 50, 60, 50], [53, 44, 53, 50], [60, 44, 60, 50]], W, H, T, build, get, obj, blocked, findPath, setSea: f => { sea = f; }, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
 })();
