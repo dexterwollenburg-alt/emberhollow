@@ -186,12 +186,12 @@ const UI = {
   tab_skills(p) {
     const grid = el('div', 'skills');
     SKILLS.forEach(s => {
-      const L = lvl(s.id), xa = XP_TABLE[L], xb = XP_TABLE[L + 1], pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (P.xp[s.id] - xa) / (xb - xa)));
+      const L = baseLvl(s.id), xa = XP_TABLE[L], xb = XP_TABLE[L + 1], pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (P.xp[s.id] - xa) / (xb - xa)));
       const bL = boosted(s.id), d = el('div', 'skill' + (this.selSkill === s.id ? ' on' : '') + (L >= 99 ? ' max' : ''), `${img(SKILL_ICON[s.id])}<span>${s.name}</span><b${bL !== L ? ' class="boost"' : ''}>${bL}</b><i style="width:${pc}%"></i>`);
       d.onclick = () => { this.selSkill = s.id; this.dirty = true; }; grid.appendChild(d);
     });
     p.appendChild(grid);
-    const s = this.selSkill, L = lvl(s), xp = Math.floor(P.xp[s]), a = XP_TABLE[L], b = XP_TABLE[L + 1];
+    const s = this.selSkill, L = baseLvl(s), xp = Math.floor(P.xp[s]), a = XP_TABLE[L], b = XP_TABLE[L + 1];
     const pct = L >= 99 ? 100 : 100 * (xp - a) / (b - a);
     p.appendChild(el('div', 'skillinfo', `<b>${SKILL_NAME[s]} - level ${L}</b><div class="bar"><div style="width:${pct}%"></div></div>` +
       `<small>${xp.toLocaleString()} xp${L < 99 ? ` · ${(b - xp).toLocaleString()} xp to level ${L + 1}` : ' · Maximum level!'}</small><p>${this.skillTips(s)}</p>`));

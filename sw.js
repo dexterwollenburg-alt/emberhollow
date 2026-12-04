@@ -5,7 +5,7 @@
 // fails to download is simply fetched again later. When online it always asks the network first.
 const CACHE = 'emberhollow';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'version.json', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/data.js', 'js/art.js', 'js/world.js', 'js/game.js', 'js/skills.js', 'js/skills2.js', 'js/skills3.js', 'js/skills4.js', 'js/music.js', 'js/ui.js', 'js/main.js', 'js/splash.js', 'js/render3d.js',
+  'js/data.js', 'js/art.js', 'js/world.js', 'js/game.js', 'js/skills.js', 'js/skills2.js', 'js/skills3.js', 'js/skills4.js', 'js/links.js', 'js/music.js', 'js/ui.js', 'js/main.js', 'js/splash.js', 'js/render3d.js',
   'fonts/Tannenberg.ttf', 'lib/three.module.js', 'lib/three.core.js'];
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {

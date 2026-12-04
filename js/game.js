@@ -71,20 +71,24 @@ function newPlayer() {
   p.inv[4] = { id: 'tinderbox', n: 1 }; p.inv[5] = { id: 'knife', n: 1 };
   return p;
 }
-const lvl = s => levelForXp(P.xp[s]);
+// your real level, from xp alone
+const baseLvl = s => levelForXp(P.xp[s]);
+// the level you work at: potions and the stars can lift a skill for a while (combat skills are lifted in the fight sums instead)
+const NO_LIFT = new Set(['attack', 'strength', 'defence', 'ranged', 'magic', 'prayer', 'hitpoints']);
+const lvl = s => baseLvl(s) + (!NO_LIFT.has(s) && P.boost && P.boost[s] > 0 ? P.boost[s] : 0);
 const maxHp = () => lvl('hitpoints');
 // combat level: toughness, plus whichever is better of fighting up close or with a bow
 const combatLevel = () => Math.floor(.25 * (lvl('defence') + lvl('hitpoints') + Math.floor(lvl('prayer') / 2)) + .325 * Math.max(lvl('attack') + lvl('strength'), Math.floor(lvl('ranged') * 1.5), Math.floor(lvl('magic') * 1.5)));
-const totalLevel = () => SKILLS.reduce((a, s) => a + lvl(s.id), 0);
+const totalLevel = () => SKILLS.reduce((a, s) => a + baseLvl(s.id), 0);
 const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
 function fx(x, y, kind, n, col) { if (!G.fast && typeof Render !== 'undefined') Render.burst(x, y, kind, n, col); }
 function msg(text, cls) { if (!G.fast) UI.log(text, cls); }
 
 function addXp(skill, amt) {
-  const before = lvl(skill);
+  const before = baseLvl(skill);
   amt *= XP_RATE;
   P.xp[skill] = Math.min(2e8, P.xp[skill] + amt);
-  const after = lvl(skill);
+  const after = baseLvl(skill);
   if (!G.fast) UI.xpDrop(skill, amt);
   if (P.lessons[skill] === 1) lessonDone(skill);
   if (after > before) {

@@ -126,7 +126,7 @@ function boostTick() {
   if (G.tick % 100 || !P.boost) return;
   for (const k in P.boost) { if (--P.boost[k] <= 0) { delete P.boost[k]; msg(`The boost to your ${SKILL_NAME[k]} has worn off.`, 'dim'); } UI.dirty = true; }
 }
-const boosted = s => lvl(s) + ((P.boost && P.boost[s]) || 0);
+const boosted = s => baseLvl(s) + ((P.boost && P.boost[s]) || 0);
 
 // ============================== AGILITY ==============================
 // Run laps of an obstacle course. Every obstacle gives xp, and finishing a whole lap in order gives a bonus.

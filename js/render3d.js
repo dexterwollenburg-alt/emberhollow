@@ -2459,6 +2459,25 @@ const Render = (() => {
   let lastNow = 0, waterFrame = 0, smokeAt = 0;
   const flutter = [], jumps = [], fireflies = [], birds = []; let nextJump = 0, nextFlock = 0;
   let pBoat = null;
+  // On the first frame, build every person and animal model and send the whole world to the graphics card at once,
+  // while the game is still starting. Otherwise each new place you walk into is uploaded the moment it comes on screen,
+  // and that shows up as a stutter, worst on phones.
+  let warmed = false, frameNo = 0;
+  function warmUp(px, pz) {
+    warmed = true;
+    try {
+      const built = [];
+      for (const e of [...G.mobs, ...G.npcs]) if (!models.has(e)) { const m = modelOf(e); m.root.position.set(e.x, heightAt(e.x, e.y), e.y); built.push(m); }
+      const culled = [];
+      scene.traverse(o => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+      for (const m of built) m.root.visible = true;
+      const clip = renderer.clippingPlanes; renderer.clippingPlanes = [];
+      renderer.compile(scene, cam); renderer.render(scene, cam);
+      renderer.clippingPlanes = clip;
+      for (const o of culled) o.frustumCulled = true;
+      for (const m of built) m.root.visible = false;
+    } catch (er) { console.warn('warm-up skipped', er); }
+  }
   function draw(now, t) {
     const dt = Math.min(.05, (now - (lastNow || now)) / 1000); lastNow = now;
     t = Math.max(0, Math.min(1, t));
@@ -2526,7 +2545,7 @@ const Render = (() => {
     // characters
     const seen = new Set();
     const show = (e, x, z) => {
-      const m = modelOf(e); seen.add(e);
+      const m = modelOf(e); seen.add(e); m.root.visible = true;
       const afl = e === P && P.flags.afloat;
       const moving = !afl && (e.trail.length > 1 || (e === P && P.free && now - (P.movedAt || 0) < 90)); let y = heightAt(x, z);
       // standing in your boat, rocking on the swell; birds fly at your shoulder
@@ -2579,7 +2598,13 @@ const Render = (() => {
       const pm0 = models.get(P);
       pBoat.m.visible = true; pBoat.m.position.set(px, -.16 + Math.sin(now / 700) * .02, pz); pBoat.m.rotation.set(Math.sin(now / 900) * .03, pm0 ? pm0.yaw : 0, Math.sin(now / 1100) * .04);
     } else if (pBoat) pBoat.m.visible = false;
-    for (const [e, m] of models) if (!seen.has(e)) { if (e.dead) burstAt(e.x, heightAt(e.x, e.y), e.y, 'puff', 0); scene.remove(m.root); models.delete(e); }
+    // people and animals out of range are hidden, not thrown away, so walking back to them never rebuilds their models
+    // (rebuilding was what made the game hitch as you walked about); only those gone from the world are let go
+    const sweep = ++frameNo % 120 === 0, live = sweep && new Set([...G.mobs, ...G.npcs, P, G.pet]);
+    for (const [e, m] of models) if (!seen.has(e)) {
+      if (m.root.visible) { if (e.dead) burstAt(e.x, heightAt(e.x, e.y), e.y, 'puff', 0); m.root.visible = false; }
+      if (sweep && !live.has(e)) { scene.remove(m.root); m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); models.delete(e); }
+    }
 
     // ground markers
     hoverMesh.visible = !!hover && !UI.mode;
@@ -2590,6 +2615,7 @@ const Render = (() => {
     ground.sync(); syncFires(); syncTraps();
 
     placeLights(now, px, pz);
+    if (!warmed) warmUp(px, pz);
     renderer.render(scene, cam);
     // a faint outline of the player shows through trees and walls in front of them
     const pm = models.get(P);

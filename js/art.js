@@ -282,7 +282,7 @@ const Art = (() => {
     coins(r) { [[3, 10], [8, 11], [5, 6], [9, 7]].forEach(([x, y]) => { r(x, y, 5, 3, '#e8b923'); r(x, y, 5, 1, '#ffe066'); r(x, y + 2, 5, 1, '#b8860b'); }); },
     log(r, c) { r(2, 6, 11, 5, c); r(2, 6, 11, 1, shade(c, .2)); r(2, 10, 11, 1, shade(c, -.3)); r(12, 5, 3, 7, shade(c, .45)); r(13, 7, 1, 3, shade(c, .1)); r(5, 8, 3, 1, shade(c, -.25)); r(8, 9, 2, 1, shade(c, -.25)); },
     ore(r, c) { disc(r, 8, 9, 5, '#67625f'); disc(r, 7, 8, 4, '#827d79'); r(5, 7, 2, 2, c); r(9, 6, 2, 2, c); r(8, 10, 2, 2, c); r(4, 10, 2, 1, c); r(11, 9, 1, 2, c); r(5, 7, 1, 1, shade(c, .35)); r(9, 6, 1, 1, shade(c, .35)); },
-    bar(r, c) { r(3, 7, 10, 4, c); r(4, 6, 9, 1, shade(c, .35)); r(3, 11, 10, 1, shade(c, -.35)); r(2, 8, 1, 3, shade(c, -.2)); r(13, 7, 1, 4, shade(c, -.25)); r(5, 8, 4, 1, shade(c, .3)); },
+    bar(r, c) { r(4, 5, 9, 2, shade(c, .35)); r(5, 5, 4, 1, shade(c, .6)); r(3, 6, 1, 1, shade(c, .2)); r(13, 6, 1, 1, shade(c, -.1)); r(2, 7, 13, 4, c); r(2, 10, 13, 1, shade(c, -.35)); r(14, 7, 1, 4, shade(c, -.25)); r(4, 8, 5, 1, shade(c, .2)); },
     fish: fishBody,
     swordfish(r, c) { fishBody(r, c); r(0, 8, 3, 1, shade(c, -.3)); r(7, 3, 3, 2, shade(c, -.2)); },
     shrimp(r, c) { r(5, 5, 6, 3, c); r(9, 8, 3, 3, c); r(6, 10, 4, 2, c); r(4, 11, 2, 2, shade(c, -.2)); r(6, 6, 1, 1, '#111'); r(3, 4, 3, 1, shade(c, -.3)); r(7, 5, 1, 3, shade(c, .3)); r(10, 8, 1, 3, shade(c, .3)); },
@@ -309,8 +309,8 @@ const Art = (() => {
     crown(r) { const g = '#e8b923'; r(4, 8, 8, 4, g); r(4, 5, 2, 3, g); r(7, 4, 2, 4, g); r(10, 5, 2, 3, g); r(4, 11, 8, 1, '#b8860b'); r(4, 8, 8, 1, '#ffe066'); r(7, 9, 2, 2, '#7fd8ea'); r(5, 9, 1, 1, '#e04848'); r(10, 9, 1, 1, '#e04848'); },
     heart(r) { const c = '#d83a3a'; r(4, 4, 3, 2, c); r(9, 4, 3, 2, c); r(3, 5, 10, 4, c); r(4, 9, 8, 1, c); r(5, 10, 6, 1, c); r(6, 11, 4, 1, c); r(7, 12, 2, 1, c); r(4, 5, 2, 2, '#f08a8a'); },
     bag(r) { const c = '#a8733a'; r(4, 6, 8, 8, c); r(3, 8, 10, 5, c); r(5, 4, 6, 2, '#8a5a2b'); r(6, 3, 4, 1, '#6b4423'); r(4, 6, 8, 1, '#c08a48'); r(3, 12, 10, 1, '#7d5230'); r(7, 8, 2, 2, '#e8b923'); },
-    scroll(r) { const c = '#efe2bd'; r(4, 3, 8, 10, c); r(3, 2, 10, 2, '#d4c08a'); r(3, 12, 10, 2, '#d4c08a'); for (let y = 5; y < 11; y += 2) r(5, y, 5 + (y % 4 ? 1 : 0), 1, '#9c8a62'); r(10, 11, 2, 1, '#c0392b'); },
-    gear(r) { const c = '#a5a4ae'; disc(r, 8, 8, 5, c); r(7, 1, 2, 3, c); r(7, 12, 2, 3, c); r(1, 7, 3, 2, c); r(12, 7, 3, 2, c); r(3, 3, 2, 2, c); r(11, 3, 2, 2, c); r(3, 11, 2, 2, c); r(11, 11, 2, 2, c); disc(r, 8, 8, 2, '#4a4652'); r(6, 5, 2, 1, '#cfcfd8'); },
+    scroll(r, s) { const c = '#efe2bd'; s = s || '#c0392b'; r(4, 3, 8, 10, c); r(3, 2, 10, 2, '#d4c08a'); r(3, 12, 10, 2, '#d4c08a'); for (let y = 5; y < 11; y += 2) r(5, y, 5 + (y % 4 ? 1 : 0), 1, '#9c8a62'); r(9, 10, 3, 3, s); r(10, 13, 1, 2, s); r(9, 10, 1, 1, shade(s, .4)); },
+    gear(r, c) { c = c || '#a5a4ae'; disc(r, 8, 8, 5, c); r(7, 1, 2, 3, c); r(7, 12, 2, 3, c); r(1, 7, 3, 2, c); r(12, 7, 3, 2, c); r(3, 3, 2, 2, c); r(11, 3, 2, 2, c); r(3, 11, 2, 2, c); r(11, 11, 2, 2, c); disc(r, 8, 8, 2, '#4a4652'); r(6, 5, 2, 1, '#cfcfd8'); },
     star(r) { const c = '#e8b923'; r(7, 1, 2, 4, c); r(1, 5, 14, 3, c); r(3, 8, 10, 2, c); r(4, 10, 3, 2, c); r(9, 10, 3, 2, c); r(3, 12, 2, 2, c); r(11, 12, 2, 2, c); r(7, 4, 2, 4, '#ffe066'); },
     map(r) { r(2, 3, 12, 10, '#e8d9a0'); r(2, 3, 4, 10, '#d8c88c'); r(10, 3, 4, 10, '#d8c88c'); r(4, 5, 3, 2, '#4c8a3a'); r(9, 8, 3, 3, '#3b78c2'); r(6, 9, 1, 1, '#c0392b'); r(7, 7, 1, 1, '#c0392b'); r(8, 6, 1, 1, '#c0392b'); },
     bow(r, c, long) { const L = long ? 1 : 0, d = shade(c, -.3); for (let i = 0; i < 4 + L; i++) { r(9 - i + L, 2 + i - L, 2, 1, c); r(9 - i + L, 13 - i + L, 2, 1, c); } r(5 - L, 6, 2, 4, c); r(5 - L, 7, 1, 2, '#6b4423'); r(11 + L, 1, 1, 14, '#e8e4d8'); r(10 + L, 1 - L, 1, 1, d); r(10 + L, 14 + L, 1, 1, d); },
@@ -361,7 +361,7 @@ const Art = (() => {
     cloth(r, c) { c = c || '#d8cfc0'; r(2, 4, 12, 9, c); r(2, 4, 12, 1, shade(c, .3)); r(2, 12, 12, 1, shade(c, -.3)); for (let i = 0; i < 6; i++) r(3 + i * 2, 5, 1, 7, shade(c, -.1)); r(11, 13, 3, 2, c); },
     quill(r) { for (let i = 0; i < 9; i++) { r(4 + i, 12 - i, 3, 2, '#f4efe0'); r(5 + i, 12 - i, 1, 1, '#c8c0b0'); } r(2, 13, 3, 2, '#3a3a44'); r(1, 15, 1, 1, '#1a1a20'); },
     candle(r, c) { c = c || '#f0e0b0'; r(6, 5, 4, 8, c); r(6, 5, 1, 8, shade(c, .3)); r(9, 5, 1, 8, shade(c, -.2)); r(4, 13, 8, 2, '#8b8a94'); r(7, 3, 2, 2, '#ffb030'); r(7, 1, 2, 2, '#ffe080'); r(8, 4, 1, 1, '#3a3a44'); },
-    lantern(r) { r(5, 3, 6, 1, '#4a4a55'); r(7, 1, 2, 2, '#4a4a55'); r(4, 4, 8, 9, '#4a4a55'); r(5, 5, 6, 7, '#ffd070'); r(7, 7, 2, 3, '#fff0b0'); r(4, 13, 8, 2, '#3a3a44'); r(4, 8, 8, 1, '#4a4a55'); },
+    lantern(r) { const f = '#4a4a55'; r(6, 0, 4, 1, f); r(5, 1, 1, 2, f); r(10, 1, 1, 2, f); r(4, 3, 8, 2, f); r(5, 3, 6, 1, '#6a6a78'); r(5, 5, 6, 7, '#ffd070'); r(6, 6, 2, 4, '#fff0b0'); r(4, 5, 1, 7, f); r(11, 5, 1, 7, f); r(8, 5, 1, 7, f); r(4, 12, 8, 2, '#3a3a44'); r(5, 12, 6, 1, '#5a5a66'); },
     pearl(r, c) { c = c || '#f4f0f0'; disc(r, 8, 9, 4, c); r(6, 7, 2, 2, '#ffffff'); r(9, 11, 2, 1, shade(c, -.25)); },
     shell(r, c) { c = c || '#a8a098'; disc(r, 8, 9, 5, c); for (let i = -2; i <= 2; i++) r(8 + i * 2, 5, 1, 8, shade(c, -.2)); r(4, 13, 8, 1, shade(c, -.35)); },
     coral(r, c) { c = c || '#e86a5a'; r(7, 6, 2, 9, c); r(4, 4, 2, 6, c); r(10, 3, 2, 6, c); r(5, 9, 3, 2, c); r(8, 8, 3, 2, c); r(4, 4, 1, 3, shade(c, .3)); r(10, 3, 1, 3, shade(c, .3)); },
@@ -375,9 +375,80 @@ const Art = (() => {
     nails(r) { [[3, 4], [7, 6], [11, 3], [5, 9], [10, 9]].forEach(([x, y]) => { r(x, y, 3, 1, '#a5a4ae'); r(x + 1, y + 1, 1, 4, '#8b8a94'); r(x, y, 1, 1, '#d5d5e0'); }); },
     skull(r) { const c = '#ece4d0'; disc(r, 8, 7, 5, c); r(5, 11, 6, 3, c); r(5, 6, 2, 3, '#2a2226'); r(9, 6, 2, 3, '#2a2226'); r(7, 9, 2, 2, '#4a4040'); r(6, 13, 1, 1, '#8a8070'); r(9, 13, 1, 1, '#8a8070'); r(5, 3, 3, 1, '#ffffff'); },
     paw(r, c) { c = c || '#8a5a2b'; disc(r, 8, 10, 3, c); [[3, 6], [6, 3], [10, 3], [13, 6]].forEach(([x, y]) => disc(r, x, y, 1, c)); r(7, 9, 2, 1, shade(c, .3)); },
+    // ---- furniture for your house ----
+    bench(r, c, back) { r(2, 7, 12, 2, c); r(2, 7, 12, 1, shade(c, .3)); r(3, 9, 2, 5, shade(c, -.25)); r(11, 9, 2, 5, shade(c, -.25)); r(3, 12, 10, 1, shade(c, -.35)); if (back) { r(2, 2, 12, 2, shade(c, -.1)); r(3, 4, 1, 3, shade(c, -.25)); r(12, 4, 1, 3, shade(c, -.25)); r(2, 2, 12, 1, shade(c, .2)); } },
+    table(r, c) { r(1, 5, 14, 3, c); r(1, 5, 14, 1, shade(c, .3)); r(2, 8, 12, 1, shade(c, -.35)); r(2, 8, 2, 7, shade(c, -.2)); r(12, 8, 2, 7, shade(c, -.2)); r(5, 4, 3, 1, '#e8e4d8'); r(9, 3, 2, 2, '#c8302a'); },
+    hearth(r, c) { r(1, 2, 14, 2, shade(c, .2)); r(2, 4, 12, 10, c); r(4, 7, 8, 7, '#1a1410'); r(4, 6, 8, 1, shade(c, -.3)); r(5, 11, 6, 3, '#e8a020'); r(6, 9, 4, 3, '#e8a020'); r(7, 10, 2, 3, '#ffe066'); r(2, 13, 12, 1, shade(c, -.35)); r(3, 5, 2, 1, shade(c, .15)); },
+    workbench(r, c) { r(1, 7, 14, 3, c); r(1, 7, 14, 1, shade(c, .3)); r(2, 10, 2, 5, shade(c, -.25)); r(12, 10, 2, 5, shade(c, -.25)); r(3, 4, 4, 3, '#8b8a94'); r(3, 4, 4, 1, '#c9cdd6'); r(10, 3, 1, 4, HANDLE); r(9, 2, 3, 2, '#7d7a80'); },
+    larder(r, c) { r(3, 1, 10, 14, c); r(3, 1, 10, 1, shade(c, .3)); r(4, 2, 4, 12, shade(c, .12)); r(8, 2, 4, 12, shade(c, .06)); r(8, 2, 1, 12, shade(c, -.35)); r(7, 7, 1, 2, '#e8b923'); r(9, 7, 1, 2, '#e8b923'); r(3, 14, 10, 1, shade(c, -.4)); },
+    altar(r, c) { r(2, 9, 12, 5, c); r(2, 9, 12, 1, shade(c, .3)); r(2, 13, 12, 1, shade(c, -.3)); r(5, 9, 6, 4, '#8a2a3a'); r(5, 9, 6, 1, '#a83a4a'); r(7, 3, 2, 6, '#e8b923'); r(5, 5, 6, 2, '#e8b923'); r(3, 6, 1, 3, '#f0e0b0'); r(12, 6, 1, 3, '#f0e0b0'); r(3, 5, 1, 1, '#ffb030'); r(12, 5, 1, 1, '#ffb030'); },
+    portal(r, c) { disc(r, 8, 7, 6, '#8b8a94'); disc(r, 8, 7, 5, c); disc(r, 8, 7, 3, shade(c, .35)); disc(r, 8, 7, 1, '#ffffff'); r(3, 13, 10, 2, '#5e5b62'); r(3, 13, 10, 1, '#8b8a94'); },
+    // ---- trade goods are their wares with a shipping tag tied on ----
+    tagged(r, base, c) { ICON[base](r, c); r(0, 0, 5, 4, '#e8d8a8'); r(0, 0, 5, 1, '#f4ecd0'); r(1, 1, 1, 1, '#8a6a3a'); r(3, 2, 1, 1, '#c0392b'); r(5, 3, 1, 1, '#8a6a3a'); r(6, 4, 1, 1, '#8a6a3a'); },
+    sack(r, c) { c = c || '#d8c08a'; r(4, 5, 8, 9, c); r(3, 8, 10, 5, c); r(5, 3, 6, 2, shade(c, -.15)); r(5, 5, 6, 1, '#7d5230'); r(5, 7, 2, 4, shade(c, .25)); r(3, 12, 10, 1, shade(c, -.3)); r(6, 2, 1, 1, '#e8c860'); r(9, 2, 1, 1, '#e8c860'); r(8, 1, 1, 1, '#f4d880'); },
+    cheese(r) { const c = '#e8c040'; r(2, 6, 12, 6, c); r(2, 5, 12, 1, '#f4d860'); r(2, 11, 12, 2, '#c89a28'); r(1, 6, 1, 6, '#d0a030'); r(5, 8, 2, 2, '#c89a28'); r(10, 7, 1, 1, '#c89a28'); r(11, 9, 2, 1, '#c89a28'); r(8, 10, 1, 1, '#c89a28'); },
+    whistle(r, c) { r(3, 7, 9, 4, c); r(12, 8, 2, 2, c); r(4, 7, 6, 1, shade(c, .35)); r(6, 9, 2, 1, '#1a1a20'); r(3, 10, 9, 1, shade(c, -.3)); r(2, 3, 1, 4, '#c04a3a'); r(3, 2, 4, 1, '#c04a3a'); r(7, 3, 1, 4, '#c04a3a'); },
+    // ---- stone, cut and uncut ----
+    stone(r, c) { disc(r, 8, 9, 5, c); r(3, 8, 11, 4, c); r(4, 6, 4, 2, shade(c, .3)); r(5, 5, 2, 1, shade(c, .4)); r(9, 11, 4, 2, shade(c, -.25)); r(10, 6, 2, 1, shade(c, -.15)); r(5, 12, 2, 1, shade(c, -.3)); r(7, 9, 1, 1, shade(c, -.2)); },
+    bricks(r, c) { const m = '#e8e0d0'; r(2, 5, 12, 9, c); r(2, 5, 12, 1, shade(c, .3)); r(2, 8, 12, 1, m); r(2, 11, 12, 1, m); r(6, 6, 1, 2, m); r(11, 6, 1, 2, m); r(4, 9, 1, 2, m); r(9, 9, 1, 2, m); r(7, 12, 1, 2, m); r(2, 13, 12, 1, shade(c, -.35)); },
+    // ---- tinkers' work ----
+    spring(r, c) { c = c || '#a0a0b0'; for (let i = 0; i < 6; i++) { r(4, 2 + i * 2, 8, 1, c); r(5, 3 + i * 2, 6, 1, shade(c, -.35)); r(4, 2 + i * 2, 2, 1, shade(c, .4)); } },
+    spyglass(r) { for (let i = 0; i < 9; i++) r(2 + i, 11 - i, 3, 3, i < 3 ? '#7d5230' : i < 6 ? '#c9a23a' : '#e8c860'); r(3, 12, 2, 1, '#5a3a1e'); r(5, 8, 1, 1, '#8a6a20'); r(8, 5, 1, 1, '#8a6a20'); r(12, 1, 2, 2, '#bfe8f4'); r(12, 1, 1, 1, '#ffffff'); },
+    divehelm(r) { disc(r, 8, 7, 6, '#c9a23a'); disc(r, 8, 7, 3, '#5a8a9a'); disc(r, 8, 7, 2, '#8fd0e0'); r(7, 5, 1, 1, '#ffffff'); r(2, 7, 1, 1, '#7d5230'); r(14, 7, 1, 1, '#7d5230'); r(8, 1, 1, 1, '#7d5230'); r(3, 12, 10, 3, '#a8733a'); r(3, 12, 10, 1, '#c99a5a'); r(4, 3, 3, 1, '#f4d880'); },
+    mouse(r, c) { c = c || '#a0a0b0'; r(3, 8, 8, 5, c); r(4, 7, 6, 1, c); r(10, 9, 3, 3, c); r(13, 10, 2, 1, '#d88a8a'); r(9, 6, 2, 2, shade(c, .25)); r(11, 10, 1, 1, '#1a1a20'); r(0, 10, 3, 1, '#7d7a80'); r(4, 8, 5, 1, shade(c, .3)); r(6, 3, 1, 4, '#e8b923'); r(5, 3, 3, 1, '#e8b923'); r(4, 13, 2, 2, '#3a3a44'); r(9, 13, 2, 2, '#3a3a44'); },
+    bird(r, c) { c = c || '#7fd8ea'; r(4, 7, 7, 4, c); r(10, 5, 3, 3, c); r(13, 6, 2, 1, '#e8b923'); r(5, 6, 4, 2, shade(c, .3)); r(5, 8, 4, 1, shade(c, -.2)); r(1, 6, 3, 3, shade(c, -.25)); r(11, 6, 1, 1, '#1a1a20'); r(6, 11, 1, 3, '#7d7a80'); r(8, 11, 1, 3, '#7d7a80'); r(7, 2, 1, 4, '#e8b923'); r(6, 2, 3, 1, '#e8b923'); },
+    orrery(r) { for (let k = 0; k < 28; k++) { const t = k / 28 * Math.PI * 2; r(Math.round(8 + Math.cos(t) * 6), Math.round(6 + Math.sin(t) * 3), 1, 1, '#c9a23a'); } disc(r, 8, 6, 2, '#ffb030'); r(7, 5, 1, 1, '#ffe080'); r(1, 5, 2, 2, '#7fd8ea'); r(12, 8, 2, 2, '#e86a5a'); r(10, 2, 2, 2, '#8fd06a'); r(7, 9, 2, 4, '#c9a23a'); r(4, 13, 8, 2, '#a8733a'); r(4, 13, 8, 1, '#c99a5a'); },
+    // ---- paper and books ----
+    paper(r) { r(4, 4, 10, 10, '#d8d0b8'); r(2, 2, 10, 11, '#f4efe0'); r(2, 2, 10, 1, '#ffffff'); r(11, 3, 1, 10, '#e0d8c0'); },
+    notes(r, c) { c = c || '#8a8070'; r(3, 2, 10, 12, '#f4efe0'); r(3, 2, 10, 1, '#ffffff'); for (let y = 5; y < 12; y += 2) r(5, y, y === 9 ? 4 : 6, 1, c); r(11, 2, 2, 2, '#d8d0b8'); r(3, 13, 10, 1, '#d8d0b8'); },
+    page(r) { r(3, 2, 10, 12, '#f4efe0'); r(3, 2, 10, 1, '#e8b923'); r(3, 13, 10, 1, '#e8b923'); r(3, 2, 1, 12, '#e8b923'); r(12, 2, 1, 12, '#e8b923'); r(5, 4, 3, 3, '#c0392b'); r(6, 5, 1, 1, '#ffe066'); r(9, 4, 2, 1, '#8a8070'); r(9, 6, 2, 1, '#8a8070'); r(5, 8, 6, 1, '#8a8070'); r(5, 10, 5, 1, '#8a8070'); r(10, 10, 1, 1, '#3b78c2'); },
+    book(r, c) { c = c || '#8a5a2b'; r(3, 2, 10, 12, c); r(3, 2, 2, 12, shade(c, -.35)); r(5, 2, 8, 1, shade(c, .3)); r(12, 3, 1, 10, '#f4efe0'); r(5, 13, 8, 1, '#f4efe0'); r(7, 5, 3, 3, '#e8b923'); r(8, 6, 1, 1, shade(c, -.2)); r(6, 10, 5, 1, shade(c, -.2)); },
+    // ---- odds and ends that used to borrow another item's picture ----
+    crowncoin(r) { disc(r, 8, 8, 6, '#b8860b'); disc(r, 8, 8, 5, '#e8b923'); disc(r, 7, 7, 3, '#ffe066'); r(5, 7, 6, 3, '#b8860b'); r(5, 5, 1, 2, '#b8860b'); r(7, 4, 2, 3, '#b8860b'); r(10, 5, 1, 2, '#b8860b'); r(7, 8, 2, 1, '#e04848'); },
+    antler(r) { const c = '#d8c8a0', d = '#b8a880'; for (let i = 0; i < 9; i++) r(3 + i, 13 - i, 2, 1, c); r(6, 6, 1, 5, c); r(5, 6, 1, 1, d); r(9, 3, 1, 5, c); r(9, 2, 1, 1, d); r(11, 7, 3, 1, c); r(13, 6, 1, 1, d); r(1, 13, 3, 1, '#8a5a2b'); r(1, 14, 1, 1, '#8a5a2b'); },
+    comb(r) { const c = '#efe8d6'; r(3, 4, 10, 4, c); r(3, 4, 10, 1, '#ffffff'); r(3, 7, 10, 1, '#c9c1a8'); for (let x = 3; x < 13; x += 2) r(x, 8, 1, 5, c); r(6, 5, 4, 1, '#c9c1a8'); },
+    tablet(r, c) { r(3, 2, 10, 12, '#8a857e'); r(4, 3, 8, 10, '#a8a39c'); r(3, 2, 10, 1, '#c0bbb4'); r(3, 13, 10, 1, '#6f6a64'); r(6, 5, 4, 1, c); r(7, 5, 1, 6, c); r(5, 9, 6, 1, c); r(9, 7, 1, 1, shade(c, .5)); },
+    chalice(r, c) { r(4, 2, 8, 4, c); r(5, 6, 6, 1, c); r(6, 7, 4, 1, c); r(7, 8, 2, 4, shade(c, -.2)); r(5, 12, 6, 2, shade(c, -.1)); r(4, 2, 8, 1, shade(c, .4)); r(5, 3, 1, 3, shade(c, .3)); r(7, 3, 2, 2, '#e04848'); r(5, 13, 6, 1, shade(c, -.35)); },
     fist(r) { const c = '#e3b58c'; r(4, 5, 8, 7, c); r(3, 8, 1, 3, c); r(4, 5, 8, 1, shade(c, .3)); for (let x = 6; x < 12; x += 2) r(x, 6, 1, 3, shade(c, -.25)); r(5, 12, 6, 2, '#8a5a2b'); },
   };
-  function icon(spec) { return memo('i' + spec.join(), () => outline(mk(16, 16, r => ICON[spec[0]](r, spec[1], spec[2])))); }
+  function icon(spec) { return memo('i' + spec.join(), () => polish(mk(16, 16, r => ICON[spec[0]](r, spec[1], spec[2])))); }
+  // Item icons are drawn as 16-pixel art, then doubled with the Scale2x rule (which rounds off stair-step edges into
+  // smooth diagonals), lit from the top left (a bright rim up and left, a dark rim down and right), given an outline
+  // in a deep shade of whatever colour it touches rather than plain black, and a soft shadow.
+  function polish(src) {
+    const w = 16, W2 = 32, a = new Uint32Array(src.getContext('2d').getImageData(0, 0, w, w).data.buffer.slice(0));
+    for (let i = 0; i < a.length; i++) if ((a[i] >>> 24) < 128) a[i] = 0; else a[i] |= 0xff000000;
+    const P = (x, y) => x < 0 || y < 0 || x >= w || y >= w ? 0 : a[y * w + x];
+    const b = new Uint32Array(W2 * W2);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+      const E = P(x, y), B = P(x, y - 1), D = P(x - 1, y), F = P(x + 1, y), H = P(x, y + 1);
+      let e0 = E, e1 = E, e2 = E, e3 = E;
+      if (B !== H && D !== F) { if (D === B) e0 = D; if (B === F) e1 = F; if (D === H) e2 = D; if (H === F) e3 = F; }
+      const i = y * 2 * W2 + x * 2; b[i] = e0; b[i + 1] = e1; b[i + W2] = e2; b[i + W2 + 1] = e3;
+    }
+    const Q = (x, y) => x < 0 || y < 0 || x >= W2 || y >= W2 ? 0 : b[y * W2 + x];
+    // colour maths on 0xAABBGGRR words
+    const mix = (c, t, k) => { const ch = s => { const v = (c >>> s) & 255; return Math.round(v + (t - v) * k) & 255; }; return (0xff000000 | (ch(16) << 16) | (ch(8) << 8) | ch(0)) >>> 0; };
+    const out = new Uint32Array(W2 * W2);
+    for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) {
+      const c = Q(x, y); if (!c) continue;
+      const lit = !Q(x - 1, y) || !Q(x, y - 1), dark = !Q(x + 1, y) || !Q(x, y + 1) || !Q(x + 1, y + 1);
+      out[y * W2 + x] = lit && !dark ? mix(c, 255, .22) : dark && !lit ? mix(c, 0, .22) : c;
+    }
+    // outline: each empty pixel next to the art takes a deep shade of its neighbour
+    const line = new Uint32Array(out);
+    for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) {
+      if (out[y * W2 + x]) continue;
+      const n = Q(x, y - 1) || Q(x - 1, y) || Q(x + 1, y) || Q(x, y + 1);
+      if (n) line[y * W2 + x] = mix(mix(n, 0, .62), 0x30, .25);
+    }
+    // a soft shadow down and to the right
+    const fin = new Uint32Array(line);
+    for (let y = 0; y < W2; y++) for (let x = 0; x < W2; x++) if (!line[y * W2 + x] && x && y && (line[(y - 1) * W2 + x - 1] || (y > 1 && x > 1 && line[(y - 2) * W2 + x - 2]))) fin[y * W2 + x] = 0x55000000;
+    const c = document.createElement('canvas'); c.width = c.height = W2;
+    const g = c.getContext('2d'); g.putImageData(new ImageData(new Uint8ClampedArray(fin.buffer), W2, W2), 0, 0);
+    return c;
+  }
   const urls = {};
   function iconUrl(spec) { const k = spec.join(); return urls[k] || (urls[k] = icon(spec).toDataURL()); }
 

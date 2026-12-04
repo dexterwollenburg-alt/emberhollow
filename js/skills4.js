@@ -146,7 +146,7 @@ for (const [id, name, l, xp, ins, col, ex] of WEAVE) {
 station('spinwheel', 'Spinning wheel', 'A wheel worn smooth by many hands.', 'Spinning wheel - what would you like to spin?');
 station('loom', 'Loom', 'A big wooden loom, half a rug still on it.', 'Loom - what would you like to weave?');
 gatherNode('flax', { skill: 'weaving', verb: 'Pick', start: 'You start pulling flax.', dead: 'This flax has been pulled. It will grow back.', fx: 'leaf', col: '#8aa8d8', every: 3,
-  kinds: { field: { name: 'Flax', lvl: 1, xp: 2, item: 'flax', base: .75, deplete: .25, respawn: 30, desc: 'Flax in flower, blue as the sky.' } } });
+  kinds: { field: { name: 'Flax', lvl: 1, xp: 2, loot: [['flax', 1, 1, 96], ['flax_seed', 1, 1, 4]], base: .75, deplete: .25, respawn: 30, desc: 'Flax in flower, blue as the sky.' } } });
 // sheep: shear them for wool (they grow it back), or fight them like cows
 MOBS.sheep = { name: 'Sheep', lvl: 1, hp: 6, att: 1, def: 1, max: 1, speed: 5, wander: 3, respawn: 30, drops: [['raw_beef', 1, 1, 1], ['bones', 1, 1, 1], ['wool', 1, 1, .5]], desc: 'Woolly, and not very bright.' };
 function shear(m) {
@@ -298,10 +298,10 @@ gatherNode('divespot', { skill: 'diving', verb: 'Dive', start: 'You take a deep 
   can: (o, K) => { if (K.helmet && P.equip.head !== 'diving_helmet') { msg('It is too deep to dive here without a diving helmet. A tinker can make you one.'); return false; } return true; },
   // breath: every few tries you must come up for air (a helmet triples how long you can stay down)
   tick: (a) => { if (a.up > 0) { a.up--; if (!a.up) msg('You dive down again.', 'dim'); return false; }
-    if ((G.tick - a.start) % (P.equip.head === 'diving_helmet' ? 36 : 12) === 11) { a.up = 3; msg('You come up for a breath of air.', 'dim'); fx(a.obj.x, a.obj.y, 'water', 12); return false; } } });
+    if ((G.tick - a.start) % ((P.equip.head === 'diving_helmet' ? 36 : 12) + 2 * Math.floor(lvl('agility') / 10)) === 11) { a.up = 3; msg('You come up for a breath of air.', 'dim'); fx(a.obj.x, a.obj.y, 'water', 12); return false; } } });
 XINV.push((s, i, out, nm) => { if (s.id === 'oyster') out.unshift({ label: 'Open', ...nm, fn: () => {
   if (!owns('knife')) { msg('You need a knife to open an oyster.'); return; }
-  removeItem('oyster'); addXp('diving', 3); Sfx.play('make');
+  removeItem('oyster'); addXp('diving', 3); Sfx.play('make'); giveItem('oyster_meat');
   const r = Math.random(); if (r < .04) { giveItem('black_pearl'); questMsg('Inside is a black pearl!'); } else if (r < .3) { giveItem('pearl'); msg('There is a pearl inside!', 'quest'); } else msg('No pearl this time. You throw the oyster back.', 'dim');
 } }); });
 
@@ -344,7 +344,7 @@ XACT.cave = a => {
   const ob = a.ob;
   if (a.i < ob.path.length) { const [x, y, l] = ob.path[a.i++]; if (x !== P.x || y !== P.y) { face(P, x, y); P.x = x; P.y = y; P.trail.push([x, y]); } P.lift = l; P.anim = G.tick; return; }
   P.action = null; P.lift = null;
-  addXp('spelunking', ob.xp); Sfx.play('get'); maybeMote('spelunking', ob.xp);
+  addXp('spelunking', ob.xp); addXp('agility', ob.xp * .3); Sfx.play('get'); maybeMote('spelunking', ob.xp);
   // candles burn down in the deep places; lanterns and glowcap candles last
   const lt = ob.c.dark && lightHeld();
   if (lt && lt !== 'lantern' && lt !== 'glow_candle' && Math.random() < .12) { removeItem(lt); msg(`Your ${ITEMS[lt].name.toLowerCase()} gutters out. ${lightHeld() ? 'You light another.' : 'You will need another light to go deeper.'}`); }
@@ -490,7 +490,7 @@ XOBJ.wisp = {
 XACT.banish = a => {
   P.anim = G.tick; fx(a.obj.x, a.obj.y, 'level', 3, '#b8a0e8'); if (--a.cd > 0) return;
   P.action = null; const o = a.obj, [l, tier, xp] = WISPS[o.k]; if (o.dead || !owns(a.ward)) return;
-  removeItem(a.ward); addXp('warding', xp); maybeMote('warding', xp); Sfx.play('zap'); fx(o.x, o.y, 'level', 20, '#b8a0e8');
+  removeItem(a.ward); addXp('warding', xp); addXp('prayer', xp * .25); maybeMote('warding', xp); Sfx.play('zap'); fx(o.x, o.y, 'level', 20, '#b8a0e8');
   o.dead = G.tick + 60; G.depleted.push(o); msg('The light flickers, shrinks and is gone.', 'dim');
   if (Math.random() < .15) { const c = 5 + Math.floor(Math.random() * l * 2); giveItem('coins', c); msg(`Where it was, ${c} old coins lie in the grass.`, 'dim'); }
 };
@@ -521,7 +521,7 @@ function tradePost(o) {
   const here = o.k, N = 'Trading post';
   const sell = P.inv.filter(s => s && GOOD[s.id] && GOOD[s.id].to === here);
   if (sell.length) {
-    let coins = 0, xp = 0; const bonus = 1 + lvl('merchanting') * .003;
+    let coins = 0, xp = 0; const bonus = 1 + lvl('merchanting') * .003 + lvl('performance') * .002;
     for (const s of sell) { const g = GOOD[s.id]; coins += Math.round(g.price * bonus); xp += g.xp; removeItem(s.id); }
     giveItem('coins', coins); addXp('merchanting', xp); Sfx.play('coin'); fx(P.x, P.y, 'level', 10, '#e8b923');
     msg(`You sell ${sell.length} load${sell.length > 1 ? 's' : ''} of goods for ${coins} coins.`, 'quest'); return;
@@ -651,5 +651,39 @@ Object.assign(OBJ_NAME, { glassworks: 'Glassworks', haypile: 'Hay', gravestone: 
 }
 
 // how a batch of these reads in messages ("You render 2 lumps of tallow.")
-Object.entries({ tallow: 'lumps of tallow', beeswax: 'cakes of beeswax', chalk: 'sticks of chalk', paper: 'sheets of paper', ink: 'pots of ink', sea_salt: 'handfuls of sea salt', sand: 'heaps of sand', molten_glass: 'gobs of molten glass', soda_ash: 'lots of soda ash' })
+Object.entries({ tallow: 'lumps of tallow', beeswax: 'cakes of beeswax', chalk: 'sticks of chalk', paper: 'sheets of paper', ink: 'pots of ink', sea_salt: 'handfuls of sea salt', sand: 'heaps of sand', molten_glass: 'gobs of molten glass', soda_ash: 'lumps of soda ash' })
   .forEach(([id, s]) => { if (ITEMS[id]) ITEMS[id].many = s; });
+
+// ============================== ICON PASS ==============================
+// Items that used to share one picture each get their own.
+(() => {
+  const set = (id, ic) => { if (ITEMS[id]) ITEMS[id].icon = ic; };
+  Object.entries({
+    crowned_coin: ['crowncoin'], cooked_rabbit: ['meat', '#b87a4a'], antler_charm: ['antler'], bone_comb: ['comb'],
+    rune_tablet: ['tablet', '#b080e0'], task_skip: ['scroll', '#7a4ab0'], smugglers_ledger: ['book', '#3a3a44'], sealed_scroll: ['scroll', '#c0392b'],
+    moon_chalice: ['chalice', '#c8d8e8'],
+    // furniture kits for your house
+    f_bench: ['bench', '#c9965a'], f_oak_bench: ['bench', '#a8733a'], f_maple_settle: ['bench', '#d8a860', 1],
+    f_table: ['table', '#c9965a'], f_oak_table: ['table', '#a8733a'], f_maple_table: ['table', '#d8a860'],
+    f_firepit: ['hearth', '#8b8a94'], f_stone_hearth: ['hearth', '#b0aba4'], f_iron_range: ['hearth', '#55525a'],
+    f_workbench: ['workbench', '#8a5a2b'], f_oak_workbench: ['workbench', '#a8733a'],
+    f_larder: ['larder', '#8a5a2b'], f_oak_larder: ['larder', '#a8733a'], f_maple_larder: ['larder', '#d8a860'],
+    f_oak_altar: ['altar', '#d8d2c4'], f_maple_altar: ['altar', '#f4e8c8'], f_portal: ['portal', '#7fa8ff'], f_grand_portal: ['portal', '#c890ff'],
+    // trade goods: their wares with a shipping tag
+    grain_sacks: ['tagged', 'sack', '#d8c08a'], smoked_fish: ['tagged', 'fish', '#a86a3a'], iron_tools: ['tagged', 'pickaxe', '#8b8f99'],
+    fine_ale: ['tagged', 'tankard', '#e8a020'], cheese_wheels: ['tagged', 'cheese'], village_lace: ['tagged', 'cloth', '#f4f0f0'],
+    wool_bales: ['tagged', 'yarn', '#f0ead8'], candle_boxes: ['tagged', 'candle', '#f0e0b0'], glassware: ['tagged', 'glass', '#8fd0e0'],
+    dyed_cloth: ['tagged', 'cloth', '#c04a6a'], marble_goods: ['tagged', 'block', '#eeeae6'], star_maps: ['tagged', 'map'],
+    // rough stone and what is cut from it
+    limestone: ['stone', '#d8d2c0'], sandstone: ['stone', '#d8a870'], granite: ['stone', '#8a8690'], marble: ['stone', '#eeeae6'], stone_brick: ['bricks', '#d8d2c0'],
+    // tinkers' work
+    cog: ['gear', '#c9a23a'], spring: ['spring', '#a0a0b0'], spyglass: ['spyglass'], diving_helmet: ['divehelm'],
+    clockwork_mouse: ['mouse', '#a0a0b0'], clockwork_bird: ['bird', '#7fd8ea'], orrery: ['orrery'],
+    // paper, notes and books; each teleport scroll has its own coloured seal
+    paper: ['paper'], field_notes: ['notes'], star_notes: ['notes', '#5a70c0'], illuminated_page: ['page'], bound_book: ['book', '#8a3a2a'],
+    scroll_village: ['scroll', '#e8a020'], scroll_larkford: ['scroll', '#6a9ae8'], scroll_dock: ['scroll', '#2a6ab0'],
+    scroll_fen: ['scroll', '#4c8a3a'], scroll_dunes: ['scroll', '#d8b060'], scroll_highlands: ['scroll', '#8a8690'],
+  }).forEach(([id, ic]) => set(id, ic));
+  // a beast's calling whistle, in the colour of its egg or kit
+  for (const id in ITEMS) if (id.startsWith('call_')) ITEMS[id].icon = ['whistle', ITEMS[id].icon[1] || '#a8733a'];
+})();
