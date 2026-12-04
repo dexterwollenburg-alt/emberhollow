@@ -1,0 +1,89 @@
+# Emberhollow: the build roadmap
+
+How the plans in [PROGRESSION.md](PROGRESSION.md) and [WORLD.md](WORLD.md) get built: in small steps, one at a time,
+each one finished, tested and published before the next starts. The order puts the things others depend on first.
+
+## How every step is done
+1. **One thing per build.** Never mix two systems in one update, so if something breaks, it's obvious what did it.
+2. **Small and testable.** Each step below ends with something you can see working in the game. Big steps are split.
+3. **Behind a switch while it's half-built.** New systems that replace old ones (combat) sit behind a setting until
+   they're complete; the old way keeps working until the new one is proven.
+4. **Data in tables, not code.** Ores, fish, monsters, wind-up attacks, prompts and places go in tables (like TREES and
+   ROCKS now), so adding the 30th one is a line, not new code.
+5. **Test in the preview every step:** load the game, use the thing, check the console for errors, try it on a phone-sized screen.
+   Then restore the test save and publish.
+6. **Keep the docs true:** tick the step off here, and update PROGRESSION/WORLD if a plan changes.
+
+---
+
+## Stage A: how the game plays
+
+### A1. The turning camera ✅ (build 62)
+- A1.1 Camera angle as a setting: Q/E (and on-screen buttons) turn it, saved with your game. Everything else unchanged.
+- A1.2 Everything that assumed one view follows the angle: the building cutaway (front walls by camera direction),
+  joystick and arrow-key steering, clicking on tiles, the minimap.
+- A1.3 Phone: one-finger drag on open ground turns, pinch zooms; a compass button snaps back to north.
+- A1.4 Computer: right-drag turns, wheel zooms (already).
+
+### A2. Action combat (behind a "new combat" switch until done)
+- A2.1 **Free movement in fights:** you and monsters move smoothly (not tile to tile) while fighting; the world stays tile-based for everything else.
+- A2.2 **Attack button:** swing at the nearest enemy in reach, at your weapon's speed, using today's hit and damage maths.
+- A2.3 **Monsters chase and swing** in real time, with the same maths.
+- A2.4 **One wind-up attack + dodge:** a slam with a circle on the ground, and the dodge roll. Tested on one monster.
+- A2.5 **All wind-up shapes** (swipe arc, charge line, shot) as a table; every monster given its moves.
+- A2.6 **Weapon kinds and two abilities each** (fixed for now; skill trees come in Stage F).
+- A2.7 **Ranged and magic** in real time (bows shoot where you face, staffs cast).
+- A2.8 **Quick-eat, protection prayers at half, Agility shortening the dodge.**
+- A2.9 **Auto-fight:** targets, swings, abilities, eats, and dodges by itself.
+- A2.10 Retune every monster, teach it at the Practice Yard, switch the new combat on for everyone, remove the old.
+
+### A3. Skilling prompts
+- A3.1 The prompt system and its Menu switch, with Woodcutting only.
+- A3.2 Mining, Fishing, Cooking.
+- A3.3 Smithing, Firemaking, Fletching, Crafting.
+- A3.4 The rest, a few at a time.
+
+---
+
+## Stage B: Tutorial Island
+- B1. Elder Maren's starter quest (walk, bank, equip, eat, styles, prayer, map), including the new combat and a prompt.
+- B2. Linked-skill lessons: Ore to armour, A song for supper, Living off the land.
+- B3. The island task board and the harbourmaster's sign-off.
+- B4. Adventurer's Handbook on the Menu tab; teacher markers on the maps.
+- B5. Toolmaker board, trading lesson, the safe practice cave, day and night tips.
+- B6. The graduation challenge and the Islander's sash.
+
+## Stage C: fill the first two lands to about level 50
+- C1. Missing gathering tiers: silver and gold, sprats/perch/crayfish/eel, hazel and mistbark.
+- C2. Missing prayers to 55, gap recipes in Cooking/Herblore/Crafting, studded and boarhide.
+- C3. The Southreach's new places: Fenwick, Brackwater, Quarrytown, Thornwatch, the Wolfwood.
+
+## Stage D: the map system (needed before any new land)
+- D1. **Separate maps you load into:** an entrance object (hole, ladder, trapdoor) that loads a small new map and a way back.
+  First one: the Village Cellars under Emberhollow.
+- D2. Smugglers' Cave, the Larkford Sewers, the Hollow Crypts, Wolfden (underground areas for the first two lands).
+- D3. Lands as their own maps, with a ship journey between them; the world map shows every land.
+- D4. Travel networks (barge, glider, sled, skiff) as one shared system with a table of stops.
+
+## Stage E: the new lands, one at a time
+Each land is built in the same order: capital first (bank, services), then the gathering spots for its levels,
+then towns and villages, then camps and points of interest, then its underground areas, then its bosses.
+- E1. The Kingdom of Varrow (Sailing 30, cutter)
+- E2. Cinderpeak
+- E3. The Frostmere
+- E4. Starfall Waste (plus the heat rule)
+- E5. The Drowned Deep (plus the pressure rule)
+- E6. The islands between
+
+## Stage F: later
+- F1. Weapon skill trees (one per weapon kind).
+- F2. Mastery Cloaks at 99 (can slot in any time).
+- F3. Guild perks, collection logs, more quests.
+
+---
+
+**Done so far:** builds 1–61 (14 + 27 skills, the Southreach, crafting links for every tool, busking crowds, paper-doll
+equipment, loading meter). Tick steps off below as they land.
+
+- [x] A1.1 · [x] A1.2 · [x] A1.3 · [x] A1.4 (build 62: turning camera, cutaway from every side, compass)
+- [ ] A2.1 · [ ] A2.2 · [ ] A2.3 · [ ] A2.4 · [ ] A2.5 · [ ] A2.6 · [ ] A2.7 · [ ] A2.8 · [ ] A2.9 · [ ] A2.10

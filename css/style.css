@@ -355,3 +355,10 @@ body:not(.closed) #dialog { left: calc((100% - var(--sidew)) / 2); width: min(48
 #loadbar i { display: block; height: 100%; width: 0; background: linear-gradient(#ffcf6a, #e07a28); box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); transition: width .15s linear; }
 #loadbar span { display: block; margin-top: 5px; font-size: 12px; color: #d8c8a8; letter-spacing: .5px; }
 #loadbar.done { opacity: .55; }
+
+/* the compass by the minimap: its needle points north; tap it to face north again */
+#compass { position: absolute; left: -6px; top: -6px; width: 30px; height: 30px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 40% 35%, #4a3f33, #221d18); border: 2px solid #8a7558; box-shadow: 0 1px 4px #000; z-index: 3; cursor: pointer; }
+#compass i { font-style: normal; font-weight: bold; font-size: 12px; color: #ffcf6a; display: block; line-height: 1; text-shadow: 0 1px 0 #000; }
+#compass i::before { content: ''; position: absolute; left: 50%; top: -9px; margin-left: -3px; border: 3px solid transparent; border-bottom: 6px solid #e04a3a; }
+#compass i { position: relative; }

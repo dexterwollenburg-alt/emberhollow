@@ -679,13 +679,24 @@ const Render = (() => {
       }
     }
   }
+  // the four diagonal views the camera can be nearest to; viewOf gives the index for a camera angle
+  const TAU = Math.PI * 2, VIEWS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+  const viewOf = a => (Math.cos(a) >= 0 ? 0 : 1) + (Math.sin(a) >= 0 ? 0 : 2);
   function buildHouse(b) {
-    const grp = new THREE.Group(), back = new THREE.Group(), front = new THREE.Group(), roof = new THREE.Group(), lintel = new THREE.Group();
+    const grp = new THREE.Group(), roof = new THREE.Group(), lintel = new THREE.Group();
+    // The camera can turn, so a wall is "in front" for some views and not others. Each piece is tagged with a mask of the
+    // four diagonal views (VIEWS) it stands in front of, and goes in the group for that mask; when the house is cut away,
+    // every group whose mask has the current view drops, so all front parts are hidden whichever way you look.
+    const sides = {}, SD = {}, SR = {}, HD = {};
+    const side = m => sides[m] || (sides[m] = new THREE.Group()), sd = m => SD[m] || (SD[m] = new Builder());
+    const sr = m => SR[m] || (SR[m] = Object.assign(new Builder(), { noFix: true })), hide = m => HD[m] || (HD[m] = new THREE.Group());
     const baseKind = b.kind || (b.floor === T.STONE ? 'stone' : 'wood'), isIn = (x, y) => b.tiles.has(y * World.W + x);
     const inPart = (p, x, y) => p.r ? (x - p.cx) ** 2 + (y - p.cy) ** 2 <= (p.r + .5) ** 2 : x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h;
     const partOf = (x, y) => { let best = null; for (const p of b.parts) if (inPart(p, x, y) && (!best || (p.ht || WALL_H) > (best.ht || WALL_H))) best = p; return best; };
-    const isFront = (x, y) => !isIn(x + 1, y) || !isIn(x, y + 1) || !isIn(x + 1, y + 1);
-    const FD = new Builder(), BD = new Builder(), RF = new Builder(), RB = new Builder(), RL = new Builder(); RF.noFix = RB.noFix = RL.noFix = true;
+    const maskOf = (x, y) => VIEWS.reduce((m, [sx, sz], q) => m | (!isIn(x + sx, y) || !isIn(x, y + sz) || !isIn(x + sx, y + sz) ? 1 << q : 0), 0);
+    const faceMask = (ox, oz) => VIEWS.reduce((m, [sx, sz], q) => m | (ox * sx > 0 || oz * sz > 0 ? 1 << q : 0), 0);
+    const towerMask = mid => VIEWS.reduce((m, [sx, sz], q) => m | (sx * Math.sin(mid) + sz * Math.cos(mid) > -1 ? 1 << q : 0), 0);
+    const RL = new Builder(); RL.noFix = true;
     const wallAt = (a, c) => isIn(a, c) && World.get(a, c) === T.WALL, isDoor = (a, c) => a === b.dx && c === b.dy;
     // a face shows if the tile beyond it is not wall (a room or outdoors); faces into the doorway are its frame
     const faceOk = (a, c) => !wallAt(a, c) && !isDoor(a, c);
@@ -695,28 +706,28 @@ const Render = (() => {
       const x = i % World.W, y = (i / World.W) | 0;
       if (World.get(x, y) !== T.WALL) continue;
       const p = partOf(x, y); if (p.r) continue; // round towers get curved walls below
-      const kind = p.kind || baseKind, h = p.ht || WALL_H, fr = isFront(x, y), g = fr ? front : back;
+      const kind = p.kind || baseKind, h = p.ht || WALL_H, fm = maskOf(x, y), g = side(fm);
       const outX = !isIn(x + 1, y) || !isIn(x - 1, y), outZ = !isIn(x, y + 1) || !isIn(x, y - 1), corner = outX && outZ;
       // a window only goes in a straight run of wall: wall on both ends (never at a corner, a doorway or the end of a wall)
       // and room on one face, outdoors on the other, so it looks from the inside straight out
       const isWall = (a, c) => isIn(a, c) && World.get(a, c) === T.WALL, isRoom = (a, c) => isIn(a, c) && World.get(a, c) !== T.WALL;
       const alongX = outZ && !outX, run = alongX ? isWall(x - 1, y) && isWall(x + 1, y) && (isRoom(x, y - 1) || isRoom(x, y + 1)) : outX && !outZ && isWall(x, y - 1) && isWall(x, y + 1) && (isRoom(x - 1, y) || isRoom(x + 1, y));
       const nearDoor = Math.abs(x - b.dx) + Math.abs(y - b.dy) <= 1;
-      const win = run && !nearDoor && hash(x, y) % 3 === 0 ? 1 : 0, D = fr ? FD : BD;
+      const win = run && !nearDoor && hash(x, y) % 3 === 0 ? 1 : 0, D = sd(fm);
       if (win) windowTile(x, y, 0, WALL_H, kind, alongX, g, D, false); else mk(BOX, wallMat(kind, 0), x, WALL_H / 2, y, g).scale.set(1, WALL_H, 1);
-      wallRelief(fr ? RF : RB, x, y, kind, 0, WALL_H, win, false, faceOk, runOn);
+      wallRelief(sr(fm), x, y, kind, 0, WALL_H, win, false, faceOk, runOn);
       if (kind === 'wood') D.box('#8b8a94', x, .14, y, 1.05, .28, 1.05);
       if (h > WALL_H) {
         const upWin = run && !nearDoor && hash(y, x) % 3 === 0;
         if (upWin) windowTile(x, y, WALL_H, h, kind + 'up', alongX, g, D, true);
         else mk(BOX, wallMat(kind + 'up', 0), x, WALL_H + (h - WALL_H) / 2, y, g).scale.set(1, h - WALL_H, 1);
-        wallRelief(fr ? RF : RB, x, y, kind + 'up', WALL_H, h, upWin, true, faceOk, runOn);
+        wallRelief(sr(fm), x, y, kind + 'up', WALL_H, h, upWin, true, faceOk, runOn);
         D.box('#4a2e18', x, WALL_H, y, 1.04, .08, 1.04); }
       // flower boxes under the windows of wooden houses
-      if (win && fr && kind === 'wood') {
-        const [ox, oz] = !isIn(x + 1, y) ? [1, 0] : !isIn(x, y + 1) ? [0, 1] : [0, 0];
-        if (ox || oz) { FD.box('#6b4423', x + ox * .6, .3, y + oz * .6, oz ? .6 : .14, .12, ox ? .6 : .14);
-          for (let k = 0; k < 3; k++) FD.box(['#e85a6a', '#f2e15a', '#f08ab0'][(x + k) % 3], x + ox * .6 + oz * (k - 1) * .18, .4, y + oz * .6 + ox * (k - 1) * .18, .1, .08, .1); }
+      if (win && kind === 'wood') {
+        const [ox, oz] = !isIn(x + 1, y) ? [1, 0] : !isIn(x, y + 1) ? [0, 1] : !isIn(x - 1, y) ? [-1, 0] : !isIn(x, y - 1) ? [0, -1] : [0, 0], FB = sd(faceMask(ox, oz));
+        if (ox || oz) { FB.box('#6b4423', x + ox * .6, .3, y + oz * .6, oz ? .6 : .14, .12, ox ? .6 : .14);
+          for (let k = 0; k < 3; k++) FB.box(['#e85a6a', '#f2e15a', '#f08ab0'][(x + k) % 3], x + ox * .6 + oz * (k - 1) * .18, .4, y + oz * .6 + ox * (k - 1) * .18, .1, .08, .1); }
       }
     }
     // round towers: curved stone walls in narrow slices, with a gap for the door
@@ -735,12 +746,12 @@ const Render = (() => {
         const t0 = k / segs * Math.PI * 2, mid = t0 + Math.PI / segs;
         let dd = Math.abs(mid - dA) % (Math.PI * 2); if (dd > Math.PI) dd = Math.PI * 2 - dd;
         if (intoHouse(mid)) continue;
-        const bg = Math.sin(mid) + Math.cos(mid) > -1 ? lintel : back;
+        const tm = towerMask(mid), bg = hide(tm);
         for (const d of bands) mk(new THREE.CylinderGeometry(d.r, d.r, d.hgt, 2, 1, true, t0, Math.PI * 2 / segs), d.m, p.cx, d.y, p.cy, bg);
         if (doorHere && dd < Math.PI / segs * 1.2) continue;
         // only the quarter of the tower farthest from the camera stays standing when the house is cut away, so the
         // curve of the wall at the sides never hides the room
-        const g = Math.sin(mid) + Math.cos(mid) > -1 ? front : back, slice = hgt => new THREE.CylinderGeometry(R, R, hgt, 2, 1, true, t0, Math.PI * 2 / segs);
+        const g = side(tm), slice = hgt => new THREE.CylinderGeometry(R, R, hgt, 2, 1, true, t0, Math.PI * 2 / segs);
         // the same walls as the house it belongs to: the ground floor below, and a timber-framed upper floor above
         // a window is a real gap in the curved wall with a pane and frame in it; never in the slice beside the door
         const nextToDoor = doorHere && dd < Math.PI / segs * 3.2;
@@ -765,7 +776,7 @@ const Render = (() => {
     {
       const p = partOf(b.dx, b.dy), kind = p.kind || baseKind, h = p.ht || WALL_H;
       const [ox, oz] = !isIn(b.dx + 1, b.dy) ? [1, 0] : !isIn(b.dx, b.dy + 1) ? [0, 1] : !isIn(b.dx - 1, b.dy) ? [-1, 0] : [0, -1];
-      const fr = ox > 0 || oz > 0, g = fr ? front : back, D = fr ? FD : BD;
+      const dm = faceMask(ox, oz), g = side(dm), D = sd(dm);
       // the wall over the door and its lintel go in a group of their own: when the house is cut away they vanish,
       // so the doorway shows as an open gap between the walls
       if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, 1.1 + (WALL_H - 1.1) / 2, b.dy, lintel).scale.set(1, WALL_H - 1.1, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, lintel).scale.set(1, h - WALL_H, 1);
@@ -780,12 +791,17 @@ const Render = (() => {
     }
     if (b.chimney) {
       const [cx, cz] = b.chimney, p = partOf(cx, cz), top = (p.ht || WALL_H) + 1.5 + Math.min(p.w || 4, p.h || 4) * .2;
-      BD.box('#8b8a94', cx, top / 2, cz, .5, top, .5).box('#6d6975', cx, top + .04, cz, .58, .1, .58);
+      sd(0).box('#8b8a94', cx, top / 2, cz, .5, top, .5).box('#6d6975', cx, top + .04, cz, .58, .1, .58);
       b.smoke = new V3(cx, top + .2, cz);
     }
-    grp.add(back, front, lintel);
-    if (FD.p.length) front.add(FD.mesh()); if (BD.p.length) back.add(BD.mesh());
-    let relief = null; if (RF.p.length) front.add(relief = RF.mesh()); if (RB.p.length) back.add(RB.mesh()); if (RL.p.length) lintel.add(RL.mesh());
+    grp.add(lintel); if (RL.p.length) lintel.add(RL.mesh());
+    const parts = [];
+    for (const m of new Set([...Object.keys(sides), ...Object.keys(SD), ...Object.keys(SR), ...Object.keys(HD)].map(Number))) {
+      const g = side(m); grp.add(g); if (SD[m] && SD[m].p.length) g.add(SD[m].mesh());
+      let relief = null; if (SR[m] && SR[m].p.length) g.add(relief = SR[m].mesh());
+      if (HD[m]) grp.add(HD[m]);
+      parts.push({ m, g, relief, hide: HD[m] || null });
+    }
     // roofs
     const mat = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true, side: THREE.DoubleSide });
     const gmat = new THREE.MeshLambertMaterial({ color: baseKind === 'stone' ? 0x9b96a2 : 0xe4d6b2, transparent: true, side: THREE.DoubleSide });
@@ -880,7 +896,7 @@ const Render = (() => {
       if (oz < 0) { let y = b.dy; while (isIn(b.dx, y + 1)) y++; hang(b.dx + .72, y + .5, 0, 1); }
     }
     scene.add(grp);
-    houses.push({ b, front, roof, lintel, relief, fade: 1 });
+    houses.push({ b, parts, roof, lintel, fade: 1 });
   }
   // dungeon walls: any empty space beside a cave floor becomes a rock wall
   function buildCaveWalls() {
@@ -2255,7 +2271,13 @@ const Render = (() => {
   // ---------- camera ----------
   const ZOOMS = [0, 11, 9, 7.4, 6.1, 5, 4.1];
   let zoom = 3, userZoom = false, pixel = localStorage.getItem('emberhollow-pixel') !== '0', W = 1, H = 1, dpr = 1;
-  const ELEV = 52 * Math.PI / 180, camOff = new V3(Math.cos(ELEV) / Math.SQRT2, Math.sin(ELEV), Math.cos(ELEV) / Math.SQRT2).multiplyScalar(60);
+  const ELEV = 52 * Math.PI / 180, camOff = new V3();
+  // the camera's angle round you, saved between games: 45 degrees (from the south-east, looking north-west) is the classic view
+  const savedYaw = localStorage.getItem('emberhollow-yaw');
+  let camYaw = savedYaw !== null && isFinite(+savedYaw) ? +savedYaw : Math.PI / 4, yawSpin = 0, yawGoal = null;
+  function setYaw(a) { camYaw = ((a % TAU) + TAU) % TAU; clearTimeout(setYaw.t); setYaw.t = setTimeout(() => localStorage.setItem('emberhollow-yaw', camYaw.toFixed(3)), 400); }
+  function updateCam() { camOff.set(Math.cos(ELEV) * Math.cos(camYaw), Math.sin(ELEV), Math.cos(ELEV) * Math.sin(camYaw)).multiplyScalar(60); }
+  updateCam();
   const camTarget = new V3();
   function resize() {
     const r = cv.parentElement.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
@@ -2620,7 +2642,9 @@ const Render = (() => {
     // the dungeon lies past the east edge of the world: each side is cut away while you are in the other
     renderer.clippingPlanes = dark ? DEEP_CLIP : SURFACE_CLIP;
     camTarget.lerp(new V3(px, py, pz), camTarget.lengthSq() ? Math.min(1, dt * 12) : 1);
-    cam.position.copy(camTarget).add(camOff); cam.lookAt(camTarget);
+    if (yawSpin) { yawGoal = null; setYaw(camYaw + yawSpin * dt * 2.2); }
+    if (yawGoal !== null) { let d = ((yawGoal - camYaw + Math.PI * 3) % TAU) - Math.PI; if (Math.abs(d) < .01) { setYaw(yawGoal); yawGoal = null; } else setYaw(camYaw + d * Math.min(1, dt * 9)); }
+    updateCam(); cam.position.copy(camTarget).add(camOff); cam.lookAt(camTarget);
     updateSky();
     sun.position.copy(camTarget).add(sky.dir); sun.target.position.copy(camTarget);
     if (dark) { scene.background = CAVE_BG; hemi.intensity = .38; hemi.color.set(0xdcebff); hemi.groundColor.set(0x5c4a30); sun.intensity = 0; scene.fog = null; }
@@ -2651,12 +2675,14 @@ const Render = (() => {
     for (const set of treeSets) for (const o of set.trees) if (o._dead !== !!o.dead || o === chopping || o._wob) { placeTree(o, o === chopping ? Math.sin(now / 50) * .025 : 0); o._wob = o === chopping; }
     for (const r of rocks) r.ore.visible = !r.o.dead;
 
-    // houses: roofs lift away and the near walls drop when you are close
+    // houses: roofs lift away and the near walls drop when you are close (near: facing the camera, whichever way it turns)
+    const qb = 1 << viewOf(camYaw);
     for (const hs of houses) {
-      const b = hs.b, near = px >= b.x - 2 && px <= b.x + b.w + 1 && pz >= b.y - 3 && pz <= b.y + b.h + 1;
+      const b = hs.b, near = px >= b.x - 2.5 && px <= b.x + b.w + 1.5 && pz >= b.y - 2.5 && pz <= b.y + b.h + 1.5;
       hs.fade += ((near ? 0 : 1) - hs.fade) * Math.min(1, dt * 7);
       hs.roof.visible = hs.fade > .02; hs.roof.traverse(o => { if (o.material) o.material.opacity = hs.fade; });
-      hs.front.scale.y = .18 + .82 * hs.fade; hs.lintel.visible = hs.fade > .6; if (hs.relief) hs.relief.visible = hs.fade > .6;
+      hs.lintel.visible = hs.fade > .6;
+      for (const pt of hs.parts) { const on = pt.m & qb; pt.g.scale.y = on ? .18 + .82 * hs.fade : 1; if (pt.relief) pt.relief.visible = !on || hs.fade > .6; if (pt.hide) pt.hide.visible = !on || hs.fade > .6; }
       if (b.smoke && now - smokeAt > 260 && Math.random() < .6) burstAt(b.smoke.x, b.smoke.y, b.smoke.z, 'smoke', 1);
     }
     if (now - smokeAt > 260) smokeAt = now;
@@ -2983,7 +3009,8 @@ const Render = (() => {
   function drawMini(px, pz) {
     const w = mm.width, h = mm.height;
     mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = false; mctx.fillStyle = '#0d0b10'; mctx.fillRect(0, 0, w, h);
-    mctx.setTransform(MS * RT, MS * RT, -MS * RT, MS * RT, w / 2, h / 2); mctx.translate(-px - .5, -pz - .5);
+    const sn = Math.sin(camYaw), cs = Math.cos(camYaw);
+    mctx.setTransform(MS * sn, MS * cs, -MS * cs, MS * sn, w / 2, h / 2); mctx.translate(-px - .5, -pz - .5);
     mctx.drawImage(World.mini, 0, 0);
     const dot = (x, y, col, r) => { mctx.fillStyle = col; mctx.fillRect(x + .5 - r / 2, y + .5 - r / 2, r, r); };
     for (const g of G.ground) dot(g.x, g.y, '#ff5a5a', 1);
@@ -2991,6 +3018,8 @@ const Render = (() => {
     for (const n of G.npcs) dot(n.x, n.y, '#ffee55', 1.5);
     dot(px, pz, '#ffffff', 2);
     mctx.setTransform(1, 0, 0, 1, 0, 0);
+    // the compass needle points to north on screen
+    const ce = $('#compass'); if (ce) ce.firstChild.style.transform = `rotate(${Math.atan2(cs, sn)}rad)`;
   }
   const compact = () => mm.getBoundingClientRect().width < 100;
   const bm = $('#bigmap canvas'), bctx = bm.getContext('2d');
@@ -3093,11 +3122,44 @@ const Render = (() => {
       timer = setTimeout(() => { pressed = performance.now(); const [tx, ty] = tileAt(x, y), o = menuOpts(tx, ty); if (o.length) UI.menu(x, y, o); }, 450);
     }, { passive: true });
     ['touchend', 'touchmove', 'touchcancel'].forEach(n => cv.addEventListener(n, () => clearTimeout(timer), { passive: true }));
+    // turning the camera: drag one finger on the ground (or the middle mouse button), pinch to zoom, Q/E to spin,
+    // the compass to face north again. A drag never counts as a tap, so it never walks you anywhere.
+    const touches = new Map(); let turn = null, pinch = null;
+    cv.addEventListener('pointerdown', e => {
+      if (stick && e.pointerId === stick.id) return;
+      if (e.pointerType === 'mouse' && e.button !== 1) return;
+      if (e.button === 1) e.preventDefault();
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2 && !stick) { const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; turn = null; }
+      else if (touches.size === 1) turn = { id: e.pointerId, x: e.clientX, moved: e.button === 1 };
+    });
+    cv.addEventListener('pointermove', e => {
+      const t = touches.get(e.pointerId); if (!t) return;
+      t.x = e.clientX; t.y = e.clientY;
+      if (pinch && touches.size === 2) {
+        const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d > pinch.d * 1.25) { setZoom(zoom + 1); pinch.d = d; } else if (d < pinch.d / 1.25) { setZoom(zoom - 1); pinch.d = d; }
+        clearTimeout(timer); pressed = performance.now(); return;
+      }
+      if (!turn || turn.id !== e.pointerId) return;
+      const dx = e.clientX - turn.x;
+      if (!turn.moved && Math.abs(dx) < 14) return;
+      turn.moved = true; clearTimeout(timer); pressed = performance.now(); hover = null;
+      yawGoal = null; setYaw(camYaw + dx * .0075); turn.x = e.clientX;
+    });
+    const endTurn = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (turn && turn.id === e.pointerId) { if (turn.moved) pressed = performance.now(); turn = null; } };
+    cv.addEventListener('pointerup', endTurn); cv.addEventListener('pointercancel', endTurn);
+    cv.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
+    document.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if ((k === 'q' || k === 'e') && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) yawSpin = k === 'q' ? 1 : -1; });
+    document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if ((k === 'q' && yawSpin > 0) || (k === 'e' && yawSpin < 0)) yawSpin = 0; });
+    window.addEventListener('blur', () => { yawSpin = 0; });
+    $('#compass').addEventListener('click', e => { e.stopPropagation(); yawGoal = Math.PI / 4; });
     cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
     mm.addEventListener('click', e => {
       if (compact()) { openMap(); return; }
       const r = mm.getBoundingClientRect(), k = mm.width / r.width, dx = ((e.clientX - r.left) * k - mm.width / 2) / MS, dy = ((e.clientY - r.top) * k - mm.height / 2) / MS;
-      walkTo(Math.round(P.x + (dx + dy) * RT), Math.round(P.y + (dy - dx) * RT));
+      const sn = Math.sin(camYaw), cs = Math.cos(camYaw);
+      walkTo(Math.round(P.x + sn * dx + cs * dy), Math.round(P.y - cs * dx + sn * dy));
     });
     $('#mapbtn').onclick = openMap;
     $('#bigmap .x').onclick = closeMap;
@@ -3114,7 +3176,7 @@ const Render = (() => {
     });
   }
 
-  return { get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;
