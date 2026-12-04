@@ -12,6 +12,9 @@ XP stays at Old School pace (same curve): level 50 = 101,333 xp, 70 = 737,627, 9
 
 ## 1. The world, by level band
 
+Each region below is a whole land with a capital, towns, villages, camps, landmarks and 4–7 underground areas, and
+levels that run lower at its coasts and higher in its wilds. The full atlas of places is in **[WORLD.md](WORLD.md)**.
+
 The world grows outward from the tutorial island. Each region is where a band of levels is trained, and holds
 that band's ores, trees, fish, creatures and guilds. Sailing levels gate the boat routes to each new land.
 
@@ -19,7 +22,7 @@ that band's ores, trees, fish, creatures and guilds. Sailing levels gate the boa
 |---|---|---|---|---|
 | **EH** | Emberhollow Isle | 1–20 | The tutorial island: village, woods, mine, pond, practice yard. Every skill's teacher. | Start |
 | **SR** | The Southreach | 15–45 | Larkford, Mistfen, the Hollows, Highland Quarry and caves, Star Hill, the dunes and lagoon. | Walk south ✅ |
-| **SC** | Saltcliff Coast & Port Varrow | 40–60 | A big harbour city on the mainland: the first guilds, a grand market, sea cliffs, kelp shallows, a pine forest. | Sailing 30 (cutter) |
+| **SC** | Saltcliff Coast & Port Varrow | 40–60 | The kingdom of Varrow: Port Varrow, Gullhaven, Ironhold, Millbrook, an abbey, a pine forest, high moors. | Sailing 30 (cutter) |
 | **CP** | Cinderpeak | 55–75 | A sleeping volcano and its ash plains: emberite, ember oaks, lava vents, salamanders, fire altars. | Sailing 45 |
 | **FM** | The Frostmere | 60–80 | A frozen lake country to the north: tidesteel in the ice cliffs, frost elk, ice fishing, an old observatory. | Sailing 55, or a pass from SC |
 | **SW** | Starfall Waste | 75–90 | Meteor craters in a glassy desert: starmetal, starwood groves, crystal beasts, the great telescope. | Sailing 70 |
