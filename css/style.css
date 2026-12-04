@@ -261,6 +261,13 @@ body:not(.closed) #xpdrops { right: calc(var(--sidew) + 170px); }
 #actbtn.busy { animation: actpulse 1s ease-in-out infinite; }
 @keyframes actpulse { 50% { box-shadow: 0 0 26px rgba(255,170,60,.85), 0 3px 8px rgba(0,0,0,.6); } }
 body.closed #actbtn { right: calc(22px + env(safe-area-inset-right)); }
+/* the dodge roll, beside the action button while a monster is fighting you (action combat) */
+#rollbtn { position: fixed; z-index: 14; right: calc(var(--sidew) + 118px); bottom: 60px; width: 60px; height: 60px; padding: 0; border-radius: 50%; border: 3px solid #8fc8ff;
+  background: radial-gradient(circle at 50% 35%, #3a6a9a, #183048); color: #eaf4ff; font-weight: bold; font-size: 13px; font-family: inherit; text-shadow: 1px 1px 0 #000;
+  box-shadow: 0 0 12px rgba(90,170,255,.35), 0 3px 8px rgba(0,0,0,.6); transition: right .22s ease, opacity .15s; touch-action: none; user-select: none; -webkit-user-select: none; }
+#rollbtn[hidden] { display: none; }
+#rollbtn.cool { opacity: .45; }
+body.closed #rollbtn { right: calc(118px + env(safe-area-inset-right)); }
 @media (orientation: portrait) {
   #app { padding-top: 0; }
   #side { top: auto; left: 0; width: auto; height: 46%; transform: none; }
@@ -269,6 +276,8 @@ body.closed #actbtn { right: calc(22px + env(safe-area-inset-right)); }
   body.closed #paneltog { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
   #actbtn { right: 22px; bottom: calc(46% + 74px); }
   body.closed #actbtn { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  #rollbtn { right: 118px; bottom: calc(46% + 60px); }
+  body.closed #rollbtn { bottom: calc(60px + env(safe-area-inset-bottom)); }
   body:not(.closed) #mapwrap { right: 6px; } body:not(.closed) #xpdrops { right: 80px; }
 }
 #world { touch-action: none; }

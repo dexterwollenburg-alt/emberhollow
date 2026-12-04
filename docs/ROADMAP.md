@@ -88,4 +88,4 @@ equipment, loading meter). Tick steps off below as they land.
 - [x] A1.1 · [x] A1.2 · [x] A1.3 · [x] A1.4 (build 62: turning camera, cutaway from every side, compass)
 - [x] Build 63: house cutaway works like the Home Builder game: wall by wall, the pieces on the camera's side of you drop
   to a stub, the rest stay up, at any camera angle; a Cut / Up / Low button by the minimap (C on a keyboard).
-- [x] A2.1 · [x] A2.2 · [x] A2.3 (build 65: js/combat.js, Menu → Combat: Action; monsters chase freely and path round trees, swing on a clock; hold the action button or F to swing) · [ ] A2.4 · [ ] A2.5 · [ ] A2.6 · [ ] A2.7 · [ ] A2.8 · [ ] A2.9 · [ ] A2.10
+- [x] A2.1 · [x] A2.2 · [x] A2.3 (build 65: js/combat.js, Menu → Combat: Action; monsters chase freely and path round trees, swing on a clock; hold the action button or F to swing) · [x] A2.4 (build 67: goblin brutes slam — a red circle fills on the ground; Roll button or Space to tumble clear, safe while rolling; moves are a table, MOVES in js/combat.js) · [ ] A2.5 · [ ] A2.6 · [ ] A2.7 · [ ] A2.8 · [ ] A2.9 · [ ] A2.10

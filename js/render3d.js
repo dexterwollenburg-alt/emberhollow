@@ -2355,6 +2355,16 @@ const Render = (() => {
   const ring = new THREE.Mesh(new THREE.RingGeometry(.3, .38, 24), new THREE.MeshBasicMaterial({ color: 0xff5a3c, transparent: true, opacity: .85, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; scene.add(hoverMesh, ring);
 
+  // the red ground marks for monsters' wind-up moves: an outline of where the blow lands and a fill that grows to meet it
+  const windMarks = [], RING = new THREE.RingGeometry(.92, 1, 40).rotateX(-Math.PI / 2), DISC = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+  function windMark(i) {
+    if (!windMarks[i]) {
+      const mat = o => new THREE.MeshBasicMaterial({ color: 0xff3a1c, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+      const g = new THREE.Group(), ring = new THREE.Mesh(RING, mat(.8)), fill = new THREE.Mesh(DISC, mat(.32));
+      ring.renderOrder = fill.renderOrder = 3; g.add(fill, ring); scene.add(g); windMarks[i] = { g, ring, fill };
+    }
+    return windMarks[i];
+  }
   function entPos(e, t) {
     if (e.free && e !== P) return [e.fx, e.fy]; // a monster in action combat, between the tiles
     const tr = e.trail, n = tr.length - 1;
@@ -2762,6 +2772,12 @@ const Render = (() => {
         if (!work.bed) { if (!m.roll) { m.roll = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({ color: 0x6a4a8a })); m.roll.scale.set(.62, 1.5, .06); m.roll.position.set(0, .62, -.2); m.root.add(m.roll); } m.roll.visible = true; }
         else if (m.roll) m.roll.visible = false;
       } else if (m.root.rotation.order !== 'XYZ') { m.root.rotation.order = 'XYZ'; m.root.rotation.set(p.pitch || 0, m.yaw, p.roll || 0); if (m.roll) m.roll.visible = false; }
+      // the dodge roll: a forward tumble, turning round your middle so you never sink into the ground
+      if (e === P && P.roll) {
+        const u = Math.min(1, (now - P.roll.start) / (P.roll.end - P.roll.start)), a = u * TAU, c = .42;
+        m.root.rotation.order = 'YXZ'; m.root.rotation.set(a, m.yaw, 0);
+        m.root.position.set(x - Math.sin(m.yaw) * c * Math.sin(a), y + c - c * Math.cos(a), z - Math.cos(m.yaw) * c * Math.sin(a));
+      }
       if (p.crawl) { m.root.rotation.order = 'YXZ'; m.root.rotation.set(1.3, m.yaw, 0); m.root.position.y = y + .12 + p.bob; }
       if (e === P) {
         const it = work && work.tool, key = it ? (it.id || it) : '';
@@ -2775,7 +2791,21 @@ const Render = (() => {
       return m;
     };
     const R2 = 26 * 26;
-    for (const m of G.mobs) { if (m.dead && !(now - (m.diedAt || -1e9) < 650)) continue; const [x, z] = entPos(m, t); if ((x - px) ** 2 + (z - pz) ** 2 < R2) show(m, x, z); }
+    let wi = 0;
+    for (const m of G.mobs) {
+      if (m.dead && !(now - (m.diedAt || -1e9) < 650)) continue; const [x, z] = entPos(m, t);
+      if ((x - px) ** 2 + (z - pz) ** 2 >= R2) continue;
+      const md = show(m, x, z);
+      // winding up a big move (action combat): it rises and trembles, and the shape where the blow will land fills in red
+      if (m.wind && !m.dead) {
+        const w = m.wind, u = Math.max(0, Math.min(1, (now - w.start) / (w.end - w.start)));
+        md.root.position.y += u * .2; md.root.position.x += Math.sin(now / 26) * .03 * u;
+        const mk = windMark(wi++), gy = Math.max(heightAt(w.x, w.y), heightAt(w.x - w.r * .7, w.y), heightAt(w.x + w.r * .7, w.y), heightAt(w.x, w.y - w.r * .7), heightAt(w.x, w.y + w.r * .7)) + .12;
+        mk.g.visible = true; mk.g.position.set(w.x, gy, w.y); mk.ring.scale.setScalar(w.r); mk.fill.scale.setScalar(Math.max(.01, w.r * u));
+        mk.ring.material.opacity = u > .75 ? .55 + .4 * Math.abs(Math.sin(now / 45)) : .8;
+      }
+    }
+    for (; wi < windMarks.length; wi++) windMarks[wi].g.visible = false;
     for (const n of G.npcs) {
       let [x, z] = entPos(n, t);
       // stallholders stand right at the back of their stall, not a whole tile away

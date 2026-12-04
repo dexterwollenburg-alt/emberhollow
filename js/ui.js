@@ -54,10 +54,16 @@ const UI = {
     ['pointerleave', 'pointercancel'].forEach(n => b.addEventListener(n, () => { clearTimeout(timer); Combat.hold = false; }));
     b.addEventListener('click', e => e.stopPropagation());
     b.addEventListener('contextmenu', e => { e.preventDefault(); const t = this.actTarget; if (t) this.menu(e.clientX, e.clientY - 40, optionsAt(t.x, t.y)); });
+    const rb = $('#rollbtn');
+    rb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); combatRoll(); });
+    rb.addEventListener('click', e => e.stopPropagation());
     setInterval(() => this.updateAction(), 150);
   },
   updateAction() {
-    const b = $('#actbtn');
+    const b = $('#actbtn'), rb = $('#rollbtn');
+    // the Roll button: only in action combat, while something is fighting you
+    rb.hidden = !(Combat.on && P && !G.paused && !this.mode && !this.dlg && G.mobs.some(m => m.target && !m.dead));
+    rb.classList.toggle('cool', !!(P && (P.roll || performance.now() < (P.rollReady || 0))));
     const ok = this.controls === 'stick' && P && !G.paused && !this.mode && !this.dlg;
     // action combat: a monster in reach turns the button into Attack; one out of reach is not offered (no walking up to it)
     const cm = ok && Combat.on ? combatTarget() : null;

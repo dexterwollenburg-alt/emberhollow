@@ -37,6 +37,9 @@ const Sfx = {
       else if (n === 'get') T(660, .06, 'triangle', .05);
       else if (n === 'hit') { T(130, .1, 'sawtooth', .06); T(80, .12, 'square', .04, .02); }
       else if (n === 'miss') T(300, .05, 'sine', .04);
+      else if (n === 'roll') this.noise(.24, .05, 1800, 450);
+      else if (n === 'windup') { T(150, .6, 'sawtooth', .022); T(210, .45, 'sawtooth', .018, .4); }
+      else if (n === 'slam') { this.noise(.4, .1, 320, 55); T(58, .3, 'triangle', .09); }
       else if (n === 'hurt') T(200, .12, 'sawtooth', .05);
       else if (n === 'eat') { T(400, .05, 'square', .04); T(330, .05, 'square', .04, .08); T(280, .06, 'square', .04, .16); }
       else if (n === 'make') { T(440, .05, 'triangle', .05); T(550, .07, 'triangle', .05, .07); }
@@ -526,9 +529,10 @@ function killMob(m) {
   }
   UI.dirty = true;
 }
-function mobAttack(m) {
-  const b = bonuses(), aRoll = (m.def.att + 9) * 64, dRoll = (eff('defence', 'def') + (P.style === 'defensive' && !weaponBow() ? 3 : 0) + 8) * (b.def + 64);
-  let dmg = Math.random() < hitChance(aRoll, dRoll) ? Math.floor(Math.random() * (m.def.max + 1)) : 0;
+// mul: a big move hits harder (its top hit is the monster's max times mul); acc: and lands more often
+function mobAttack(m, mul = 1, acc = 1) {
+  const b = bonuses(), aRoll = (m.def.att + 9) * 64 * acc, dRoll = (eff('defence', 'def') + (P.style === 'defensive' && !weaponBow() ? 3 : 0) + 8) * (b.def + 64);
+  let dmg = Math.random() < hitChance(aRoll, dRoll) ? Math.floor(Math.random() * (Math.round(m.def.max * mul) + 1)) : 0;
   if (P.prayers.includes('ward')) dmg = Math.floor(dmg / 2);
   dmg = Math.min(P.hp, dmg);
   P.hp -= dmg; P.lastHit = G.tick; m.swing = performance.now(); if (dmg) P.hurtAt = performance.now(); else P.blockAt = performance.now(); splat(P, dmg); if (dmg) Sfx.play('hurt');
@@ -1028,7 +1032,7 @@ function freeClear(x, y) {
   return true;
 }
 function freeMove(dt, now) {
-  if (!P) return;
+  if (!P || P.roll) return;
   if (agilBusy()) return;
   if (!G.stick || G.paused || G.tick < P.stunUntil) { if (G.stick == null && P.free && !P.blendAt && (P.path.length || P.action || P.goal)) P.blendAt = now; return; }
   if (!P.free) { P.free = true; P.fx = P.x; P.fy = P.y; }
