@@ -476,7 +476,12 @@ const Render = (() => {
           const px = x - .5 + ((i % gn) + .15 + rand() * .7) / gn, pz = y - .5 + (Math.floor(i / gn) % gn + .15 + rand() * .7) / gn;
           if (edge && grassAt(px, pz) < .55) continue;
           const tn = x < 140 ? grassTint(px, pz, _gt) : null, sc = (.8 + rand() * .45) * (tn ? 1 + .15 * tn.up - .1 * tn.f : 1);
-          Q.setFromAxisAngle(UP, (rand() - .5) * 1.1); V.set(px, heightAt(px, pz) - .01, pz); S.set(sc, sc * (.85 + rand() * .3), sc);
+          // the meadow is uneven: patches of long grass (two or three times as tall) drift across it, and here and
+          // there a tall tuft; along paths and edges it stays short, as if trodden
+          const pn = Math.sin(px * .31 + 1.7) * Math.sin(pz * .27 + .4) + Math.sin((px + pz) * .13 + 2.1) * .6 + Math.sin(px * .9 - pz * .7) * .25;
+          let hm = 1 + Math.max(0, pn - .15) * 1.5 + (rand() < .07 ? .9 + rand() * .8 : 0);
+          if (edge) hm = Math.min(hm, 1.15);
+          Q.setFromAxisAngle(UP, (rand() - .5) * 1.1); V.set(px, heightAt(px, pz) - .01, pz); S.set(sc, sc * (.85 + rand() * .3) * hm, sc);
           M.compose(V, Q, S);
           c.set(GRASS_COL.grass).multiplyScalar(k * (.94 + rand() * .12)); if (tn) { c.r *= tn[0]; c.g *= tn[1]; c.b *= tn[2]; }
           sets[Math.floor(rand() * 3)].push(M.clone(), c.clone());
@@ -1147,6 +1152,20 @@ const Render = (() => {
       // plates on pale blue-grey stone, rusty iron blocks on red stone, black coal lumps on a low dark boulder, and tall
       // glowing moonsilver crystals on slate
       const R = ROCKS_LOOK[k] || ROCKS_LOOK.copper, grey = R.stone[h % R.stone.length], [w, ht] = R.size;
+      if (World.get(o.x, o.y) === T.ROCKY) {
+        // in the quarry the ore is part of the hillside: a heap of big angular stones grown together with the rocks
+        // beside it, and the ore breaking out of its faces in three seams
+        body.add(DODE, grey, M(0, .3, 0, 1.3, 1.05, 1.25, h % 6)).add(DODE, Art.shade(grey, -.12), M(.22, .72, -.16, .85, .75, .8, h % 4))
+          .add(DODE, Art.shade(grey, .08), M(-.3, .55, .22, .72, .62, .72, h % 5)).add(DODE, Art.shade(grey, -.05), M(.04, 1.02, .04, .52, .46, .52, h % 3))
+          .add(DODE, Art.shade(grey, -.18), M(-.42, .1, -.38, .6, .4, .55, h % 7));
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = World.obj(o.x + a, o.y + b); if (n && n.t === 'rock') body.add(DODE, Art.shade(grey, -.07), M(a * .55, .45, b * .55, .95, .9, .95, (h >> 3) % 6)); }
+        R.ore(ore, h, w, ht);
+        const og = ore.geometry(), mat = o.k === 'moonsilver' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a6a78 }) : VC(), seams = new THREE.Group();
+        for (let s = 0; s < 3; s++) { const a = (h % 7) + s * 2.1, c = new THREE.Mesh(og, mat); c.position.set(Math.cos(a) * .4, .18 + s * .24, Math.sin(a) * .4); c.rotation.y = -a; c.scale.setScalar(.9); c.castShadow = true; seams.add(c); }
+        const bm = body.mesh(); g.add(bm, seams); g.position.set(o.x, heightAt(o.x, o.y) - .15, o.y);
+        g.userData.tile = () => [o.x, o.y]; scene.add(g); rocks.push({ o, ore: seams });
+        return;
+      }
       body.add(DODE, grey, M(0, .2 * ht, 0, .7 * w, .48 * ht, .62 * w, h % 6)).add(DODE, Art.shade(grey, .1), M(.12, .36 * ht, -.06, .38 * w, .3 * ht, .36 * w, h % 4)).add(DODE, Art.shade(grey, -.1), M(-.18 * w, .14, .14, .3 * w, .22, .3 * w));
       R.ore(ore, h, w, ht);
       const bm = body.mesh(), om = ore.mesh(o.k === 'moonsilver' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a6a78 }) : VC());
@@ -1173,6 +1192,11 @@ const Render = (() => {
   function facing(x, z) {
     const w = (a, b) => World.get(a, b) === T.WALL;
     return w(x, z - 1) ? 0 : w(x - 1, z) ? Math.PI / 2 : w(x + 1, z) ? -Math.PI / 2 : w(x, z + 1) ? Math.PI : 0;
+  }
+  // a builder that draws everything k times bigger, grown from the point (ox, oy, oz)
+  function scaled(B, ox, oy, oz, k) {
+    const S = Object.create(B), T = new THREE.Matrix4().makeTranslation(ox, oy, oz).multiply(new THREE.Matrix4().makeScale(k, k, k)).multiply(new THREE.Matrix4().makeTranslation(-ox, -oy, -oz));
+    S.add = (g, c, m) => { B.add(g, c, T.clone().multiply(m)); return S; }; return S;
   }
   function turned(B, x, y, z, a) {
     const c = Math.cos(a), s = Math.sin(a), P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
@@ -1227,7 +1251,7 @@ const Render = (() => {
     }
   }
   function buildStatics() {
-    const B = new Builder(), L = new Builder(), C = new Builder(), BT = new Builder(), wood = '#8a5a2b', woodD = '#6b4423', stone = '#8b8a94', iron = '#4a4a55';
+    let B = new Builder(), L = new Builder(); const C = new Builder(), BT = new Builder(), wood = '#8a5a2b', woodD = '#6b4423', stone = '#8b8a94', iron = '#4a4a55';
     World.objs.forEach(o => {
       if (!o) return;
       const x = o.x, z = o.y, y = heightAt(x, z), h = hash(x, z);
@@ -1361,9 +1385,18 @@ const Render = (() => {
           else barrel(x, z, 1);
           break;
         }
-        case 'well':
-          B.add(CYL12, stone, M(x, y + .22, z, .9, .44, .9)).add(CYL12, '#3b78c2', M(x, y + .42, z, .72, .02, .72)).box(woodD, x - .38, y + .6, z, .08, .8, .08).box(woodD, x + .38, y + .6, z, .08, .8, .08)
-            .box('#9a4a3a', x, y + 1.08, z - .16, .95, .06, .4, 0, .6).box('#9a4a3a', x, y + 1.08, z + .16, .95, .06, .4, 0, -.6).box('#c9b98a', x, y + .78, z, .04, .25, .04); break;
+        case 'well': {
+          // an open ring of stones round a shaft, the water a little way down, a winch over it and a bucket on its rope
+          for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+            B.box(i % 3 ? stone : Art.shade(stone, -.1), x + c * .4, y + .25, z + sn * .4, .14, .5, .25, -a)
+             .box(Art.shade(stone, .12), x + c * .4, y + .53, z + sn * .4, .18, .06, .27, -a); }
+          B.add(CYL12, '#16202a', M(x, y + .05, z, .66, .1, .66)).add(CYL12, '#2a5a8a', M(x, y + .24, z, .68, .02, .68))
+            .box(woodD, x - .44, y + .8, z, .08, 1.1, .08).box(woodD, x + .44, y + .8, z, .08, 1.1, .08)
+            .add(CYL12, '#7a5230', M(x, y + 1.08, z, .1, .82, .1, 0, 0, Math.PI / 2)).box('#c9b98a', x, y + .86, z, .025, .42, .025)
+            .add(CYL12, '#7a5230', M(x, y + .6, z, .2, .18, .2)).box('#4a4a52', x, y + .69, z, .21, .02, .21)
+            .box('#9a4a3a', x, y + 1.42, z - .17, 1.05, .06, .42, 0, .6).box('#9a4a3a', x, y + 1.42, z + .17, 1.05, .06, .42, 0, -.6);
+          break;
+        }
         case 'bush':
           B.add(ICO, '#2f6e2a', M(x, y + .25, z, .7, .55, .7, h)).add(ICO, '#3f8a35', M(x - .1, y + .35, z - .05, .45, .4, .45)).add(ICO, '#58a548', M(x - .14, y + .45, z - .1, .2, .16, .2));
           for (let i = 0; i < 4; i++) B.box('#d33b3b', x + Math.cos(i * 1.7 + h) * .26, y + .3 + i % 2 * .1, z + Math.sin(i * 1.7 + h) * .26, .06, .06, .06); break;
@@ -1542,17 +1575,17 @@ const Render = (() => {
           break;
         case 'windmill': {
           if (o.k === 'part') break;
-          const cx = x + .5, cz = z + .5;
+          const cx = x + .5, cz = z + .5, KW = 1.45, B0 = B; B = scaled(B0, cx, y, cz, KW);
           [[1.6, 0, 1.1], [1.45, 1.1, 1.1], [1.3, 2.2, 1.1]].forEach(([w, y0, hh], i) => B.add(CYL12, i % 2 ? '#e4dccb' : '#d8cfbc', M(cx, y + y0 + hh / 2, cz, w, hh, w)));
           B.add(CYL12, '#6b4423', M(cx, y + 3.32, cz, 1.42, .08, 1.42)).add(CONE, '#7a4a2a', M(cx, y + 3.85, cz, 1.5, 1.05, 1.5, Math.PI / 6))
-            .box('#5a3a1e', cx + .5, y + .38, cz + .5, .42, .76, .06, Math.PI / 4).box('#3a4a6a', cx + .55, y + 1.7, cz + .3, .2, .26, .05, Math.PI / 4).box('#3a4a6a', cx - .1, y + 2.6, cz + .6, .2, .26, .05, Math.PI / 4)
+            .box('#5a3a1e', cx + .5, y + .53, cz + .5, .42, 1.06, .06, Math.PI / 4).box('#3a4a6a', cx + .55, y + 1.7, cz + .3, .2, .26, .05, Math.PI / 4).box('#3a4a6a', cx - .1, y + 2.6, cz + .6, .2, .26, .05, Math.PI / 4)
             .box('#5a3a1e', cx + .5, y + 3.1, cz + .5, .16, .16, .4, Math.PI / 4);
           const sb = new Builder();
           for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, c = Math.cos(a), sn = Math.sin(a); sb.box('#6b4423', c * .85, sn * .85, 0, Math.abs(c) * 1.7 + .07, Math.abs(sn) * 1.7 + .07, .06);
             sb.box('#efe6d0', c * .95 - sn * .2, sn * .95 + c * .2, .03, Math.abs(c) * 1.3 + Math.abs(sn) * .34, Math.abs(sn) * 1.3 + Math.abs(c) * .34, .02); }
           sb.add(CYL12, '#5a3a1e', M(0, 0, 0, .2, .12, .2, 0, Math.PI / 2));
-          const hub = new THREE.Group(), sails = sb.mesh(); hub.position.set(cx + .66, y + 3.1, cz + .66); hub.rotation.y = Math.PI / 4; hub.add(sails); scene.add(hub); anim.sails.push(sails);
-          break;
+          const hub = new THREE.Group(), sails = sb.mesh(); hub.position.set(cx + .66 * KW, y + 3.1 * KW, cz + .66 * KW); hub.rotation.y = Math.PI / 4; hub.scale.setScalar(KW); hub.add(sails); scene.add(hub); anim.sails.push(sails);
+          B = B0; break;
         }
         case 'crop':
           B.box('#6b4a2b', x, y + .03, z, .92, .06, .8);
@@ -1582,13 +1615,15 @@ const Render = (() => {
           B.box(woodD, x, y + .1, z, .56, .06, .56).box(woodD, x - .22, y + .04, z - .22, .06, .08, .06).box(woodD, x + .22, y + .04, z + .22, .06, .08, .06);
           [[.52, .13], [.5, .25], [.44, .36], [.34, .46], [.2, .54]].forEach(([w, yy], i) => B.add(CYL12, i % 2 ? '#a8803a' : '#c9a24f', M(x, y + yy, z, w, .12, w)));
           B.box('#2a2226', x + .17, y + .17, z + .17, .1, .06, .02, Math.PI / 4); break;
-        case 'lighthouse':
+        case 'lighthouse': {
+          const KL = 1.6, B0 = B, L0 = L; B = scaled(B0, x, y, z, KL); L = scaled(L0, x, y, z, KL);
           for (let i = 0; i < 6; i++) { const w = 1 - i * .07; B.add(CYL12, i % 2 ? '#c8382e' : '#f1ede4', M(x, y + .3 + i * .55, z, w, .55, w)); }
-          B.add(CYL12, '#4a4a55', M(x, y + 3.34, z, .9, .08, .9)).add(CYL12, '#3a3a45', M(x, y + 3.86, z, .62, .06, .62)).add(CONE, '#c8382e', M(x, y + 4.12, z, .72, .5, .72)).box('#2a2226', x, y + .32, z + .48, .28, .5, .04)
+          B.add(CYL12, '#4a4a55', M(x, y + 3.34, z, .9, .08, .9)).add(CYL12, '#3a3a45', M(x, y + 3.86, z, .62, .06, .62)).add(CONE, '#c8382e', M(x, y + 4.12, z, .72, .5, .72)).box('#2a2226', x, y + .48, z + .48, .3, .95, .04)
             .box('#3a4a6a', x, y + 1.6, z + .4, .16, .22, .04).box('#3a4a6a', x, y + 2.7, z + .36, .16, .22, .04);
           for (let i = 0; i < 6; i++) B.box('#3a3a45', x + Math.cos(i) * .27, y + 3.62, z + Math.sin(i) * .27, .04, .48, .04);
           L.add(CYL12, '#fff0b0', M(x, y + 3.62, z, .46, .44, .46));
-          LIGHT_SRC.push([x, y + 3.6, z, 0xffe0a0, 4, 1]); break;
+          LIGHT_SRC.push([x, y + 3.6 * KL, z, 0xffe0a0, 4, 1]); B = B0; L = L0; break;
+        }
         case 'netrack':
           B.box(woodD, x - .42, y + .45, z, .06, .9, .06).box(woodD, x + .42, y + .45, z, .06, .9, .06).box('#8a5a2b', x, y + .88, z, .96, .05, .05);
           for (let i = 0; i < 6; i++) B.box('#d8d0b0', x - .36 + i * .145, y + .58, z + .01, .015, .56, .015);
@@ -2288,7 +2323,7 @@ const Render = (() => {
     if (!L.helm) {
       head.box(hair, 0, .27, -.005, .28, .07, .26).box(hair, 0, .17, -.115, .28, .2, .05).box(hair, -.135, .19, -.02, .03, .14, .2).box(hair, .135, .19, -.02, .03, .14, .2).box(d(hair, .2), 0, .235, .12, .26, .04, .03);
     }
-    head.box('#20161a', -.06, .14, .122, .045, .055, .01).box('#20161a', .06, .14, .122, .045, .055, .01).box(d(S, -.12), 0, .1, .13, .035, .045, .03).box(d(S, -.35), 0, .045, .121, .07, .015, .01);
+    head.box(d(S, -.12), 0, .1, .13, .035, .045, .03).box(d(S, -.35), 0, .045, .121, .07, .015, .01);
     if (L.ears) head.box(S, -.16, .15, 0, .08, .07, .04).box(S, .16, .15, 0, .08, .07, .04);
     if (L.beard) head.box(L.beard, 0, .03, .11, .24, .11, .05).box(L.beard, 0, -.04, .11, .14, .06, .05);
     if (L.mask) head.box('#2a2a33', 0, .055, .122, .27, .1, .02);
@@ -2296,6 +2331,15 @@ const Render = (() => {
     if (L.helm) head.box(L.helm, 0, .145, 0, .3, .3, .28).box(d(L.helm, .3), 0, .3, 0, .22, .03, .2).box('#15121a', 0, .15, .141, .2, .03, .01).box('#15121a', 0, .1, .141, .04, .08, .01);
     if (L.crown) { head.box('#e8b923', 0, .3, 0, .29, .05, .27); for (const [a, b] of [[-.12, .12], [.12, .12], [-.12, -.12], [.12, -.12], [0, .13]]) head.box('#e8b923', a, .35, b, .04, .06, .03); head.box('#7fd8ea', 0, .3, .14, .05, .04, .01); }
     const headG = part(head, 0, .28, 0, mat);
+    // eyes: whites with dark pupils that glance about, blink now and then, and look at whoever is talking to them
+    // (none under a closed helm)
+    let eyes = null;
+    if (!L.helm) {
+      eyes = new THREE.Group(); eyes.position.set(0, .14, .121);
+      eyes.add(new THREE.Mesh(new Builder().box('#f2efe6', -.06, 0, 0, .064, .058, .008).box('#f2efe6', .06, 0, 0, .064, .058, .008).geometry(), mat));
+      const pupils = new THREE.Mesh(new Builder().box('#1a1218', -.06, -.004, .005, .03, .038, .006).box('#1a1218', .06, -.004, .005, .03, .038, .006).geometry(), mat);
+      eyes.add(pupils); eyes.userData.pupils = pupils; headG.add(eyes);
+    }
     // a weapon rides in the right hand, a work tool can replace it
     const weapon = new THREE.Group(); weapon.position.y = .27 - ARM_FO; elR.add(weapon);
     if (L.weapon) { const w = new Builder().box(L.weapon, 0, -.27, .27, .03, .06, .42).box('#c9a23a', 0, -.27, .05, .14, .03, .03).box('#6b4423', 0, -.27, .0, .03, .03, .07); weapon.add(new THREE.Mesh(w.geometry(), mat)); }
@@ -2314,7 +2358,7 @@ const Render = (() => {
     const torso = new THREE.Group(); torso.position.y = .36; torso.add(bm, armL, armR, headG);
     root.add(legL, legR, torso); root.scale.setScalar(scale); root.rotation.order = 'YXZ';
     root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    return { root, mat, legs: [legL, legR], arms: [armL, armR], elbows: [elL, elR], head: headG, torso, weapon, tool, bowG, toolKey: '', height: .95 * scale, kind: 'human', shield: !!L.shield, armed: !!(L.weapon || L.staff) };
+    return { root, mat, legs: [legL, legR], arms: [armL, armR], elbows: [elL, elR], head: headG, eyes, torso, weapon, tool, bowG, toolKey: '', height: .95 * scale, kind: 'human', shield: !!L.shield, armed: !!(L.weapon || L.staff) };
   }
   function animalModel(type) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), b = new Builder(), legs = [];
@@ -2590,6 +2634,28 @@ const Render = (() => {
     const c = Math.cos(camYaw), s = Math.sin(camYaw), l = Math.hypot(dx, dy) || 1, push = Math.min(1, Math.hypot(dx, dy) / 40);
     return [(s * dx + c * dy) / l * push, (-c * dx + s * dy) / l * push];
   }
+  // first person: the mouse (on a computer) and the F key
+  let altFree = false;
+  const finePointer = () => matchMedia('(pointer: fine)').matches && !(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
+  const locked = () => document.pointerLockElement === cv;
+  function lockMouse() { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  // the thing you would use with F: whatever is under the crosshair if it is close, otherwise the nearest usable thing
+  // ahead of you
+  function fpTarget() {
+    const r = cv.getBoundingClientRect(), [cx, cy] = tileAt(r.left + r.width / 2, r.top + r.height / 2);
+    const ok = (x, y) => { const o = optionsAt(x, y), f = o[0]; return f && f.label !== 'Walk here' ? f : null; };
+    if (Math.hypot(cx - P.x, cy - P.y) <= 3) { const f = ok(cx, cy); if (f) return { x: cx, y: cy, opt: f }; }
+    const fx = -Math.cos(camYaw), fz = -Math.sin(camYaw); let best = null, bs = 1e9;
+    for (let y = P.y - 2; y <= P.y + 2; y++) for (let x = P.x - 2; x <= P.x + 2; x++) {
+      const dx = x - P.x, dz = y - P.y, d = Math.hypot(dx, dz); if (d > 2.3 || (!dx && !dz)) continue;
+      const dot = (dx * fx + dz * fz) / d; if (dot < .45) continue;
+      const f = ok(x, y); if (!f) continue;
+      const sc = d - dot * 1.2; if (sc < bs) { bs = sc; best = { x, y, opt: f }; }
+    }
+    return best;
+  }
+  // F in first person: use the thing in front of you (a monster in front is swung at instead, by the fight code)
+  function fpUse() { const t = fpTarget(); if (!t || t.opt.label === 'Attack') return false; t.opt.fn(); return true; }
   function setView(v) {
     if (!VIEWS.includes(v) || !P) return;
     const was = view; view = v; localStorage.setItem('emberhollow-view', v);
@@ -2597,6 +2663,8 @@ const Render = (() => {
     if (v === 'first' && was !== 'first') { const fy = P.free && P.yaw != null ? P.yaw : dirYaw(P.dir); yawGoal = null; setYaw(Math.atan2(-Math.cos(fy), -Math.sin(fy))); }
     if (v !== 'iso') camPitch = v === 'first' ? -.12 : -.2;
     cam = v === 'iso' ? ocam : pcam;
+    if (v !== 'first' && locked()) document.exitPointerLock();
+    if (v === 'first') { const lb = $('#hover'); if (lb) lb.innerHTML = ''; }
     resize(); syncViewUi();
     if (typeof Combat !== 'undefined' && Combat.on !== (v !== 'iso')) Combat.set(v !== 'iso');
     msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : 'View: first person. Fights are in real time: drag to look round, WASD or the stick to move.', 'dim');
@@ -2611,14 +2679,19 @@ const Render = (() => {
   const pxPerTile = () => H * dpr / (2 * ZOOMS[zoom]);
 
   // ---------- lights that follow the action ----------
-  const pool = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xff9040, 0, 5, 1.2); scene.add(l); pool.push(l); }
+  const pool = []; for (let i = 0; i < 10; i++) { const l = new THREE.PointLight(0xff9040, 0, 5, 1.2); scene.add(l); pool.push(l); }
   function placeLights(now, px, pz) {
     const lamps = !deep() && sky.night > .05;
-    const near = LIGHT_SRC.filter(s => !s[5] || lamps).map(s => [s, (s[0] - px) ** 2 + (s[2] - pz) ** 2]).filter(a => a[1] < 300).sort((a, b) => a[1] - b[1]);
-    let i = 0;
+    // (up close you see much further, so lamps light their surroundings from further away; each light fades in with
+    // distance, so none switches on suddenly as you walk up)
+    const reach = view === 'iso' ? 17 : 34;
+    const near = LIGHT_SRC.filter(s => !s[5] || lamps).map(s => [s, (s[0] - px) ** 2 + (s[2] - pz) ** 2]).filter(a => a[1] < reach * reach).sort((a, b) => a[1] - b[1]);
+    let i = 0; const slots = pool.length - (!deep() && sky.night > .2 ? 1 : 0) - (deep() ? 1 : 0);
+    const edgeD = Math.min(reach, near.length > slots ? Math.sqrt(near[slots][1]) : reach);
     if (!deep() && sky.night > .2) { const l = pool[i++]; l.color.set(0xffc890); l.intensity = sky.night * 1.4; l.distance = 6; l.position.set(px + .4, 2.2, pz + .4); }
     if (deep()) { const l = pool[i++]; l.color.set(0xffd0a0); l.intensity = 2.4; l.distance = 9; l.position.set(px + .6, 2.6, pz + .6); }
-    for (const [s] of near) { if (i >= pool.length) break; const l = pool[i++]; l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : s[5] ? sky.night * 1.6 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]); }
+    for (const [s] of near) { if (i >= pool.length) break; const l = pool[i++]; l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : s[5] ? sky.night * 1.6 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]);
+      l.intensity *= Math.max(0, Math.min(1, (edgeD - Math.sqrt((s[0] - px) ** 2 + (s[2] - pz) ** 2)) / 6)); }
     for (; i < pool.length; i++) pool[i].intensity = 0;
   }
 
@@ -2634,6 +2707,7 @@ const Render = (() => {
     level: { cols: ['#ffe14a', '#fff6c0', '#ffb347'], vy: [2, 4], vx: 2, g: 1.5, life: 1.3, oy: .6 },
     puff: { cols: ['#e8e4dc', '#c9c4bc', '#f4f1ea'], vy: [.4, 1], vx: .9, g: -.5, life: .7, oy: .3, size: 2 },
     stun: { cols: ['#ffe14a', '#fff6c0'], vy: [.2, .6], vx: 1.2, g: 0, life: 1.1, oy: 1.5 },
+    drip: { cols: ['rgba(220,232,250,.5)', 'rgba(255,255,255,.45)', 'rgba(190,210,235,.45)'], vy: [.7, 1.4], vx: .55, g: 10, life: .28, oy: .02, size: 1 },
     smoke: { cols: ['rgba(200,200,205,.55)', 'rgba(170,170,180,.5)', 'rgba(225,225,230,.45)'], vy: [.35, .6], vx: .12, g: -.05, life: 2.6, oy: 0, size: 3 },
   };
   function burstAt(x, y, z, kind, n, col) {
@@ -2764,17 +2838,26 @@ const Render = (() => {
   const RAIN = 700, rPos = new Float32Array(RAIN * 6), rSeed = Float32Array.from({ length: RAIN * 3 }, () => Math.random());
   const rGeo = new THREE.BufferGeometry(); rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3).setUsage(THREE.DynamicDrawUsage));
   const rain = new THREE.LineSegments(rGeo, new THREE.LineBasicMaterial({ color: 0xdce6f4, transparent: true, opacity: .5, depthWrite: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+  let raining = false, splashT = 0;
   function updateWeather(now, cx, cy, cz, dark) {
     const cover = cloudCover(), wet = dark ? 0 : Math.max(0, (cover - .72) / .28);
-    rain.visible = wet > 0;
+    rain.visible = raining = wet > 0;
     if (wet > 0) {
-      const n = Math.floor(RAIN * wet), span = view === 'iso' ? 26 : 22, hgt = 14, t = now / 1000;
+      // the drops: half fall close round you (where you see them most), half further out; each its own length and
+      // speed, all leaning a little with the wind, which comes and goes
+      const n = Math.floor(RAIN * wet), t = now / 1000, gust = .14 + Math.sin(t * .4) * .06 + Math.sin(t * 1.3) * .03, hgt = 14;
       for (let i = 0; i < n; i++) {
-        const x = cx + (rSeed[i * 3] - .5) * span * 2, z = cz + (rSeed[i * 3 + 1] - .5) * span * 2, y = cy - 2 + (((rSeed[i * 3 + 2] * hgt - t * 15) % hgt) + hgt) % hgt;
-        rPos.set([x, y, z, x + .08, y + .8, z + .04], i * 6);
+        const near = i % 2, span = (view === 'iso' ? 26 : 22) * (near ? .45 : 1), sp = 13 + rSeed[i * 3 + 2] * 6, len = .45 + rSeed[(i * 7) % (RAIN * 3)] * .6;
+        const x0 = cx + (rSeed[i * 3] - .5) * span * 2, z0 = cz + (rSeed[i * 3 + 1] - .5) * span * 2, y = cy - 2 + (((rSeed[i * 3 + 2] * hgt - t * sp) % hgt) + hgt) % hgt;
+        const x = x0 - (y - cy) * gust, z = z0 - (y - cy) * gust * .4;
+        rPos[i * 6] = x; rPos[i * 6 + 1] = y; rPos[i * 6 + 2] = z; rPos[i * 6 + 3] = x + gust * len; rPos[i * 6 + 4] = y + len; rPos[i * 6 + 5] = z + gust * .4 * len;
       }
       rGeo.setDrawRange(0, n * 2); rGeo.attributes.position.needsUpdate = true; rain.material.opacity = .45 + wet * .4;
-    }
+      // splashes where the drops land, thickest round you
+      const due = Math.min(40, Math.floor((now - splashT) / 1000 * 60 * wet)); if (due > 0) splashT = now;
+      for (let i = 0; i < due; i++) { const r = Math.sqrt(Math.random()) * (view === 'iso' ? 12 : 9), a = Math.random() * 6.283, sx = cx + Math.cos(a) * r, sz = cz + Math.sin(a) * r;
+        burstAt(sx, heightAt(sx, sz), sz, 'drip', 2); }
+    } else splashT = now;
     return cover;
   }
   function updateSky() {
@@ -2875,6 +2958,25 @@ const Render = (() => {
     const a = m.fline.geometry.attributes.position;
     for (let i = 0; i < LINE_N; i++) { const t = i / (LINE_N - 1); a.setXYZ(i, mix(_tip.x, bx, t), mix(_tip.y, by + .03, t) - Math.sin(t * Math.PI) * (f > .95 ? .25 : .06), mix(_tip.z, bz, t)); }
     a.needsUpdate = true;
+  }
+  // where a pair of eyes looks: someone talking to you looks at you; anyone else near you glances at you now and then;
+  // otherwise the eyes wander, and every few seconds they blink
+  function lookAbout(m, e, now, x, z) {
+    const st = m.eyeSt || (m.eyeSt = { tx: 0, ty: 0, cx: 0, cy: 0, next: 0, blink: now + 1500 + Math.random() * 4000, b0: 0 });
+    let look = null;
+    if (e !== P && P) {
+      const d = Math.hypot(e.x - P.x, e.y - P.y), def = e.type && typeof NPCS !== 'undefined' && NPCS[e.type];
+      if (UI.dlg && def && def.name === UI.dlg.name && d < 3.5) look = [P.x, P.y];
+      else if (d < 3 && (now / 1000 + (e.x * 7 + e.y * 3) % 5) % 6 < 1.6) look = [P.x, P.y];
+    }
+    if (look) {
+      let rel = Math.atan2(look[0] - x, look[1] - z) - m.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+      st.tx = Math.max(-.016, Math.min(.016, Math.sin(rel) * .03)); st.ty = .002;
+    } else if (now > st.next) { st.next = now + 700 + Math.random() * 2800; st.tx = (Math.random() - .5) * .03; st.ty = (Math.random() - .5) * .016; }
+    const k = Math.min(1, .3); st.cx += (st.tx - st.cx) * k; st.cy += (st.ty - st.cy) * k;
+    m.eyes.userData.pupils.position.set(st.cx, st.cy, 0);
+    if (now > st.blink) { st.b0 = now; st.blink = now + 2200 + Math.random() * 4500; }
+    m.eyes.scale.y = now - st.b0 < 120 ? .12 : 1;
   }
   function humanPose(m, e, now, moving, work) {
     const p = { lx: 0, rx: 0, lz: 0, rz: 0, le: -.15, re: -.15, tx: 0, ty: 0, fwd: 0, bob: 0, hx: 0, legs: 0, roll: 0, sink: 0, two: false };
@@ -3182,6 +3284,18 @@ const Render = (() => {
       if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
       m.yaw = turn(m.yaw, yawTo, Math.min(1, dt * 14));
       const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
+      if (m.eyes) lookAbout(m, e, now, x, z);
+      if (m.kind === 'human' && e !== P) {
+        const want = raining && e.umb && !World.buildings.some(b => b.tiles.has(World.idx(e.x, e.y)));
+        if (want && !m.umbG) {
+          const cols = ['#b8383a', '#2f5f9a', '#3f7a4a', '#d8a040', '#6a4a8a', '#2a2a30'], c = cols[(e.x * 7 + e.y * 13 + (e.hx || 0)) % cols.length], U = new Builder();
+          U.box('#3a2a20', .12, .78, .05, .025, .62, .025).add(CONE, c, M(.12, 1.16, .05, .95, .26, .95)).add(CONE, Art.shade(c, -.2), M(.12, 1.12, .05, .9, .2, .9))
+            .box('#d8d0c0', .12, 1.31, .05, .03, .06, .03);
+          for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; U.box(Art.shade(c, .15), .12 + Math.cos(a) * .44, 1.03, .05 + Math.sin(a) * .44, .03, .03, .03); }
+          m.umbG = U.mesh(); m.root.add(m.umbG);
+        }
+        if (m.umbG) m.umbG.visible = want;
+      }
       m.root.rotation.set(p.pitch || 0, m.yaw, p.roll || 0);
       m.root.position.set(x + Math.sin(m.yaw) * p.fwd, y + p.bob + (p.sink || 0), z + Math.cos(m.yaw) * p.fwd);
       if (work && work.kind === 'dive') {
@@ -3265,6 +3379,7 @@ const Render = (() => {
 
     placeLights(now, px, pz);
     if (!warmed) warmUp(px, pz);
+    if (locked() && (UI.dlg || UI.mode || G.paused || !$('#bigmap').hidden)) document.exitPointerLock();
     if (postOn) renderer.setRenderTarget(rt);
     renderer.render(scene, cam);
     // a faint outline of the player shows through trees and walls in front of them
@@ -3567,6 +3682,7 @@ const Render = (() => {
     const label = $('#hover');
     let moveT = 0;
     cv.addEventListener('mousemove', e => {
+      if (view === 'first') return;
       if (performance.now() - moveT < 40) return; moveT = performance.now();
       const [tx, ty] = tileAt(e.clientX, e.clientY), o = optionsAt(tx, ty); hover = [tx, ty];
       label.innerHTML = UI.optHtml(o[0]) + (o.length > 2 ? ` <small>/ ${o.length - 1} more options</small>` : '');
@@ -3613,9 +3729,12 @@ const Render = (() => {
     document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (keys.delete(k)) keyStick(); });
     window.addEventListener('blur', () => { keys.clear(); if (!stick) { G.stick = null; rawStick = null; } });
     // in joystick mode a tap on the world does nothing, so a stray touch never sends you off somewhere; a long press still opens the menu
-    cv.addEventListener('click', e => { if (UI.controls === 'stick' || performance.now() - pressed < 700) return; act(e.clientX, e.clientY); });
+    cv.addEventListener('click', e => {
+      // in first person a click never walks or uses anything: on a computer it takes hold of the mouse for looking round
+      if (view === 'first') { if (finePointer() && !locked() && !altFree) lockMouse(); return; }
+      if (UI.controls === 'stick' || performance.now() - pressed < 700) return; act(e.clientX, e.clientY); });
     const menuOpts = (tx, ty) => optionsAt(tx, ty).filter(o => !(UI.controls === 'stick' && o.label === 'Walk here'));
-    cv.addEventListener('contextmenu', e => { e.preventDefault(); if (performance.now() - pressed < 700) return; const [tx, ty] = tileAt(e.clientX, e.clientY); const o = menuOpts(tx, ty); if (o.length) UI.menu(e.clientX, e.clientY, o); });
+    cv.addEventListener('contextmenu', e => { e.preventDefault(); if (view === 'first' || performance.now() - pressed < 700) return; const [tx, ty] = tileAt(e.clientX, e.clientY); const o = menuOpts(tx, ty); if (o.length) UI.menu(e.clientX, e.clientY, o); });
     cv.addEventListener('touchstart', e => {
       hover = null; const p = e.touches[0], x = p.clientX, y = p.clientY;
       if (inStickZone(x)) return;
@@ -3627,6 +3746,7 @@ const Render = (() => {
     const touches = new Map(); let turn = null, pinch = null;
     cv.addEventListener('pointerdown', e => {
       if (stick && e.pointerId === stick.id) return;
+      if (e.pointerType === 'mouse' && view === 'first' && locked()) return; // the mouse looks round on its own
       if (e.pointerType === 'mouse' && e.button !== 1 && !(view !== 'iso' && e.button === 0)) return;
       if (e.button === 1) e.preventDefault();
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -3661,6 +3781,25 @@ const Render = (() => {
     if (wb) wb.addEventListener('click', e => { e.stopPropagation(); setWalls((wallMode + 1) % 3); });
     document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) setWalls((wallMode + 1) % 3); });
     cv.addEventListener('wheel', e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+    // first person on a computer: the mouse is held in the middle (hidden) and moving it turns your head; hold Alt to
+    // let the cursor go (for the menus), let go of Alt to look round again. Esc lets it go too; click to take it back.
+    document.addEventListener('mousemove', e => {
+      if (!locked() || view !== 'first') return;
+      yawGoal = null; setYaw(camYaw + e.movementX * .0026); camPitch = Math.max(-1.3, Math.min(1.2, camPitch - e.movementY * .0024));
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Alt' || view !== 'first') return; e.preventDefault();
+      if (locked()) { altFree = true; document.exitPointerLock(); }
+    });
+    document.addEventListener('keyup', e => {
+      if (e.key !== 'Alt') return; e.preventDefault();
+      if (altFree) { altFree = false; if (view === 'first' && !UI.dlg && !UI.mode) lockMouse(); }
+    });
+    // what is under the crosshair, shown at the top of the screen with the key that uses it
+    setInterval(() => {
+      if (view !== 'first' || !P) return;
+      const t = fpTarget(); label.innerHTML = t ? '<b>F</b> ' + UI.optHtml(t.opt) : '';
+    }, 150);
     // the view button (T on a keyboard): from above, over the shoulder, first person
     const vb = $('#viewbtn'); if (vb) vb.addEventListener('click', e => { e.stopPropagation(); setView(VIEWS[(VIEWS.indexOf(view) + 1) % 3]); });
     document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) setView(VIEWS[(VIEWS.indexOf(view) + 1) % 3]); });
@@ -3689,7 +3828,7 @@ const Render = (() => {
     });
   }
 
-  return { setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get raining() { return raining; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;

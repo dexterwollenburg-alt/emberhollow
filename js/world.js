@@ -805,6 +805,13 @@ const World = (() => {
         elev[j * CW + i] = e;
       }
     }
+    // the ore rocks in the quarry pit rise out of the ground: where they stand, the ground lifts into a rocky bank,
+    // higher where several stand together, so the ore shows in the face of a hillock rather than in a loose boulder
+    {
+      const CW = W + 1, n = new Uint8Array(CW * (H + 1));
+      for (let y = 0; y < H; y++) for (let x = 0; x < 140; x++) { const o = objs[idx(x, y)]; if (!o || o.t !== 'rock' || ter[idx(x, y)] !== T.ROCKY) continue; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) n[(y + b) * CW + x + a]++; }
+      for (let i = 0; i < n.length; i++) if (n[i]) elev[i] += Math.min(1.3, .45 + n[i] * .25);
+    }
     // weathered boulders and stone heaps up on the high ground
     { const r2 = Art.rng(4242);
       for (let y = 6; y < OH - 6; y++) for (let x = 6; x < 100; x++) { const e = elev[y * (W + 1) + x]; if (e < 1.7) continue; const q = r2(); if (q < .035) deco(x, y, 'boulder'); else if (q < .05) deco(x, y, 'rockpile'); } }

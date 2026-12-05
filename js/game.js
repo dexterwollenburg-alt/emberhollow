@@ -850,9 +850,22 @@ function spotNear(x, y, r, n, ok) {
 }
 function goTo(n, t) { if (!t) return false; const p = World.findPath(n.x, n.y, (x, y) => x === t[0] && y === t[1]); if (!p || !p.length) return false; n.path = p; n.stuck = 0; return true; }
 function say(n, text) { n.say = text; n.sayAt = performance.now(); }
+// rain: most folk make for the nearest roof (their home, a shop or a neighbour's) and wait it out; about a third have an
+// umbrella and carry on with their day under it
+function rainShy(n) {
+  if (n.umb == null) n.umb = Math.random() < .35;
+  return G.raining && !n.umb && (n.role === 'folk' || n.role === 'farmer');
+}
+function seekShelter(n) {
+  const here = (b) => b ? Math.hypot(b.dx - n.x, b.dy - n.y) : 1e9;
+  const cands = [n.homeB, ...(G.shopsB || []), ...(n.town ? n.town.homes.map(h => bldAt(...h)) : [])].filter(Boolean).sort((a, b) => here(a) - here(b));
+  for (const b of cands.slice(0, 4)) { const s = spotIn(b, n); if (s && goTo(n, s)) { n.target = { linger: [30, 70], shelter: true }; return true; } }
+  n.umb = true; return false; // nowhere to go: out comes the umbrella
+}
 // choose what a townsperson does next
 function nextErrand(n) {
   n.work = null; n.chat = null;
+  if (rainShy(n)) { if (bldAt(n.x, n.y)) { n.target = { linger: [20, 40], shelter: true }; npcArrive(n); return; } if (seekShelter(n)) return; }
   if (n.role === 'trader') {
     const atHome = n.x === n.hx && n.y === n.hy, s = atHome && n.stations.length > 1 && Math.random() < .55 ? n.stations[1 + Math.floor(Math.random() * (n.stations.length - 1))] : n.stations[0];
     n.target = s; if (n.x === s.x && n.y === s.y) npcArrive(n); else if (!goTo(n, [s.x, s.y])) { n.wait = G.tick + 6; }
@@ -972,9 +985,12 @@ function npcsTick() {
   const nv = typeof Render !== 'undefined' ? Render.night : 0;
   if (nv > .6) G.isNight = true; else if (nv < .3 || G.isNight === undefined) G.isNight = nv > .45;
   if (!G.lifeInit) lifeInit();
+  G.raining = typeof Render !== 'undefined' && Render.raining;
   for (const n of G.npcs) {
     n.trail = [[n.x, n.y]];
     const busy = (P.goal && P.goal.npc === n) || (P.action && P.action.npc === n) || (UI.dlg && UI.dlg.npc === n) || n.still > G.tick;
+    // caught out when the rain starts: drop the errand and go in
+    if (n.role && !busy && rainShy(n) && !bldAt(n.x, n.y) && !(n.target && n.target.shelter)) { n.path = null; n.chat = null; n.work = null; if (!seekShelter(n)) n.wait = 0; }
     if (n.role === 'seller') { if (!busy) { const o = stallOf(n); if (o) face(n, 2 * o.x - n.x, 2 * o.y - n.y); } continue; }
     if (n.role) { if (!busy) lifeStep(n); else if (n.chat) { n.chat.with.chat = null; n.chat = null; n.work = null; } continue; }
     if (NPC_WORK[n.type]) continue;
@@ -1081,6 +1097,7 @@ function freeMove(dt, now) {
 }
 // the nearest thing you can use, preferring whatever you are facing
 function nearTarget() {
+  if (typeof Render !== 'undefined' && Render.view === 'first') return Render.fpTarget();
   const a = P.dir * Math.PI / 4, fx = Math.cos(a), fy = Math.sin(a);
   let best = null, bs = 1e9;
   for (let y = P.y - 2; y <= P.y + 2; y++) for (let x = P.x - 2; x <= P.x + 2; x++) {

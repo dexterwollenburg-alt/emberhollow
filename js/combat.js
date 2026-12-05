@@ -538,7 +538,7 @@ const typing = () => /INPUT|TEXTAREA/.test(document.activeElement.tagName);
 document.addEventListener('keydown', e => {
   if (!Combat.on || e.ctrlKey || e.altKey || e.metaKey || typing()) return;
   const k = e.key.toLowerCase();
-  if (k === 'f') { if (!e.repeat) combatAttack(performance.now(), true); Combat.hold = true; }
+  if (k === 'f') { if (!e.repeat && Render.view === 'first' && !UI.dlg && Render.fpUse()) return; if (!e.repeat) combatAttack(performance.now(), true); Combat.hold = true; }
   else if (e.key === 'Tab' && !UI.dlg) { e.preventDefault(); lockNext(); }
   else if (e.code === 'Space' && !UI.dlg && !e.repeat) { e.preventDefault(); combatRoll(); }
   else if ((k === '1' || k === '2') && !e.repeat) useAbility(+k - 1);
