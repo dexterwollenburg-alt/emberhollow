@@ -3031,19 +3031,20 @@ const Render = (() => {
     }
     const tx = Math.round(x), tz = Math.round(z); return tx < 0 || tz < 0 || tx >= World.W || tz >= World.H ? 0 : dryMap[tz * World.W + tx];
   }
+  let wetNow = 0;
   function updateWeather(now, cx, cy, cz, dark) {
-    const cover = cloudCover(), wet = dark ? 0 : Math.max(0, (cover - .72) / .28);
+    const cover = cloudCover(), wet = wetNow = dark ? 0 : Math.max(0, (cover - .72) / .28);
     rain.visible = raining = wet > 0;
     if (wet > 0) {
       // the drops: half fall close round you (where you see them most), half further out; each its own length and
-      // speed, all leaning a little with the wind, which comes and goes
-      const n = Math.floor(RAIN * wet), t = now / 1000, gust = .14 + Math.sin(t * .4) * .06 + Math.sin(t * 1.3) * .03, hgt = 14;
+      // speed, drifting a little with the wind, and each streak drawn along the line it falls on (its tail up-wind)
+      const n = Math.floor(RAIN * wet), t = now / 1000, gust = .07 + Math.sin(t * .25) * .025, hgt = 14;
       for (let i = 0; i < n; i++) {
         const near = i % 2, span = (view === 'iso' ? 26 : 22) * (near ? .45 : 1), sp = 13 + rSeed[i * 3 + 2] * 6, len = .45 + rSeed[(i * 7) % (RAIN * 3)] * .6;
         const x0 = cx + (rSeed[i * 3] - .5) * span * 2, z0 = cz + (rSeed[i * 3 + 1] - .5) * span * 2, y = cy - 2 + (((rSeed[i * 3 + 2] * hgt - t * sp) % hgt) + hgt) % hgt;
         const x = x0 - (y - cy) * gust, z = z0 - (y - cy) * gust * .4;
         const dry = dryAt(x, z); if (dry && y < cy + (dry === 1 ? 4.6 : WALL_H)) { rPos.fill(0, i * 6, i * 6 + 6); rPos[i * 6 + 1] = rPos[i * 6 + 4] = -99; continue; }
-        rPos[i * 6] = x; rPos[i * 6 + 1] = y; rPos[i * 6 + 2] = z; rPos[i * 6 + 3] = x + gust * len; rPos[i * 6 + 4] = y + len; rPos[i * 6 + 5] = z + gust * .4 * len;
+        rPos[i * 6] = x; rPos[i * 6 + 1] = y; rPos[i * 6 + 2] = z; rPos[i * 6 + 3] = x - gust * len; rPos[i * 6 + 4] = y + len; rPos[i * 6 + 5] = z - gust * .4 * len;
       }
       rGeo.setDrawRange(0, n * 2); rGeo.attributes.position.needsUpdate = true; rain.material.opacity = .45 + wet * .4;
       // splashes where the drops land, thickest round you
@@ -3503,6 +3504,12 @@ const Render = (() => {
         skyDome.position.copy(pcam.position);
         scene.background = skyHor; fog.color.copy(skyHor); fog.near = 22; fog.far = 62;
       } else { fog.near = 56; fog.far = 92; }
+      // in the rain a grey mist hangs in the air: the further off, the more it is lost in it, thickest in a downpour
+      if (wetNow > 0) {
+        const w = Math.min(1, wetNow * 1.25); _grey.setScalar((fog.color.r * .3 + fog.color.g * .5 + fog.color.b * .2) * .92); _grey.b *= 1.04;
+        fog.color.lerp(_grey, w * .7);
+        if (view !== 'iso') { fog.near -= w * 19; fog.far -= w * 36; scene.background = fog.color; skyU.uHor.value.copy(fog.color); skyU.uZen.value.lerp(fog.color, w * .5); } else { fog.near -= w * 14; fog.far -= w * 18; }
+      }
     }
     // a colour wash over the whole view (warm in the evening, blue at night) and lamp-lit windows after dark
     const washA = dark ? 0 : sky.washA * (postOn ? .55 : 1);
@@ -4131,6 +4138,10 @@ const Render = (() => {
       else freeMouse();
     });
     document.addEventListener('keyup', e => { if (e.key === 'Alt') e.preventDefault(); });
+    // while Alt has the pointer out, the mouse is only for the menus: clicks, drags, the wheel and right-clicks on the
+    // world itself do nothing (no turning, walking or swinging) until Alt is tapped again
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'mousedown', 'click', 'dblclick', 'contextmenu', 'wheel'])
+      cv.addEventListener(t, e => { if (view === 'first' && altFree) { e.stopImmediatePropagation(); if (t !== 'pointermove' && t !== 'pointerup') e.preventDefault(); } }, { capture: true, passive: false });
     // what is under the crosshair, shown at the top of the screen with the key that uses it
     setInterval(() => {
       if (view !== 'first' || !P) return;
