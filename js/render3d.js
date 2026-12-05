@@ -2753,20 +2753,30 @@ const Render = (() => {
   rt.depthTexture = new THREE.DepthTexture(4, 4); rt.depthTexture.format = THREE.DepthStencilFormat; rt.depthTexture.type = THREE.UnsignedInt248Type;
   const postU = { tCol: { value: rt.texture }, tDep: { value: rt.depthTexture }, uRes: { value: new THREE.Vector2(4, 4) }, uNear: { value: .1 }, uFar: { value: 300 }, uOrtho: { value: 1 },
     uRadK: { value: 8 }, uAO: { value: .9 }, uExpo: { value: 1.1 }, uSat: { value: 1.1 }, uShadow: { value: new THREE.Color(.9, .96, 1.1) }, uHi: { value: new THREE.Color(1.05, 1, .94) },
-    uBloom: { value: .25 }, uVig: { value: .25 }, uHaze: { value: .2 }, uHazeC: { value: new THREE.Color(.6, .75, .9) }, uFocus: { value: 60 }, uHazeSpan: { value: 14 } };
+    uBloom: { value: .25 }, uVig: { value: .25 }, uHaze: { value: .2 }, uHazeC: { value: new THREE.Color(.6, .75, .9) }, uFocus: { value: 60 }, uHazeSpan: { value: 14 }, uChunk: { value: 1 }, uChunkZ: { value: 22 } };
   const postMat = new THREE.ShaderMaterial({ uniforms: postU, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `uniform sampler2D tCol, tDep; uniform vec2 uRes; uniform float uNear, uFar, uOrtho, uRadK, uAO, uExpo, uSat, uBloom, uVig, uHaze, uFocus, uHazeSpan;
+    fragmentShader: `uniform sampler2D tCol, tDep; uniform vec2 uRes; uniform float uNear, uFar, uOrtho, uRadK, uAO, uExpo, uSat, uBloom, uVig, uHaze, uFocus, uHazeSpan, uChunk, uChunkZ;
       uniform vec3 uShadow, uHi, uHazeC; varying vec2 vUv;
       float lin(float d) { if (uOrtho > .5) return uNear + d * (uFar - uNear); float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
       float zAt(vec2 uv) { return lin(texture2D(tDep, uv).r); }
       void main() {
-        vec3 c = texture2D(tCol, vUv).rgb; float d0 = texture2D(tDep, vUv).r, z0 = lin(d0);
+        // chunky pixels up close, finer ones far off: the close views are drawn at the finer size, and whatever is near
+        // is gathered into big blocks (each one hard pixel, like the overhead view). Past uChunkZ, give or take a little per
+        // block so the change of size is a soft ragged band rather than a line, the pixels stay small, so people and
+        // things in the distance can still be made out
+        vec2 uv = vUv;
+        if (uChunk > 1.5) {
+          vec2 cell = floor(vUv * uRes / uChunk), bc = (cell * uChunk + floor(uChunk * .5) + .5) / uRes;
+          float jit = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+          if (lin(texture2D(tDep, bc).r) < uChunkZ * (.8 + jit * .4)) uv = bc;
+        }
+        vec3 c = texture2D(tCol, uv).rgb; float d0 = texture2D(tDep, uv).r, z0 = lin(d0);
         bool skyPx = d0 > .99999;
         // (no ambient occlusion: worked out from depth alone it came out as speckled dark halos round people)
         // a soft glow round the brightest things (lit windows, lamps, the sun on water)
         vec3 glow = vec3(0.0);
-        for (int i = 0; i < 8; i++) { float a = float(i) * .785; vec2 o = vec2(cos(a), sin(a)) * 5.0 / uRes; vec3 s = texture2D(tCol, vUv + o).rgb; glow += max(s - .85, 0.0); }
+        for (int i = 0; i < 8; i++) { float a = float(i) * .785; vec2 o = vec2(cos(a), sin(a)) * 5.0 / uRes; vec3 s = texture2D(tCol, uv + o).rgb; glow += max(s - .85, 0.0); }
         c += glow * uBloom * .25;
         // haze with distance (from above: the far side of the view fades toward the sky colour)
         if (!skyPx) c = mix(c, uHazeC, smoothstep(0.0, uHazeSpan, z0 - uFocus) * uHaze);
@@ -2801,14 +2811,18 @@ const Render = (() => {
   function postSize() {
     renderer.getDrawingBufferSize(_bs); rt.setSize(_bs.x, _bs.y); postU.uRes.value.copy(_bs);
   }
-  function setPost(on) { postOn = on; localStorage.setItem('emberhollow-post', on ? '1' : '0'); }
+  function setPost(on) { postOn = on; localStorage.setItem('emberhollow-post', on ? '1' : '0'); resize(); }
   function resize() {
     const r = cv.parentElement.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     if (!userZoom) zoom = H < 500 ? 5 : 4;
     // the pixel look: the world is drawn small and blown up with hard edges. Chunky draws about 360 rows in every view
     // (the overhead look, carried into the close views); fine keeps the close views at about 720 rows
-    const ps = !pixel ? 1 / dpr : view === 'iso' || pixel === 2 ? Math.max(2, Math.round(H * dpr / 360)) : Math.max(1, Math.round(H * dpr / 720));
+    let ps = !pixel ? 1 / dpr : view === 'iso' || pixel === 2 ? Math.max(2, Math.round(H * dpr / 360)) : Math.max(1, Math.round(H * dpr / 720));
+    // chunky in a close view (with the finishing pass on): draw at about half the block size and let the finishing pass
+    // make the blocks, only where things are near (see uChunk in the post shader)
+    postU.uChunk.value = 1;
+    if (pixel === 2 && view !== 'iso' && postOn) { const fps = Math.max(1, Math.round(ps / 2)); postU.uChunk.value = Math.max(2, Math.round(ps / fps)); ps = fps; }
     renderer.setPixelRatio(1); renderer.setSize(Math.ceil(W * dpr / ps), Math.ceil(H * dpr / ps), false); postSize();
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     fxc.width = Math.round(W * dpr); fxc.height = Math.round(H * dpr);

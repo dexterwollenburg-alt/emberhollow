@@ -1,5 +1,5 @@
 {
-  "build": 123,
-  "date": "2026-12-05 21:07",
-  "note": "Pixel look: Chunky (new default) draws first person and over the shoulder at the same chunky pixel size as the overhead view; Fine keeps the old sharper close views; Off is full resolution. Change it in Settings"
+  "build": 124,
+  "date": "2026-12-05 21:09",
+  "note": "Chunky pixel look keeps the distance readable: in first person and over the shoulder, things near you are drawn in big chunky pixels like the overhead view, while things further off (about 20 tiles and beyond, blended over a ragged band) keep finer pixels so people and places far away can still be made out"
 }
