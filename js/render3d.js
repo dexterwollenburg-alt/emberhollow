@@ -2379,19 +2379,19 @@ const Render = (() => {
       const bc = d(hair || S, -.18);
       brows = [-1, 1].map(s => { const g = part(new Builder().box(bc, 0, 0, 0, .05, .01, .01), s * .05, .172, .107, mat); headG.add(g); return g; });
       if (!L.mask) {
-        // the mouth: a small set of simple blocky shapes, one shown at a time (like an old cartoon's mouth chart):
-        // closed, a smile, a frown, two open shapes and an "oo" for talking, and an "oh" when hurt
-        const mz = L.beard ? .122 : .106, lip = d(S, -.32), dark = '#4a2426', teeth = '#ece6da', tongue = '#a0484a';
+        // the mouth: flat dark shapes, one shown at a time: a line (straight, smiling or frowning), and when talking
+        // a dark box that changes size (small, wide, round), a taller one for an "oh" when hurt
+        const mz = L.beard ? .122 : .106, ink = '#1c1416';
         mouth = new THREE.Group(); mouth.position.set(0, .062, mz); headG.add(mouth);
         const shape = f => { const B = new Builder(); f(B); const me = new THREE.Mesh(B.geometry(), mat); me.visible = false; mouth.add(me); return me; };
         mouth.userData.v = {
-          closed: shape(B => B.box(lip, 0, 0, 0, .036, .007, .006)),
-          smile: shape(B => B.box(lip, 0, -.002, 0, .026, .007, .006).box(lip, -.018, .002, 0, .012, .007, .006).box(lip, .018, .002, 0, .012, .007, .006)),
-          frown: shape(B => B.box(lip, 0, .001, 0, .026, .007, .006).box(lip, -.018, -.003, 0, .012, .007, .006).box(lip, .018, -.003, 0, .012, .007, .006)),
-          a: shape(B => B.box(dark, 0, -.002, 0, .03, .012, .004).box(lip, 0, .005, .001, .034, .004, .006).box(lip, 0, -.009, .001, .028, .004, .006)),
-          b: shape(B => B.box(dark, 0, -.004, 0, .032, .018, .004).box(teeth, 0, .003, .001, .026, .004, .005).box(tongue, 0, -.01, .001, .02, .005, .005).box(lip, 0, .007, .002, .036, .004, .006).box(lip, 0, -.014, .002, .028, .004, .006)),
-          o: shape(B => B.box(dark, 0, -.003, 0, .016, .016, .004).box(lip, 0, .006, .001, .018, .004, .006).box(lip, 0, -.012, .001, .018, .004, .006).box(lip, -.011, -.003, .001, .005, .014, .006).box(lip, .011, -.003, .001, .005, .014, .006)),
-          ow: shape(B => B.box(dark, 0, -.006, 0, .022, .024, .004).box(teeth, 0, .004, .001, .018, .004, .005).box(lip, 0, .008, .001, .024, .004, .006).box(lip, 0, -.019, .001, .022, .004, .006).box(lip, -.014, -.006, .001, .005, .02, .006).box(lip, .014, -.006, .001, .005, .02, .006)),
+          closed: shape(B => B.box(ink, 0, 0, 0, .036, .006, .004)),
+          smile: shape(B => B.box(ink, 0, -.002, 0, .026, .006, .004).box(ink, -.017, .001, 0, .01, .006, .004).box(ink, .017, .001, 0, .01, .006, .004)),
+          frown: shape(B => B.box(ink, 0, .001, 0, .026, .006, .004).box(ink, -.017, -.002, 0, .01, .006, .004).box(ink, .017, -.002, 0, .01, .006, .004)),
+          a: shape(B => B.box(ink, 0, -.002, 0, .03, .012, .004)),
+          b: shape(B => B.box(ink, 0, -.004, 0, .032, .02, .004)),
+          o: shape(B => B.box(ink, 0, -.003, 0, .016, .016, .004)),
+          ow: shape(B => B.box(ink, 0, -.006, 0, .02, .024, .004)),
         };
         mouth.userData.v.closed.visible = true; mouth.userData.cur = 'closed';
       }
