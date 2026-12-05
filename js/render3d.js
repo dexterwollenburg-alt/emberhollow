@@ -956,10 +956,13 @@ const Render = (() => {
       for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; W.add(ICO, cols[i % 4], M(cx + Math.sin(a) * .42, 1.12, Math.cos(a) * .42, .44, .34, .44, a)); }
       for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .3; W.add(ICO, cols[(i + 2) % 4], M(cx + Math.sin(a) * .2, 1.32, Math.cos(a) * .2, .4, .3, .4, a)); }
       W.add(ICO, '#b4cc6a', M(cx, 1.44, 0, .3, .22, .3));
+      // strands bunch up here and there and leave gaps elsewhere, each its own length (a fixed seed: every willow is the
+      // same shape, turned a different way)
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       for (let i = 0; i < 12; i++) {
-        const a = i / 12 * 6.283 + .26, sa = Math.sin(a), ca = Math.cos(a), drop = 4 + (i % 3 === 0 ? 1 : 0) - (i % 4 === 1 ? 1 : 0);
+        const a = i / 12 * 6.283 + (rnd() - .5) * .9, sa = Math.sin(a), ca = Math.cos(a), drop = 2 + Math.floor(rnd() * 5), r0 = .5 + rnd() * .1;
         for (let k2 = 0; k2 < drop; k2++) {
-          const r = .55 + k2 * .025, y = 1.0 - k2 * .2, w = .2 - k2 * .025;
+          const r = r0 + k2 * .025, y = 1.0 - k2 * .2, w = .2 - k2 * .022;
           W.add(ICO, cols[(i + k2) % 4], M(cx + sa * r, y, ca * r, w, .3, w * .8, a));
         }
       }
