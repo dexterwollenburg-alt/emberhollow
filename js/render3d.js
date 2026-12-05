@@ -398,7 +398,21 @@ const Render = (() => {
     // pale and clear in the shallows by the shore, deep blue out in the middle (from a small map of how far each tile is
     // from land), soft patches of colour drifting across it, lines of ripples that wander and cross, and the odd glint.
     const W = World.W, H = World.H, dd = new Uint8Array(W * H * 4);
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = World.get(i, j) === T.WATER ? depth(i, j) : 0; dd[(j * W + i) * 4] = Math.max(0, d - 1) * 85; }
+    // how far out from the shore each tile is: a true distance (diagonals counted as 1.4) reaching eight tiles out,
+    // softened twice, so the water deepens in one long smooth slope instead of a ring per tile
+    { const D = new Float32Array(W * H), wet = (i, j) => { const t = World.get(i, j); return t === T.WATER || t === T.VOID; };
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) D[j * W + i] = wet(i, j) ? 99 : 0;
+      const relax = (i, j) => { let v = D[j * W + i]; if (!v) return;
+        for (const [a, b, c] of [[-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1], [-1, -1, 1.41], [1, -1, 1.41], [-1, 1, 1.41], [1, 1, 1.41]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < H) v = Math.min(v, D[y * W + x] + c); }
+        D[j * W + i] = v; };
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) relax(i, j);
+      for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) relax(i, j);
+      for (let k = 0; k < W * H; k++) D[k] = Math.min(1, D[k] / 8);
+      for (let pass = 0; pass < 2; pass++) { const S = D.slice();
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (!wet(i, j)) continue; let t = 0, n = 0;
+          for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = Math.min(W - 1, Math.max(0, i + a)), y = Math.min(H - 1, Math.max(0, j + b)); t += S[y * W + x]; n++; }
+          D[j * W + i] = t / n; } }
+      for (let k = 0; k < W * H; k++) dd[k * 4] = Math.round(D[k] * 255); }
     const depthTex = new THREE.DataTexture(dd, W, H); depthTex.magFilter = depthTex.minFilter = THREE.LinearFilter; depthTex.needsUpdate = true;
     const hd = new Uint8Array((W + 1) * (H + 1) * 4);
     for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) hd[(j * (W + 1) + i) * 4] = Math.round(Math.max(0, Math.min(1, (-.14 - ch(i, j)) / .5)) * 255);
@@ -412,8 +426,8 @@ const Render = (() => {
         vec2 px = (floor(vWXZ * 16.) + .5) / 16.;
         float dep = texture2D(uDepth, (px + .5) / vec2(${W}., ${H}.)).r;
         vec3 deep = vec3(.13, .33, .62), mid = vec3(.2, .45, .74), shal = vec3(.36, .66, .8);
-        vec3 c = mix(mid, deep, smoothstep(.35, 1., dep));
-        c = mix(c, shal, 1. - smoothstep(0., .45, dep));
+        vec3 c = mix(shal, mid, smoothstep(.04, .5, dep));
+        c = mix(c, deep, smoothstep(.35, .95, dep));
         float pt = sin(px.x * .23 + uT * .12) + sin(px.y * .19 - uT * .09) + sin((px.x + px.y) * .13 + 1.7);
         c *= 1. + pt * .035;
         // gentle swells: broad lighter and darker bands rolling slowly across
@@ -440,7 +454,7 @@ const Render = (() => {
         }
         float hh = fract(sin(dot(floor(vWXZ * 16.), vec2(12.9898, 78.233))) * 43758.5453);
         c = mix(c, vec3(1.), step(.996, hh) * step(.75, sin(uT * 2.6 + hh * 80.)) * .85);
-        float sh2 = 1. - smoothstep(0., .12, dep);
+        float sh2 = 1. - smoothstep(0., .22, dep);
         // glimmers in the shallows: bent and unevenly spaced (the lines wander, bunch up and spread out), and broken into
         // pieces, with whole patches left plain, so they never read as stripes
         float warp = sin(px.y * .7 + uT * .3) * 2.6 + sin(px.x * .9 - px.y * .4) * 1.9 + sin((px.x + px.y) * .31) * 3.2;
