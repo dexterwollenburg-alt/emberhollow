@@ -351,6 +351,7 @@ const UI = {
     btn('Zoom in', () => Render.setZoom(Render.zoom + 1));
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
     btn('Pixel look: ' + (Render.pixel ? 'On' : 'Off'), () => { Render.setPixel(!Render.pixel); this.dirty = true; });
+    btn('Atmosphere: ' + (Render.post ? 'On' : 'Off'), () => { Render.setPost(!Render.post); this.dirty = true; });
     btn('Controls: ' + (this.controls === 'stick' ? 'Joystick + action button' : 'Tap to move'), () => this.setControls(this.controls === 'stick' ? 'tap' : 'stick'));
     { const V = ['iso', 'third', 'first'], N = { iso: 'From above (classic fights)', third: 'Over the shoulder (action fights)', first: 'First person (action fights)' };
       btn('View: ' + N[Render.view], () => { Render.setView(V[(V.indexOf(Render.view) + 1) % 3]); UI.dirty = true; }); }

@@ -2477,12 +2477,83 @@ const Render = (() => {
   function updateCam() { camOff.set(Math.cos(ELEV) * Math.cos(camYaw), Math.sin(ELEV), Math.cos(ELEV) * Math.sin(camYaw)).multiplyScalar(60); }
   updateCam();
   const camTarget = new V3();
+  // ---------- atmosphere: one finishing pass over the whole picture ----------
+  // The scene is drawn into an off-screen image, then finished in one go: soft shadow where surfaces meet (ambient
+  // occlusion, found from the depth of each pixel), a colour grade that shifts with the hour and the weather (cool
+  // shadows and warm light by day, rose at dusk, deep blue at night, grey and soft under cloud), a glow round bright
+  // lights, a haze with distance, and a gentle darkening at the edges. Atmosphere can be switched off in the menu.
+  let postOn = localStorage.getItem('emberhollow-post') !== '0';
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: true });
+  rt.depthTexture = new THREE.DepthTexture(4, 4); rt.depthTexture.format = THREE.DepthStencilFormat; rt.depthTexture.type = THREE.UnsignedInt248Type;
+  const postU = { tCol: { value: rt.texture }, tDep: { value: rt.depthTexture }, uRes: { value: new THREE.Vector2(4, 4) }, uNear: { value: .1 }, uFar: { value: 300 }, uOrtho: { value: 1 },
+    uRadK: { value: 8 }, uAO: { value: .9 }, uExpo: { value: 1.1 }, uSat: { value: 1.1 }, uShadow: { value: new THREE.Color(.9, .96, 1.1) }, uHi: { value: new THREE.Color(1.05, 1, .94) },
+    uBloom: { value: .25 }, uVig: { value: .25 }, uHaze: { value: .2 }, uHazeC: { value: new THREE.Color(.6, .75, .9) }, uFocus: { value: 60 }, uHazeSpan: { value: 14 } };
+  const postMat = new THREE.ShaderMaterial({ uniforms: postU, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform sampler2D tCol, tDep; uniform vec2 uRes; uniform float uNear, uFar, uOrtho, uRadK, uAO, uExpo, uSat, uBloom, uVig, uHaze, uFocus, uHazeSpan;
+      uniform vec3 uShadow, uHi, uHazeC; varying vec2 vUv;
+      float lin(float d) { if (uOrtho > .5) return uNear + d * (uFar - uNear); float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+      float zAt(vec2 uv) { return lin(texture2D(tDep, uv).r); }
+      void main() {
+        vec3 c = texture2D(tCol, vUv).rgb; float d0 = texture2D(tDep, vUv).r, z0 = lin(d0);
+        bool skyPx = d0 > .99999;
+        // ambient occlusion: a pixel sunk below the average of the pixels on either side of it is in a crease or a corner
+        float occ = 0.0;
+        if (!skyPx) {
+          float r = uOrtho > .5 ? uRadK : uRadK / max(z0, .5); r = clamp(r, 1.5, 28.0);
+          float cap = uOrtho > .5 ? .9 : .6 + z0 * .02, rot = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.283;
+          for (int i = 0; i < 6; i++) {
+            float a = float(i) * .5236 + rot, f = (float(i) + 1.0) / 6.0; vec2 o = vec2(cos(a), sin(a)) * r * f / uRes;
+            float za = zAt(vUv + o), zb = zAt(vUv - o), dz = z0 - (za + zb) * .5;
+            occ += smoothstep(.02, .35, dz) * (1.0 - smoothstep(cap, cap * 2.5, dz));
+          }
+          occ /= 6.0;
+        }
+        c *= 1.0 - occ * uAO;
+        // a soft glow round the brightest things (lit windows, lamps, the sun on water)
+        vec3 glow = vec3(0.0);
+        for (int i = 0; i < 8; i++) { float a = float(i) * .785; vec2 o = vec2(cos(a), sin(a)) * 5.0 / uRes; vec3 s = texture2D(tCol, vUv + o).rgb; glow += max(s - .85, 0.0); }
+        c += glow * uBloom * .25;
+        // haze with distance (from above: the far side of the view fades toward the sky colour)
+        if (!skyPx) c = mix(c, uHazeC, smoothstep(0.0, uHazeSpan, z0 - uFocus) * uHaze);
+        // the grade: exposure, cool shadows and warm light, saturation, then a filmic curve for contrast
+        c *= uExpo;
+        float L = dot(c, vec3(.2126, .7152, .0722));
+        c *= mix(uShadow, uHi, smoothstep(.02, .6, L));
+        c = mix(vec3(L), c, uSat);
+        c = clamp((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14), 0.0, 1.0);
+        vec2 v = vUv - .5; c *= 1.0 - uVig * pow(length(v * vec2(1.15, 1.0)) * 1.35, 2.6);
+        gl_FragColor = linearToOutputTexel(vec4(c, 1.0));
+      }` });
+  const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat); q.frustumCulled = false; postScene.add(q); }
+  const _bs = new THREE.Vector2(), _c1 = new THREE.Color(), _c2 = new THREE.Color();
+  const lerp3 = (out, a, b, u) => out.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
+  // the grade for this moment: day, dusk and night blended by the sky, then softened by cloud; caves are their own
+  function gradeFor(cover, dark) {
+    const n = sky.night, dusk = Math.max(0, Math.min(1, (sky.washA - .12) / .18)) * (1 - n), U = postU;
+    if (dark) { U.uExpo.value = 1.15; U.uSat.value = .92; U.uShadow.value.setRGB(.88, .9, 1.08); U.uHi.value.setRGB(1.08, .98, .9); U.uVig.value = .55; U.uAO.value = 1; U.uBloom.value = .5; U.uHaze.value = 0; return; }
+    lerp3(_c1, [.9, .96, 1.12], [.96, .88, 1.08], dusk); lerp3(_c2, [1.06, 1.0, .93], [1.14, .97, .84], dusk);
+    _c1.lerp(_c2.clone().setRGB(.78, .9, 1.28), 0); // (keeps _c1 as is; night is blended below)
+    U.uShadow.value.copy(_c1).lerp(new THREE.Color(.78, .9, 1.3), n); U.uHi.value.copy(_c2).lerp(new THREE.Color(.98, 1.0, 1.08), n);
+    // cloud: flatter, greyer, cooler light
+    U.uShadow.value.lerp(new THREE.Color(.96, .99, 1.05), cover * .7); U.uHi.value.lerp(new THREE.Color(.98, 1.0, 1.02), cover * .7);
+    U.uExpo.value = (1.12 + n * .25 + dusk * .05) * (1 - Math.max(0, cover - .55) * .45);
+    U.uSat.value = (1.1 - n * .3 + dusk * .06) * (1 - cover * .45);
+    U.uBloom.value = .2 + n * .7 + dusk * .2; U.uVig.value = .22 + n * .22 + cover * .08; U.uAO.value = .85 + n * .1;
+    U.uHaze.value = view === 'iso' ? .16 + cover * .2 : 0;
+    U.uHazeC.value.copy(sky.hs).lerp(sky.sea, .3).lerp(new THREE.Color(.55, .58, .62), cover * .6);
+  }
+  function postSize() {
+    renderer.getDrawingBufferSize(_bs); rt.setSize(_bs.x, _bs.y); postU.uRes.value.copy(_bs);
+  }
+  function setPost(on) { postOn = on; localStorage.setItem('emberhollow-post', on ? '1' : '0'); }
   function resize() {
     const r = cv.parentElement.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     if (!userZoom) zoom = H < 500 ? 5 : 4;
     const ps = pixel ? (view === 'iso' ? Math.max(2, Math.round(H * dpr / 360)) : Math.max(1, Math.round(H * dpr / 720))) : 1 / dpr;
-    renderer.setPixelRatio(1); renderer.setSize(Math.ceil(W * dpr / ps), Math.ceil(H * dpr / ps), false);
+    renderer.setPixelRatio(1); renderer.setSize(Math.ceil(W * dpr / ps), Math.ceil(H * dpr / ps), false); postSize();
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     fxc.width = Math.round(W * dpr); fxc.height = Math.round(H * dpr);
     const hh = ZOOMS[zoom], hw = hh * W / H;
@@ -3040,7 +3111,7 @@ const Render = (() => {
       } else { fog.near = 56; fog.far = 92; }
     }
     // a colour wash over the whole view (warm in the evening, blue at night) and lamp-lit windows after dark
-    const washA = dark ? 0 : sky.washA;
+    const washA = dark ? 0 : sky.washA * (postOn ? .55 : 1);
     gradeEl.style.background = `rgba(${Math.round(sky.wash.r * 255)},${Math.round(sky.wash.g * 255)},${Math.round(sky.wash.b * 255)},${washA.toFixed(3)})`;
     const nightGlow = dark ? 0 : sky.night;
     for (const wm of windowMats) wm.emissiveIntensity = nightGlow * 1.6;
@@ -3207,10 +3278,20 @@ const Render = (() => {
 
     placeLights(now, px, pz);
     if (!warmed) warmUp(px, pz);
+    if (postOn) renderer.setRenderTarget(rt);
     renderer.render(scene, cam);
     // a faint outline of the player shows through trees and walls in front of them
     const pm = models.get(P);
     if (pm && view === 'iso') { renderer.autoClear = false; xray.add(pm.root); renderer.render(xray, cam); scene.add(pm.root); renderer.autoClear = true; }
+    if (postOn) {
+      renderer.setRenderTarget(null);
+      const U = postU; U.uOrtho.value = view === 'iso' ? 1 : 0; U.uNear.value = cam.near; U.uFar.value = cam.far; U.uFocus.value = view === 'iso' ? 60 : 0;
+      // the shadow reach: half a tile, in pixels (from above), or that much at one unit away (up close)
+      U.uRadK.value = view === 'iso' ? pxPerTile() / (W * dpr) * _bs.x * .45 : cam.projectionMatrix.elements[5] * _bs.y * .5 * .45;
+      U.uHazeSpan.value = view === 'iso' ? 16 : 30;
+      gradeFor(dark ? 0 : cloudCover(), dark);
+      renderer.render(postScene, postCam);
+    }
     drawOverlay(now, t, dt, px, pz, dark);
     drawMini(px, pz);
     if (!$('#bigmap').hidden && Math.floor(now / 250) !== drawMap.last) { drawMap.last = Math.floor(now / 250); drawMap(); }
@@ -3621,7 +3702,7 @@ const Render = (() => {
     });
   }
 
-  return { setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;
