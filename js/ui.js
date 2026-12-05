@@ -83,7 +83,7 @@ const UI = {
     const ok = this.controls === 'stick' && P && !G.paused && !this.mode && !this.dlg;
     // action combat: a monster in reach turns the button into Attack; one out of reach is not offered (no walking up to it)
     const cm = ok && Combat.on ? combatTarget() : null;
-    let t = cm ? { combat: true, x: cm.x, y: cm.y, opt: { label: 'Attack', name: cm.def.name, col: '#ff9d2e' } } : ok ? nearTarget() : null;
+    let t = cm ? { combat: true, x: cm.x, y: cm.y, opt: { label: 'Attack', name: cm.def.name, col: '#ff9d2e', sub: ` <span style="color:${reachCol(combatLevel(), cm.def.lvl)}">(level ${cm.def.lvl})</span>` } } : ok ? nearTarget() : null;
     if (t && !t.combat && Combat.on && t.opt.label === 'Attack') t = null;
     this.actTarget = t;
     if (!t) { b.hidden = true; return; }

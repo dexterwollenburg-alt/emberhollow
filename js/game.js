@@ -253,13 +253,24 @@ function levelNeed(o) {
   const r = o.t === 'tree' ? ['woodcutting', TREES[o.k] && TREES[o.k].lvl] : o.t === 'rock' ? ['mining', ROCKS[o.k] && ROCKS[o.k].lvl]
     : o.t === 'fish' && FISHING[o.k] ? ['fishing', FISHING[o.k].fish[0][1]] : FORAGE[o.t] ? ['foraging', FORAGE[o.t].lvl]
     : o.t === 'stall' && STALLS[o.k] ? ['thieving', STALLS[o.k].lvl] : o.t === 'gob_chest' ? ['thieving', CHEST_LVL]
-    : o.agil ? ['agility', o.agil.c.lvl] : null;
-  return r && r[1] > 1 ? r : null;
+    : o.agil ? ['agility', o.agil.c.lvl] : o.cave ? ['spelunking', o.cave.lvl || o.cave.c.lvl]
+    : o.t === 'runealtar' && RC[o.k] ? ['runecrafting', RC[o.k].lvl] : o.t === 'digspot' && DIGS[o.k] ? ['archaeology', DIGS[o.k].lvl]
+    : o.t === 'wreck' && WRECKS[o.k] ? ['sailing', WRECKS[o.k].lvl] : o.t === 'seamark' && CHARTS[o.k] ? ['sailing', CHARTS[o.k].lvl]
+    : (o.t === 'cargodrop' || o.t === 'berth') && ISLES[o.k] ? ['sailing', ZONES[ISLES[o.k].zone].lvl]
+    : o.t === 'wisp' && WISPS[o.k] ? ['warding', WISPS[o.k][0]]
+    : NODES[o.t] && NODES[o.t].kinds && NODES[o.t].kinds[o.k] ? [NODES[o.t].skill, NODES[o.t].kinds[o.k].lvl] : null;
+  return r && r[1] > 1 && SKILL_NAME[r[0]] ? r : null;
+}
+// how far a level is out of reach, as a colour: green when you have it (or, for a foe, are at least its level),
+// yellow a few levels short, orange a good way short, red far beyond you
+function reachCol(have, need) {
+  const gap = need - have;
+  return gap <= 0 ? '#6ee06a' : gap <= 3 ? '#ffe14a' : gap <= 9 ? '#ff9a3a' : '#ff5a4a';
 }
 // a tag for the look-at label: the level needed, green when you have it, red when you don't
 // (anyone with pockets to pick gets a Thieving tag, level 1 or not, so you can see who can be robbed)
 function needTag(x, y) {
-  const tag = (s, l, pre) => ` <span style="color:${lvl(s) >= l ? '#6ee06a' : '#ff5a4a'}">(${pre || ''}${SKILL_NAME[s]} ${l})</span>`;
+  const tag = (s, l, pre) => ` <span style="color:${reachCol(lvl(s), l)}">(${pre || ''}${SKILL_NAME[s]} ${l})</span>`;
   const n = G.npcs.find(n => n.x === x && n.y === y && POCKETS[n.type] && NPCS[n.type].opts.includes('Pickpocket'));
   if (n) return tag('thieving', POCKETS[n.type].lvl, 'Pickpocket: ');
   const r = levelNeed(World.obj(x, y)); return r ? tag(r[0], r[1]) : '';
@@ -281,7 +292,7 @@ function optionsAt(tx, ty) {
   const out = [], ex = [];
   for (const m of G.motes) if (m.x === tx && m.y === ty) out.push({ label: 'Catch', name: 'Ember mote', col: '#ffb050', fn: () => catchMote(m) });
   for (const m of G.mobs) if (!m.dead && m.x === tx && m.y === ty) {
-    out.push({ label: 'Attack', name: m.def.name, sub: ` (level ${m.def.lvl})`, col: '#ffe14a', fn: () => Combat.on && !m.def.still ? combatFocus(m) : setGoal({ kind: 'mob', mob: m }) });
+    out.push({ label: 'Attack', name: m.def.name, sub: ` <span style="color:${reachCol(combatLevel(), m.def.lvl)}">(level ${m.def.lvl})</span>`, col: '#ffe14a', fn: () => Combat.on && !m.def.still ? combatFocus(m) : setGoal({ kind: 'mob', mob: m }) });
     ex.push({ label: 'Examine', name: m.def.name, col: '#ffe14a', fn: () => msg(m.def.desc) });
   }
   for (const n of G.npcs) if (n.x === tx && n.y === ty) {

@@ -1,5 +1,5 @@
 {
-  "build": 121,
-  "date": "2026-12-05 09:55",
-  "note": "Smoother in town: lamp shadows redraw in turn instead of all every frame, the island's props are cut into chunks so shadows only draw what is near, and house walls cast their shadows as one block each (a frame in town at night: 5.7 million triangles down to about 1 million, 3000 draw calls down to about 1000)"
+  "build": 122,
+  "date": "2026-12-05 21:04",
+  "note": "Level colours: the look-at label and right-click menu colour a level by how far off it is: green when you have it, yellow 1-3 levels short, orange 4-9, red 10 or more. Enemies are coloured against your combat level. More things show the level they need: cave obstacles and crystals, mushrooms, quarry faces, sand, flax, reeds, gem veins, scrap, dive spots, rune altars, dig sites, wrecks, sea marks and wisps"
 }
