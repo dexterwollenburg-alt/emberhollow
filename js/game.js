@@ -247,6 +247,21 @@ function objVerb(o) {
   }
   return null;
 }
+// the level a thing needs before you can use it, if it needs more than level 1: [skill, level], or null
+function levelNeed(o) {
+  if (!o) return null;
+  const r = o.t === 'tree' ? ['woodcutting', TREES[o.k] && TREES[o.k].lvl] : o.t === 'rock' ? ['mining', ROCKS[o.k] && ROCKS[o.k].lvl]
+    : o.t === 'fish' && FISHING[o.k] ? ['fishing', FISHING[o.k].fish[0][1]] : FORAGE[o.t] ? ['foraging', FORAGE[o.t].lvl]
+    : o.t === 'stall' && STALLS[o.k] ? ['thieving', STALLS[o.k].lvl] : o.t === 'gob_chest' ? ['thieving', CHEST_LVL]
+    : o.agil ? ['agility', o.agil.c.lvl] : null;
+  return r && r[1] > 1 ? r : null;
+}
+// a tag for the look-at label: the level needed, green when you have it, red when you don't
+function needTag(x, y) {
+  const r = levelNeed(World.obj(x, y)); if (!r) return '';
+  const ok = lvl(r[0]) >= r[1];
+  return ` <span style="color:${ok ? '#6ee06a' : '#ff5a4a'}">(${SKILL_NAME[r[0]]} ${r[1]})</span>`;
+}
 function objDesc(o) {
   if (XOBJ[o.t]) return XOBJ[o.t].desc(o);
   if (o.t === 'tree') return o.dead ? 'A tree stump.' : `${cap(an(TREES[o.k].name.toLowerCase()))}. Needs Woodcutting level ${TREES[o.k].lvl}.`;

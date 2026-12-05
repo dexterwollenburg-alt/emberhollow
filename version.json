@@ -1,5 +1,5 @@
 {
-  "build": 115,
-  "date": "2026-12-05 08:33",
-  "note": "Ore rocks: a smaller boulder with big chunks of ore breaking out of it, each ore its own shape: round copper nuggets with green patina, stacked silver tin plates, rusty iron blocks, spiky black coal, lilac essence columns and glowing moonsilver needles"
+  "build": 116,
+  "date": "2026-12-05 09:05",
+  "note": "The look-at label sits right of the Chat button instead of under it, and shows the level a thing needs (Mining 15, Woodcutting 30...) in green when you have it, red when you don't"
 }

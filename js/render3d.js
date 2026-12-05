@@ -4159,7 +4159,7 @@ const Render = (() => {
       if (view === 'first') return;
       if (performance.now() - moveT < 40) return; moveT = performance.now();
       const [tx, ty] = tileAt(e.clientX, e.clientY), o = optionsAt(tx, ty); hover = [tx, ty];
-      label.innerHTML = UI.optHtml(o[0]) + (o.length > 2 ? ` <small>/ ${o.length - 1} more options</small>` : '');
+      label.innerHTML = UI.optHtml(o[0]) + (o[0].label !== 'Walk here' ? needTag(tx, ty) : '') + (o.length > 2 ? ` <small>/ ${o.length - 1} more options</small>` : '');
     });
     cv.addEventListener('mouseleave', () => { label.innerHTML = ''; hover = null; });
     let pressed = 0, timer = null;
@@ -4296,7 +4296,7 @@ const Render = (() => {
     // what is under the crosshair, shown at the top of the screen with the key that uses it
     setInterval(() => {
       if (view !== 'first' || !P) return;
-      const t = fpTarget(); label.innerHTML = t ? '<b>F</b> ' + UI.optHtml(t.opt) : '';
+      const t = fpTarget(); label.innerHTML = t ? '<b>F</b> ' + UI.optHtml(t.opt) + needTag(t.x, t.y) : '';
     }, 150);
     // the view button (on a phone) or V on a keyboard: from above, over the shoulder, first person
     const vb = $('#viewbtn'); if (vb) vb.addEventListener('click', e => { e.stopPropagation(); setView(VIEWS[(VIEWS.indexOf(view) + 1) % 3]); });
