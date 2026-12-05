@@ -4163,6 +4163,13 @@ const Render = (() => {
       const [x, y] = top(n); g.globalAlpha = hear * (age > 2700 ? (3200 - age) / 500 : 1);
       g.strokeStyle = '#000'; g.strokeText(n.say, x, y - fs * .8); g.fillStyle = '#ffff3a'; g.fillText(n.say, x, y - fs * .8); g.globalAlpha = 1;
     }
+    // the spot picked on a map, flashing on the ground: three quick rings, then a steady marker until you get there
+    if (mapDest) {
+      const age = now - mapDest.t, [x, y] = toScreen(mapDest.x, heightAt(mapDest.x, mapDest.y) + .03, mapDest.y), u = 10 * s;
+      g.lineWidth = 2.5 * dpr;
+      for (let i = 0; i < 3; i++) { const a = (age - i * 220) / 600; if (a < 0 || a > 1) continue; g.strokeStyle = '#ffe14a'; g.globalAlpha = 1 - a; g.beginPath(); g.ellipse(x, y, u * (.4 + a * 1.6), u * (.2 + a * .8), 0, 0, 6.3); g.stroke(); }
+      g.globalAlpha = .55 + Math.sin(now / 160) * .3; g.strokeStyle = '#ff4632'; g.beginPath(); g.ellipse(x, y, u * .6, u * .3, 0, 0, 6.3); g.stroke(); g.globalAlpha = 1;
+    }
     if (fx.click) {
       const a = (now - fx.click.t) / 350;
       if (a > 1) fx.click = null; else { const c = fx.click, r = (4 + a * 5) * dpr; g.strokeStyle = c.col; g.globalAlpha = 1 - a; g.lineWidth = 2.5 * dpr; g.beginPath(); g.moveTo(c.x - r, c.y - r); g.lineTo(c.x + r, c.y + r); g.moveTo(c.x + r, c.y - r); g.lineTo(c.x - r, c.y + r); g.stroke(); g.globalAlpha = 1; }
@@ -4217,11 +4224,20 @@ const Render = (() => {
     for (const m of G.mobs) if (!m.dead) dot(m.x, m.y, '#ff9d2e', 1.5);
     for (const n of G.npcs) dot(n.x, n.y, teachLeft(n) ? '#6fe0ff' : '#ffee55', teachLeft(n) ? 2.5 : 1.5);
     dot(px, pz, '#ffffff', 2);
+    // where you sent yourself from a map: a red flag on the little map until you get there
+    if (mapDest) { if (P.x === mapDest.x && P.y === mapDest.y || performance.now() - mapDest.t > 1500 && !(P.path && P.path.length)) mapDest = null;
+      else { const pu = 1.6 + Math.sin(performance.now() / 160) * .5; mctx.fillStyle = '#000'; mctx.fillRect(mapDest.x + .5 - pu - .6, mapDest.y + .5 - pu - .6, pu * 2 + 1.2, pu * 2 + 1.2); mctx.fillStyle = '#ff3a28'; mctx.fillRect(mapDest.x + .5 - pu, mapDest.y + .5 - pu, pu * 2, pu * 2); } }
     mctx.setTransform(1, 0, 0, 1, 0, 0);
+    // a click on the little map: a quick ring where you tapped
+    if (miniFlash) { const a = (performance.now() - miniFlash.t) / 700;
+      if (a > 1) miniFlash = null; else { mctx.strokeStyle = '#ffe14a'; mctx.globalAlpha = 1 - a; mctx.lineWidth = Math.max(2, w / 80); mctx.beginPath(); mctx.arc(miniFlash.x, miniFlash.y, (3 + a * 10) * w / 160, 0, 6.3); mctx.stroke(); mctx.globalAlpha = 1; } }
     // the compass needle points to north on screen
     const ce = $('#compass'); if (ce) ce.firstChild.style.transform = `rotate(${Math.atan2(cs, sn)}rad)`;
   }
   const compact = () => mm.getBoundingClientRect().width < 100;
+  // walking somewhere picked on a map: remembered for the flashes on the maps and on the ground
+  let mapDest = null, miniFlash = null;
+  function mapGo(tx, ty) { walkTo(tx, ty); mapDest = { x: tx, y: ty, t: performance.now() }; }
   // a teacher you still have a lesson with: the skill of the first one not done, else null
   function teachLeft(n) { if (typeof LESSONS === 'undefined') return null; const l = LESSONS.find(([sk, who]) => who === n.type && P.lessons[sk] !== 2); return l ? l[0] : null; }
   const bm = $('#bigmap canvas'), bctx = bm.getContext('2d');
@@ -4442,7 +4458,8 @@ const Render = (() => {
       if (compact()) { openMap(); return; }
       const r = mm.getBoundingClientRect(), k = mm.width / r.width, dx = ((e.clientX - r.left) * k - mm.width / 2) / MS, dy = ((e.clientY - r.top) * k - mm.height / 2) / MS;
       const sn = Math.sin(camYaw), cs = Math.cos(camYaw);
-      walkTo(Math.round(P.x + sn * dx + cs * dy), Math.round(P.y - cs * dx + sn * dy));
+      miniFlash = { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, t: performance.now() };
+      mapGo(Math.round(P.x + sn * dx + cs * dy), Math.round(P.y - cs * dx + sn * dy));
     });
     $('#mapbtn').onclick = openMap;
     $('#bigmap .x').onclick = closeMap;
@@ -4451,7 +4468,7 @@ const Render = (() => {
       const r = bm.getBoundingClientRect(), v = mapView, X = (e.clientX - r.left - v.Wc / 2) / v.k, Y = (e.clientY - r.top - v.Hc / 2) / v.k;
       const tx = Math.floor(v.cx + (X + Y) * RT), ty = Math.floor(v.cy + (Y - X) * RT);
       if (tx < v.R.x || ty < v.R.y || tx >= v.R.x + v.R.w || ty >= v.R.y + v.R.h) return;
-      walkTo(tx, ty); closeMap();
+      mapGo(tx, ty); closeMap();
     });
     document.addEventListener('keydown', e => {
       if (e.key === 'm' || e.key === 'M') { if ($('#bigmap').hidden) openMap(); else closeMap(); }
