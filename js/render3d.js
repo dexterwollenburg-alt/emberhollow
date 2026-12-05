@@ -959,10 +959,12 @@ const Render = (() => {
       // strands bunch up here and there and leave gaps elsewhere, each its own length (a fixed seed: every willow is the
       // same shape, turned a different way)
       let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 12; i++) {
-        const a = i / 12 * 6.283 + (rnd() - .5) * .9, sa = Math.sin(a), ca = Math.cos(a), drop = 2 + Math.floor(rnd() * 5), r0 = .5 + rnd() * .1;
+      // 12 round the rim and 6 further in, under the crown; all hang straight down
+      for (let i = 0; i < 18; i++) {
+        const outer = i < 12, a = (outer ? i / 12 : (i - 12) / 6 + .08) * 6.283 + (rnd() - .5) * .9, sa = Math.sin(a), ca = Math.cos(a);
+        const drop = 2 + Math.floor(rnd() * (outer ? 5 : 4)), r = outer ? .5 + rnd() * .1 : .22 + rnd() * .14;
         for (let k2 = 0; k2 < drop; k2++) {
-          const r = r0 + k2 * .025, y = 1.0 - k2 * .2, w = .2 - k2 * .022;
+          const y = (outer ? 1.0 : 1.02) - k2 * .2, w = .2 - k2 * .022;
           W.add(ICO, cols[(i + k2) % 4], M(cx + sa * r, y, ca * r, w, .3, w * .8, a));
         }
       }
