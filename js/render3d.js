@@ -304,12 +304,23 @@ const Render = (() => {
     // a line of foam on the ground just where it rises out of the water, lapping in and out
     const gm = new THREE.MeshLambertMaterial({ map: tex(atlas), vertexColors: true });
     gm.onBeforeCompile = sh => {
-      sh.uniforms.uFoam = foamLap;
+      sh.uniforms.uFoam = foamLap; sh.uniforms.uT = waterTime;
       sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = transformed;');
-      sh.fragmentShader = 'uniform float uFoam;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        float wl = -.14 + uFoam * .012 + sin(vWP.x * 3.1 + vWP.z * 2.3) * .004;
-        float fb = smoothstep(wl - .012, wl, vWP.y) * (1. - smoothstep(wl + .018, wl + .045, vWP.y)) * step(vWP.x, 140.);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, 1.), fb * .6);`).replace('#include <fog_fragment>', `#include <fog_fragment>
+      sh.fragmentShader = 'uniform float uFoam;\nuniform float uT;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        // each wave that breaks runs a little way up the shore as a thin sheet of water with a foamy edge, then slides
+        // back, leaving the sand dark and wet for a moment
+        if (vWP.x < 140. && vWP.y > -.2 && vWP.y < -.06) {
+        float wn = sin(vWP.x * .37 + vWP.z * .23) * .5 + sin(vWP.x * .13 - vWP.z * .31) * .5;
+        float wp = fract(uT * .13 + wn * .22);
+          float surge = smoothstep(0., .12, wp) * (1. - smoothstep(.12, .55, wp));
+          float wl = -.14 + .003 + surge * .05 + sin(vWP.x * 3.1 + vWP.z * 2.3) * .003;
+          float under = 1. - smoothstep(wl - .004, wl, vWP.y);
+          float lip = smoothstep(wl - .012, wl - .002, vWP.y) * under;
+          float wet = (1. - under) * (1. - smoothstep(-.14, -.14 + .05 * (1. - smoothstep(.12, .95, wp)) + .004, vWP.y));
+          diffuseColor.rgb *= 1. - wet * .22;
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.7, .86, .98), under * .55 * step(-.142, vWP.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, 1.), lip * (.35 + surge * .45));
+        }`).replace('#include <fog_fragment>', `#include <fog_fragment>
         // the sea bed fades into the sky at the edges of the map, like the water above it (but never the dungeon)
         float edge = vWP.x > 141. || vWP.y > -.16 ? 0. : max(max(smoothstep(133., 139.5, vWP.x), smoothstep(3.5, -.5, vWP.x)), max(smoothstep(2.5, -.5, vWP.z), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWP.z)));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge);`);
@@ -327,12 +338,15 @@ const Render = (() => {
     const W = World.W, H = World.H, dd = new Uint8Array(W * H * 4);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = World.get(i, j) === T.WATER ? depth(i, j) : 0; dd[(j * W + i) * 4] = Math.max(0, d - 1) * 85; }
     const depthTex = new THREE.DataTexture(dd, W, H); depthTex.magFilter = depthTex.minFilter = THREE.LinearFilter; depthTex.needsUpdate = true;
+    const hd = new Uint8Array((W + 1) * (H + 1) * 4);
+    for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) hd[(j * (W + 1) + i) * 4] = Math.round(Math.max(0, Math.min(1, (-.14 - ch(i, j)) / .5)) * 255);
+    const bedTex = new THREE.DataTexture(hd, W + 1, H + 1); bedTex.magFilter = bedTex.minFilter = THREE.LinearFilter; bedTex.needsUpdate = true;
     waterMat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: .8, specular: 0xfff4dd, shininess: 90 });
     // out at the edges of the map the sea fades into the sky, so it seems to go on for ever
     waterMat.onBeforeCompile = sh => {
-      sh.uniforms.uSea = { value: sky.sea }; sh.uniforms.uT = waterTime; sh.uniforms.uDepth = { value: depthTex };
+      sh.uniforms.uSea = { value: sky.sea }; sh.uniforms.uT = waterTime; sh.uniforms.uDepth = { value: depthTex }; sh.uniforms.uBed = { value: bedTex };
       sh.vertexShader = 'varying vec2 vWXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWXZ = transformed.xz;');
-      sh.fragmentShader = 'uniform vec3 uSea;\nuniform float uT;\nuniform sampler2D uDepth;\nvarying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      sh.fragmentShader = 'uniform vec3 uSea;\nuniform float uT;\nuniform sampler2D uDepth;\nuniform sampler2D uBed;\nvarying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
         vec2 px = (floor(vWXZ * 16.) + .5) / 16.;
         float dep = texture2D(uDepth, (px + .5) / vec2(${W}., ${H}.)).r;
         vec3 deep = vec3(.13, .33, .62), mid = vec3(.2, .45, .74), shal = vec3(.36, .66, .8);
@@ -350,6 +364,18 @@ const Render = (() => {
         float sx = floor(h2 * 3.) + floor(ph * 3.), ln = 2. + floor(h3 * 3.);
         float dash = step(.35, h1) * step(ph, .7) * step(abs(loc.y - (1. + floor(h3 * 6.))), .1) * step(sx, loc.x) * step(loc.x, sx + ln - 1.);
         c = mix(c, vec3(.62, .83, .97), dash * (.55 - abs(ph - .35)) * 1.4);
+        // waves rolling in: a pale crest that follows the shore, coming closer and brighter until it breaks on the sand
+        // (and runs up it: the ground's shader carries it on from there)
+        float bed = texture2D(uBed, (px + 1.) / vec2(${W + 1}., ${H + 1}.)).r * .5;
+        float wn = sin(px.x * .37 + px.y * .23) * .5 + sin(px.x * .13 - px.y * .31) * .5;
+        float wp = fract(uT * .13 + wn * .22);
+        if (bed < .2 && wp > .35) {
+          float k = (wp - .35) / .65, dc = .17 * (1. - k), cw = .008 + k * .01;
+          float crest = 1. - smoothstep(cw * .5, cw, abs(bed - dc));
+          float trough = (1. - smoothstep(0., .03, bed - dc - cw)) * step(dc + cw, bed);
+          c = mix(c, vec3(.78, .9, .98), crest * (.2 + k * .55));
+          c *= 1. - trough * .05 * k;
+        }
         float hh = fract(sin(dot(floor(vWXZ * 16.), vec2(12.9898, 78.233))) * 43758.5453);
         c = mix(c, vec3(1.), step(.996, hh) * step(.75, sin(uT * 2.6 + hh * 80.)) * .85);
         float sh2 = 1. - smoothstep(0., .12, dep);
