@@ -205,3 +205,56 @@ function objLevel(o) {
   if (o.cave) return o.cave.c.lvl;
   return 1;
 }
+
+// ---------- linked-skill lessons: three little quests on Tutorial Island where one skill feeds the next ----------
+// Each is a list of steps; a step finishes when its event happens (qEvent, called from addItem, equipItem, eat, the
+// fire catching and a busking tip). They open once First Steps is done, from the giver's Talk-to.
+const LINKED = [
+  { id: 'ore', name: 'Ore to armour', giver: 'smith', where: 'at the smithy', reward: [['bronze_shield', 1], ['coins', 60]],
+    hello: ['Want to see a rock become a helmet? It takes three trades: mining, smelting and smithing.', 'Bring the ore up from the mine, make a bar at my furnace, and hammer it into something at my anvil. Then put it on.'],
+    steps: [
+      ['get', id => id === 'copper_ore', 'Mine a copper ore at the mine, north of the village.'],
+      ['get', id => id === 'tin_ore', 'Mine a tin ore at the mine.'],
+      ['get', id => id === 'bronze_bar', 'Smelt the copper and tin into a bronze bar at the furnace in the smithy.'],
+      ['get', id => /^bronze_/.test(id) && id !== 'bronze_bar', 'Hammer the bar into something at the anvil in the smithy.'],
+      ['wear', id => /^bronze_/.test(id), 'Wear or wield the bronze piece you made.']] },
+  { id: 'song', name: 'A song for supper', giver: 'cook', where: 'in the inn kitchen', reward: [['cooked_chicken', 3], ['coins', 40]],
+    hello: ['Hungry? In this village a tune buys a meal. Get yourself an instrument, play for the folk at the bandstand in Larkford, and see what they give you.', 'Then cook yourself a proper supper and eat it. Music, money, food: that is how a wanderer gets by.'],
+    steps: [
+      ['get', id => ['reed_pipe', 'lute', 'fiddle', 'harp'].includes(id), 'Get an instrument. Bard Lirra in Larkford sells them.'],
+      ['tip', () => true, 'Play at the bandstand in Larkford until someone drops a coin in your hat.'],
+      ['get', id => /^cooked_/.test(id), 'Cook something to eat, on a range or a fire.'],
+      ['eat', () => true, 'Eat your supper.']] },
+  { id: 'land', name: 'Living off the land', giver: 'forager', where: "in the Forager's Glade", reward: [['berry_seed', 3], ['coins', 30]],
+    hello: ['Out in the wilds there is no inn. You pick what grows, burn what falls, and catch what swims.', 'Pick some berries, chop logs and light your own fire, then catch a shrimp and cook it on that fire. Eat well.'],
+    steps: [
+      ['get', id => id === 'berries', "Pick berries from a bramble in the Forager's Glade."],
+      ['get', id => id === 'logs', 'Chop some logs from a tree.'],
+      ['fire', () => true, 'Light a fire: use your tinderbox on the logs in your bag.'],
+      ['get', id => id === 'raw_shrimp', 'Net a shrimp. Old Gil at the lake can lend you a net.'],
+      ['get', id => id === 'cooked_shrimp', 'Cook the shrimp on your fire.'],
+      ['eat', () => true, 'Eat it.']] },
+];
+for (const L of LINKED) {
+  const who = NPCS[L.giver].name, rw = L.reward.map(([id, n]) => `${n > 1 ? n + ' ' : ''}${ITEMS[id].name.toLowerCase()}`).join(' and ');
+  // states: 0 not started, 1..n on step n, n+1 go back to the giver, n+2 done
+  QUESTS.push({ id: L.id, name: L.name, done: L.steps.length + 2, linked: L,
+    text: [`Speak to ${who} ${L.where} to begin (after First Steps).`, ...L.steps.map(s => s[2]), `Go back to ${who} ${L.where}.`, `Complete! Reward: ${rw}.`] });
+  // the giver's Talk-to offers the quest, reminds you of the step you're on, and hands over the reward
+  const d = NPCS[L.giver], ti = d.opts.indexOf('Talk-to'), talk0 = d.act[ti];
+  d.act[ti] = (...a) => {
+    const q = P.quests[L.id] || 0, N = who;
+    if ((P.quests.first || 0) < 8 || q === L.steps.length + 2) return talk0(...a);
+    if (q === 0) UI.talk(N, L.hello, () => { P.quests[L.id] = 1; questMsg(`Quest started: ${L.name}. ${L.steps[0][2]}`); });
+    else if (q > L.steps.length) UI.talk(N, ['There, you did it. That is how one trade feeds the next.'], () => { for (const [id, n] of L.reward) giveItem(id, n); P.quests[L.id] = L.steps.length + 2; questMsg(`Quest complete: ${L.name}!`); if (!G.fast) Sfx.play('level'); });
+    else UI.talk(N, ['Keep at it.', L.steps[q - 1][2]]);
+  };
+}
+// something happened that a lesson step might be waiting for: 'get' (an item came into your bag), 'wear', 'eat', 'fire', 'tip'
+function qEvent(ev, id) {
+  for (const L of LINKED) {
+    const q = P.quests[L.id] || 0, s = L.steps[q - 1]; if (!s || s[0] !== ev || !s[1](id)) continue;
+    P.quests[L.id] = q + 1; if (!G.fast) Sfx.play('chime');
+    questMsg(q + 1 > L.steps.length ? `${L.name}: done! Go back to ${NPCS[L.giver].name} ${L.where}.` : `${L.name}: done! Next: ${L.steps[q][2]}`);
+  }
+}

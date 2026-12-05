@@ -117,7 +117,7 @@ function addItem(id, n = 1) {
     const s = P.inv.find(s => s && s.id === id);
     if (s) { s.n += n; added = n; } else { const i = P.inv.indexOf(null); if (i >= 0) { P.inv[i] = { id, n }; added = n; } }
   } else for (; added < n; added++) { const i = P.inv.indexOf(null); if (i < 0) break; P.inv[i] = { id, n: 1 }; }
-  UI.dirty = true; return added;
+  UI.dirty = true; if (added && typeof qEvent === 'function') qEvent('get', id); return added;
 }
 function giveItem(id, n = 1) {
   const a = addItem(id, n);
@@ -141,7 +141,7 @@ function equipItem(i) {
     P.inv[i] = null; UI.dirty = true; Sfx.play('equip'); return;
   }
   const old = P.equip[e.slot]; P.equip[e.slot] = s.id; P.inv[i] = old ? { id: old, n: 1 } : null;
-  UI.dirty = true; Sfx.play('equip'); if (e.slot === 'weapon') firstStep('wield');
+  UI.dirty = true; Sfx.play('equip'); if (e.slot === 'weapon') firstStep('wield'); qEvent('wear', s.id);
 }
 function unequip(slot) {
   const id = P.equip[slot]; if (!id) return;
@@ -153,7 +153,7 @@ function eat(i) {
   const s = P.inv[i], it = ITEMS[s.id];
   if (G.tick < P.eatAt) return;
   P.inv[i] = null; P.hp = Math.min(maxHp(), P.hp + it.heal); P.eatAt = G.tick + 3; P.atkCd = Math.max(P.atkCd, 3);
-  msg(`You eat the ${it.name.toLowerCase()}. It heals some health.`); Sfx.play('eat'); UI.dirty = true; firstStep('eat');
+  msg(`You eat the ${it.name.toLowerCase()}. It heals some health.`); Sfx.play('eat'); UI.dirty = true; firstStep('eat'); qEvent('eat', s.id);
 }
 function playerLook() {
   const c = s => P.equip[s] && ITEMS[P.equip[s]].col;
@@ -660,7 +660,7 @@ function fireTick(a) {
   const o = { x: P.x, y: P.y, t: 'fire', k: 'lit', dead: 0, lit: true, until: G.tick + 60 + Math.floor(Math.random() * 50) };
   World.objs[World.idx(o.x, o.y)] = o; G.fires.push(o);
   addXp('firemaking', xp); Sfx.play('make'); fx(o.x, o.y, 'spark', 12); maybeMote('firemaking', xp);
-  msg('The fire catches and the logs begin to burn.', 'dim');
+  msg('The fire catches and the logs begin to burn.', 'dim'); qEvent('fire');
   // step off the fire, west if you can, ready to light the next one
   for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
     const nx = P.x + dx, ny = P.y + dy;

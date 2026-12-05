@@ -482,7 +482,7 @@ function tipPerformer(n) {
   if (!a || !near(n, 1)) { if (Math.random() < .5) say(n, 'Oh, they stopped.'); n.wait = G.tick + rnd(2, 6); return; }
   face(n, P.x, P.y); const L = lvl('performance');
   const c = Math.max(1, Math.round((1 + Math.random() * (2 + L / 4)) * a.ins[3] * (a.stage ? 1.3 : 1)));
-  giveItem('coins', c); Sfx.play('coin'); a.tips += c; say(n, TIP_SAY[Math.floor(Math.random() * TIP_SAY.length)]);
+  giveItem('coins', c); Sfx.play('coin'); a.tips += c; qEvent('tip'); say(n, TIP_SAY[Math.floor(Math.random() * TIP_SAY.length)]);
   msg(`${(NPCS[n.type] && NPCS[n.type].name) || 'Someone'} drops ${c} coin${c > 1 ? 's' : ''} in your hat.`, 'dim');
   n.tipped = G.tick; n.target = { linger: [6, 14], face: [P.x, P.y], listen: true }; n.wait = G.tick + rnd(6, 14);
   // step back into the crowd after a moment
