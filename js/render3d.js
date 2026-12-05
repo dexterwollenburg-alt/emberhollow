@@ -2780,10 +2780,19 @@ const Render = (() => {
     return [(s * dx + c * dy) / l * push, (-c * dx + s * dy) / l * push];
   }
   // first person: the mouse (on a computer) and the F key
-  let altFree = false, lockTry = 0;
+  let altFree = false, lockTry = 0, softMX = -1, softMY = -1;
+  // Some windows (the browser built into the Claude app, for one) don't let a page hold the mouse. There the camera
+  // follows the mouse as it moves, with no button held, the cursor is hidden, and resting it near an edge of the screen
+  // keeps turning that way.
+  let canLock = !(document.featurePolicy && document.featurePolicy.allowsFeature && !document.featurePolicy.allowsFeature('pointer-lock'));
+  const softLook = () => view === 'first' && !canLock && finePointer() && !altFree && !UI.dlg && !UI.mode && !G.paused;
+  const mouseLooks = () => view === 'first' && (locked() || softLook());
   const finePointer = () => matchMedia('(pointer: fine)').matches && !(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
   const locked = () => document.pointerLockElement === cv;
-  function lockMouse() { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  function lockMouse() {
+    const no = e => { if (e && e.name === 'SecurityError' && /not valid|permission|policy|sandbox/i.test(e.message || '')) canLock = false; };
+    try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(no); } catch (e) { no(e); }
+  }
   // the thing you would use with F: whatever is under the crosshair if it is close, otherwise the nearest usable thing
   // ahead of you
   function fpTarget() {
@@ -2813,7 +2822,7 @@ const Render = (() => {
     if (v === 'first') { const lb = $('#hover'); if (lb) lb.innerHTML = ''; }
     resize(); syncViewUi();
     if (typeof Combat !== 'undefined' && Combat.on !== (v !== 'iso')) Combat.set(v !== 'iso');
-    msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : (finePointer() ? 'View: first person. The mouse looks round (hold Alt for a pointer), WASD moves, click to swing, F to use what is in front of you. V changes the view.' : 'View: first person. Fights are in real time: drag to look round, the stick to move.'), 'dim');
+    msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : (finePointer() ? 'View: first person. The mouse looks round (hold Alt for a pointer), WASD moves, click to swing, F to use what is in front of you. V changes the view.' + (canLock ? '' : ' (This window will not let the game hold the mouse, so rest it near an edge of the screen to keep turning.)') : 'View: first person. Fights are in real time: drag to look round, the stick to move.'), 'dim');
   }
   function syncViewUi() {
     const b = $('#viewbtn'); if (b) { b.textContent = { iso: 'Iso', third: '3rd', first: '1st' }[view]; b.title = 'View: ' + { iso: 'from above (classic fights)', third: 'over the shoulder (action fights)', first: 'first person (action fights)' }[view] + '. Tap or V to change.'; }
@@ -3653,7 +3662,17 @@ const Render = (() => {
     if (!warmed) warmUp(px, pz);
     const wantsPointer = UI.dlg || UI.mode || G.paused || !$('#bigmap').hidden || $('#ctx') && !$('#ctx').hidden;
     if (locked() && wantsPointer) document.exitPointerLock();
-    else if (view === 'first' && !locked() && !wantsPointer && !altFree && finePointer() && now - lockTry > 700) { lockTry = now; lockMouse(); }
+    else if (view === 'first' && canLock && !locked() && !wantsPointer && !altFree && finePointer() && now - lockTry > 700) { lockTry = now; lockMouse(); }
+    // where the mouse can't be held: rest it near an edge to keep turning
+    const soft = softLook(); document.body.classList.toggle('softlook', soft);
+    if (soft && softMX >= 0) {
+      const r = cv.getBoundingClientRect(), ex = (softMX - r.left) / r.width, ey = (softMY - r.top) / r.height, edge = .07;
+      if (ex >= 0 && ex <= 1 && ey >= 0 && ey <= 1) {
+        const tx = ex < edge ? -(edge - ex) / edge : ex > 1 - edge ? (ex - 1 + edge) / edge : 0, ty = ey < edge ? (edge - ey) / edge : ey > 1 - edge ? -(ey - 1 + edge) / edge : 0;
+        if (tx) { yawGoal = null; setYaw(camYaw + tx * dt * 2.4); }
+        if (ty) camPitch = Math.max(-1.3, Math.min(1.2, camPitch + ty * dt * 1.4));
+      }
+    }
     if (postOn) renderer.setRenderTarget(rt);
     renderer.render(scene, cam);
     // a faint outline of the player shows through trees and walls in front of them
@@ -4022,7 +4041,7 @@ const Render = (() => {
     const touches = new Map(); let turn = null, pinch = null;
     cv.addEventListener('pointerdown', e => {
       if (stick && e.pointerId === stick.id) return;
-      if (e.pointerType === 'mouse' && view === 'first' && locked()) return; // the mouse looks round on its own
+      if (e.pointerType === 'mouse' && mouseLooks()) return; // the mouse looks round on its own
       if (e.pointerType === 'mouse' && e.button !== 1 && !(view !== 'iso' && e.button === 0)) return;
       if (e.button === 1) e.preventDefault();
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -4061,13 +4080,14 @@ const Render = (() => {
     // let the cursor go (for the menus), let go of Alt to look round again. Esc lets it go too; click to take it back.
     // in first person, with the mouse held: the left button swings (hold it to keep swinging), as F does
     document.addEventListener('mousedown', e => {
-      if (!locked() || view !== 'first' || e.button !== 0) return;
+      if (!mouseLooks() || e.button !== 0 || e.target !== cv && !locked()) return;
       e.preventDefault();
       if (typeof Combat !== 'undefined' && Combat.on && !UI.dlg) { combatAttack(performance.now(), true); Combat.hold = true; }
     });
     document.addEventListener('mouseup', e => { if (e.button === 0 && typeof Combat !== 'undefined') Combat.hold = false; });
     document.addEventListener('mousemove', e => {
-      if (!locked() || view !== 'first') return;
+      softMX = e.clientX; softMY = e.clientY;
+      if (!mouseLooks()) return;
       yawGoal = null; setYaw(camYaw + e.movementX * .0026); camPitch = Math.max(-1.3, Math.min(1.2, camPitch - e.movementY * .0024));
     });
     document.addEventListener('keydown', e => {

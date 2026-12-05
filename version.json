@@ -1,5 +1,5 @@
 {
-  "build": 100,
-  "date": "2026-12-05 06:53",
-  "note": "Smooth walking: each person's stride timing was offset by the tile they stood on, so it jumped every time they crossed into a new tile; it is now fixed once per person, and the walk runs on without hitches. The collar sits just proud of the shirt (no more flicker where the two met) and the patch of skin at the neckline is gone"
+  "build": 101,
+  "date": "2026-12-05 06:56",
+  "note": "First person in a browser that won't let a game capture the mouse (like the Claude preview): moving the mouse turns the camera with no click, the cursor hides, and holding it near an edge keeps turning; real browsers still capture the mouse as before"
 }

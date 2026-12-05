@@ -413,3 +413,5 @@ body.view-first #xhair { display: block; }
 
 /* on a computer (a mouse and a keyboard) the view is changed with V; the button is for phones and tablets */
 @media (hover: hover) and (pointer: fine) { #viewbtn { display: none !important; } }
+/* first person where the mouse can't be held: the cursor is hidden while it looks round */
+body.softlook #world, body.softlook #fx { cursor: none; }
