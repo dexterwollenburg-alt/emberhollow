@@ -2414,8 +2414,9 @@ const Render = (() => {
     // the head: a skull over a narrower jaw, ears, a nose; hair in one of a few styles
     // a faint warmth on the cheeks: the skin colour with only a touch of pink in it
     const blush = '#' + new THREE.Color(S).lerp(new THREE.Color('#e07a6a'), .18).getHexString();
-    const head = new Builder().box(S, 0, .05, 0, .2, .1, .21).box(S, 0, .15, 0, .22, .15, .21)
-      .box(S, -.115, .12, -.01, .03, .06, .05).box(S, .115, .12, -.01, .03, .06, .05)
+    // (a closed helmet covers the ears, nose and cheeks: they would only poke through its sides and face)
+    const head = new Builder().box(S, 0, .05, 0, .2, .1, .21).box(S, 0, .15, 0, .22, .15, .21);
+    if (!L.helm) head.box(S, -.115, .12, -.01, .03, .06, .05).box(S, .115, .12, -.01, .03, .06, .05)
       .box(d(S, -.06), 0, .098, .11, .026, .036, .02).box(blush, -.07, .085, .1055, .03, .016, .002).box(blush, .07, .085, .1055, .03, .016, .002);
     const hair = L.hair, style = hh % 4;
     if (!L.helm) {
@@ -4296,7 +4297,7 @@ const Render = (() => {
     });
   }
 
-  return { get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get pitch() { return camPitch; }, set pitch(v) { camPitch = v; }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;
