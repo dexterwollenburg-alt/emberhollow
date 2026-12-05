@@ -1,5 +1,5 @@
 {
-  "build": 84,
-  "date": "2026-12-05 04:42",
-  "note": "Three views: from above (classic fights), over the shoulder and first person (action fights). View button, T key or Menu, View; drag to look round in the close views"
+  "build": 85,
+  "date": "2026-12-05 04:49",
+  "note": "Over the shoulder and first person: buildings stay whole, with roofs on and open rafters up to the peak inside; the shoulder camera stops at walls instead of going through"
 }

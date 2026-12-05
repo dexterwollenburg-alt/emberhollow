@@ -36,7 +36,7 @@ each one finished, tested and published before the next starts. The order puts t
 - A2.8 **Quick-eat, protection prayers at half, Agility shortening the dodge.**
 - A2.9 **Auto-fight:** targets, swings, abilities, eats, and dodges by itself.
 - A2.10 Retune every monster and teach it at the Practice Yard. (Changed in build 84: the old combat stays, as the 'idle' way to fight from above.)
-- A2.11 **Three views (build 84):** from above (iso, classic tick fights), over the shoulder and first person (both action fights). The View button under the walls button, T, or Menu, View. In the close views: drag to look round (left mouse or one finger), WASD/stick walk relative to the camera, wheel/pinch moves the shoulder camera in or out.
+- A2.11 **Three views (build 84):** from above (iso, classic tick fights), over the shoulder and first person (both action fights). The View button under the walls button, T, or Menu, View. In the close views buildings stay whole (walls and roof, open rafters up to the peak inside; build 85), and the shoulder camera stops at walls. Drag to look round (left mouse or one finger), WASD/stick walk relative to the camera, wheel/pinch moves the shoulder camera in or out.
 
 ### A3. Skilling prompts
 - A3.1 The prompt system and its Menu switch, with Woodcutting only.

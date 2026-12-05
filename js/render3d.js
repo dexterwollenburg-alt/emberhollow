@@ -17,7 +17,7 @@ const Render = (() => {
   // own eyes); the two close views fight in real time (action combat)
   const VIEWS = ['iso', 'third', 'first'];
   let view = VIEWS.includes(localStorage.getItem('emberhollow-view')) ? localStorage.getItem('emberhollow-view') : 'iso';
-  let camPitch = -.2, tpDist = +localStorage.getItem('emberhollow-tpdist') || 4.2, rawStick = null;
+  let camDist = 4, camPitch = -.2, tpDist = +localStorage.getItem('emberhollow-tpdist') || 4.2, rawStick = null;
   const closeSky = new THREE.Color();
   // a light haze toward the top of the view gives the world some depth
   const fog = new THREE.Fog(0x2a5a8e, 56, 92);
@@ -891,6 +891,8 @@ const Render = (() => {
     // under the shingles the roof is darker, so the gaps between tiles read as shadow
     const under = mat.clone(); under.color.setScalar(.62);
     const S = { p: [], c: [] }, RC = new Builder(); RC.noFix = true;
+    // the roof seen from inside (in the close views): open timber up to the peak, no flat ceiling
+    const BM = new Builder(); BM.noFix = true; const beamCol = '#5a3a20', beamDk = '#46301a';
     const capCol = Art.shade(b.roof, -.22), barge = '#4a2e18';
     const quad = (pts, uv, m2) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals(); const m = new THREE.Mesh(g, m2 || mat); m.castShadow = m.receiveShadow = true; roof.add(m); };
     const tri = pts => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, gmat); m.castShadow = true; roof.add(m); };
@@ -925,6 +927,12 @@ const Render = (() => {
         // cap tiles along the ridge, and bargeboards down the gable edges
         for (let x = x0; x < x1 - .05; x += .3) RC.box(capCol, Math.min(x + .15, x1 - .14), H1 + .035, zm, .28, .13, .13, 0, Math.PI / 4, 0);
         for (const x of [x0 - .02, x1 + .02]) for (const ez of [z0, z1]) RC.box(barge, x, (H0 + H1) / 2 + .03, (ez + zm) / 2, .05, .09, L + .04, 0, -Math.atan2(H1 - H0, zm - ez), 0);
+        { const k = (H1 - H0) / (zm - z0), cy = H0 + .55, half = (zm - z0) - .55 / k - .04, xa = x0 + ov + .3, xb = x1 - ov - .3;
+          for (let x = xa, n = 0; x <= xb + .01; x += (xb - xa) / Math.max(1, Math.round((xb - xa) / .9)), n++) {
+            for (const ez of [z0, z1]) BM.box(beamCol, x, (H0 + H1) / 2 - .07, (ez + zm) / 2, .07, .08, L - .1, 0, -Math.atan2(H1 - H0, zm - ez), 0);
+            if (n % 2 === 0 && half > .3) BM.box(beamDk, x, cy, zm, .09, .09, half * 2);
+            if (xb - xa < .05) break; }
+          BM.box(beamDk, (x0 + x1) / 2, H1 - .13, zm, x1 - x0 - ov * 2, .11, .11); }
       } else {
         const xm = (x0 + x1) / 2, H1 = H0 + (x1 - x0) * .42, L = Math.hypot(xm - x0, H1 - H0);
         quad([x0, H0, z0, x0, H0, z1, xm, H1, z0, xm, H1, z1], [0, 0, z1 - z0, 0, 0, L, z1 - z0, L], under);
@@ -933,6 +941,12 @@ const Render = (() => {
         shingleSlope(S, b.roof, false, z0, z1, x0, H0, xm, H1); shingleSlope(S, b.roof, false, z0, z1, x1, H0, xm, H1);
         for (let z = z0; z < z1 - .05; z += .3) RC.box(capCol, xm, H1 + .035, Math.min(z + .15, z1 - .14), .13, .13, .28, 0, 0, Math.PI / 4);
         for (const z of [z0 - .02, z1 + .02]) for (const ex of [x0, x1]) RC.box(barge, (ex + xm) / 2, (H0 + H1) / 2 + .03, z, L + .04, .09, .05, 0, 0, Math.atan2(H1 - H0, xm - ex));
+        { const k = (H1 - H0) / (xm - x0), cy = H0 + .55, half = (xm - x0) - .55 / k - .04, za = z0 + ov + .3, zb = z1 - ov - .3;
+          for (let z = za, n = 0; z <= zb + .01; z += (zb - za) / Math.max(1, Math.round((zb - za) / .9)), n++) {
+            for (const ex of [x0, x1]) BM.box(beamCol, (ex + xm) / 2, (H0 + H1) / 2 - .07, z, L - .1, .08, .07, 0, 0, Math.atan2(H1 - H0, xm - ex));
+            if (n % 2 === 0 && half > .3) BM.box(beamDk, xm, cy, z, half * 2, .09, .09);
+            if (zb - za < .05) break; }
+          BM.box(beamDk, xm, H1 - .13, (z0 + z1) / 2, .11, .11, z1 - z0 - ov * 2); }
       }
     }
     if (S.p.length) {
@@ -978,7 +992,8 @@ const Render = (() => {
       if (oz < 0) { let y = b.dy; while (isIn(b.dx, y + 1)) y++; hang(b.dx + .72, y + .5, 0, 1); }
     }
     grp.position.y = b.level || 0; scene.add(grp);
-    houses.push({ b, walls, roof, fade: 1, split: null });
+    let beams = null; if (BM.p.length) { beams = BM.mesh(); beams.visible = false; grp.add(beams); }
+    houses.push({ b, walls, roof, beams, fade: 1, split: null });
   }
   // dungeon walls: any empty space beside a cave floor becomes a rock wall
   function buildCaveWalls() {
@@ -2454,10 +2469,24 @@ const Render = (() => {
     let side = 0;
     if (view === 'first') { _ch.set(px - c * .12, py + 1.42, pz - s * .12); pcam.position.copy(_ch); }
     else {
-      const inB = World.buildings.some(b => b.tiles.has(World.idx(Math.round(px), Math.round(pz))));
-      const dist = inB ? Math.min(tpDist, 2.2) : tpDist; side = .55;
+      const inB = World.buildings.find(b => b.tiles.has(World.idx(Math.round(px), Math.round(pz))));
+      side = W / H < 1 ? .3 : .5;
       _ch.set(camTarget.x, camTarget.y + 1.45, camTarget.z);
-      pcam.position.copy(_ch).addScaledVector(_cd, -dist).addScaledVector(_cr, side);
+      // walk back from your head towards where the camera wants to be, and stop before a wall (or, indoors, before
+      // leaving the room or rising into the rafters)
+      const want = inB ? Math.min(tpDist, 3) : tpDist, top = inB ? WALL_H + .35 + (inB.level || 0) : 99;
+      let ok = 0;
+      for (let t = .1; t <= want + .001; t += .1) {
+        const x = _ch.x - _cd.x * t + _cr.x * side * t / want, y = _ch.y - _cd.y * t, z = _ch.z - _cd.z * t + _cr.z * side * t / want;
+        const tx = Math.round(x), tz = Math.round(z), tt = World.get(tx, tz);
+        if (tt === T.WALL && y < WALL_H + 1.4) break;
+        if (inB && (!inB.tiles.has(World.idx(tx, tz)) || y > top)) break;
+        ok = t;
+      }
+      ok = Math.max(.35, ok - .2);
+      camDist = ok < camDist ? ok : camDist + (ok - camDist) * .08;
+      const f = camDist / want;
+      pcam.position.copy(_ch).addScaledVector(_cd, -camDist).addScaledVector(_cr, side * f);
       const g = heightAt(pcam.position.x, pcam.position.z) + .35; if (pcam.position.y < g) pcam.position.y = g;
     }
     pcam.lookAt(_ch.x + _cd.x * 20 + _cr.x * side, _ch.y + _cd.y * 20, _ch.z + _cd.z * 20 + _cr.z * side);
@@ -2908,11 +2937,12 @@ const Render = (() => {
     // houses: when you are close the roof lifts away and the house is cut away round you, wall piece by wall piece
     // (Cut: pieces on the camera's side of you drop to a stub, the rest stay up; Up: all walls up; Low: all walls low)
     const cdl = Math.hypot(camOff.x, camOff.z) || 1, cdx = camOff.x / cdl, cdz = camOff.z / cdl, wk = Math.min(1, dt * 8);
-    const pTile = World.idx(Math.round(px), Math.round(pz)), wmode = view === 'iso' ? wallMode : view === 'third' ? 0 : 1;
+    const pTile = World.idx(Math.round(px), Math.round(pz)), wmode = view === 'iso' ? wallMode : 1;
     for (const hs of houses) {
-      // (in the close views the walls stay up, and the roof lifts only while you are inside)
+      // (in the close views a building is a building: walls and roof stay, and inside you see the open roof timbers)
       const b = hs.b, near = view === 'iso' ? px >= b.x - 2.5 && px <= b.x + b.w + 1.5 && pz >= b.y - 2.5 && pz <= b.y + b.h + 1.5 : b.tiles.has(pTile);
-      hs.fade += ((near && view !== 'first' ? 0 : 1) - hs.fade) * Math.min(1, dt * 7);
+      hs.fade += ((near && view === 'iso' ? 0 : 1) - hs.fade) * Math.min(1, dt * 7);
+      if (hs.beams) hs.beams.visible = view !== 'iso';
       hs.roof.visible = hs.fade > .02; hs.roof.traverse(o => { if (o.material) o.material.opacity = hs.fade; });
       // the piece-by-piece copy is made as you come up to the house, so it is ready by the time you reach it
       const close = px >= b.x - 7 && px <= b.x + b.w + 6 && pz >= b.y - 7 && pz <= b.y + b.h + 6;
