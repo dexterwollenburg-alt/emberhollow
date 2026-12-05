@@ -949,26 +949,18 @@ const Render = (() => {
       for (let i = 0; i < 7; i++) { const a = i * 2.1; add(BOX, '#8a5a28', M(Math.sin(a) * .55, .82 + (i % 3) * .12, Math.cos(a) * .5, .06, .07, .06)); }
     } else if (k === 'willow') {
       add(CYL, bark, M(.06, .45, 0, .2, .9, .2, 0, 0, -.12)); add(BOX, bark, M(.1, .95, 0, .1, .3, .1, 0, 0, .4));
-      // The hanging part is one piece: every strand is a string of leafy clumps that leaves the crown, arches out a little
-      // and then falls, thinning to a tip near the ground, with a twig running through it so it hangs off the tree.
-      const W = new Builder(), cx = .08;
-      W.add(ICO, '#9ab855', M(cx, 1.12, 0, 1.2, .46, 1.2)).add(ICO, '#b4cc6a', M(cx, 1.3, 0, .8, .36, .8, .5)).add(ICO, '#86a446', M(cx + .2, 1.05, .15, .7, .32, .7, 1));
-      const n = 18;
-      for (let i = 0; i < n; i++) {
-        const a = i / n * 6.283 + (i % 3) * .07, sa = Math.sin(a), ca = Math.cos(a);
-        const r0 = .3, r1 = .52 + (i % 2) * .08, top = 1.12, end = .2 + (i * 5 % 4) * .1, cols = ['#9ab855', '#86a446', '#b4cc6a', '#a6c05e'];
-        const at = t => { // t 0..1 along the strand: out and a little down, then falling and curling a touch outward
-          if (t < .25) { const u = t / .25; return [r0 + (r1 - r0) * Math.sin(u * 1.57), top - .1 * u * u]; }
-          const u = (t - .25) / .75; return [r1 + .1 * u, top - .1 - (top - .1 - end) * Math.pow(u, 1.15)];
-        };
-        let prev = at(0);
-        for (let k2 = 1; k2 <= 9; k2++) {
-          const t = k2 / 9, [r, y] = at(t), w = .17 * (1 - t * .55);
-          W.add(ICO, cols[(i + k2) % 4], M(cx + sa * r, y, ca * r, w, .2 - t * .04, w * .8, a + k2));
-          const [pr, py] = prev, mx = (pr + r) / 2, my = (py + y) / 2, len = Math.hypot(r - pr, y - py);
-          const q = new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), new V3(sa * (r - pr), y - py, ca * (r - pr)).normalize());
-          W.add(BOX, '#6f7d3c', new THREE.Matrix4().compose(new V3(cx + sa * mx, my, ca * mx), q, new V3(.025, len, .025)));
-          prev = [r, y];
+      // The whole leafy part is one piece made of the same small clumps: a dome of them for the crown, and from its rim
+      // strings of longer clumps that fall towards the ground, thinning as they go, so the strands grow out of the crown.
+      const W = new Builder(), cx = .08, cols = ['#9ab855', '#86a446', '#b4cc6a', '#a6c05e'];
+      W.add(ICO, '#8aa84a', M(cx, 1.18, 0, .9, .4, .9));
+      for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; W.add(ICO, cols[i % 4], M(cx + Math.sin(a) * .42, 1.12, Math.cos(a) * .42, .44, .34, .44, a)); }
+      for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .3; W.add(ICO, cols[(i + 2) % 4], M(cx + Math.sin(a) * .2, 1.32, Math.cos(a) * .2, .4, .3, .4, a)); }
+      W.add(ICO, '#b4cc6a', M(cx, 1.44, 0, .3, .22, .3));
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * 6.283 + .26, sa = Math.sin(a), ca = Math.cos(a), drop = 4 + (i % 3 === 0 ? 1 : 0) - (i % 4 === 1 ? 1 : 0);
+        for (let k2 = 0; k2 < drop; k2++) {
+          const r = .55 + k2 * .025, y = 1.0 - k2 * .2, w = .2 - k2 * .025;
+          W.add(ICO, cols[(i + k2) % 4], M(cx + sa * r, y, ca * r, w, .3, w * .8, a));
         }
       }
       p.push({ g: W.geometry(), c: '#ffffff', m: new THREE.Matrix4(), live: 1, vc: true });
