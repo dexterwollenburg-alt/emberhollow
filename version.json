@@ -1,5 +1,5 @@
 {
-  "build": 111,
-  "date": "2026-12-05 07:56",
-  "note": "Opening the inventory no longer shifts the picture: the view stays where it is, the panel slides over it, and only the dot moves to the middle of the part still showing (F uses what is under it). Talking turns the camera so the face lands on the dot"
+  "build": 112,
+  "date": "2026-12-05 08:01",
+  "note": "Talking to someone in first or third person puts the inventory and the rest of the side panel away, so the conversation is framed in the middle of the whole screen (open it again with I or Tab when you are done)"
 }

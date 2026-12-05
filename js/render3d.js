@@ -2734,7 +2734,7 @@ const Render = (() => {
   // Up close, a conversation takes over the camera for a moment: in first person you turn to look the speaker in the
   // face and the view narrows on them; over the shoulder the camera swings round to a two-shot (you in the foreground on
   // the left, them beyond you), and black bars close in from the top and bottom. It all eases back when you are done.
-  let convoK = 0, convoM = null;
+  let convoK = 0, convoM = null, convoWas = false;
   const _ph = new V3(), _nh = new V3(), _cdir = new V3(), _crt = new V3(), _cpos = new V3(), _clk = new V3(), _cfw = new V3();
   // The part of the view you can actually see: the side panel (the inventory and the rest) covers the bottom of a tall
   // screen or the right of a wide one when it is open. The picture itself stays put when it opens; the dot moves to the
@@ -2762,6 +2762,10 @@ const Render = (() => {
   function convoCam(dt) {
     const d = UI.dlg, n = d && d.npc, m = n && models.get(n), on = !!(m && m.head && !G.paused);
     if (on) convoM = m;
+    // starting to talk in a close view puts away the inventory and the rest of the side panel, so the two of you are
+    // framed in the middle of the whole screen
+    if (on && !convoWas && view !== 'iso' && !document.body.classList.contains('closed')) UI.setPanel(false, true);
+    convoWas = on;
     convoK += ((on ? 1 : 0) - convoK) * Math.min(1, dt * 4.5);
     document.body.classList.toggle('convo', on);
     // narrow a little toward them (less on a tall phone screen, which is already narrow side to side)
