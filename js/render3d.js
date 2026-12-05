@@ -928,22 +928,49 @@ const Render = (() => {
   }
 
   // ---------- trees (instanced, so hundreds cost little) ----------
-  const LEAF = { tree: ['#3f8a35', '#2f6e2a', '#58a548'], oak: ['#35722c', '#27551f', '#4d8f3e'], willow: ['#7fa043', '#5f7d30', '#9aba58'], maple: ['#c86a2a', '#9c4a1c', '#e58d3a'], yew: ['#245848', '#173d32', '#32705c'] };
+  // Every kind of tree has its own shape, so you can tell them apart at a glance (and they grow grander as the level
+  // they need goes up): a small round tree; a broad, squat oak with a thick trunk and acorns; a willow whose long pale
+  // strands hang to the ground; a tall flame-red maple with fallen leaves round it; a huge dark yew with red berries.
+  // live: 1 while standing, 0 the stump once felled, 2 always (fallen leaves on the ground)
   const BARK = '#6b4423';
+  const TREE_BARK = { tree: '#6b4423', oak: '#4a3220', willow: '#7a6c50', maple: '#55331f', yew: '#86402a' };
+  const TREE_SIZE = { tree: .82, oak: 1.08, willow: 1.05, maple: 1.1, yew: 1.22 };
   function treeParts(k) {
-    const L = LEAF[k], p = [];
-    const trunk = (r, h) => p.push({ g: CYL, c: BARK, m: M(0, h / 2, 0, r * 2, h, r * 2), live: 1 });
-    const blob = (x, y, z, r, c) => p.push({ g: ICO, c, m: M(x, y, z, r * 2, r * 1.8, r * 2, x * 3), live: 1 });
-    if (k === 'yew') { trunk(.13, .6); [[.62, .55, .62], [.48, 1, .52], [.32, 1.38, .44]].forEach(([r, y, h], i) => p.push({ g: CONE, c: L[i === 1 ? 0 : i === 0 ? 1 : 2], m: M(0, y, 0, r * 2, h, r * 2, i), live: 1 })); }
-    else {
-      const big = k === 'oak' || k === 'maple' ? 1.18 : 1;
-      trunk(k === 'oak' ? .13 : .09, .8 * big);
-      blob(0, .98 * big, 0, .44 * big, L[0]); blob(.24 * big, .86 * big, .14, .3 * big, L[1]); blob(-.22 * big, .9 * big, -.12, .3 * big, L[0]);
-      blob(.05, 1.28 * big, -.04, .3 * big, L[2]); blob(-.12, .82 * big, .24, .26 * big, L[1]);
-      if (k === 'willow') for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; p.push({ g: BOX, c: i % 2 ? L[0] : L[1], m: M(Math.cos(a) * .4, .62, Math.sin(a) * .4, .07, .62, .07, 0, Math.sin(a) * .2, -Math.cos(a) * .2), live: 1 }); }
-      if (k === 'maple') blob(.2, 1.15, .2, .2, '#f0b040');
+    const p = [], bark = TREE_BARK[k] || BARK;
+    const add = (g, c, m, live = 1) => p.push({ g, c, m, live });
+    const trunk = (r, h) => add(CYL, bark, M(0, h / 2, 0, r * 2, h, r * 2));
+    const lump = (x, y, z, w, h, c, d = w) => add(ICO, c, M(x, y, z, w, h, d, x * 3 + z));
+    if (k === 'oak') {
+      trunk(.17, .62);
+      for (let i = 0; i < 4; i++) { const a = i * 1.57 + .4; add(BOX, bark, M(Math.sin(a) * .16, .06, Math.cos(a) * .16, .1, .12, .22, a, -.5)); }
+      add(BOX, bark, M(.2, .62, 0, .09, .4, .09, 0, 0, -.8)); add(BOX, bark, M(-.18, .64, .06, .09, .36, .09, .3, 0, .8));
+      lump(0, .98, 0, 1.4, .62, '#2f6a28', 1.3); lump(.46, .9, .18, .78, .5, '#26561f'); lump(-.44, .92, -.16, .8, .5, '#3a7a30');
+      lump(.06, 1.22, -.08, .86, .42, '#3a7a30'); lump(-.2, .86, .44, .62, .42, '#26561f'); lump(.24, .86, -.46, .62, .42, '#2f6a28');
+      for (let i = 0; i < 7; i++) { const a = i * 2.1; add(BOX, '#8a5a28', M(Math.sin(a) * .55, .82 + (i % 3) * .12, Math.cos(a) * .5, .06, .07, .06)); }
+    } else if (k === 'willow') {
+      add(CYL, bark, M(.06, .45, 0, .2, .9, .2, 0, 0, -.12)); add(BOX, bark, M(.1, .95, 0, .1, .3, .1, 0, 0, .4));
+      lump(.08, 1.12, 0, 1.15, .38, '#9ab855', 1.15); lump(.08, 1.3, 0, .66, .3, '#b4cc6a');
+      // a curtain of hanging strands, each a little longer or shorter, with leafy tips
+      for (let i = 0; i < 26; i++) {
+        const a = i / 26 * 6.283 + (i % 2) * .1, r = i % 2 ? .56 : .42, len = (i % 2 ? .8 : .55) + (i * 7 % 5) * .07, c = i % 3 === 0 ? '#c2d478' : i % 2 ? '#9ab855' : '#86a446';
+        add(BOX, c, M(.08 + Math.sin(a) * r, 1.02 - len / 2, Math.cos(a) * r, .06, len, .04, a));
+        if (i % 2) lump(.08 + Math.sin(a) * r, 1.02 - len, Math.cos(a) * r, .1, .16, c);
+      }
+    } else if (k === 'maple') {
+      trunk(.1, .95);
+      add(BOX, bark, M(.12, .9, 0, .07, .3, .07, 0, 0, -.6));
+      lump(0, 1.0, 0, .98, .62, '#c8402a'); lump(.28, 1.15, .1, .6, .5, '#e0702a'); lump(-.26, 1.18, -.08, .6, .5, '#b0321f');
+      lump(0, 1.42, 0, .74, .56, '#e0702a'); lump(.06, 1.75, .02, .46, .42, '#f0a838'); lump(-.12, 1.3, .3, .44, .38, '#f0a838');
+      for (let i = 0; i < 9; i++) { const a = i * 2.4, r = .32 + (i % 3) * .14; add(BOX, ['#d04a2a', '#e8862e', '#f0b040'][i % 3], M(Math.sin(a) * r, .012, Math.cos(a) * r, .1, .012, .08, a), 2); }
+    } else if (k === 'yew') {
+      trunk(.15, .55);
+      [[.8, .55, .55, '#1b4436'], [.66, .88, .55, '#22513f'], [.52, 1.2, .52, '#1b4436'], [.38, 1.5, .5, '#285e4a'], [.22, 1.78, .4, '#22513f']].forEach(([r, y, h, c], i) => add(CONE, c, M(0, y, 0, r * 2, h, r * 2, i * .5)));
+      for (let i = 0; i < 12; i++) { const a = i * 2.2, t = i % 4, r = [.62, .5, .38, .26][t] * .85, y = [.42, .75, 1.07, 1.38][t]; add(BOX, '#d8282a', M(Math.sin(a) * r, y, Math.cos(a) * r, .06, .06, .06)); }
+    } else {
+      trunk(.075, .58);
+      lump(0, .84, 0, .78, .7, '#4c9c3e'); lump(.14, .98, .08, .44, .38, '#62b44c'); lump(-.16, .76, -.08, .4, .36, '#3c8432');
     }
-    p.push({ g: CYL, c: BARK, m: M(0, .1, 0, .26, .2, .26), live: 0 }, { g: CYL, c: '#c9a26b', m: M(0, .205, 0, .24, .02, .24), live: 0 });
+    p.push({ g: CYL, c: bark, m: M(0, .1, 0, k === 'oak' ? .36 : .26, .2, k === 'oak' ? .36 : .26), live: 0 }, { g: CYL, c: '#c9a26b', m: M(0, .205, 0, k === 'oak' ? .34 : .24, .02, k === 'oak' ? .34 : .24), live: 0 });
     return p;
   }
   const treeSets = [];
@@ -957,7 +984,7 @@ const Render = (() => {
       });
       const set = { k, trees, parts, meshes, base: [] };
       trees.forEach((o, i) => {
-        const h = hash(o.x, o.y), s = (.88 + (h % 100) / 360) * 1.6;
+        const h = hash(o.x, o.y), s = (.88 + (h % 100) / 360) * 1.6 * (TREE_SIZE[k] || 1);
         set.base[i] = M(o.x, Math.min(heightAt(o.x - .2, o.y - .2), heightAt(o.x + .2, o.y - .2), heightAt(o.x - .2, o.y + .2), heightAt(o.x + .2, o.y + .2)) - .02, o.y, s, s * (.92 + (h >> 8) % 20 / 100), s, (h % 628) / 100);
         o._set = set; o._i = i; o._dead = null;
         parts.forEach((pt, j) => meshes[j].setColorAt(i, new THREE.Color(pt.c).multiplyScalar(.92 + ((h >> (j + 3)) % 16) / 100)));
@@ -969,19 +996,30 @@ const Render = (() => {
   function placeTree(o, wobble) {
     const set = o._set, i = o._i, dead = !!o.dead;
     const base = wobble ? _m.copy(set.base[i]).multiply(new THREE.Matrix4().makeRotationZ(wobble)) : set.base[i];
-    set.parts.forEach((pt, j) => { set.meshes[j].setMatrixAt(i, (pt.live === 1) !== dead ? new THREE.Matrix4().multiplyMatrices(base, pt.m) : ZERO); set.meshes[j].instanceMatrix.needsUpdate = true; });
+    set.parts.forEach((pt, j) => { set.meshes[j].setMatrixAt(i, pt.live === 2 || (pt.live === 1) !== dead ? new THREE.Matrix4().multiplyMatrices(base, pt.m) : ZERO); set.meshes[j].instanceMatrix.needsUpdate = true; });
     o._dead = dead;
   }
 
   // ---------- rocks ----------
   const rocks = [];
+  const ROCKS_LOOK = {
+    copper: { stone: ['#8a7660', '#7d6b58'], size: [1, 1], ore(B, h) { for (let i = 0; i < 6; i++) { const a = i * 1.2 + h % 7, r = .25 + (i % 2) * .06; B.add(ICO, i % 3 === 2 ? '#5aa888' : '#d47a36', M(Math.cos(a) * r, .2 + (i % 3) * .08, Math.sin(a) * r, .13, .11, .13, a)); } } },
+    tin: { stone: ['#9aa2ac', '#8a929c'], size: [1, .9], ore(B, h) { for (let i = 0; i < 5; i++) { const a = i * 1.35 + h % 5, r = .27; B.box(i % 2 ? '#f2f6fa' : '#c8d2dc', Math.cos(a) * r, .2 + (i % 3) * .07, Math.sin(a) * r, .2, .04, .1, -a, .5); } } },
+    iron: { stone: ['#8a6a5e', '#7c5e54'], size: [1.05, 1.05], ore(B, h) { for (let i = 0; i < 5; i++) { const a = i * 1.3 + h % 7, r = .26; B.box(['#5e3226', '#7a4232', '#9a5a40'][i % 3], Math.cos(a) * r, .22 + (i % 3) * .08, Math.sin(a) * r, .14, .14, .14, a, .3); } } },
+    coal: { stone: ['#4a4648', '#3e3a3e'], size: [1.2, .75], ore(B, h) { for (let i = 0; i < 7; i++) { const a = i * 1.1 + h % 7, r = .28 + (i % 2) * .08; B.add(DODE, i % 3 ? '#151316' : '#2e2c36', M(Math.cos(a) * r, .14 + (i % 3) * .06, Math.sin(a) * r, .17, .15, .17, a)); } } },
+    essence: { stone: ['#b8b2c8', '#a8a2bc'], size: [1.1, 1.2], ore(B, h) { for (let i = 0; i < 4; i++) { const a = i * 1.57 + h % 5; B.box(i % 2 ? '#e8e0ff' : '#cfc4f4', Math.cos(a) * .22, .36, Math.sin(a) * .22, .08, .4, .08, a, Math.cos(a) * .3, -Math.sin(a) * .3); } B.box('#f4f0ff', 0, .62, 0, .1, .26, .1, h % 3); } },
+    moonsilver: { stone: ['#4a5468', '#3e4658'], size: [.95, 1.15], ore(B, h) { for (let i = 0; i < 6; i++) { const a = i * 1.05 + h % 7, r = .18 + (i % 2) * .1, t = .3 + (i % 3) * .12; B.add(CONE, i % 2 ? '#7fd8ea' : '#c8f4ff', M(Math.cos(a) * r, .32 + t / 2, Math.sin(a) * r, .1, t, .1, a, Math.cos(a) * .35, -Math.sin(a) * .35)); } } },
+  };
   function buildRocks() {
     World.objs.forEach(o => {
       if (!o || o.t !== 'rock') return;
-      const h = hash(o.x, o.y), g = new THREE.Group(), body = new Builder(), ore = new Builder(), oc = ROCKS[o.k].col;
-      const grey = ['#7d7873', '#8b8680', '#6f6a66'][h % 3];
-      body.add(DODE, grey, M(0, .2, 0, .7, .48, .62, h % 6)).add(DODE, Art.shade(grey, .1), M(.12, .36, -.06, .38, .3, .36, h % 4)).add(DODE, Art.shade(grey, -.1), M(-.18, .14, .14, .3, .22, .3));
-      for (let i = 0; i < 5; i++) { const a = i * 1.3 + h % 7, r = .25 + (i % 2) * .05; ore.add(ICO, oc, M(Math.cos(a) * r, .22 + (i % 3) * .08, Math.sin(a) * r, .12, .1, .12, a)); }
+      const h = hash(o.x, o.y), g = new THREE.Group(), body = new Builder(), ore = new Builder(), k = o.k;
+      // each ore has its own rock and its own look: copper nuggets with green patina on brown stone, flat silvery tin
+      // plates on pale blue-grey stone, rusty iron blocks on red stone, black coal lumps on a low dark boulder, and tall
+      // glowing moonsilver crystals on slate
+      const R = ROCKS_LOOK[k] || ROCKS_LOOK.copper, grey = R.stone[h % R.stone.length], [w, ht] = R.size;
+      body.add(DODE, grey, M(0, .2 * ht, 0, .7 * w, .48 * ht, .62 * w, h % 6)).add(DODE, Art.shade(grey, .1), M(.12, .36 * ht, -.06, .38 * w, .3 * ht, .36 * w, h % 4)).add(DODE, Art.shade(grey, -.1), M(-.18 * w, .14, .14, .3 * w, .22, .3 * w));
+      R.ore(ore, h, w, ht);
       const bm = body.mesh(), om = ore.mesh(o.k === 'moonsilver' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a6a78 }) : VC());
       g.add(bm, om); g.position.set(o.x, heightAt(o.x, o.y), o.y); g.rotation.y = (h % 628) / 100;
       { const [sx, sz] = slopeAt(o.x, o.y); if (Math.abs(sx) + Math.abs(sz) > .03) g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), new V3(-sx, 1, -sz).normalize())); }
@@ -1970,9 +2008,10 @@ const Render = (() => {
           B.box('#8a5a2b', x, y + .48, z, .8, .06, .08).add(CYL, '#8a5a2b', M(x, y + .6, z, .2, .9, .2, 0, 0, Math.PI / 2)).add(CYL, '#d6b27a', M(x + .451, y + .6, z, .16, .01, .16, 0, 0, Math.PI / 2))
             .box('#9a9aa5', x + .12, y + .64, z + .06, .34, .1, .01, 0, 0, -.6).box('#8a5a2b', x - .05, y + .74, z + .06, .1, .06, .03, 0, 0, -.6); break;
         case 'orepile': {
-          const ORE = { copper: '#c87a3d', tin: '#c9c9cf', iron: '#a8603c', coal: '#2a2628' }, oc = ORE[o.k] || '#a8603c', base = o.k === 'coal' ? '#3a3638' : '#6f6a66';
-          for (let i = 0; i < 9; i++) { const a = i * 1.3 + h % 5, r = i ? .3 : 0; B.add(DODE, i % 2 ? base : oc, M(x + Math.cos(a) * r, y + (i ? .1 : .26), z + Math.sin(a) * r, i ? .3 : .56, i ? .22 : .42, i ? .3 : .52, a)); }
-          for (let i = 0; i < 6; i++) { const a = i * 1.1 + 1; B.add(DODE, oc, M(x + Math.cos(a) * .2, y + .42 - (i % 3) * .06, z + Math.sin(a) * .2, .16, .12, .16, a)); }
+          // a heap of dug ore in a low wooden bin: loose nuggets, no grey stone (so it is never taken for a rock to mine)
+          const ORE = { copper: '#c87a3d', tin: '#c9c9cf', iron: '#a8603c', coal: '#2a2628' }, oc = ORE[o.k] || '#a8603c';
+          B.box('#7a5230', x, y + .04, z, .86, .08, .86).box('#8a5a2b', x, y + .13, z - .41, .86, .18, .05).box('#8a5a2b', x, y + .13, z + .41, .86, .18, .05).box('#6b4423', x - .41, y + .13, z, .05, .18, .86).box('#6b4423', x + .41, y + .13, z, .05, .18, .86);
+          for (let i = 0; i < 16; i++) { const t = i / 16, a = i * 2.4 + h % 5, r = .3 * (1 - t), sh = i % 3 ? oc : Art.shade(oc, i % 2 ? .12 : -.12); B.add(DODE, sh, M(x + Math.cos(a) * r, y + .14 + t * .3, z + Math.sin(a) * r, .14, .11, .14, a)); }
           break;
         }
         case 'picks':
@@ -2001,7 +2040,16 @@ const Render = (() => {
           B.add(ICO, '#e8e4d0', M(x, y + .02, z + .1, .4, .03, .2)); LIGHT_SRC.push([x, y + .4, z, 0xffb060, .9, 1]); break;
         case 'fish': {
           const ring = new THREE.Mesh(new THREE.RingGeometry(.18, .24, 16), new THREE.MeshBasicMaterial({ color: 0xdff0ff, transparent: true, opacity: .7, side: THREE.DoubleSide }));
-          ring.rotation.x = -Math.PI / 2; ring.position.set(x, -.12, z); scene.add(ring); anim.spots.push({ ring, seed: h % 100, o });
+          ring.rotation.x = -Math.PI / 2; ring.position.set(x, -.12, z); scene.add(ring);
+          // and a sign of what is there: little bubbles (net), a fish leaping now and then (lure), a red and white float
+          // over the pots (cage), a big fin circling (harpoon)
+          const F = new THREE.Group(), mk = (g, c, sx, sy, sz) => { const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: c, flatShading: true })); m.scale.set(sx, sy, sz); F.add(m); return m; };
+          const parts = [];
+          if (o.k === 'net') for (let i = 0; i < 5; i++) parts.push(mk(ICO, 0xe8f6ff, .07, .07, .07));
+          else if (o.k === 'rod') parts.push(mk(BOX, 0xd8c0a0, .07, .07, .22));
+          else if (o.k === 'cage') { parts.push(mk(CYL, 0xd83a2a, .14, .12, .14), mk(CYL, 0xf4f0e8, .14, .08, .14), mk(BOX, 0x5a4a3a, .02, .2, .02)); }
+          else parts.push(mk(CONE, 0x5a6a78, .06, .3, .22));
+          scene.add(F); anim.spots.push({ ring, seed: h % 100, o, F, parts });
           break;
         }
       }
@@ -2757,7 +2805,15 @@ const Render = (() => {
     for (const g of anim.glows) g.material.color.setHSL(.07, 1, .5 + Math.sin(now / 120) * .05);
     for (const g of anim.spin) { g.m.rotation.y = now / 900 + g.s; g.m.position.y = g.y + Math.sin(now / 600 + g.s) * .06; }
     for (const f of fruits) if (f.m) f.m.visible = f.show ? f.show(f) : !f.o.dead;
-    for (const s of anim.spots) { const u = ((now / 1400 + s.seed / 100) % 1); s.ring.scale.setScalar(.6 + u * 1.4); s.ring.material.opacity = .75 * (1 - u); s.ring.position.x = s.o.x; s.ring.position.z = s.o.y; }
+    for (const s of anim.spots) {
+      const u = ((now / 1400 + s.seed / 100) % 1); s.ring.scale.setScalar(.6 + u * 1.4); s.ring.material.opacity = .75 * (1 - u); s.ring.position.x = s.o.x; s.ring.position.z = s.o.y;
+      if (!s.F) continue;
+      s.F.position.set(s.o.x, -.14, s.o.y); const t = now / 1000 + s.seed, P2 = s.parts;
+      if (s.o.k === 'net') P2.forEach((b, i) => { const v = (t * .8 + i * .21) % 1; b.position.set(Math.sin(i * 2.4) * .22, v * .22, Math.cos(i * 2.4) * .22); b.scale.setScalar(.04 + v * .05); });
+      else if (s.o.k === 'rod') { const v = (t / 3) % 1, j = v < .25 ? v / .25 : -1; P2[0].visible = j >= 0; if (j >= 0) { P2[0].position.set(0, Math.sin(j * Math.PI) * .45, (j - .5) * .6); P2[0].rotation.x = (j - .5) * 2.4; } }
+      else if (s.o.k === 'cage') { const b = Math.sin(t * 2.2) * .03; P2[0].position.set(0, .1 + b, 0); P2[1].position.set(0, .2 + b, 0); P2[2].position.set(0, .32 + b, 0); P2[0].rotation.z = P2[1].rotation.z = P2[2].rotation.z = Math.sin(t * 1.6) * .12; }
+      else { const a = t * .9; P2[0].position.set(Math.sin(a) * .32, .1, Math.cos(a) * .32); P2[0].rotation.y = a + Math.PI / 2; }
+    }
 
     // characters
     const seen = new Set();
