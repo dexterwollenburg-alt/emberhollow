@@ -949,13 +949,29 @@ const Render = (() => {
       for (let i = 0; i < 7; i++) { const a = i * 2.1; add(BOX, '#8a5a28', M(Math.sin(a) * .55, .82 + (i % 3) * .12, Math.cos(a) * .5, .06, .07, .06)); }
     } else if (k === 'willow') {
       add(CYL, bark, M(.06, .45, 0, .2, .9, .2, 0, 0, -.12)); add(BOX, bark, M(.1, .95, 0, .1, .3, .1, 0, 0, .4));
-      lump(.08, 1.12, 0, 1.15, .38, '#9ab855', 1.15); lump(.08, 1.3, 0, .66, .3, '#b4cc6a');
-      // a curtain of hanging strands, each a little longer or shorter, with leafy tips
-      for (let i = 0; i < 26; i++) {
-        const a = i / 26 * 6.283 + (i % 2) * .1, r = i % 2 ? .56 : .42, len = (i % 2 ? .8 : .55) + (i * 7 % 5) * .07, c = i % 3 === 0 ? '#c2d478' : i % 2 ? '#9ab855' : '#86a446';
-        add(BOX, c, M(.08 + Math.sin(a) * r, 1.02 - len / 2, Math.cos(a) * r, .06, len, .04, a));
-        if (i % 2) lump(.08 + Math.sin(a) * r, 1.02 - len, Math.cos(a) * r, .1, .16, c);
+      // The hanging part is one piece: every strand is a string of leafy clumps that leaves the crown, arches out a little
+      // and then falls, thinning to a tip near the ground, with a twig running through it so it hangs off the tree.
+      const W = new Builder(), cx = .08;
+      W.add(ICO, '#9ab855', M(cx, 1.12, 0, 1.2, .46, 1.2)).add(ICO, '#b4cc6a', M(cx, 1.3, 0, .8, .36, .8, .5)).add(ICO, '#86a446', M(cx + .2, 1.05, .15, .7, .32, .7, 1));
+      const n = 18;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * 6.283 + (i % 3) * .07, sa = Math.sin(a), ca = Math.cos(a);
+        const r0 = .3, r1 = .52 + (i % 2) * .08, top = 1.12, end = .2 + (i * 5 % 4) * .1, cols = ['#9ab855', '#86a446', '#b4cc6a', '#a6c05e'];
+        const at = t => { // t 0..1 along the strand: out and a little down, then falling and curling a touch outward
+          if (t < .25) { const u = t / .25; return [r0 + (r1 - r0) * Math.sin(u * 1.57), top - .1 * u * u]; }
+          const u = (t - .25) / .75; return [r1 + .1 * u, top - .1 - (top - .1 - end) * Math.pow(u, 1.15)];
+        };
+        let prev = at(0);
+        for (let k2 = 1; k2 <= 9; k2++) {
+          const t = k2 / 9, [r, y] = at(t), w = .17 * (1 - t * .55);
+          W.add(ICO, cols[(i + k2) % 4], M(cx + sa * r, y, ca * r, w, .2 - t * .04, w * .8, a + k2));
+          const [pr, py] = prev, mx = (pr + r) / 2, my = (py + y) / 2, len = Math.hypot(r - pr, y - py);
+          const q = new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), new V3(sa * (r - pr), y - py, ca * (r - pr)).normalize());
+          W.add(BOX, '#6f7d3c', new THREE.Matrix4().compose(new V3(cx + sa * mx, my, ca * mx), q, new V3(.025, len, .025)));
+          prev = [r, y];
+        }
       }
+      p.push({ g: W.geometry(), c: '#ffffff', m: new THREE.Matrix4(), live: 1, vc: true });
     } else if (k === 'maple') {
       trunk(.1, .95);
       add(BOX, bark, M(.12, .9, 0, .07, .3, .07, 0, 0, -.6));
@@ -979,7 +995,7 @@ const Render = (() => {
     World.objs.forEach(o => { if (o && o.t === 'tree') (byKind[o.k] = byKind[o.k] || []).push(o); });
     for (const k in byKind) {
       const trees = byKind[k], parts = treeParts(k), meshes = parts.map(pt => {
-        const m = new THREE.InstancedMesh(pt.g, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), trees.length);
+        const m = new THREE.InstancedMesh(pt.g, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, vertexColors: !!pt.vc }), trees.length);
         m.castShadow = true; m.receiveShadow = true; m.userData.trees = trees; scene.add(m); return m;
       });
       const set = { k, trees, parts, meshes, base: [] };
