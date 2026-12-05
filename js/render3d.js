@@ -1579,15 +1579,45 @@ const Render = (() => {
           B.box(woodD, x - .47, y + .28, z, .05, .56, .62).box(woodD, x + .47, y + .28, z, .05, .56, .62); break;
         case 'stall': {
           // built facing -z, then turned so the counter and awning face the middle of the market square
-          const c = o.k || '#b8433a', rot = Math.atan2(-(56.5 - o.x), -(46.5 - o.y));
+          // the market stalls in the square each show what they sell, under an awning of their own colour
+          const ware = typeof STALL_WARES !== 'undefined' && STALL_WARES[o.x + ',' + o.y] ? STALL_WARES[o.x + ',' + o.y].shop : 'stall_fruit';
+          const c = { stall_fruit: '#3f7a5a', stall_baker: '#b8433a', stall_trinkets: '#7a3a8a', stall_cloth: '#3f6aa8' }[ware] || o.k || '#b8433a', rot = Math.atan2(-(56.5 - o.x), -(46.5 - o.y));
           const R = new THREE.Matrix4().makeTranslation(x, 0, z).multiply(new THREE.Matrix4().makeRotationY(rot)).multiply(new THREE.Matrix4().makeTranslation(-x, 0, -z));
           const S = { box(col, ...a) { B.add(BOX, col, R.clone().multiply(M(...a))); return S; }, add(g, col, m) { B.add(g, col, R.clone().multiply(m)); return S; } };
           S.box('#a8733a', x, y + .32, z - .1, .96, .5, .44).box('#c9965a', x, y + .59, z - .1, 1, .05, .48);
           for (const [a, b] of [[-.46, -.3], [.46, -.3], [-.46, .38], [.46, .38]]) S.box(woodD, x + a, y + .7, z + b, .06, 1.4, .06);
           for (let i = 0; i < 5; i++) S.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.38, z + .04, .2, .04, .92, 0, -.22);
           for (let i = 0; i < 5; i++) S.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.22, z - .44, .2, .18, .03);
-          ['#d33b3b', '#e8a020', '#6fb04f', '#c9a26b', '#e8d24a'].forEach((col, i) => S.add(ICO, col, M(x - .36 + i * .18, y + .66, z - .12 + (i % 2) * .1, .13, .11, .13, i)));
-          S.box('#7d5230', x + .25, y + .64, z + .05, .22, .06, .16).box(woodD, x, y + 1.8, z, .05, .7, .05).add(CONE, '#e8b923', M(x, y + 2.2, z, .08, .1, .08)); break;
+          const T = y + .615; // the counter top
+          if (ware === 'stall_baker') {
+            // loaves, a round cob, a tray of buns, a pie, and a jug of ale
+            for (let i = 0; i < 3; i++) S.box(i % 2 ? '#b8763a' : '#c98a4a', x - .34 + i * .13, T + .05, z - .2, .11, .09, .2, .1 * (i - 1)).box('#e0b070', x - .34 + i * .13, T + .095, z - .2, .07, .01, .14, .1 * (i - 1));
+            S.add(ICO, '#a86a30', M(x + .02, T + .06, z - .18, .2, .13, .2, 1)).box('#5a3a1e', x + .02, T + .01, z + .05, .3, .02, .2);
+            for (let i = 0; i < 6; i++) S.add(ICO, '#d89a50', M(x - .07 + (i % 3) * .08, T + .05, z + .01 + (i >> 1 & 1) * .08 - (i > 3 ? 0 : 0), .07, .05, .07, i));
+            S.add(CYL12, '#d8a060', M(x + .26, T + .03, z - .18, .2, .05, .2)).add(CYL12, '#a8442a', M(x + .26, T + .057, z - .18, .14, .01, .14))
+              .add(CYL12, '#8a5a2b', M(x + .3, T + .09, z + .06, .1, .18, .1)).box('#f1ede4', x + .3, T + .19, z + .06, .08, .03, .08);
+          } else if (ware === 'stall_trinkets') {
+            // a dark cloth laid over the counter with rings and strings of beads on it, candles, and caps and gloves
+            S.box('#3a2a4a', x, T + .005, z - .12, .9, .01, .38).box('#3a2a4a', x, T - .12, z - .31, .9, .24, .01);
+            for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) S.add(ICO, ['#e84a4a', '#4ab8e8', '#e8d24a', '#6fd06f', '#f1ede4', '#c86ad8'][(i + r * 2) % 6], M(x - .38 + i * .045, T + .025, z - .24 + r * .07, .04, .04, .04, i));
+            for (let i = 0; i < 3; i++) S.add(CYL12, '#c87533', M(x - .06 + i * .09, T + .02, z - .22, .07, .015, .07)).add(CYL12, '#3a2a4a', M(x - .06 + i * .09, T + .025, z - .22, .045, .02, .045));
+            for (let i = 0; i < 3; i++) S.add(CYL, '#f1ede4', M(x - .32 + i * .07, T + .08, z + .02, .045, .16, .045)).box('#ffd060', x - .32 + i * .07, T + .17, z + .02, .015, .025, .015);
+            S.add(CYL12, '#8a6a4a', M(x + .2, T + .04, z - .2, .16, .07, .16)).add(CYL12, '#6a4a2a', M(x + .2, T + .015, z - .2, .2, .02, .2))
+              .box('#8a5a3a', x + .14, T + .02, z + .04, .1, .03, .14, .3).box('#8a5a3a', x + .27, T + .02, z + .04, .1, .03, .14, -.2);
+          } else if (ware === 'stall_cloth') {
+            // folded cloth in stacks, spools of thread, balls of wool, and a scarf hung over the front of the counter
+            [['#e8e0d0', '#c8b898', '#e8e0d0'], ['#6a8ac8', '#3f6aa8', '#8a3a3a']].forEach((st, k) => st.forEach((col, i) => S.box(col, x - .3 + k * .22, T + .025 + i * .045, z - .17, .2, .04, .16, .05 * (i - 1))));
+            for (let i = 0; i < 4; i++) S.add(CYL12, ['#e8e0d0', '#c8382e', '#3f8a35', '#3b5fc2'][i], M(x + .12 + (i % 2) * .08, T + .04, z - .2 + (i >> 1) * .08, .06, .08, .06)).box('#8a5a2b', x + .12 + (i % 2) * .08, T + .085, z - .2 + (i >> 1) * .08, .065, .01, .065);
+            for (let i = 0; i < 3; i++) S.add(ICO, ['#f1ede4', '#c8b898', '#a8a098'][i], M(x - .3 + i * .1, T + .05, z + .04, .1, .09, .1, i));
+            S.box('#c8382e', x + .12, T - .14, z - .325, .12, .3, .01).box('#e8e0d0', x + .12, T - .14, z - .327, .12, .03, .01).box('#e8e0d0', x + .12, T - .22, z - .327, .12, .03, .01)
+              .box('#c8382e', x + .12, T + .005, z - .25, .12, .01, .16);
+          } else {
+            // fruit: heaps of apples and pears, a basket of berries, a dish of hazelnuts and a honeycomb
+            ['#d33b3b', '#e8a020', '#6fb04f', '#c9a26b', '#e8d24a'].forEach((col, i) => S.add(ICO, col, M(x - .36 + i * .18, y + .66, z - .12 + (i % 2) * .1, .13, .11, .13, i)));
+            S.add(CYL12, '#8a5a2b', M(x - .2, T + .05, z + .06, .16, .1, .16)); for (let i = 0; i < 4; i++) S.add(ICO, '#5a2a6a', M(x - .23 + (i % 2) * .06, T + .11, z + .03 + (i >> 1) * .06, .05, .05, .05, i));
+            S.add(CYL12, '#c9a26b', M(x + .05, T + .02, z + .07, .14, .03, .14)); for (let i = 0; i < 4; i++) S.add(ICO, '#8a5a2a', M(x + .02 + (i % 2) * .05, T + .05, z + .05 + (i >> 1) * .04, .04, .04, .04, i));
+          }
+          (ware === 'stall_fruit' ? S.box('#7d5230', x + .25, y + .64, z + .05, .22, .06, .16) : S).box(woodD, x, y + 1.8, z, .05, .7, .05).add(CONE, '#e8b923', M(x, y + 2.2, z, .08, .1, .08)); break;
         }
         case 'cart': {
           const mine = o.k === 'mine', body = mine ? '#5e5e6b' : '#a8733a';
