@@ -22,7 +22,9 @@ const Render = (() => {
   let cam = ocam;
   // the view: 'iso' (raised above, classic tick-by-tick fights), 'third' (over your shoulder) or 'first' (through your
   // own eyes); the two close views fight in real time (action combat)
-  const VIEWS = ['iso', 'third', 'first'];
+  // this (the phone and web) game is played from above only, tap to move, with the camera free to turn: the close
+  // views and action fights belong to the PC game (Emberhollow PC, in Godot). Their code stays but can't be reached
+  const VIEWS = ['iso'];
   let view = VIEWS.includes(localStorage.getItem('emberhollow-view')) ? localStorage.getItem('emberhollow-view') : 'iso';
   let camDist = 4, camPitch = -.2, tpDist = +localStorage.getItem('emberhollow-tpdist') || 4.2, rawStick = null;
   const closeSky = new THREE.Color();
@@ -3035,7 +3037,7 @@ const Render = (() => {
     msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : (finePointer() ? 'View: first person. The mouse looks round (tap Alt for a pointer, Alt again to look round), WASD moves, click to swing, F to use what is in front of you. V changes the view.' + (canLock ? '' : ' (This window will not let the game hold the mouse, so rest it near an edge of the screen to keep turning.)') : 'View: first person. Fights are in real time: drag to look round, the stick to move.'), 'dim');
   }
   function syncViewUi() {
-    const b = $('#viewbtn'); if (b) { b.textContent = { iso: 'Iso', third: '3rd', first: '1st' }[view]; b.title = 'View: ' + { iso: 'from above (classic fights)', third: 'over the shoulder (action fights)', first: 'first person (action fights)' }[view] + '. Tap or V to change.'; }
+    const b = $('#viewbtn'); if (b) b.hidden = VIEWS.length < 2; if (b) { b.textContent = { iso: 'Iso', third: '3rd', first: '1st' }[view]; b.title = 'View: ' + { iso: 'from above (classic fights)', third: 'over the shoulder (action fights)', first: 'first person (action fights)' }[view] + '. Tap or V to change.'; }
     document.body.classList.toggle('view-first', view === 'first'); document.body.classList.toggle('view-close', view !== 'iso');
   }
   function setPixel(k) { pixel = +k; localStorage.setItem('emberhollow-pixel', ['0', 'fine', '1'][pixel]); resize(); }

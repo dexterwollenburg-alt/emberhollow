@@ -32,7 +32,7 @@ const UI = {
     $('#paneltog').onclick = () => this.setPanel(document.body.classList.contains('closed'));
     document.addEventListener('keydown', e => { if ((e.key === 'i' || e.key === 'I' || e.key === 'Tab') && !e.ctrlKey && !e.altKey) { e.preventDefault(); this.setPanel(document.body.classList.contains('closed')); } });
     // controls: tap the world to walk and act, or a joystick on the left and an action button on the right
-    this.controls = localStorage.getItem('emberhollow-controls') || (touch ? 'stick' : 'tap');
+    this.controls = 'tap'; // tap to play only (the joystick went with the close views, to the PC game)
     this.initActionButton(); this.initChat();
   },
   setPanel(open, quiet) {
@@ -374,7 +374,6 @@ const UI = {
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
     btn('Pixel look: ' + ['Off', 'Fine', 'Chunky'][Render.pixel], () => { Render.setPixel((Render.pixel + 2) % 3); this.dirty = true; });
     btn('Atmosphere: ' + (Render.post ? 'On' : 'Off'), () => { Render.setPost(!Render.post); this.dirty = true; });
-    btn('Controls: ' + (this.controls === 'stick' ? 'Joystick + action button' : 'Tap to move'), () => this.setControls(this.controls === 'stick' ? 'tap' : 'stick'));
     { const V = ['iso', 'third', 'first'], N = { iso: 'From above (classic fights)', third: 'Over the shoulder (action fights)', first: 'First person (action fights)' };
       btn('View: ' + N[Render.view], () => { Render.setView(V[(V.indexOf(Render.view) + 1) % 3]); UI.dirty = true; }); }
     if (Combat.on) btn('Auto-fight: ' + (Combat.auto ? 'On' : 'Off'), () => Combat.setAuto(!Combat.auto));
