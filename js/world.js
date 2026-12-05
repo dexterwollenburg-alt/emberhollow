@@ -165,7 +165,10 @@ const World = (() => {
     // --- the goblin camps ---
     // Redfang Camp, the big one east of the farm: a stake wall with two gates, lookout towers, and the chief's hut
     mobs('goblin', [[86, 17], [88, 14], [91, 16], [94, 18], [87, 20], [90, 21]]);
-    mobs('goblin', [[84, 17], [91, 12], [92, 14]]); // (the brutes, shamans and their chief hold the warcamp in the Southreach)
+    mobs('goblin', [[84, 17], [91, 12]]); // (the brutes and shamans hold the warcamp in the Southreach)
+    // the chief by his hut: on the island a little tougher than his goblins, not his full mainland strength (the trial's last fight)
+    { const def = Object.assign({}, MOBS.goblin_chief, { lvl: 7, hp: 22, att: 5, def: 5, max: 2, wander: 2, respawn: 60, chief: true, drops: [['bones', 1, 1, 1], ['coins', 20, 45, 1]], desc: 'The Redfang chief, in his tin crown. Tougher than his goblins: bring food.' });
+      mobSpawns.push({ type: 'goblin_chief', x: 92, y: 14, def }); reserved.add(idx(92, 14)); }
     const camp = [];
     const free = (x, y) => inb(x, y) && !objs[idx(x, y)] && !reserved.has(idx(x, y)) && get(x, y) !== T.WATER;
     const cput = (x, y, t, k) => free(x, y) ? put(x, y, t, k) : null;
@@ -609,7 +612,7 @@ const World = (() => {
       else if (o.t === 'stall') o.k = '#3f7a5a';
       else objs[idx(x, y)] = null;
     }
-    for (let i = mobSpawns.length - 1; i >= 0; i--) { const m = mobSpawns[i], M = MOBS[m.type]; if (m.x < 140 && M && M.lvl > 4) mobSpawns.splice(i, 1); }
+    for (let i = mobSpawns.length - 1; i >= 0; i--) { const m = mobSpawns[i], M = m.def || MOBS[m.type]; if (m.x < 140 && M && M.lvl > 4 && !M.chief) mobSpawns.splice(i, 1); } // (the trial's goblin chief stays)
     // --- close up the empty strip between the two old islands ---
     {
       const X1 = 140, S0 = CUT0 + CUT, up = (x, y) => x < X1 && y >= S0;

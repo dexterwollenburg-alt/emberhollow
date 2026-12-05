@@ -2511,7 +2511,10 @@ const Render = (() => {
       .box(d(sh, .16), 0, .318, .004, .2, .02, .198).box(S, 0, .345, 0, .085, .05, .085); // collar (standing just proud of the chest, so the two faces never fight), neck
     if (L.ribs) body.box('#2a2622', 0, .26, .1, .24, .025, .01).box('#2a2622', 0, .19, .1, .22, .025, .01).box('#cfcbbf', 0, .22, .101, .05, .2, .01);
     // the Islander's sash: a band from the left shoulder to the right hip, front and back, with a gold knot
-    if (L.sash) body.box(L.sash, 0, .215, .102, .08, .34, .014, 0, 0, .72).box(L.sash, 0, .215, -.1, .08, .34, .014, 0, 0, -.72).box('#2f8fd0', .085, .115, .104, .045, .045, .012);
+    // (it runs over the left shoulder: down the chest and down the back to the right hip, joined by a strap over the top)
+    if (L.sash) body.box(L.sash, -.005, .2, .103, .08, .3, .014, 0, 0, .72).box(L.sash, -.005, .2, -.099, .08, .3, .014, 0, 0, .72)
+      .box(L.sash, -.115, .322, .002, .085, .022, .215).box(d(L.sash, -.12), -.115, .3, .002, .088, .03, .2)
+      .box('#2f8fd0', .1, .1, .106, .05, .05, .012).box(L.sash, .115, .075, .106, .03, .06, .01, 0, 0, -.3);
     if (L.cape) body.box(L.cape, 0, .14, -.11, .3, .4, .03).box(d(L.cape, .15), 0, .32, -.1, .3, .04, .05);
     const bm = new THREE.Mesh(body.geometry(), mat);
     // each arm is an upper arm hanging from the shoulder and a forearm hanging from the elbow, so it can bend

@@ -210,7 +210,7 @@ function objLevel(o) {
 // Each is a list of steps; a step finishes when its event happens (qEvent, called from addItem, equipItem, eat, the
 // fire catching and a busking tip). They open once First Steps is done, from the giver's Talk-to.
 QUESTS.push({ id: 'grad', name: "The Islander's trial", done: 3, text: ['Finish the island task board, then speak to Harbourmaster Quint on the east dock.',
-  'Beat a goblin in a fair fight. They camp in the hills to the north-east.', 'Bring Harbourmaster Quint something cooked to eat, a bronze bar and some logs.', "Complete! Reward: the Islander's sash, and a place on the first ship to the mainland."] });
+  'Beat the goblin chief at his hut in Redfang Camp, in the hills to the north-east. Bring food!', 'Bring Harbourmaster Quint something cooked to eat, a bronze bar and some logs.', "Complete! Reward: the Islander's sash, and a place on the first ship to the mainland."] });
 const LINKED = [
   { id: 'ore', name: 'Ore to armour', giver: 'smith', where: 'at the smithy', reward: [['bronze_shield', 1], ['coins', 60]],
     hello: ['Want to see a rock become a helmet? It takes three trades: mining, smelting and smithing.', 'Bring the ore up from the mine, make a bar at my furnace, and hammer it into something at my anvil. Then put it on.'],
@@ -270,7 +270,7 @@ setInterval(() => {
 }, 3000);
 // something happened that a lesson step might be waiting for: 'get' (an item came into your bag), 'wear', 'eat', 'fire', 'tip', 'sell', 'buy', 'kill'
 function qEvent(ev, id) {
-  if (ev === 'kill' && P.quests.grad === 1 && id && id.type === 'goblin') { P.quests.grad = 2; if (!G.fast) Sfx.play('chime'); questMsg("The Islander's trial: goblin beaten! Now bring Harbourmaster Quint something cooked, a bronze bar and some logs."); }
+  if (ev === 'kill' && P.quests.grad === 1 && id && id.type === 'goblin_chief') { P.quests.grad = 2; if (!G.fast) Sfx.play('chime'); questMsg("The Islander's trial: the goblin chief is beaten! Now bring Harbourmaster Quint something cooked, a bronze bar and some logs."); }
   for (const L of LINKED) {
     const q = P.quests[L.id] || 0, s = L.steps[q - 1]; if (!s || s[0] !== ev || !s[1](id)) continue;
     P.quests[L.id] = q + 1; if (!G.fast) Sfx.play('chime');
