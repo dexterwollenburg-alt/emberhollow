@@ -3031,7 +3031,7 @@ const Render = (() => {
     // health bars and hit splats
     const top = e => { const m = models.get(e); const [x, z] = e === P ? [px, pz] : entPos(e, t); return toScreen(x, heightAt(x, z) + (m ? m.height : 1) + .15, z); };
     const bar = (e, f) => { const [x, y] = top(e), w = 16 * s, h = 2 * s; g.fillStyle = '#111'; g.fillRect(x - w / 2 - s, y - s, w + 2 * s, h + 2 * s); g.fillStyle = '#c0392b'; g.fillRect(x - w / 2, y, w, h); g.fillStyle = '#3fcf4f'; g.fillRect(x - w / 2, y, Math.round(w * Math.max(0, f)), h); };
-    for (const m of G.mobs) if (!m.dead && G.tick - m.lastHit < 12 && models.has(m)) bar(m, m.hp / m.def.hp);
+    for (const m of G.mobs) if (!m.dead && G.tick - m.lastHit < 12 && models.has(m)) bar(m, m.hp / mobMaxHp(m));
     if (G.tick - P.lastHit < 12) bar(P, P.hp / maxHp());
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `bold ${6 * s}px Verdana, sans-serif`;
     for (let i = G.splats.length - 1; i >= 0; i--) {

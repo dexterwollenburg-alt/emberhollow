@@ -480,17 +480,27 @@ function practiceOk(m, kind) {
 }
 const capped = (m, skill) => m.def.cap && lvl(skill) >= m.def.cap;
 function capNote(m) { if (!P.flags.capSeen) { P.flags.capSeen = 1; msg(`You can learn no more from the ${m.def.name.toLowerCase()}. Go and fight something real!`); } }
-// o.mul / o.acc: an ability's harder or surer hit (action combat)
+// Action combat swings about four times as often as the classic tick-by-tick fights, so a monster there has four times
+// the health and each point of damage is worth a quarter of the xp: a kill takes as long, and levels come as fast, as
+// before (the pacing stays Old School). Practice targets are the same in both.
+const ACT_HP = 4;
+const actOn = () => typeof Combat !== 'undefined' && Combat.on;
+const mobMaxHp = m => m.def.hp * (actOn() && !m.def.still ? ACT_HP : 1);
+const actXp = () => actOn() ? 1 / ACT_HP : 1;
+// a fraction of a hit, rounded up or down at random so that on average nothing is lost
+const sround = x => Math.floor(x + Math.random());
+// o.mul / o.acc: an ability's harder or surer hit (action combat); o.scale: how much of a full hit this one is
 function playerAttack(m, o = {}) {
   if (!practiceOk(m, 'melee')) return;
   const b = bonuses(), st = P.style;
   const xm = xMult(m), aRoll = (eff('attack', 'atk') + (st === 'accurate' ? 3 : 0) + 8) * (b.atk + 64) * xm * (o.acc || 1), dRoll = (m.def.def + 9) * 64;
   const max = Math.max(1, Math.floor((1.3 + (eff('strength', 'str') + (st === 'aggressive' ? 3 : 0) + 8) * (b.str + 64) / 640) * xm * (o.mul || 1)));
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
+  if (o.scale && dmg) dmg = Math.max(1, sround(dmg * o.scale));
   dmg = Math.min(dmg, m.hp); m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = performance.now(); if (dmg) m.hurtAt = performance.now(); else m.blockAt = performance.now();
   splat(m, dmg); Sfx.play(dmg ? 'hit' : 'miss');
   const sk = st === 'accurate' ? 'attack' : st === 'aggressive' ? 'strength' : 'defence';
-  if (dmg) { if (capped(m, sk)) capNote(m); else { addXp(sk, dmg * 4); addXp('hitpoints', dmg * 1.33); } }
+  if (dmg) { if (capped(m, sk)) capNote(m); else { const k = actXp(); addXp(sk, dmg * 4 * k); addXp('hitpoints', dmg * 1.33 * k); } }
   if (m.def.still) { if (m.hp <= 0) m.hp = m.def.hp; return; }
   if (m.hp <= 0) killMob(m);
 }
@@ -511,6 +521,7 @@ function shoot(m, o = {}) {
   const xm = xMult(m), aRoll = (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rng + 64) * xm * (o.acc || 1), dRoll = (m.def.def + 9) * 64;
   const max = Math.max(1, Math.floor((1.3 + (L + (st === 'accurate' ? 3 : 0) + 8) * (b.rstr + 64) / 640) * xm * (o.mul || 1)));
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
+  if (o.scale && dmg) dmg = Math.max(1, sround(dmg * o.scale));
   dmg = Math.min(dmg, m.hp);
   const now = performance.now(), delay = o.fired ? 0 : 140 + Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) * 70;
   if (!G.fast && !o.fired) G.shots.push({ a: P, b: m, t: now, dur: delay, col: ITEMS[ammo].col });
@@ -519,8 +530,9 @@ function shoot(m, o = {}) {
   if (Math.random() < .75) dropGround(ammo, 1, m.x, m.y);
   if (dmg && capped(m, 'ranged')) capNote(m);
   else if (dmg) {
-    if (st === 'defensive') { addXp('ranged', dmg * 2); addXp('defence', dmg * 2); } else addXp('ranged', dmg * 4);
-    addXp('hitpoints', dmg * 1.33);
+    const k = actXp();
+    if (st === 'defensive') { addXp('ranged', dmg * 2 * k); addXp('defence', dmg * 2 * k); } else addXp('ranged', dmg * 4 * k);
+    addXp('hitpoints', dmg * 1.33 * k);
   }
   UI.dirty = true;
   if (m.def.still) { if (m.hp <= 0) m.hp = m.def.hp; return; }
@@ -538,9 +550,11 @@ function killMob(m) {
   UI.dirty = true;
 }
 // mul: a big move hits harder (its top hit is the monster's max times mul); acc: and lands more often
-function mobAttack(m, mul = 1, acc = 1) {
+// scale: action combat's quick swings each do part of a full hit (rounded at random, so it evens out)
+function mobAttack(m, mul = 1, acc = 1, scale = 1) {
   const b = bonuses(), aRoll = (m.def.att + 9) * 64 * acc, dRoll = (eff('defence', 'def') + (P.style === 'defensive' && !weaponBow() ? 3 : 0) + 8) * (b.def + 64);
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? Math.floor(Math.random() * (Math.round(m.def.max * mul) + 1)) : 0;
+  if (scale !== 1) dmg = sround(dmg * scale);
   if (P.prayers.includes('ward')) dmg = Math.floor(dmg / 2);
   dmg = Math.min(P.hp, dmg);
   P.hp -= dmg; P.lastHit = G.tick; m.swing = performance.now(); if (dmg) P.hurtAt = performance.now(); else P.blockAt = performance.now(); splat(P, dmg); if (dmg) Sfx.play('hurt');
@@ -548,12 +562,12 @@ function mobAttack(m, mul = 1, acc = 1) {
   if (P.hp <= 0) { die(); return; }
   // fight back by yourself: classic combat; in action combat while tapping to move, or with Auto-fight on (with the
   // joystick and no Auto-fight you swing yourself)
-  if (Combat.on) { if (!Combat.focus && (UI.controls !== 'stick' || Combat.auto) && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); Combat.focus = m; } }
+  if (Combat.on) { if (Combat.lockOn && !lockOk(Combat.lock)) Combat.lock = m; if (!Combat.focus && (UI.controls !== 'stick' || Combat.auto) && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); Combat.focus = m; } }
   else if (!P.goal && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
 }
 function die() {
   msg('Oh dear, you have been knocked out! You wake up back in the village.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
-  teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2; P.roll = null; Combat.focus = null; Combat.bolts = [];
+  teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2; P.roll = null; Combat.focus = null; Combat.lock = null; Combat.bolts = [];
   for (const m of G.mobs) m.target = false;
   UI.closeModal(); UI.dirty = true;
 }
@@ -740,7 +754,7 @@ function pickTick(a) {
 }
 
 // ---------- monsters ----------
-function makeMob(s) { const d = MOBS[s.type]; return { type: s.type, def: d, x: s.x, y: s.y, sx: s.x, sy: s.y, hp: d.hp, target: false, cd: 0, dead: false, respawn: 0, trail: [[s.x, s.y]], dir: 2, lastHit: -99, swing: 0, hurtAt: -1e9 }; }
+function makeMob(s) { const d = MOBS[s.type]; return { type: s.type, def: d, x: s.x, y: s.y, sx: s.x, sy: s.y, hp: d.hp, hpMode: 'c', target: false, cd: 0, dead: false, respawn: 0, trail: [[s.x, s.y]], dir: 2, lastHit: -99, swing: 0, hurtAt: -1e9 }; }
 function mobFree(m, x, y) {
   if (World.blocked(x, y) || (x === P.x && y === P.y)) return false;
   for (const o of G.mobs) if (o !== m && !o.dead && o.x === x && o.y === y) return false;
@@ -969,7 +983,7 @@ function mobsTick() {
   const cb = combatLevel();
   for (const m of G.mobs) {
     m.trail = [[m.x, m.y]];
-    if (m.dead) { if (G.tick >= m.respawn) { m.dead = false; m.x = m.sx; m.y = m.sy; m.hp = m.def.hp; m.trail = [[m.x, m.y]]; } continue; }
+    if (m.dead) { if (G.tick >= m.respawn) { m.dead = false; m.x = m.sx; m.y = m.sy; m.hp = mobMaxHp(m); m.hpMode = actOn() ? 'a' : 'c'; m.trail = [[m.x, m.y]]; } continue; }
     if (m.def.still) { m.target = false; if (m.hp < m.def.hp && G.tick % 4 === 0) m.hp++; continue; }
     if (m.cd > 0) m.cd--;
     const dx = P.x - m.x, dy = P.y - m.y, d = Math.max(Math.abs(dx), Math.abs(dy));
@@ -983,7 +997,7 @@ function mobsTick() {
       else if (Math.abs(dx) === 1 && Math.abs(dy) === 1) { if (!mobStep(m, dx, 0)) mobStep(m, 0, dy); }
       else mobStep(m, Math.sign(dx), Math.sign(dy));
     } else {
-      if (m.hp < m.def.hp && G.tick % 8 === 0) m.hp++;
+      if (m.hp < mobMaxHp(m) && G.tick % 8 === 0) m.hp = Math.min(mobMaxHp(m), m.hp + (actOn() ? ACT_HP : 1));
       if (home > m.def.wander) mobStep(m, Math.sign(m.sx - m.x), Math.sign(m.sy - m.y));
       else if (Math.random() < .1) { const a = Math.floor(Math.random() * 3) - 1, b = Math.floor(Math.random() * 3) - 1; if (Math.max(Math.abs(m.x + a - m.sx), Math.abs(m.y + b - m.sy)) <= m.def.wander) mobStep(m, a, b); }
     }
@@ -1056,6 +1070,7 @@ function freeMove(dt, now) {
   else if (freeClear(P.fx + ux, P.fy)) P.fx += ux;
   else if (freeClear(P.fx, P.fy + uy)) P.fy += uy;
   P.yaw = Math.atan2(vx, vy); P.dir = dirOf(vx, vy, P.dir); P.movedAt = now;
+  lockFace(); // locked on to a monster: keep facing it while you move round it (js/combat.js)
   const tx = Math.round(P.fx), ty = Math.round(P.fy);
   if ((tx !== P.x || ty !== P.y) && !World.blocked(tx, ty)) { P.x = tx; P.y = ty; }
 }
@@ -1215,7 +1230,8 @@ const NPCS = {
   firekeeper: { name: 'Firekeeper Ash', opts: ['Learn'], act: [() => teach('firekeeper')], desc: 'Her eyebrows have been singed more than once.' },
   bowyer: { name: 'Bowyer Fenn', opts: ['Learn'], act: [() => teach('bowyer')], desc: 'Always whittling something.' },
   instructor: { name: 'Sergeant Bram', opts: ['Learn', 'Fighting tips'], act: [() => teach('instructor'), () => UI.talk('Sergeant Bram', Combat.on ? [
-    'Out there, a fight does not wait for you. Monsters come at you and swing whenever they are ready, and so do you: hold the action button (F on a keyboard) to keep swinging.',
+    'Out there, a fight does not wait for you. Every monster has its own rhythm of quick swings and big moves, and you swing as fast as you press: the action button (F on a keyboard). Hit it three times running and the third blow lands heavy.',
+    'Lock on! Hit a monster and you lock on to it: you keep facing it while you move round it, and your swings and arrows go at it. The Target button (Tab) picks the next one. You can switch lock-on off on the Menu tab.',
     'Watch for the red shapes on the ground! A circle, a wedge or a long strip means something big is coming down there. Get out of it before it fills: Roll (Space) makes you safe while you tumble.',
     'That sparring post by the dummies swings its arm round when you come close. Practise rolling out of it. Dodging big moves trains your Agility, and better Agility lets you roll again sooner.',
     'Every kind of weapon has two tricks, on the buttons by the action button (1 and 2): fists jab and shove, daggers flurry and lunge, swords cleave and parry, bows loose volleys and pinning shots, staffs blast a nova and blink away.',

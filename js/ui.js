@@ -47,7 +47,7 @@ const UI = {
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation(); longed = false;
       const t = this.actTarget; if (!t) return;
-      if (t.combat) { Combat.hold = true; combatAttack(performance.now()); return; }
+      if (t.combat) { Combat.hold = true; combatAttack(performance.now(), true); return; }
       timer = setTimeout(() => { longed = true; this.pressed = performance.now(); this.menu(e.clientX, e.clientY - 40, optionsAt(t.x, t.y)); }, 450);
     });
     b.addEventListener('pointerup', e => { e.stopPropagation(); clearTimeout(timer); if (Combat.hold) { Combat.hold = false; return; } if (longed) return; const t = this.actTarget; if (t) { t.opt.fn(); Sfx.play('blip'); this.updateAction(); } });
@@ -57,7 +57,7 @@ const UI = {
     // the action combat buttons: each acts the moment it is pressed
     const press = (id, fn) => { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); this.updateAction(); }); el.addEventListener('click', e => e.stopPropagation()); };
     press('#rollbtn', () => combatRoll()); press('#ab1', () => useAbility(0)); press('#ab2', () => useAbility(1));
-    press('#eatbtn', () => quickEat()); press('#autobtn', () => Combat.setAuto(!Combat.auto));
+    press('#eatbtn', () => quickEat()); press('#autobtn', () => Combat.setAuto(!Combat.auto)); press('#lockbtn', () => lockNext());
     setInterval(() => this.updateAction(), 150);
   },
   // action combat: Roll, the two abilities and Eat show while you are fighting; Auto-fight always (with a dark sweep
@@ -75,6 +75,7 @@ const UI = {
     });
     const eb = $('#eatbtn'), n = foodCount(); eb.hidden = !fight || !n; eb.lastChild.textContent = n; cool(eb, 0, 1);
     $('#autobtn').classList.toggle('on', Combat.auto);
+    const lb = $('#lockbtn'); lb.hidden = !fight || !Combat.lockOn; lb.classList.toggle('on', lockOk(Combat.lock));
   },
   updateAction() {
     const b = $('#actbtn');
@@ -353,6 +354,7 @@ const UI = {
     btn('Controls: ' + (this.controls === 'stick' ? 'Joystick + action button' : 'Tap to move'), () => this.setControls(this.controls === 'stick' ? 'tap' : 'stick'));
     btn('Combat: ' + (Combat.on ? 'Action' : 'Classic'), () => Combat.set(!Combat.on));
     if (Combat.on) btn('Auto-fight: ' + (Combat.auto ? 'On' : 'Off'), () => Combat.setAuto(!Combat.auto));
+    if (Combat.on) btn('Lock-on: ' + (Combat.lockOn ? 'On' : 'Off'), () => Combat.setLock(!Combat.lockOn));
     btn('Save now', () => { Save.save(); msg('Game saved.'); });
     btn(this.resetArmed ? 'Really erase everything? Click again' : 'Start over (erase save)', () => { if (this.resetArmed) Save.reset(); else { this.resetArmed = true; this.dirty = true; } }).classList.toggle('danger', this.resetArmed);
     if (isApp()) p.appendChild(el('div', 'hint', 'Running as an installed app.'));

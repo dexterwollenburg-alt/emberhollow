@@ -1,5 +1,5 @@
 {
-  "build": 69,
-  "date": "2026-12-04 22:05",
-  "note": "Chat moves to the top left and folds away behind a Chat button (new messages still show for a few seconds); fight buttons back down"
+  "build": 70,
+  "date": "2026-12-05 02:52",
+  "note": "Action combat off the tick: quick combo swings, monster attack rotations, lock-on (on by default on phones)"
 }

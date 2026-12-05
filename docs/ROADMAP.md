@@ -96,3 +96,9 @@ equipment, loading meter). Tick steps off below as they land.
   swings, uses abilities, eats under half health and rolls out of shapes; a sparring post and Sergeant Bram's fighting tips
   at the Practice Yard; action combat is now on for everyone. Still to do for A2.10: retune after play-testing, then remove
   the Classic switch once the new combat is approved)
+- [x] Build 70: action combat no longer waits on the game tick. You swing as fast as you press (a combo of two quick
+  hits and a heavy third, a press during a swing is remembered); bows and staffs shoot twice as often. Every monster
+  fights in its own rotation of quick swings and big moves (rotation() in js/combat.js). Monsters have 4x health in
+  action combat and each hit is worth a quarter of the xp (ACT_HP in js/game.js), so kills and levels take as long as
+  before. Lock-on: attacking locks on, you keep facing the monster while you move, shots aim at it; Target button / Tab
+  picks the next; on by default on touch screens, a Menu switch elsewhere.

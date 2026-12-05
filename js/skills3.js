@@ -478,9 +478,10 @@ function petBite(p, m, id) {
   const hit = Math.random() < (id === 'drake' ? .7 : .6);
   let dmg = hit ? Math.ceil(Math.random() * max * (grown(id) ? 1.25 : 1)) : 0; dmg = Math.min(dmg, m.hp);
   if (m.def.still) dmg = 0;
+  const xpd = dmg; dmg = Math.min(m.hp, dmg * mobMaxHp(m) / m.def.hp); // as hard against action combat's tougher monsters
   m.hp -= dmg; m.hurtAt = dmg ? performance.now() : m.hurtAt; p.swing = performance.now(); splat(m, dmg, 120);
   if (id === 'drake') fx(m.x, m.y, 'level', 6, '#ff7a30');
-  if (dmg) addXp('beastcraft', dmg * 2);
+  if (xpd) addXp('beastcraft', xpd * 2);
   if (m.hp <= 0) killMob(m);
 }
 XTICK.push(petTick);

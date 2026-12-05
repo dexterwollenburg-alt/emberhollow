@@ -220,14 +220,16 @@ function castAt(m, sp, o = {}) {
   }
   const b = bonuses(), L = Math.floor(boosted('magic'));
   const xm = xMult(m), aRoll = (L + 8) * (b.mag + 64) * xm * (o.acc || 1), dRoll = (m.def.def + 9) * 64, hit = Math.random() < hitChance(aRoll, dRoll);
-  const dmg = hit ? Math.min(m.hp, Math.floor(Math.random() * (Math.floor(sp.max * xm * (o.mul || 1)) + 1))) : 0;
+  let dmg = hit ? Math.floor(Math.random() * (Math.floor(sp.max * xm * (o.mul || 1)) + 1)) : 0;
+  if (o.scale && dmg) dmg = sround(dmg * o.scale);
+  dmg = Math.min(m.hp, dmg);
   const now = performance.now(), delay = o.fired ? 0 : 160 + Math.max(Math.abs(P.x - m.x), Math.abs(P.y - m.y)) * 80;
   if (!G.fast && !o.fired) G.shots.push({ a: P, b: m, t: now, dur: delay, col: sp.col, spell: true });
   m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = now; if (dmg) m.hurtAt = now + delay; else m.blockAt = now + delay;
   splat(m, dmg, delay); Sfx.play('whoosh'); if (dmg) setTimeout(() => Sfx.play('hit'), delay);
   if (!G.fast) setTimeout(() => fx(m.x, m.y, hit ? 'level' : 'puff', 8, sp.col), delay);
   if (capped(m, 'magic')) capNote(m);
-  else { addXp('magic', sp.xp + dmg * 2); if (dmg) addXp('hitpoints', dmg * 1.33); }
+  else { const k = actXp(); addXp('magic', sp.xp * (o.castXp || 1) + dmg * 2 * k); if (dmg) addXp('hitpoints', dmg * 1.33 * k); }
   UI.dirty = true;
   if (m.def.still) { if (m.hp <= 0) m.hp = m.def.hp; return; }
   if (m.hp <= 0) { killMob(m); m.diedAt += delay; }

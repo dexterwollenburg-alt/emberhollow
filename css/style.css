@@ -286,6 +286,8 @@ body.closed #cbtns { right: calc(22px + env(safe-area-inset-right)); }
 #eatbtn { right: 166px; bottom: -12px; width: 50px; height: 50px; border: 3px solid #9ad86a; background: radial-gradient(circle at 50% 35%, #4a8a3a, #1e3a16); }
 #autobtn { right: 2px; bottom: 160px; width: 64px; height: 28px; border-radius: 14px !important; border: 2px solid #8b8a94; background: #2a241c; font-size: 12px; opacity: .85; }
 #autobtn.on { border-color: #ffe14a; background: radial-gradient(circle at 50% 35%, #9a7a1a, #4a3608); opacity: 1; box-shadow: 0 0 12px rgba(255,220,80,.5), 0 3px 8px rgba(0,0,0,.6); }
+#lockbtn { right: 2px; bottom: 194px; width: 64px; height: 28px; border-radius: 14px !important; border: 2px solid #8b8a94; background: #2a241c; font-size: 12px; opacity: .85; }
+#lockbtn.on { border-color: #ff7a5c; background: radial-gradient(circle at 50% 35%, #9a3a2a, #4a1a10); opacity: 1; }
 #cbtns .cool { opacity: .55; }
 @media (orientation: portrait) {
   #app { padding-top: 0; }
