@@ -2,6 +2,13 @@
 // isometric-style camera. The scene can be drawn at a low resolution and scaled up for a chunky pixel look.
 import * as THREE from '../lib/three.module.js';
 
+// Surface detail for everything lit: a fine speckle of lighter and darker cells (16 to a tile, like the pixels of
+// the textures) and a faint checker dither, so no face is one flat colour. Added to three's own shader pieces, so it
+// reaches every material at once.
+THREE.ShaderChunk.common += '\nvarying vec3 vDetP;\nfloat ehHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n';
+THREE.ShaderChunk.begin_vertex += '\nvDetP = position;';
+THREE.ShaderChunk.color_fragment += '\n{ vec3 q = floor(vDetP * 16.0 + .001); float n = ehHash(q) - .5, n2 = ehHash(floor(vDetP * 4.0 + .001)) - .5; float d = mod(q.x + q.y + q.z, 2.0) - .5; diffuseColor.rgb *= 1.0 + n * .11 + n2 * .06 + d * .03; }';
+
 const Render = (() => {
   const T = World.T, V3 = THREE.Vector3;
   const cv = $('#world'), fxc = $('#fx'), fx2 = fxc.getContext('2d'), mm = $('#minimap'), mctx = mm.getContext('2d');
@@ -2580,6 +2587,23 @@ const Render = (() => {
     if (parts.length > 500) parts.splice(0, parts.length - 500);
   }
   function burst(tx, ty, kind, n, col) { burstAt(tx, heightAt(tx, ty), ty, kind, n, col); }
+  // the particles are square points in the 3D scene (not on the flat layer over it), so a house in front hides the
+  // smoke from a chimney behind it
+  const PMAX = 600, pGeo = new THREE.BufferGeometry(), pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 4), pSz = new Float32Array(PMAX);
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3).setUsage(THREE.DynamicDrawUsage));
+  pGeo.setAttribute('aCol', new THREE.BufferAttribute(pCol, 4).setUsage(THREE.DynamicDrawUsage));
+  pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSz, 1).setUsage(THREE.DynamicDrawUsage));
+  const pMat = new THREE.ShaderMaterial({ uniforms: { uH: { value: 1 } }, transparent: true, depthWrite: false,
+    vertexShader: 'attribute vec4 aCol; attribute float aSize; uniform float uH; varying vec4 vC; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aSize * projectionMatrix[1][1] * uH * .5 / (isOrthographic ? 1.0 : max(.3, -mv.z)), 1.0, 64.0); vC = aCol; }',
+    fragmentShader: 'varying vec4 vC; void main() { gl_FragColor = vC; }' });
+  const pPts = new THREE.Points(pGeo, pMat); pPts.frustumCulled = false; pPts.renderOrder = 5; scene.add(pPts); pGeo.setDrawRange(0, 0);
+  const rgbaOf = new Map(), rgba = c => {
+    let v = rgbaOf.get(c); if (v) return v;
+    const m = /rgba?\(([^)]+)\)/.exec(c);
+    if (m) { const n = m[1].split(',').map(Number); v = [n[0] / 255, n[1] / 255, n[2] / 255, n[3] == null ? 1 : n[3]]; }
+    else { let h = c.replace('#', ''); if (h.length === 3) h = h.replace(/./g, x => x + x); const n = parseInt(h.slice(0, 6), 16); v = [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, 1]; }
+    rgbaOf.set(c, v); return v;
+  };
   const fx = { click: null };
   let hover = null;
   const hoverMesh = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new V3(-.5, 0, -.5), new V3(.5, 0, -.5), new V3(.5, 0, .5), new V3(-.5, 0, .5)]), new THREE.LineBasicMaterial({ color: 0xfff0be, transparent: true, opacity: .7 }));
@@ -2638,6 +2662,63 @@ const Render = (() => {
   let timeOverride = null;
   const sky = { sun: new THREE.Color(), sunI: 0, hs: new THREE.Color(), hg: new THREE.Color(), hi: 0, sea: new THREE.Color(), wash: new THREE.Color(), washA: 0, night: 0, phase: 0, dir: new V3() };
   const gradeEl = $('#grade');
+  // ---------- the sky (seen in the close views): blue by day, warm at dawn and dusk, dark and starry at night, with
+  // a sun, a moon and drifting clouds; the far ground fades into the sky's horizon colour ----------
+  const skyU = { uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new V3(0, 1, 0) }, uSunC: { value: new THREE.Color() },
+    uMoon: { value: new V3(0, 1, 0) }, uNight: { value: 0 }, uCover: { value: 0 }, uTime: { value: 0 } };
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 16), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, depthTest: false,
+    vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 uZen, uHor, uSunC, uSun, uMoon; uniform float uNight, uCover, uTime; varying vec3 vD;
+      float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float h31(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p) { float a = .5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p *= 2.03; a *= .5; } return s; }
+      void main() {
+        vec3 d = normalize(vD); float up = d.y;
+        vec3 col = mix(uHor, uZen, pow(clamp(up, 0.0, 1.0), .5));
+        // stars, twinkling, hidden by cloud
+        if (uNight > .02 && up > 0.0) { float h = h31(floor(d * 260.0)); if (h > .9972) col += vec3(.75 + .25 * sin(uTime * 3.0 + h * 900.0)) * uNight * (1.0 - uCover) * smoothstep(0.0, .2, up); }
+        // the sun: a glow round it and a bright disc
+        vec3 sd3 = normalize(uSun); float sd = max(dot(d, sd3), 0.0), lift = smoothstep(-.12, .05, sd3.y);
+        col += uSunC * (pow(sd, 10.0) * .3 + pow(sd, 120.0) * .5) * lift * (1.0 - uCover * .7);
+        if (sd > .9994) col = mix(col, vec3(1.0, .97, .86), lift * (1.0 - uCover * .85));
+        // the moon, with a faint halo
+        vec3 md3 = normalize(uMoon); float md = max(dot(d, md3), 0.0);
+        col += vec3(.55, .6, .8) * pow(md, 80.0) * .18 * uNight;
+        if (md > .9991 && md3.y > 0.0) { float sh = h21(floor(d.xz * 900.0)) * .08; col = mix(col, vec3(.9, .92, .86) - sh, uNight * (1.0 - uCover * .8)); }
+        // clouds: soft drifting heaps, lit by the sun (pink at dawn and dusk, grey-blue at night), more of them in poor weather
+        if (up > .01) {
+          vec2 p = d.xz / (up + .1) * 1.2 + vec2(uTime * .01, uTime * .004); float n = fbm(p);
+          float c = smoothstep(.66 - uCover * .4, .86 - uCover * .32, n) * smoothstep(.01, .16, up);
+          vec3 lit = mix(vec3(1.0), uSunC, .3) * (1.0 - uNight * .82) * (1.0 - uCover * .4) + uHor * .12;
+          col = mix(col, mix(lit, lit * .7, smoothstep(.65, .95, n)), c * .95);
+        }
+        gl_FragColor = linearToOutputTexel(vec4(col, 1.0));
+      }` }));
+  skyDome.renderOrder = -10; skyDome.frustumCulled = false; skyDome.visible = false; scene.add(skyDome);
+  const DAY_ZEN = new THREE.Color('#3a7ad4'), DAY_HOR = new THREE.Color('#b8d4ee'), NIGHT_ZEN = new THREE.Color('#050918'), NIGHT_HOR = new THREE.Color('#18223e');
+  const skyHor = new THREE.Color(), skyZen = new THREE.Color(), _grey = new THREE.Color();
+  // the weather drifts on its own: clear spells, cloudy spells, and now and then rain (the same for everyone, by the clock)
+  let wxOverride = null;
+  const wxN = t => { const i = Math.floor(t), f = t - i, h = k => { const v = Math.sin(k * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); }, u = f * f * (3 - 2 * f); return h(i) * (1 - u) + h(i + 1) * u; };
+  const cloudCover = () => wxOverride != null ? wxOverride : Math.max(0, Math.min(1, wxN(Date.now() / 480000) * 1.15 - .08 + (wxN(Date.now() / 150000 + 50) - .5) * .25));
+  // rain: streaks falling round you
+  const RAIN = 700, rPos = new Float32Array(RAIN * 6), rSeed = Float32Array.from({ length: RAIN * 3 }, () => Math.random());
+  const rGeo = new THREE.BufferGeometry(); rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3).setUsage(THREE.DynamicDrawUsage));
+  const rain = new THREE.LineSegments(rGeo, new THREE.LineBasicMaterial({ color: 0xdce6f4, transparent: true, opacity: .5, depthWrite: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+  function updateWeather(now, cx, cy, cz, dark) {
+    const cover = cloudCover(), wet = dark ? 0 : Math.max(0, (cover - .72) / .28);
+    rain.visible = wet > 0;
+    if (wet > 0) {
+      const n = Math.floor(RAIN * wet), span = view === 'iso' ? 26 : 22, hgt = 14, t = now / 1000;
+      for (let i = 0; i < n; i++) {
+        const x = cx + (rSeed[i * 3] - .5) * span * 2, z = cz + (rSeed[i * 3 + 1] - .5) * span * 2, y = cy - 2 + (((rSeed[i * 3 + 2] * hgt - t * 15) % hgt) + hgt) % hgt;
+        rPos.set([x, y, z, x + .08, y + .8, z + .04], i * 6);
+      }
+      rGeo.setDrawRange(0, n * 2); rGeo.attributes.position.needsUpdate = true; rain.material.opacity = .45 + wet * .4;
+    }
+    return cover;
+  }
   function updateSky() {
     const ph = sky.phase = timeOverride !== null ? timeOverride : (Date.now() % DAY_MS) / DAY_MS;
     let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= ph) i++;
@@ -2933,14 +3014,30 @@ const Render = (() => {
     }
     updateSky();
     sun.position.copy(camTarget).add(sky.dir); sun.target.position.copy(camTarget);
-    if (dark) { scene.background = CAVE_BG; hemi.intensity = .38; hemi.color.set(0xdcebff); hemi.groundColor.set(0x5c4a30); sun.intensity = 0; scene.fog = null; }
+    const cover = updateWeather(now, view === 'iso' ? camTarget.x : cam.position.x, view === 'iso' ? camTarget.y : cam.position.y, view === 'iso' ? camTarget.z : cam.position.z, dark);
+    if (dark) { skyDome.visible = false; scene.background = CAVE_BG; hemi.intensity = .38; hemi.color.set(0xdcebff); hemi.groundColor.set(0x5c4a30); sun.intensity = 0; scene.fog = null; }
     else {
       scene.background = sky.sea; sun.color.copy(sky.sun); sun.intensity = sky.sunI;
       hemi.color.copy(sky.hs); hemi.groundColor.copy(sky.hg); hemi.intensity = sky.hi;
       fog.color.copy(sky.sea); scene.fog = fog;
       // in the close views the sky is overhead: a pale sky colour, with the far sea fading into it
-      if (view !== 'iso') { closeSky.copy(sky.hs).lerp(sky.sea, .45); scene.background = closeSky; fog.color.copy(closeSky); fog.near = 28; fog.far = 92; }
-      else { fog.near = 56; fog.far = 92; }
+      // cloud dims the sun and greys the light
+      sun.intensity *= 1 - cover * .55; hemi.intensity *= 1 - cover * .12;
+      skyDome.visible = view !== 'iso';
+      if (view !== 'iso') {
+        // the sky's colours for this time of day and weather; the far ground fades into the horizon colour
+        const ph = sky.phase, dusk = Math.max(0, (sky.washA - .12) / .18) * (1 - sky.night * .6);
+        skyZen.copy(DAY_ZEN).lerp(NIGHT_ZEN, sky.night); skyHor.copy(DAY_HOR).lerp(NIGHT_HOR, sky.night).lerp(sky.wash, dusk * .5);
+        _grey.setScalar(skyZen.r * .3 + skyZen.g * .5 + skyZen.b * .2); skyZen.lerp(_grey, cover * .7);
+        _grey.setScalar((skyHor.r * .3 + skyHor.g * .5 + skyHor.b * .2) * .95); skyHor.lerp(_grey, cover * .6);
+        skyU.uZen.value.copy(skyZen); skyU.uHor.value.copy(skyHor); skyU.uSunC.value.copy(sky.sun); skyU.uNight.value = sky.night; skyU.uCover.value = cover; skyU.uTime.value = now / 1000;
+        // the sun rises in the east (+x), climbs, and sets in the west; at night the moon crosses
+        const d = ph / .66, m = (ph - .66) / .34;
+        skyU.uSun.value.set(Math.cos(Math.PI * d), Math.sin(Math.PI * d) * .9, .35);
+        skyU.uMoon.value.set(Math.cos(Math.PI * Math.max(0, m)), ph > .62 ? Math.max(.05, Math.sin(Math.PI * Math.max(0, m)) * .8) : -1, -.3);
+        skyDome.position.copy(pcam.position);
+        scene.background = skyHor; fog.color.copy(skyHor); fog.near = 22; fog.far = 62;
+      } else { fog.near = 56; fog.far = 92; }
     }
     // a colour wash over the whole view (warm in the evening, blue at night) and lamp-lit windows after dark
     const washA = dark ? 0 : sky.washA;
@@ -3062,7 +3159,7 @@ const Render = (() => {
       if (e.type === 'golem' && !flash) m.mat.emissive.set(0x10181a);
       return m;
     };
-    const R2 = (view === 'iso' ? 26 : 40) ** 2;
+    const R2 = (view === 'iso' ? 26 : 56) ** 2;
     let wi = 0;
     for (const m of G.mobs) {
       if (m.dead && !(now - (m.diedAt || -1e9) < 650)) continue; const [x, z] = entPos(m, t);
@@ -3247,12 +3344,15 @@ const Render = (() => {
         wing(Math.round(sx), Math.round(sy), Math.sin(now / 160 + i) > .3 ? -1 : 0, '#f4f1ea');
       }
     }
-    // particles
+    // particles: moved here, drawn in the 3D scene (see pPts)
+    let pn = 0;
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; }
       p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      const [sx, sy] = toScreen(p.x, p.y, p.z); g.globalAlpha = Math.min(1, p.life / p.max * 2); g.fillStyle = p.col; g.fillRect(Math.round(sx), Math.round(sy), p.size * s, p.size * s);
+      if (pn < PMAX) { const c = rgba(p.col); pPos[pn * 3] = p.x; pPos[pn * 3 + 1] = p.y; pPos[pn * 3 + 2] = p.z;
+        pCol[pn * 4] = c[0]; pCol[pn * 4 + 1] = c[1]; pCol[pn * 4 + 2] = c[2]; pCol[pn * 4 + 3] = c[3] * Math.min(1, p.life / p.max * 2); pSz[pn] = p.size / 16; pn++; }
     }
+    pGeo.setDrawRange(0, pn); for (const k of ['position', 'aCol', 'aSize']) pGeo.attributes[k].needsUpdate = true; pMat.uniforms.uH.value = renderer.domElement.height;
     g.globalAlpha = 1;
     // arrows in flight: a short streak arcing from the bow to the target
     for (let i = G.shots.length - 1; i >= 0; i--) {
@@ -3521,7 +3621,7 @@ const Render = (() => {
     });
   }
 
-  return { get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;
