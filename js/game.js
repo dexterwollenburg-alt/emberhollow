@@ -331,7 +331,7 @@ function optionsAt(tx, ty) {
     ex.push({ label: 'Examine', name, col: '#6fe0e8', fn: () => msg(objDesc(o)) });
   }
   // anywhere on the homestead plot's floor: build on the nearest furniture space
-  if (!o && typeof HOUSE !== 'undefined' && tx >= 81 && tx <= 87 && ty >= 51 && ty <= 57) {
+  if (!o && typeof HOUSE !== 'undefined' && tx >= 81 && tx <= 85 && ty >= 51 && ty <= 56) {
     let best = null, bd = 1e9;
     for (const k in HOUSE) { const [hx, hy] = HOUSE[k].at, h = World.obj(hx, hy), d = Math.hypot(hx - tx, hy - ty); if (h && h.t === 'hotspot' && d < bd) { bd = d; best = h; } }
     if (best && best.t === 'hotspot') out.push({ label: 'Build', name: objName(best), col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: best, opt: 'build' }) });

@@ -56,7 +56,7 @@ const X = vm.runInContext(`(() => {
   const npcs = World.npcSpawns.map(([type, x, y, look]) => ({ type, x, y, look: look || null,
     name: (typeof NPCS !== 'undefined' && NPCS[type] && NPCS[type].name) || type, desc: (typeof NPCS !== 'undefined' && NPCS[type] && NPCS[type].desc) || '' }));
   const mobs = World.mobSpawns.map(m => ({ type: m.type, x: m.x, y: m.y, name: MOBS[m.type] ? MOBS[m.type].name : m.type, lvl: MOBS[m.type] ? MOBS[m.type].lvl : 0 }));
-  return { SPAWN, W, H, T, WALK: [0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1], terrain, elev: Array.from(World.elev), REGIONS: World.REGIONS, objects, buildings, npcs, mobs,
+  return { LOOKS: Art.LOOKS, NPC_WORK: typeof NPC_WORK !== "undefined" ? NPC_WORK : {}, SPAWN, W, H, T, WALK: [0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1], terrain, elev: Array.from(World.elev), REGIONS: World.REGIONS, objects, buildings, npcs, mobs,
     ITEMS, RECIPES, SKILLS, XP_TABLE, TREES, ROCKS, FISHING, SHOPS, MOBS: Object.fromEntries(Object.entries(MOBS).map(([k, m]) => [k, Object.assign({}, m)])) };
 })()`, ctx);
 
@@ -111,6 +111,7 @@ const files = {
   'items.json': { items: X.ITEMS, recipes: X.RECIPES },
   'skills.json': { skills: X.SKILLS, xpTable: X.XP_TABLE, trees: X.TREES, rocks: X.ROCKS, fishing: X.FISHING, mobs: X.MOBS },
   'shops.json': X.SHOPS,
+  'looks.json': { looks: X.LOOKS, work: X.NPC_WORK },
 };
 fs.mkdirSync(OUT, { recursive: true });
 for (const [f, v] of Object.entries(files)) {

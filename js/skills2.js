@@ -225,6 +225,8 @@ RECIPES.push({ id: 'smith_bronze_nails', station: 'anvil', skill: 'smithing', lv
 const SAW = [['logs', 'plank', 5], ['oak_logs', 'oak_plank', 15], ['maple_logs', 'maple_plank', 40]];
 // each spot on the plot, and what can be built there: id, name, Construction level, xp, materials
 const HOUSE = {
+  chair: { name: 'Chair space', at: [84, 53], icon: '#b07a40', tiers: [['chair', 'Wooden chair', 1, 40, [['plank', 2], ['nails', 1]]]] },
+  stand: { name: 'Nightstand space', at: [82, 55], icon: '#9a6a3a', tiers: [['nightstand', 'Nightstand', 1, 50, [['plank', 3], ['nails', 2]]]] },
   seat: { name: 'Seat space', at: [82, 52], icon: '#c9965a', tiers: [
     ['bench', 'Wooden bench', 1, 60, [['plank', 2], ['nails', 2]]], ['oak_bench', 'Oak bench', 16, 130, [['oak_plank', 2], ['nails', 2]]], ['maple_settle', 'Maple settle', 34, 330, [['maple_plank', 3], ['nails', 3]]]] },
   table: { name: 'Table space', at: [84, 52], icon: '#a8733a', tiers: [
@@ -253,7 +255,7 @@ for (const k in HOUSE) HOUSE[k].tiers = HOUSE[k].tiers.map(([id, name, l, xp, ma
 const PORTAL_TO = [['Farmstead', [83, 47], 0], ['Minehead', [57, 25], 0], ["Woodsman's Camp", [19, 47], 0], ['Rune Circle', [39, 15], 1], ['Old Grove', [16, 13], 1]];
 const house = () => P.flags.house || (P.flags.house = {});
 const built = o => TIER[house()[o.k]] || null;
-const USE = { seat: 'Rest', table: null, hearth: 'Cook', bench: 'Craft', pool: 'Drink-from', larder: 'Take-food', altar: 'Pray', portal: 'Enter' };
+const USE = { seat: 'Rest', chair: 'Rest', table: null, hearth: 'Cook', bench: 'Craft', pool: 'Drink-from', larder: 'Take-food', altar: 'Pray', portal: 'Enter' };
 function openBuild(o) {
   if (!invCount('saw')) { msg('You need a saw to build anything. Builder Moss sells them.'); return; }
   UI.openMake({ t: 'build_' + o.k, x: o.x, y: o.y, obj: o, title: `Build - ${HOUSE[o.k].name}` });
@@ -279,7 +281,7 @@ XACT.build = a => {
 function useBuilt(o, opt) {
   const t = built(o); if (!t) { openBuild(o); return; }
   const k = o.k, at = { x: o.x, y: o.y };
-  if (k === 'seat') { face(P, o.x, o.y); P.action = { kind: 'rest', obj: o, heal: t.i + 1 }; msg('You sit down for a rest.', 'dim'); }
+  if (k === 'seat' || k === 'chair') { face(P, o.x, o.y); P.action = { kind: 'rest', obj: o, heal: t.i + 1 }; msg('You sit down for a rest.', 'dim'); }
   else if (k === 'hearth') UI.openMake({ t: 'range', ...at });
   else if (k === 'bench') UI.openMake({ t: opt === 'smith' ? 'anvil' : 'workbench', ...at });
   else if (k === 'pool') { P.hp = maxHp(); P.pp = lvl('prayer'); if (P.boost) for (const s in P.boost) if (P.boost[s] < 0) delete P.boost[s]; Sfx.play('chime'); fx(o.x, o.y, 'water', 14); msg('You drink from the pool. You feel completely restored.'); UI.dirty = true; }
@@ -349,7 +351,7 @@ LESSONS.push(
 TEACH.runecraft = [['Every rune in Emberhollow is made at an altar like these. Mine rune essence from the rocks in the middle of the circle, any pickaxe will do.', 'Then take the essence to an altar and bind it. Each altar makes its own kind of rune: gale, spirit, tide, stone and ember are all here.', 'The storm altar stands out on the eastern meadows, and the weave altar is hidden in the Old Grove. Both need more skill.', 'As you get better, each essence makes two runes, then three. Magus Ilse will be sorry to lose your custom. Here, some essence to start.'], [['rune_essence', 5]]];
 TEACH.hunter = [['Snares catch rabbits, and grouse once you know what you are doing. Lay one on open grass, anywhere outside the village.', 'Then step back and wait. When something blunders in, check the trap to take your catch and the trap back.', 'At level 20 you can use box traps for foxes, then badgers, and one day the cinder salamanders. The better you get, the more traps you can watch at once.', 'Fox and badger fur stitch into good warm gear at a workbench. Take this snare.'], [['snare', 1]]];
 TEACH.slayer = [['I hand out tasks: kill so many of one kind of beast. Do it, and you learn where every creature is weakest. That is Slayer.', 'Only kills on your task count. Each one gives you Slayer xp, and a finished task earns you points for my rewards.', 'Some things, like the gloom crawlers in the tunnels under the mine, cannot be hurt at all until you have the Slayer level to know how.', 'Ask me for a task whenever you have none. Your Quests tab keeps count.'], []];
-TEACH.construction = [['This plot is yours to build on. Benches, tables, a hearth, a workbench, an altar, even a portal, given time.', 'Everything is built from planks and nails, with a saw. I saw logs into planks for a few coins, and the smithy can hammer bars into nails.', 'The marked square by the path is the seat space. Tap it, or hold your finger anywhere on the floor and pick Build, to see what you can build. Knock things down and build them again to keep learning.', 'Here is a saw and enough for a bench. Build it on the seat space, by the path.'], [['saw', 1], ['plank', 2], ['nails', 2]]];
+TEACH.construction = [['This is my building yard. On the island you start small: a bench, a chair and a nightstand, each on its own marked square on the paving.', 'Everything is built from planks and nails, with a saw. I saw logs into planks for a few coins, and the smithy can hammer bars into nails. Or buy mine.', 'Tap a marked square, or hold your finger anywhere on the paving and pick Build, to see what goes there. Knock things down and build them again to keep learning.', 'Tables, hearths, workbenches and the rest wait for when you have more skill, out on the mainland. Here is a saw and enough for a bench. Build it on the square by the path.'], [['saw', 1], ['plank', 2], ['nails', 2]]];
 Object.assign(NPCS, {
   runewright: { name: 'Runewright Corvin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Tiny glowing signs are tattooed up both his arms.',
     act: [() => teach('runewright'), () => UI.openShop('runes2'), () => UI.talk('Runewright Corvin', ['Essence from the rocks, a moment at the altar, and there you are: runes. The ancients made it look hard on purpose.', 'If you cannot be bothered to mine, I sell essence. Not cheaply.'])] },
@@ -358,7 +360,7 @@ Object.assign(NPCS, {
   slayer: { name: 'Slayer Master Vey', opts: ['Get-task', 'Rewards', 'Learn', 'Talk-to'], desc: 'A scar runs from her eyebrow to her jaw. She does not seem to mind it.',
     act: [() => getTask(), () => slayShop(), () => teach('slayer'), () => UI.talk('Slayer Master Vey', [task() ? `You are on ${TASK_BY[task().id].name}: ${task().left} left.` : 'You have no task. Ask me for one.', `You have ${slayPts()} slayer points, and ${P.flags.slayN || 0} tasks done. Every tenth task earns extra.`])] },
   builder: { name: 'Builder Moss', opts: ['Learn', 'Trade', 'Saw-logs', 'Talk-to'], desc: 'Sawdust in his hair, a pencil behind his ear.',
-    act: [() => teach('builder'), () => UI.openShop('builder'), () => sawLogs(), () => UI.talk('Builder Moss', ['Bring me logs and I will saw them into planks. Oak and maple make finer things.', 'The smithy hammers nails from bronze or iron bars. Or buy mine, if you are in a hurry.'])] },
+    act: [() => teach('builder'), () => UI.openShop('builder'), () => sawLogs(), () => UI.talk('Builder Moss', ['Bring me logs and I will saw them into planks. A bench, a chair and a nightstand are all you need to learn the trade here.', 'The smithy hammers nails from bronze or iron bars. Or buy mine, if you are in a hurry.'])] },
 });
 Object.assign(OBJ_NAME, { lumber: 'Stack of planks', sawhorse: 'Sawhorse' });
 Object.assign(OBJ_DESC, { lumber: 'Planks stacked to dry, ready for building.', sawhorse: 'A trestle for sawing planks on.' });

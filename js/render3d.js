@@ -1410,6 +1410,16 @@ const Render = (() => {
             .box('#a83c3c', x - .2, y + .4, z + .04, .34, .06, .3).box('#a83c3c', x + .2, y + .4, z + .04, .34, .06, .3);
           break;
         }
+        case 'chair': {
+          legs(fruit(o, null, is('chair')), '#8a5a2b', .36, .34, .26).box('#b07a40', x, y + .29, z, .44, .05, .42).box('#8a5a2b', x - .19, y + .55, z - .18, .05, .5, .05).box('#8a5a2b', x + .19, y + .55, z - .18, .05, .5, .05)
+            .box('#b07a40', x, y + .66, z - .18, .4, .08, .04).box('#b07a40', x, y + .5, z - .18, .4, .06, .04);
+          break;
+        }
+        case 'stand': {
+          legs(fruit(o, null, is('nightstand')), '#7a4e28', .36, .36, .1).box('#9a6a3a', x, y + .3, z, .44, .34, .4).box('#6b4423', x, y + .34, z + .205, .34, .12, .01).box('#e8b923', x, y + .34, z + .215, .05, .03, .02)
+            .box('#b07a40', x, y + .48, z, .48, .04, .44).add(CYL12, '#e9e4da', M(x + .1, y + .54, z - .05, .08, .08, .08)).add(ICO, '#ffd27a', M(x + .1, y + .62, z - .05, .04, .05, .04));
+          break;
+        }
         case 'table': {
           legs(fruit(o, null, is('table')), '#8a5a2b', .7, .5, .48).box('#c9965a', x, y + .5, z, .86, .06, .66);
           legs(fruit(o, null, is('oak_table')), '#6b4423', .72, .54, .5).box('#a8733a', x, y + .53, z, .92, .07, .72).box('#e9e4da', x, y + .57, z, .4, .01, .7).add(CYL12, '#d8d0c0', M(x - .2, y + .6, z + .1, .16, .04, .16));
@@ -4163,12 +4173,19 @@ const Render = (() => {
       const [x, y] = top(n); g.globalAlpha = hear * (age > 2700 ? (3200 - age) / 500 : 1);
       g.strokeStyle = '#000'; g.strokeText(n.say, x, y - fs * .8); g.fillStyle = '#ffff3a'; g.fillText(n.say, x, y - fs * .8); g.globalAlpha = 1;
     }
-    // the spot picked on a map, flashing on the ground: three quick rings, then a steady marker until you get there
+    // the spot picked on a map, on the ground in chunky pixels: the tile's outline pops out twice, then a red outline
+    // stays until you get there
     if (mapDest) {
-      const age = now - mapDest.t, [x, y] = toScreen(mapDest.x, heightAt(mapDest.x, mapDest.y) + .03, mapDest.y), u = 10 * s;
-      g.lineWidth = 2.5 * dpr;
-      for (let i = 0; i < 3; i++) { const a = (age - i * 220) / 600; if (a < 0 || a > 1) continue; g.strokeStyle = '#ffe14a'; g.globalAlpha = 1 - a; g.beginPath(); g.ellipse(x, y, u * (.4 + a * 1.6), u * (.2 + a * .8), 0, 0, 6.3); g.stroke(); }
-      g.globalAlpha = .55 + Math.sin(now / 160) * .3; g.strokeStyle = '#ff4632'; g.beginPath(); g.ellipse(x, y, u * .6, u * .3, 0, 0, 6.3); g.stroke(); g.globalAlpha = 1;
+      const age = now - mapDest.t, h = heightAt(mapDest.x, mapDest.y) + .03, b = Math.max(2, Math.round(s * 1.6));
+      const edge = (sz, col, al) => {
+        const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => toScreen(mapDest.x + u * sz / 2, h, mapDest.y + v * sz / 2));
+        g.fillStyle = col; g.globalAlpha = al;
+        for (let k = 0; k < 4; k++) { const [x0, y0] = c[k], [x1, y1] = c[(k + 1) % 4], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / b));
+          for (let q = 0; q < n; q++) g.fillRect(Math.round((x0 + (x1 - x0) * q / n) / b) * b, Math.round((y0 + (y1 - y0) * q / n) / b) * b, b, b); }
+        g.globalAlpha = 1;
+      };
+      for (let i = 0; i < 2; i++) { const a = (age - i * 260) / 520; if (a >= 0 && a <= 1) edge(.5 + Math.floor(a * 4) * .35, '#ffe14a', 1 - Math.floor(a * 4) / 4); }
+      edge(1, '#ff4632', Math.floor(now / 300) % 2 ? .95 : .6);
     }
     if (fx.click) {
       const a = (now - fx.click.t) / 350;
@@ -4230,7 +4247,8 @@ const Render = (() => {
     mctx.setTransform(1, 0, 0, 1, 0, 0);
     // a click on the little map: a quick ring where you tapped
     if (miniFlash) { const a = (performance.now() - miniFlash.t) / 700;
-      if (a > 1) miniFlash = null; else { mctx.strokeStyle = '#ffe14a'; mctx.globalAlpha = 1 - a; mctx.lineWidth = Math.max(2, w / 80); mctx.beginPath(); mctx.arc(miniFlash.x, miniFlash.y, (3 + a * 10) * w / 160, 0, 6.3); mctx.stroke(); mctx.globalAlpha = 1; } }
+      if (a > 1) miniFlash = null; else { const st = Math.floor(a * 4), r = Math.round((3 + st * 3) * w / 160), t = Math.max(2, Math.round(w / 75)), x = Math.round(miniFlash.x), y = Math.round(miniFlash.y);
+        mctx.fillStyle = '#ffe14a'; mctx.globalAlpha = 1 - st / 4; mctx.fillRect(x - r, y - r, r * 2, t); mctx.fillRect(x - r, y + r - t, r * 2, t); mctx.fillRect(x - r, y - r, t, r * 2); mctx.fillRect(x + r - t, y - r, t, r * 2); mctx.globalAlpha = 1; } }
     // the compass needle points to north on screen
     const ce = $('#compass'); if (ce) ce.firstChild.style.transform = `rotate(${Math.atan2(cs, sn)}rad)`;
   }

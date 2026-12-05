@@ -380,8 +380,8 @@ const World = (() => {
     // Slayer: the slayer master keeps the north-west corner of the Practice Yard; gloom crawlers lurk in the tunnel below the mine
     wipe(SLAYER_AT[0], SLAYER_AT[1]); spawn(['slayer', SLAYER_AT[0], SLAYER_AT[1]]); wipe(31, 51); deco(31, 51, 'sign', 'Slayer Master Vey. Tasks, rewards, and Slayer lessons.');
     // the homestead plot east of the village: a paved floor with a space for each piece of furniture
-    for (let y = 51; y <= 57; y++) for (let x = 81; x <= 87; x++) { wipe(x, y); set(x, y, T.STONE); }
-    { const [x, y] = HOUSE.seat.at; put(x, y, 'hotspot', 'seat'); }
+    for (let y = 51; y <= 56; y++) for (let x = 81; x <= 85; x++) { wipe(x, y); set(x, y, T.STONE); }
+    for (const k of ['seat', 'chair', 'stand']) { const [x, y] = HOUSE[k].at; put(x, y, 'hotspot', k); }
     spawn(['builder', 80, 54]); wipe(80, 52); deco(80, 52, 'sign', 'Homestead plot. Construction lessons from Builder Moss.'); wipe(80, 57); deco(80, 57, 'lumber'); wipe(79, 56); deco(79, 56, 'sawhorse');
     // --- the newest skills' places ---
     const isLand = (x, y) => [T.GRASS, T.FLOWER, T.SAND, T.PATH].includes(get(x, y));

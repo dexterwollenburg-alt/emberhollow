@@ -50,12 +50,13 @@ each one finished, tested and published before the next starts. The order puts t
 - B0. ✅ (build 82) Both islands (old island and Southreach) are Tutorial Island: level 1 only, no xp. Higher content is stripped until the mainland exists.
 - B0.2 Next big step: the mainland as its own map (Stage D1 loading system first), reached by ship from the east dock after every lesson; leaving keeps only the starter kit. Then put the higher content back there.
 - B0.1 Next: first-person and over-the-shoulder cameras with action combat; isometric goes back to classic tick combat.
-- B1. Elder Maren's starter quest (walk, bank, equip, eat, styles, prayer, map), including the new combat and a prompt.
-- B2. Linked-skill lessons: Ore to armour, A song for supper, Living off the land.
-- B3. The island task board and the harbourmaster's sign-off.
-- B4. Adventurer's Handbook on the Menu tab; teacher markers on the maps.
+- B1. ✅ (build 131) Elder Maren's starter quest (walk, bank, equip, eat, styles, prayer, map), including the new combat and a prompt.
+- B2. ✅ (build 132) Linked-skill lessons: Ore to armour, A song for supper, Living off the land.
+- B3. ✅ (build 133) The island task board and the harbourmaster's sign-off.
+- B4. ✅ (build 134) Adventurer's Handbook on the Menu tab; teacher markers on the maps.
 - B5. Toolmaker board, trading lesson, the safe practice cave, day and night tips.
 - B6. The graduation challenge and the Islander's sash.
+- B7. (later, the user's wish) Construction by placing: Builder Moss teaches you to make a crafting bench first; you put the bench down anywhere in the building yard, then make furniture at it (bench, chair, nightstand...) and place each piece wherever you like in the yard. Replaces the fixed marked squares (build 137).
 
 ## Stage C: fill the first two lands to about level 50
 - C1. Missing gathering tiers: silver and gold, sprats/perch/crayfish/eel, hazel and mistbark.
