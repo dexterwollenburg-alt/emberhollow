@@ -297,7 +297,10 @@ const Render = (() => {
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
     return 1 - Math.min(.42, n * .13);
   }
-  let groundMesh, waterMesh, waterMat, openSea; const foamLap = { value: 0 }, waterTime = { value: 0 };
+  let groundMesh, waterMesh, waterMat;
+  // in the overhead view the sea fades into the plain sea colour of the background at the edges of the map; in the close
+  // views it doesn't fade at all, but carries on as the open sea (the water sheet reaches out past the horizon)
+  const edgeK = { value: 1 }; const foamLap = { value: 0 }, waterTime = { value: 0 };
   // wet ground after rain: the earth darkens (dirt most, grass a little), and stone and puddles take on a sheen of the
   // sky, strongest looking along the ground. uWet climbs while it rains and dries off slowly afterwards
   const uWet = { value: 0 }, uWetSky = { value: new THREE.Color(0xb8c0c8) };
@@ -349,6 +352,11 @@ const Render = (() => {
       const x1 = Math.min(139.5, x0 + 20), z1 = Math.min(World.H - .5, z0 + 16);
       wpos.push(x0, -.14, z0, x1, -.14, z0, x0, -.14, z1, x1, -.14, z1); wuv.push(x0 + .5, -z0 - .5, x1 + .5, -z0 - .5, x0 + .5, -z1 - .5, x1 + .5, -z1 - .5);
     }
+    // and on past the map on every side, as the open sea, out beyond the horizon (its water reads as deep, the depth
+    // maps holding their edge values out there)
+    { const R = 2500, X0 = -.5, X1 = 139.5, Z0 = -.5, Z1 = World.H - .5;
+      for (const [x0, x1, z0, z1] of [[-R, X0, -R, Z1 + R], [X1, X1 + R, -R, Z1 + R], [X0, X1, -R, Z0], [X0, X1, Z1, Z1 + R]]) {
+        wpos.push(x0, -.14, z0, x1, -.14, z0, x0, -.14, z1, x1, -.14, z1); wuv.push(x0 + .5, -z0 - .5, x1 + .5, -z0 - .5, x0 + .5, -z1 - .5, x1 + .5, -z1 - .5); } }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -398,9 +406,9 @@ const Render = (() => {
     waterMat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: .8, specular: 0xfff4dd, shininess: 90 });
     // out at the edges of the map the sea fades into the sky, so it seems to go on for ever
     waterMat.onBeforeCompile = sh => {
-      sh.uniforms.uSea = { value: sky.sea }; sh.uniforms.uT = waterTime; sh.uniforms.uDepth = { value: depthTex }; sh.uniforms.uBed = { value: bedTex };
+      sh.uniforms.uSea = { value: sky.sea }; sh.uniforms.uEdgeK = edgeK; sh.uniforms.uT = waterTime; sh.uniforms.uDepth = { value: depthTex }; sh.uniforms.uBed = { value: bedTex };
       sh.vertexShader = 'varying vec2 vWXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWXZ = transformed.xz;');
-      sh.fragmentShader = 'uniform vec3 uSea;\nuniform float uT;\nuniform sampler2D uDepth;\nuniform sampler2D uBed;\nvarying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      sh.fragmentShader = 'uniform vec3 uSea;\nuniform float uEdgeK;\nuniform float uT;\nuniform sampler2D uDepth;\nuniform sampler2D uBed;\nvarying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
         vec2 px = (floor(vWXZ * 16.) + .5) / 16.;
         float dep = texture2D(uDepth, (px + .5) / vec2(${W}., ${H}.)).r;
         vec3 deep = vec3(.13, .33, .62), mid = vec3(.2, .45, .74), shal = vec3(.36, .66, .8);
@@ -439,33 +447,23 @@ const Render = (() => {
         float gl = sin(px.x * 2.3 + px.y * 1.9 - uT * 1.6 + warp) * .5 + .5;
         float gmask = step(.5, fract(sin(dot(floor(px * 1.4), vec2(27.1, 61.7))) * 43758.5)) * step(.3, fract(sin(dot(floor(px * 3.), vec2(91.3, 17.9))) * 24634.6));
         c = mix(c, vec3(.82, .92, .98), sh2 * step(.86, gl) * gmask * .32);
-        diffuseColor = vec4(pow(c, vec3(2.2)), mix(.62, .86, smoothstep(0., .6, dep)));`).replace('#include <fog_fragment>', `
+        // in the close views the open sea is one plain deep blue with only its slow swells: the map's deep water eases
+        // into it over its last forty tiles (growing opaque), so it carries on past the edge with no line, out into the haze
+        float open = (1. - uEdgeK) * smoothstep(.55, 1., dep) * max(max(smoothstep(100., 139.5, vWXZ.x), smoothstep(39., -.5, vWXZ.x)), max(smoothstep(39., -.5, vWXZ.y), smoothstep(${(World.H - 40.).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWXZ.y)));
+        open = max(open, (1. - uEdgeK) * (1. - step(-.5, vWXZ.x) * step(vWXZ.x, 139.5) * step(-.5, vWXZ.y) * step(vWXZ.y, ${(World.H - .5).toFixed(1)})));
+        c = mix(c, deep * (1. + sw * .045), open);
+        diffuseColor = vec4(pow(c, vec3(2.2)), mix(mix(.62, .86, smoothstep(0., .6, dep)), 1., open));`).replace('#include <fog_fragment>', `
         float edge = max(max(smoothstep(133., 139.5, vWXZ.x), smoothstep(3.5, -.5, vWXZ.x)), max(smoothstep(2.5, -.5, vWXZ.y), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWXZ.y)));
-        gl_FragColor = vec4(mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge), mix(gl_FragColor.a, 1., edge));
+        gl_FragColor = vec4(mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge * uEdgeK), mix(gl_FragColor.a, 1., edge));
+        // looked at low across it, water mirrors the sky: towards the horizon it pales into the sky's horizon colour
+        #ifdef USE_FOG
+        float fres = pow(1. - abs(dot(normalize(vViewPosition), normal)), 9.);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fres * .7 * (1. - uEdgeK));
+        #endif
         #include <fog_fragment>`);
     };
     waterMesh = new THREE.Mesh(wg, waterMat); waterMesh.receiveShadow = true; scene.add(waterMesh);
-    // the open sea: beyond the edges of the map the water goes on for ever, in the colour the map's own sea fades to at
-    // its edges (so there is no seam), with slow swells rolling across it, until it is lost in the haze at the horizon.
-    // It is a wide ring round the map with the map's own water filling the hole in the middle.
-    {
-      const R = 2500, x0 = -.5, x1 = 139.5, z0 = -.5, z1 = World.H - .5, pos = [];
-      for (const [a, b, c, d] of [[-R, x0, -R, z1 + R], [x1, x1 + R, -R, z1 + R], [x0, x1, -R, z0], [x0, x1, z1, z1 + R]])
-        pos.push(a, -.14, c, a, -.14, d, b, -.14, c, b, -.14, c, a, -.14, d, b, -.14, d);
-      const og = new THREE.BufferGeometry(); og.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      const om = new THREE.MeshBasicMaterial({ color: sky.sea, fog: true });
-      om.color = sky.sea; // the very same colour object, so it follows the time of day
-      om.onBeforeCompile = sh => {
-        sh.uniforms.uT = waterTime;
-        sh.vertexShader = 'varying vec2 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = transformed.xz;');
-        sh.fragmentShader = 'uniform float uT;\nvarying vec2 vO;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-          // swells, faint near the map's edge (where it meets the plain edge colour) and growing further out
-          float far = smoothstep(0., 14., max(max(-.5 - vO.x, vO.x - 139.5), max(-.5 - vO.y, vO.y - ${(World.H - .5).toFixed(1)})));
-          float sw = sin(vO.x * .23 + vO.y * .15 + uT * .5 + sin(vO.y * .11 + uT * .2)) * .5 + sin(-vO.x * .13 + vO.y * .27 - uT * .4) * .5;
-          diffuseColor.rgb *= 1. + sw * .05 * far;`);
-      };
-      openSea = new THREE.Mesh(og, om); openSea.frustumCulled = false; scene.add(openSea);
-    }
+    waterMesh.frustumCulled = false;
   }
 
   // ---------- low grass ----------
@@ -3639,7 +3637,7 @@ const Render = (() => {
     updateSky();
     sun.position.copy(camTarget).add(sky.dir); sun.target.position.copy(camTarget);
     const cover = updateWeather(now, view === 'iso' ? camTarget.x : cam.position.x, view === 'iso' ? camTarget.y : cam.position.y, view === 'iso' ? camTarget.z : cam.position.z, dark);
-    if (openSea) openSea.visible = !dark;
+    waterMesh.visible = !dark; // (the open sea reaches under the caves, out east)
     if (dark) { skyDome.visible = false; scene.background = CAVE_BG; hemi.intensity = .38; hemi.color.set(0xdcebff); hemi.groundColor.set(0x5c4a30); sun.intensity = 0; scene.fog = null; }
     else {
       scene.background = sky.sea; sun.color.copy(sky.sun); sun.intensity = sky.sunI;
@@ -3648,6 +3646,7 @@ const Render = (() => {
       // in the close views the sky is overhead: a pale sky colour, with the far sea fading into it
       // cloud dims the sun and greys the light
       sun.intensity *= 1 - cover * .55; hemi.intensity *= 1 - cover * .12;
+      edgeK.value = view === 'iso' ? 1 : 0;
       skyDome.visible = view !== 'iso';
       if (view !== 'iso') {
         // the sky's colours for this time of day and weather; the far ground fades into the horizon colour
