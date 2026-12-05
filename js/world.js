@@ -805,6 +805,27 @@ const World = (() => {
         elev[j * CW + i] = e;
       }
     }
+    // no slope steeper than you could walk up: wherever the ground climbs faster than SLOPE per tile, the top is cut back
+    // into a longer, gentler rise (the hills keep their height inland and spread out towards the water and the paths),
+    // then the creases that leaves are softened
+    {
+      const CW = W + 1, RH = H + 1, LW = 141, SLOPE = .36, D = SLOPE * Math.SQRT2, e = elev;
+      const fixed = new Uint8Array(CW * RH); for (let i = 0; i < e.length; i++) if (e[i] < .02) fixed[i] = 1;
+      for (let it = 0; it < 40; it++) {
+        let ch = false;
+        const relax = (i, j) => { const c = j * CW + i; let v = e[c];
+          for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b) continue; const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= LW || y >= RH) continue;
+            const lim = e[y * CW + x] + (a && b ? D : SLOPE); if (v > lim) v = lim; }
+          if (v < e[c] - 1e-4) { e[c] = v; ch = true; } };
+        for (let j = 0; j < RH; j++) for (let i = 0; i < LW; i++) relax(i, j);
+        for (let j = RH - 1; j >= 0; j--) for (let i = LW - 1; i >= 0; i--) relax(i, j);
+        if (!ch) break;
+      }
+      for (let pass = 0; pass < 2; pass++) { const c0 = e.slice();
+        for (let j = 1; j < RH - 1; j++) for (let i = 1; i < LW - 1; i++) { const c = j * CW + i; if (fixed[c]) continue;
+          let sum = 0, w = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const k = (a || b) ? (a && b ? .5 : 1) : 2; sum += c0[(j + b) * CW + i + a] * k; w += k; }
+          e[c] = Math.min(c0[c], sum / w) * .5 + sum / w * .5; } }
+    }
     // the ore rocks in the quarry pit rise out of the ground: where they stand, the ground lifts into a rocky bank,
     // higher where several stand together, so the ore shows in the face of a hillock rather than in a loose boulder
     {

@@ -1,5 +1,5 @@
 {
-  "build": 104,
-  "date": "2026-12-05 07:08",
-  "note": "First person: tap Alt to get a pointer and it stays free while any menu, window or the side panel is open; the camera only takes the mouse back once they are all shut, when you tap Alt again, or when you click out in the world. No more head jerk when clicking a menu (the jump browsers send when the mouse is taken back is skipped too)"
+  "build": 105,
+  "date": "2026-12-05 07:13",
+  "note": "Hills: no slope is steeper than you can walk up any more; where the ground climbed like a wall (the rise from the creek bridge up to Firemaker Ash, and others) it now rises gently over several tiles. The hills keep their height inland. First person: Alt is a plain on/off switch: tap it for a pointer, tap it again to look round; nothing else takes the mouse back, and taking it back leaves your view exactly where it was"
 }
