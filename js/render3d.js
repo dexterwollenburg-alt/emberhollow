@@ -2379,11 +2379,21 @@ const Render = (() => {
       const bc = d(hair || S, -.18);
       brows = [-1, 1].map(s => { const g = part(new Builder().box(bc, 0, 0, 0, .05, .01, .01), s * .05, .172, .107, mat); headG.add(g); return g; });
       if (!L.mask) {
-        // the mouth: lips that part to show a dark inside when talking, and corners that turn up in a smile or down
-        // in a frown
-        const mz = L.beard ? .122 : .106;
-        mouth = part(new Builder().box('#3a1618', 0, 0, -.001, .044, .01, .006).box(d(S, -.42), 0, .004, .001, .05, .003, .008).box(d(S, -.42), 0, -.004, .001, .044, .003, .008), 0, .06, mz, mat); headG.add(mouth);
-        mouth.userData.corners = [-1, 1].map(s => { const c = part(new Builder().box(d(S, -.42), 0, 0, 0, .012, .009, .008), s * .029, .06, mz, mat); headG.add(c); return c; });
+        // the mouth: a small set of simple blocky shapes, one shown at a time (like an old cartoon's mouth chart):
+        // closed, a smile, a frown, two open shapes and an "oo" for talking, and an "oh" when hurt
+        const mz = L.beard ? .122 : .106, lip = d(S, -.32), dark = '#4a2426', teeth = '#ece6da', tongue = '#a0484a';
+        mouth = new THREE.Group(); mouth.position.set(0, .062, mz); headG.add(mouth);
+        const shape = f => { const B = new Builder(); f(B); const me = new THREE.Mesh(B.geometry(), mat); me.visible = false; mouth.add(me); return me; };
+        mouth.userData.v = {
+          closed: shape(B => B.box(lip, 0, 0, 0, .036, .007, .006)),
+          smile: shape(B => B.box(lip, 0, -.002, 0, .026, .007, .006).box(lip, -.018, .002, 0, .012, .007, .006).box(lip, .018, .002, 0, .012, .007, .006)),
+          frown: shape(B => B.box(lip, 0, .001, 0, .026, .007, .006).box(lip, -.018, -.003, 0, .012, .007, .006).box(lip, .018, -.003, 0, .012, .007, .006)),
+          a: shape(B => B.box(dark, 0, -.002, 0, .03, .012, .004).box(lip, 0, .005, .001, .034, .004, .006).box(lip, 0, -.009, .001, .028, .004, .006)),
+          b: shape(B => B.box(dark, 0, -.004, 0, .032, .018, .004).box(teeth, 0, .003, .001, .026, .004, .005).box(tongue, 0, -.01, .001, .02, .005, .005).box(lip, 0, .007, .002, .036, .004, .006).box(lip, 0, -.014, .002, .028, .004, .006)),
+          o: shape(B => B.box(dark, 0, -.003, 0, .016, .016, .004).box(lip, 0, .006, .001, .018, .004, .006).box(lip, 0, -.012, .001, .018, .004, .006).box(lip, -.011, -.003, .001, .005, .014, .006).box(lip, .011, -.003, .001, .005, .014, .006)),
+          ow: shape(B => B.box(dark, 0, -.006, 0, .022, .024, .004).box(teeth, 0, .004, .001, .018, .004, .005).box(lip, 0, .008, .001, .024, .004, .006).box(lip, 0, -.019, .001, .022, .004, .006).box(lip, -.014, -.006, .001, .005, .02, .006).box(lip, .014, -.006, .001, .005, .02, .006)),
+        };
+        mouth.userData.v.closed.visible = true; mouth.userData.cur = 'closed';
       }
     }
     // a weapon rides in the right hand, a work tool can replace it
@@ -3052,7 +3062,7 @@ const Render = (() => {
     if (m.head && m.kind === 'human') m.head.rotation.y += st.ch;
     if (m.mouth) {
       const def = e.type && typeof NPCS !== 'undefined' && NPCS[e.type], d = UI.dlg;
-      const talking = now - (e.sayAt || -1e9) < 2200 || (d && d.at && ((def && def.name === d.name) || (e === P && d.name === 'You')) && now - d.at < Math.min(4000, 400 + (d.lines[d.i] || '').length * 45));
+      const ft0 = e.faceTest, talking = ft0 ? !!ft0.talk : now - (e.sayAt || -1e9) < 2200 || (d && d.at && ((def && def.name === d.name) || (e === P && d.name === 'You')) && now - d.at < Math.min(4000, 400 + (d.lines[d.i] || '').length * 45));
       const fight = e === P ? !!fightTarget() : e.target === true, hurt = now - (e.hurtAt || -1e9), sd = seed2(e);
       // the mood: an "oh!" when hurt, a frown squaring up to a fight, a smile when greeting you or chatting with you;
       // some folk are just cheerful
@@ -3061,14 +3071,17 @@ const Render = (() => {
       if (mood !== 'ow' && mood !== 'cross' && raining && e !== P && !(m.umbG && m.umbG.visible) && !dryAt(x, z)) mood = 'worried';
       // a quick lift of the brows on catching your eye
       if (look && !st.lookOn) m.flashT = now; st.lookOn = !!look;
-      // talking: the lips open and close in an uneven run of syllables, shut for a moment between words
-      let open = 0;
-      if (talking) { const t = now / 1000 * 11 + sd; open = Math.max(0, Math.sin(t) * .6 + Math.sin(t * 2.3 + 1) * .3 + Math.sin(t * .37) * .3 + .25); if (Math.sin(now / 430 + sd) > .78) open = 0; }
-      if (mood === 'ow') open = 2.4;
-      const mu = m.mouth.userData; mu.o = (mu.o || 0) + (open - (mu.o || 0)) * .5;
-      m.mouth.scale.set(mood === 'ow' ? .6 : 1 - mu.o * .08, 1 + mu.o * 2.4, 1);
-      const cy = .06 + (mood === 'glad' ? .006 : mood === 'cross' || mood === 'worried' ? -.005 : 0) * (1 - Math.min(1, mu.o)), cx = mood === 'ow' ? .016 : .029;
-      for (let i = 0; i < 2; i++) { const c = mu.corners[i], s = i ? 1 : -1; c.position.set(s * cx, cy, c.position.z); c.visible = mood !== 'ow'; }
+      if (ft0) mood = ft0.mood;
+      // the mouth shape: the mood's resting mouth, or while talking a new shape every syllable (about nine a second),
+      // shut for a moment between words; held a beat on each so it reads as speech, not a twitch
+      const mu = m.mouth.userData, rest = mood === 'ow' ? 'ow' : mood === 'glad' ? 'smile' : mood === 'cross' || mood === 'worried' ? 'frown' : 'closed';
+      let want = rest;
+      if (talking && mood !== 'ow') {
+        const syl = Math.floor(now / 115 + sd * 3), h = (syl * 2654435761 >>> 0) % 7;
+        want = Math.sin(now / 520 + sd) > .72 ? rest : ['a', 'b', 'closed', 'o', 'a', 'b', rest][h];
+      }
+      if (want !== mu.cur) { mu.v[mu.cur].visible = false; mu.v[want].visible = true; mu.cur = want; }
+      mu.o = want === 'b' || want === 'ow' ? 1 : want === 'a' || want === 'o' ? .6 : 0;
       // the brows: raised high in pain or surprise, drawn down and in when cross, lifted at the middle when worried,
       // a little up and soft when glad; while talking they rise on the stressed syllables. They ease from one look to
       // the next rather than jumping.
@@ -3103,7 +3116,7 @@ const Render = (() => {
       const br = Math.sin(now / 700 + seed), sway = Math.sin(now / 2300 + seed * 3);
       p.bob = br * .005; p.tx = -.01 + br * .012; p.tz = sway * .03; p.lz = -.06 + br * .02; p.rz = .06 - br * .02; p.le = p.re = -.18 - br * .03;
       p.kl = .05 + Math.max(0, sway) * .14; p.kr = .05 + Math.max(0, -sway) * .14;
-      if (!work && e.target !== true && !(e === P && fightTarget())) {
+      if (!work && e.target !== true && !(e === P && fightTarget()) && !e.faceTest) {
         const tt = now / 1000 + seed * 3, slot = Math.floor(tt / 11), ph = tt - slot * 11, f = (slot * 2654435761 + Math.floor(seed * 10)) >>> 0;
         if (ph < 3.2) {
           const q = Math.sin(ph / 3.2 * Math.PI) ** .6, kind = f % 6;
