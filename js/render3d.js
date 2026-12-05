@@ -297,7 +297,7 @@ const Render = (() => {
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
     return 1 - Math.min(.42, n * .13);
   }
-  let groundMesh, waterMesh, waterMat; const foamLap = { value: 0 }, waterTime = { value: 0 };
+  let groundMesh, waterMesh, waterMat, openSea; const foamLap = { value: 0 }, waterTime = { value: 0 };
   // wet ground after rain: the earth darkens (dirt most, grass a little), and stone and puddles take on a sheen of the
   // sky, strongest looking along the ground. uWet climbs while it rains and dries off slowly afterwards
   const uWet = { value: 0 }, uWetSky = { value: new THREE.Color(0xb8c0c8) };
@@ -371,10 +371,12 @@ const Render = (() => {
           diffuseColor.rgb *= 1. - wet * .22;
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.7, .86, .98), under * .55 * step(-.142, vWP.y));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, 1.), lip * (.35 + surge * .45));
-        }`).replace('#include <fog_fragment>', `#include <fog_fragment>
-        // the sea bed fades into the sky at the edges of the map, like the water above it (but never the dungeon)
+        }`).replace('#include <fog_fragment>', `
+        // the sea bed fades into the open sea at the edges of the map, like the water above it (but never the dungeon);
+        // this comes before the fog, so the haze lies over it just as it lies over the open sea beyond
         float edge = vWP.x > 141. || vWP.y > -.16 ? 0. : max(max(smoothstep(133., 139.5, vWP.x), smoothstep(3.5, -.5, vWP.x)), max(smoothstep(2.5, -.5, vWP.z), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWP.z)));
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge);`);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge);
+        #include <fog_fragment>`);
       sh.uniforms.uSea = { value: sky.sea };
       sh.fragmentShader = 'uniform vec3 uSea;\n' + sh.fragmentShader;
       wetShader(sh, false);
@@ -437,11 +439,33 @@ const Render = (() => {
         float gl = sin(px.x * 2.3 + px.y * 1.9 - uT * 1.6 + warp) * .5 + .5;
         float gmask = step(.5, fract(sin(dot(floor(px * 1.4), vec2(27.1, 61.7))) * 43758.5)) * step(.3, fract(sin(dot(floor(px * 3.), vec2(91.3, 17.9))) * 24634.6));
         c = mix(c, vec3(.82, .92, .98), sh2 * step(.86, gl) * gmask * .32);
-        diffuseColor = vec4(pow(c, vec3(2.2)), mix(.62, .86, smoothstep(0., .6, dep)));`).replace('#include <fog_fragment>', `#include <fog_fragment>
+        diffuseColor = vec4(pow(c, vec3(2.2)), mix(.62, .86, smoothstep(0., .6, dep)));`).replace('#include <fog_fragment>', `
         float edge = max(max(smoothstep(133., 139.5, vWXZ.x), smoothstep(3.5, -.5, vWXZ.x)), max(smoothstep(2.5, -.5, vWXZ.y), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWXZ.y)));
-        gl_FragColor = vec4(mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge), mix(gl_FragColor.a, 1., edge));`);
+        gl_FragColor = vec4(mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge), mix(gl_FragColor.a, 1., edge));
+        #include <fog_fragment>`);
     };
     waterMesh = new THREE.Mesh(wg, waterMat); waterMesh.receiveShadow = true; scene.add(waterMesh);
+    // the open sea: beyond the edges of the map the water goes on for ever, in the colour the map's own sea fades to at
+    // its edges (so there is no seam), with slow swells rolling across it, until it is lost in the haze at the horizon.
+    // It is a wide ring round the map with the map's own water filling the hole in the middle.
+    {
+      const R = 2500, x0 = -.5, x1 = 139.5, z0 = -.5, z1 = World.H - .5, pos = [];
+      for (const [a, b, c, d] of [[-R, x0, -R, z1 + R], [x1, x1 + R, -R, z1 + R], [x0, x1, -R, z0], [x0, x1, z1, z1 + R]])
+        pos.push(a, -.14, c, a, -.14, d, b, -.14, c, b, -.14, c, a, -.14, d, b, -.14, d);
+      const og = new THREE.BufferGeometry(); og.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const om = new THREE.MeshBasicMaterial({ color: sky.sea, fog: true });
+      om.color = sky.sea; // the very same colour object, so it follows the time of day
+      om.onBeforeCompile = sh => {
+        sh.uniforms.uT = waterTime;
+        sh.vertexShader = 'varying vec2 vO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = transformed.xz;');
+        sh.fragmentShader = 'uniform float uT;\nvarying vec2 vO;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          // swells, faint near the map's edge (where it meets the plain edge colour) and growing further out
+          float far = smoothstep(0., 14., max(max(-.5 - vO.x, vO.x - 139.5), max(-.5 - vO.y, vO.y - ${(World.H - .5).toFixed(1)})));
+          float sw = sin(vO.x * .23 + vO.y * .15 + uT * .5 + sin(vO.y * .11 + uT * .2)) * .5 + sin(-vO.x * .13 + vO.y * .27 - uT * .4) * .5;
+          diffuseColor.rgb *= 1. + sw * .05 * far;`);
+      };
+      openSea = new THREE.Mesh(og, om); openSea.frustumCulled = false; scene.add(openSea);
+    }
   }
 
   // ---------- low grass ----------
@@ -3615,6 +3639,7 @@ const Render = (() => {
     updateSky();
     sun.position.copy(camTarget).add(sky.dir); sun.target.position.copy(camTarget);
     const cover = updateWeather(now, view === 'iso' ? camTarget.x : cam.position.x, view === 'iso' ? camTarget.y : cam.position.y, view === 'iso' ? camTarget.z : cam.position.z, dark);
+    if (openSea) openSea.visible = !dark;
     if (dark) { skyDome.visible = false; scene.background = CAVE_BG; hemi.intensity = .38; hemi.color.set(0xdcebff); hemi.groundColor.set(0x5c4a30); sun.intensity = 0; scene.fog = null; }
     else {
       scene.background = sky.sea; sun.color.copy(sky.sun); sun.intensity = sky.sunI;
