@@ -52,6 +52,14 @@ body.chatmin #chat div.fresh { padding: 2px 7px; margin-bottom: 2px; border-radi
 
 #dialog { position: absolute; left: 50%; bottom: 134px; transform: translateX(-50%); width: min(480px, calc(100% - 24px)); padding: 10px 14px; background: #d9c9a3; color: #2b2118; border: 3px solid #5a4a38; border-radius: 6px; box-shadow: 0 4px 16px #000; cursor: pointer; text-align: center; }
 #dialog b { color: #7a1e12; font-size: 15px; }
+/* from above: a framed portrait of the speaker at the left (the game draws them into the clear square) */
+#dialog.withface { text-align: left; padding-left: 112px; min-height: 108px; overflow: hidden;
+  background: linear-gradient(#d9c9a3, #d9c9a3) 104px 0 / calc(100% - 104px) 100% no-repeat, linear-gradient(#d9c9a3, #d9c9a3) 0 104px / 104px calc(100% - 104px) no-repeat; }
+#dialog.withface::before { content: ''; position: absolute; left: 8px; top: 8px; width: 88px; height: 88px; box-sizing: border-box; border: 3px solid #5a4a38; border-radius: 4px; box-shadow: 0 0 0 9px #d9c9a3, inset 0 0 8px rgba(0,0,0,.5); pointer-events: none; }
+/* up close, black bars close in from the top and bottom while you talk to someone */
+#lbox i { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .5s ease; pointer-events: none; }
+#lbox i:first-child { top: 0; } #lbox i:last-child { bottom: 0; }
+body.convo #lbox i { height: 9vh; }
 #dialog p { margin: 6px 0; font-size: 14px; }
 #dialog i { color: #2f4f9a; font-size: 12px; }
 

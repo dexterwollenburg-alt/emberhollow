@@ -2671,6 +2671,74 @@ const Render = (() => {
   }
   // where the close cameras sit: just behind and to the right of your head, or in it
   const _cd = new V3(), _cr = new V3(), _ch = new V3();
+  // ---------- talking to someone ----------
+  // Up close, a conversation takes over the camera for a moment: in first person you turn to look the speaker in the
+  // face and the view narrows on them; over the shoulder the camera swings round to a two-shot (you in the foreground on
+  // the left, them beyond you), and black bars close in from the top and bottom. It all eases back when you are done.
+  let convoK = 0, convoM = null;
+  const _ph = new V3(), _nh = new V3(), _cdir = new V3(), _crt = new V3(), _cpos = new V3(), _clk = new V3(), _cfw = new V3();
+  function convoCam(dt) {
+    const d = UI.dlg, n = d && d.npc, m = n && models.get(n), on = !!(m && m.head && !G.paused);
+    if (on) convoM = m;
+    convoK += ((on ? 1 : 0) - convoK) * Math.min(1, dt * 4.5);
+    document.body.classList.toggle('convo', on);
+    // narrow a little toward them (less on a tall phone screen, which is already narrow side to side)
+    const asp = Math.min(1.6, W / H), fov = 68 - convoK * (view === 'first' ? 6 + 12 * asp : 4 + 8 * asp);
+    if (Math.abs(pcam.fov - fov) > .01) { pcam.fov = fov; pcam.updateProjectionMatrix(); }
+    if (convoK < .002 || !convoM || !convoM.head) { if (!on) convoM = null; return; }
+    convoM.head.localToWorld(_nh.set(0, .12, 0));
+    if (view === 'first') {
+      // turn your head to the speaker's face (this is where you are left looking afterwards, too)
+      if (!on) return;
+      const dx = _nh.x - pcam.position.x, dy = _nh.y - pcam.position.y, dz = _nh.z - pcam.position.z, k = Math.min(1, dt * 6);
+      let a = Math.atan2(-dz, -dx) - camYaw; a = Math.atan2(Math.sin(a), Math.cos(a)); yawGoal = null; setYaw(camYaw + a * k);
+      camPitch += (Math.atan2(dy, Math.hypot(dx, dz)) - camPitch) * k;
+      return;
+    }
+    // over the shoulder: from behind you and to your right, looking past you at them
+    const pm = models.get(P); if (!pm || !pm.head) return;
+    pm.head.localToWorld(_ph.set(0, .12, 0));
+    _cdir.set(_nh.x - _ph.x, 0, _nh.z - _ph.z); if (_cdir.lengthSq() < 1e-4) return; _cdir.normalize();
+    _crt.set(-_cdir.z, 0, _cdir.x);
+    if (on) { P.yaw = Math.atan2(_cdir.x, _cdir.z); P.dir = dirOf(_cdir.x, _cdir.z, P.dir); }
+    const inB = World.buildings.find(b => b.tiles.has(World.idx(Math.round(_ph.x), Math.round(_ph.z))));
+    for (const s of [1, .75, .5, .3]) {
+      const narrow = W / H < 1; // a tall phone screen: stand further back so you don't fill half the picture
+      _cpos.copy(_ph).addScaledVector(_cdir, (narrow ? -1.75 : -1.3) * s).addScaledVector(_crt, (narrow ? .55 : .75) * s); _cpos.y += narrow ? .2 : .12;
+      const tx = Math.round(_cpos.x), tz = Math.round(_cpos.z);
+      if (World.get(tx, tz) !== T.WALL && (!inB || inB.tiles.has(World.idx(tx, tz)))) break;
+    }
+    _clk.copy(_nh).addScaledVector(_crt, -.15); _clk.y -= .08;
+    // blend from where the camera would be to the two-shot
+    pcam.getWorldDirection(_cfw); const nt = _cfw.multiplyScalar(6).add(pcam.position);
+    const e = convoK * convoK * (3 - 2 * convoK);
+    pcam.position.lerp(_cpos, e); nt.lerp(_clk, e); pcam.lookAt(nt);
+  }
+  // From above, the one you are talking to appears in a little framed portrait at the left of the conversation box: the
+  // same person, drawn again close up, so you see them blink, look about and talk.
+  const portCam = new THREE.PerspectiveCamera(30, 1, .05, 40), PORT_BG = new THREE.Color(0x2e2822), _pv = new V3();
+  function drawPortrait() {
+    const d = UI.dlg, n = d && d.npc, m = n && models.get(n), box = $('#dialog');
+    const on = !!(view === 'iso' && m && m.head && box && !box.hidden);
+    if (box) box.classList.toggle('withface', on);
+    if (!on) return;
+    const r = box.getBoundingClientRect(), cr = cv.getBoundingClientRect(), k = cv.width / cr.width, sz = 88;
+    const sx = r.left + 3 + 8 - cr.left, sy = r.top + 3 + 8 - cr.top;
+    const x = Math.round(sx * k), w = Math.round(sz * k), y = Math.round(cv.height - (sy + sz) * k);
+    m.head.localToWorld(_pv.set(0, .11, 0));
+    // seen from a little to the speaker's right, so in the picture they face toward the words (to the right), the way
+    // they face you
+    const fa = .62, fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), rx = -Math.cos(m.yaw), rz = Math.sin(m.yaw);
+    portCam.position.set(_pv.x + (fx * Math.cos(fa) + rx * Math.sin(fa)) * .9, _pv.y + .04, _pv.z + (fz * Math.cos(fa) + rz * Math.sin(fa)) * .9);
+    portCam.lookAt(_pv.x + rx * .06, _pv.y - .02, _pv.z + rz * .06);
+    const pm = models.get(P), bg = scene.background, fog = scene.fog, clip = renderer.clippingPlanes;
+    if (pm && pm !== m) pm.root.visible = false;
+    scene.background = PORT_BG; scene.fog = null;
+    renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(x, y, w, w); renderer.setViewport(x, y, w, w);
+    renderer.render(scene, portCam);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, cv.width, cv.height);
+    scene.background = bg; scene.fog = fog; renderer.clippingPlanes = clip; if (pm) pm.root.visible = true;
+  }
   function placeClose(px, py, pz) {
     cam = pcam;
     const c = Math.cos(camYaw), s = Math.sin(camYaw), cp = Math.cos(camPitch), sp = Math.sin(camPitch);
@@ -3048,9 +3116,9 @@ const Render = (() => {
     let look = null;
     if (e !== P && P) {
       const d = Math.hypot(e.x - P.x, e.y - P.y), def = e.type && typeof NPCS !== 'undefined' && NPCS[e.type];
-      if (UI.dlg && def && def.name === UI.dlg.name && d < 3.5) look = [P.x, P.y];
+      if (UI.dlg && (UI.dlg.npc === e || (def && def.name === UI.dlg.name)) && d < 3.5) look = [P.x, P.y];
       else if (d < 3 && (now / 1000 + (e.x * 7 + e.y * 3) % 5) % 6 < 1.6) look = [P.x, P.y];
-    }
+    } else if (e === P && UI.dlg && UI.dlg.npc) look = [UI.dlg.npc.x, UI.dlg.npc.y]; // you look at whoever you talk to
     if (look) {
       let rel = Math.atan2(look[0] - x, look[1] - z) - m.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
       st.tx = m.eyes.userData.side ? Math.cos(rel) * .016 : Math.max(-.016, Math.min(.016, Math.sin(rel) * .03)); st.ty = .002;
@@ -3062,7 +3130,10 @@ const Render = (() => {
     if (m.head && m.kind === 'human') m.head.rotation.y += st.ch;
     if (m.mouth) {
       const def = e.type && typeof NPCS !== 'undefined' && NPCS[e.type], d = UI.dlg;
-      const ft0 = e.faceTest, talking = ft0 ? !!ft0.talk : now - (e.sayAt || -1e9) < 2200 || (d && d.at && ((def && def.name === d.name) || (e === P && d.name === 'You')) && now - d.at < Math.min(4000, 400 + (d.lines[d.i] || '').length * 45));
+      // in a conversation with you, the one you talk to speaks the line on screen (or, before the game has noted who
+      // that is, whoever has the speaker's name)
+      const mine = d && (d.npc ? d.npc === e : def && def.name === d.name), sayCh = mine ? UI.speaking() : null;
+      const ft0 = e.faceTest, talking = ft0 ? !!ft0.talk : sayCh != null || now - (e.sayAt || -1e9) < 2200;
       const fight = e === P ? !!fightTarget() : e.target === true, hurt = now - (e.hurtAt || -1e9), sd = seed2(e);
       // the mood: an "oh!" when hurt, a frown squaring up to a fight, a smile when greeting you or chatting with you;
       // some folk are just cheerful
@@ -3076,11 +3147,17 @@ const Render = (() => {
       // shut for a moment between words; held a beat on each so it reads as speech, not a twitch
       const mu = m.mouth.userData, rest = mood === 'ow' ? 'ow' : mood === 'glad' ? 'smile' : mood === 'cross' || mood === 'worried' ? 'frown' : 'closed';
       let want = rest;
-      if (talking && mood !== 'ow') {
+      if (talking && mood !== 'ow' && sayCh != null) {
+        // in conversation the mouth follows the words on screen: open for vowels (round for o, u and w), shut for m, b
+        // and p, a little open for the other letters, resting at spaces and stops
+        const c = sayCh.toLowerCase();
+        want = /[a]/.test(c) ? 'b' : /[ei]/.test(c) ? 'a' : /[ouw]/.test(c) ? 'o' : /[mbp]/.test(c) ? 'closed' : /[a-z]/.test(c) ? 'a' : rest;
+        if (want !== mu.cur && now - (mu.t0 || 0) < 65) want = mu.cur; // hold each shape a moment so it doesn't flicker
+      } else if (talking && mood !== 'ow') {
         const syl = Math.floor(now / 115 + sd * 3), h = (syl * 2654435761 >>> 0) % 7;
         want = Math.sin(now / 520 + sd) > .72 ? rest : ['a', 'b', 'closed', 'o', 'a', 'b', rest][h];
       }
-      if (want !== mu.cur) { mu.v[mu.cur].visible = false; mu.v[want].visible = true; mu.cur = want; }
+      if (want !== mu.cur) { mu.t0 = now; mu.v[mu.cur].visible = false; mu.v[want].visible = true; mu.cur = want; }
       mu.o = want === 'b' || want === 'ow' ? 1 : want === 'a' || want === 'o' ? .6 : 0;
       // the brows: raised high in pain or surprise, drawn down and in when cross, lifted at the middle when worried,
       // a little up and soft when glad; while talking they rise on the stressed syllables. They ease from one look to
@@ -3116,7 +3193,13 @@ const Render = (() => {
       const br = Math.sin(now / 700 + seed), sway = Math.sin(now / 2300 + seed * 3);
       p.bob = br * .005; p.tx = -.01 + br * .012; p.tz = sway * .03; p.lz = -.06 + br * .02; p.rz = .06 - br * .02; p.le = p.re = -.18 - br * .03;
       p.kl = .05 + Math.max(0, sway) * .14; p.kr = .05 + Math.max(0, -sway) * .14;
-      if (!work && e.target !== true && !(e === P && fightTarget()) && !e.faceTest) {
+      const convo = e !== P && UI.dlg && UI.dlg.npc === e;
+      if (convo && UI.speaking() != null) {
+        // talking with you: a hand (sometimes both) moving with the words, a little lean in
+        const t = now / 260 + seed;
+        p.rx = -.55 + Math.sin(t) * .3; p.re = -1.05 + Math.sin(t * 1.6) * .25; p.rz = -.12 + Math.cos(t * .8) * .1;
+        p.lx = -.2 + Math.max(0, Math.sin(t * .7 + 2)) * -.4; p.le = -.5 + Math.sin(t * 1.2) * -.2; p.tx = .05; p.hx = Math.sin(t * .9) * .05;
+      } else if (!work && e.target !== true && !(e === P && fightTarget()) && !e.faceTest && !convo) {
         const tt = now / 1000 + seed * 3, slot = Math.floor(tt / 11), ph = tt - slot * 11, f = (slot * 2654435761 + Math.floor(seed * 10)) >>> 0;
         if (ph < 3.2) {
           const q = Math.sin(ph / 3.2 * Math.PI) ** .6, kind = f % 6;
@@ -3342,6 +3425,7 @@ const Render = (() => {
       // the keys and the stick steer by the camera, so turning while you walk turns your path too
       if (rawStick && !G.paused) G.stick = closeDir(rawStick[0], rawStick[1]);
       placeClose(px, py, pz);
+      convoCam(dt);
       // in first person you face wherever you look (unless locked on to a monster)
       if (view === 'first' && !(Combat.on && Combat.lockOn && lockOk(Combat.lock))) { const fx = -Math.cos(camYaw), fz = -Math.sin(camYaw); P.yaw = Math.atan2(fx, fz); P.dir = dirOf(fx, fz, P.dir); }
     }
@@ -3455,6 +3539,7 @@ const Render = (() => {
       const work = e === P ? playerWork() : npcWork(e);
       let yawTo = e.free && !e.blendAt && e.yaw != null ? e.yaw : dirYaw(e.dir);
       if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
+      if (e !== P && UI.dlg && UI.dlg.npc === e) { const qx = P.fx != null ? P.fx : P.x, qz = P.fy != null ? P.fy : P.y; if (Math.hypot(qx - x, qz - z) > .2) yawTo = Math.atan2(qx - x, qz - z); }
       m.yaw = turn(m.yaw, yawTo, Math.min(1, dt * 14));
       const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
       if (m.eyes) lookAbout(m, e, now, x, z);
@@ -3570,6 +3655,8 @@ const Render = (() => {
       gradeFor(dark ? 0 : cloudCover(), dark);
       renderer.render(postScene, postCam);
     }
+    if (view === 'iso') { convoK = 0; document.body.classList.remove('convo'); }
+    drawPortrait();
     drawOverlay(now, t, dt, px, pz, dark);
     drawMini(px, pz);
     if (!$('#bigmap').hidden && Math.floor(now / 250) !== drawMap.last) { drawMap.last = Math.floor(now / 250); drawMap(); }

@@ -140,9 +140,31 @@ const UI = {
 
   // ----- dialogue -----
   talk(name, lines, done) { this.closeModal(); this.dlg = { name, lines, i: 0, done }; this.showLine(); },
-  showLine() { const d = this.dlg, box = $('#dialog'); box.hidden = false; d.at = performance.now(); box.innerHTML = `<b>${d.name}</b><p>${d.lines[d.i]}</p><i>${d.i < d.lines.length - 1 ? 'Click here to continue' : 'Click here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`; },
+  // each line is spoken out letter by letter (the speaker's mouth follows the letters), pausing at commas and full
+  // stops; a click while it is still being spoken shows the rest at once, the next click moves on
+  showLine() {
+    const d = this.dlg, box = $('#dialog'); box.hidden = false; d.at = performance.now();
+    d.full = String(d.lines[d.i]); d.shown = 0; const line = d.i;
+    box.innerHTML = `<b>${d.name}</b><p></p><i>${d.i < d.lines.length - 1 ? 'Click here to continue' : 'Click here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`;
+    const p = box.querySelector('p'), plain = !/[<&]/.test(d.full);
+    if (!plain) { d.shown = d.full.length; p.innerHTML = d.full; return; }
+    // when each letter comes out (by the clock, so it keeps pace even if the page is slowed)
+    let t = 0; d.times = [...d.full].map(c => { const at = t; t += /[.!?]/.test(c) ? 300 : /[,;:]/.test(c) ? 160 : 30; return at; });
+    const iv = setInterval(() => {
+      if (this.dlg !== d || d.i !== line) { clearInterval(iv); return; }
+      this.speaking(); p.textContent = d.full.slice(0, d.shown);
+      if (d.shown >= d.full.length) clearInterval(iv);
+    }, 25);
+  },
+  // the letter being spoken right now, or null when the line is all out
+  speaking() {
+    const d = this.dlg; if (!d || d.full == null) return null;
+    if (d.times && d.shown < d.full.length) { const el = performance.now() - d.at; while (d.shown < d.full.length && d.times[d.shown] <= el) d.shown++; }
+    return d.shown < d.full.length ? d.full[d.shown - 1] || ' ' : null;
+  },
   nextLine() {
     const d = this.dlg; if (!d) return;
+    if (d.full != null && d.shown < d.full.length) { d.shown = d.full.length; const p = $('#dialog p'); if (p) p.textContent = d.full; return; }
     if (++d.i < d.lines.length) { this.showLine(); return; }
     this.dlg = null; $('#dialog').hidden = true; if (d.done) d.done();
   },
