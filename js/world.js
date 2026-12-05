@@ -223,10 +223,10 @@ const World = (() => {
     deco(54, 41, 'statue');
     put(59, 43, 'bench'); put(52, 49, 'bench');
     deco(52, 41, 'woodpile'); deco(53, 53, 'woodpile'); deco(69, 57, 'woodpile'); deco(41, 43, 'woodpile');
-    // the market: four stalls in a ring around the fountain, their counters turned in to the square,
+    // the market: four stalls in a ring around the fountain, well out in the open square away from the house walls, their counters turned in to the square,
     // each with its stallholder standing behind it on the outside
     const SQ = [56.5, 46.5];
-    [[53, 44, '#3f7a5a', 'stall1'], [60, 44, '#3f7a5a', 'stall2'], [53, 50, '#3f7a5a', 'stall1'], [60, 50, '#3f7a5a', 'stall3']].forEach(([x, y, k, look]) => {
+    [[54, 45, '#3f7a5a', 'stall1'], [59, 45, '#3f7a5a', 'stall2'], [54, 48, '#3f7a5a', 'stall1'], [59, 48, '#3f7a5a', 'stall3']].forEach(([x, y, k, look]) => {
       objs[idx(x, y)] = null; put(x, y, 'stall', k);
       const ax = x - SQ[0], ay = y - SQ[1], al = Math.hypot(ax, ay);
       let best = null, bs = -9;
@@ -861,5 +861,5 @@ const World = (() => {
       ['Larkford', 60, 107], ['Mistfen', 20, 103], ['The Hollows', 15, 121], ['Highland Quarry', 20, 133], ['Pastures', 62, 149], ['Star Hill', 92, 100], ['Glassworks', 95, 120], ['Lagoon', 112, 131]] },
     depths: { x: 147, y: 12, w: 46, h: 122, labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63], ['Main Cavern', 154, 98], ['Crystal Gallery', 182, 98], ['Sump Cavern', 182, 116]] },
   };
-  return { bunting: [[53, 44, 60, 44], [53, 50, 60, 50], [53, 44, 53, 50], [60, 44, 60, 50]], W, H, T, build, get, obj, blocked, findPath, setSea: f => { sea = f; }, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
+  return { bunting: [[54, 45, 59, 45], [54, 48, 59, 48], [54, 45, 54, 48], [59, 45, 59, 48]], W, H, T, build, get, obj, blocked, findPath, setSea: f => { sea = f; }, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
 })();

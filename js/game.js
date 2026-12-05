@@ -203,11 +203,24 @@ function walkTo(x, y) { if (agilBusy()) return; clearActivity(); P.path = World.
 function setGoal(g) { if (agilBusy()) return; clearActivity(); P.path = []; if (g.obj && g.obj.agil && !g.at) g.at = g.obj.agil.from; P.goal = g; }
 const adj = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by) === 1;
 const goalPos = g => g.obj || g.item || g.mob || g.npc;
-function reached(g) { const t = goalPos(g); if (g.at) return P.x === g.at[0] && P.y === g.at[1]; return g.kind === 'ground' ? (P.x === t.x && P.y === t.y) : g.kind === 'mob' ? inRange(P.x, P.y, t) : adj(P.x, P.y, t.x, t.y); }
+// talking, trading and so on work from wherever you stand, up to a few tiles away: across a stall or a shop counter,
+// or to someone across the street, as long as no wall stands between you. Only from further off do you walk closer,
+// and then just until you are in reach (picking a pocket still needs you right beside them)
+const TALK_REACH = 4.5;
+function talkReach(ax, ay, n) {
+  const dx = n.x - ax, dy = n.y - ay; if (!dx && !dy) return false;
+  if (Math.hypot(dx, dy) > TALK_REACH) return false;
+  if (bldAt(ax, ay) !== bldAt(n.x, n.y)) return false;
+  for (let i = 1; i < 8; i++) { const x = Math.round(ax + dx * i / 8), y = Math.round(ay + dy * i / 8), t = World.get(x, y); if (t === World.T.WALL || t === World.T.VOID) return false; }
+  return true;
+}
+const talky = g => g.kind === 'npc' && NPCS[g.npc.type].opts[g.opt] !== 'Pickpocket';
+function reached(g) { const t = goalPos(g); if (g.at) return P.x === g.at[0] && P.y === g.at[1]; return g.kind === 'ground' ? (P.x === t.x && P.y === t.y) : g.kind === 'mob' ? inRange(P.x, P.y, t) : talky(g) ? talkReach(P.x, P.y, t) : adj(P.x, P.y, t.x, t.y); }
 function pathToGoal(g) {
   const t = goalPos(g);
   if (g.at) return World.findPath(P.x, P.y, (a, b) => a === g.at[0] && b === g.at[1]);
   if (g.kind === 'mob') return World.findPath(P.x, P.y, (a, b) => inRange(a, b, t), t.x, t.y);
+  if (talky(g)) return World.findPath(P.x, P.y, (a, b) => talkReach(a, b, t), t.x, t.y);
   return g.kind === 'ground' ? World.findPath(P.x, P.y, (a, b) => a === t.x && b === t.y) : World.findPath(P.x, P.y, (a, b) => adj(a, b, t.x, t.y));
 }
 // Facing is one of 8 screen directions: 0 right, 1 down-right, 2 down, 3 down-left, 4 left, 5 up-left, 6 up, 7 up-right.

@@ -2240,7 +2240,12 @@ const Render = (() => {
     }
     // a lantern on a bracket beside every front door, lit after dark
     for (const b of World.buildings) {
-      if (!b.out) continue; const [ox, oz] = b.out, sx = oz ? -.72 : 0, sz = ox ? -.72 : 0, lx = b.dx + ox * .58 + sx, lz = b.dy + oz * .58 + sz, ly = heightAt(b.dx + ox, b.dy + oz) + DOOR_H + .3;
+      if (!b.out) continue; const [ox, oz] = b.out, cov = !!b.porch || !b.level, out = cov ? .45 : .58, sx = oz ? -.72 : 0, sz = ox ? -.72 : 0, lx = b.dx + ox * out + sx, lz = b.dy + oz * out + sz;
+      let ly = heightAt(b.dx + ox, b.dy + oz) + DOOR_H + .3;
+      // under a lean-to or a porch roof the lantern sits lower, about head height, with its cap clear of the boards
+      const base = b.level || 0;
+      if (b.porch) { const q = b.porch, dep = (oz ? q.h : q.w) + .22; ly = Math.min(ly, base + WALL_H - .1 - (WALL_H - 1.15) * ((out + .2) / dep) - .33); }
+      else if (!b.level) ly = Math.min(ly, base + WALL_H - .1 - Math.sin(.3) * (out + .1) - .33);
       B.box(iron, lx - ox * .1, ly + .22, lz - oz * .1, ox ? .22 : .03, .03, oz ? .22 : .03).box(iron, lx, ly + .14, lz, .02, .12, .02).box(iron, lx, ly + .07, lz, .17, .03, .17).box(iron, lx, ly - .1, lz, .15, .03, .15).add(CONE, iron, M(lx, ly + .12, lz, .16, .08, .16));
       L.box('#ffd890', lx, ly - .02, lz, .11, .14, .11); LIGHT_SRC.push([lx + ox * .3, ly, lz + oz * .3, 0xffc070, 1.5, 1]);
     }
@@ -2798,7 +2803,13 @@ const Render = (() => {
   function fpTarget() {
     const r = cv.getBoundingClientRect(), [cx, cy] = tileAt(r.left + r.width / 2, r.top + r.height / 2);
     const ok = (x, y) => { const o = optionsAt(x, y), f = o[0]; return f && f.label !== 'Walk here' ? f : null; };
-    if (Math.hypot(cx - P.x, cy - P.y) <= 3) { const f = ok(cx, cy); if (f) return { x: cx, y: cy, opt: f }; }
+    const who = (x, y) => G.npcs.some(n => n.x === x && n.y === y), cd = Math.hypot(cx - P.x, cy - P.y);
+    if (cd <= 3 || (cd <= 4.6 && who(cx, cy))) { const f = ok(cx, cy); if (f) return { x: cx, y: cy, opt: f }; }
+    // someone to talk to a few tiles off, near the middle of the view
+    { const fx = -Math.cos(camYaw), fz = -Math.sin(camYaw); let bn = null, bs = 1e9;
+      for (const n of G.npcs) { const dx = n.x - P.x, dz = n.y - P.y, d = Math.hypot(dx, dz); if (d < 1 || d > 4.6) continue;
+        const dot = (dx * fx + dz * fz) / d; if (dot < .93) continue; const sc = d - dot * 3; if (sc < bs) { const f = ok(n.x, n.y); if (f) { bs = sc; bn = { x: n.x, y: n.y, opt: f }; } } }
+      if (bn && !(Math.hypot(cx - P.x, cy - P.y) <= 2.3 && ok(cx, cy))) return bn; }
     const fx = -Math.cos(camYaw), fz = -Math.sin(camYaw); let best = null, bs = 1e9;
     for (let y = P.y - 2; y <= P.y + 2; y++) for (let x = P.x - 2; x <= P.x + 2; x++) {
       const dx = x - P.x, dz = y - P.y, d = Math.hypot(dx, dz); if (d > 2.3 || (!dx && !dz)) continue;
@@ -2835,6 +2846,15 @@ const Render = (() => {
 
   // ---------- lights that follow the action ----------
   const pool = []; for (let i = 0; i < 10; i++) { const l = new THREE.PointLight(0xff9040, 0, 5, 1.2); scene.add(l); pool.push(l); }
+  // the few lamps and fires nearest you in first and third person also cast shadows: posts, people and furniture
+  // throw shadows away from the flame that sway with its flicker. These lights stay in the scene all the time (adding or
+  // removing a shadow light would rebuild every shader), and one with nothing to light skips its shadow pass
+  const touchy = !matchMedia('(pointer: fine)').matches, SHADOWS = touchy ? 1 : 3, shadowLights = [];
+  for (let i = 0; i < SHADOWS; i++) {
+    const l = new THREE.PointLight(0xff9040, 0, 6, 1.2); l.castShadow = true; const sz = touchy ? 256 : 512;
+    l.shadow.mapSize.set(sz, sz); l.shadow.bias = -.004; l.shadow.normalBias = .02; l.shadow.radius = 2; l.shadow.camera.near = .3; l.shadow.camera.far = 9;
+    l.shadow.autoUpdate = false; scene.add(l); shadowLights.push(l);
+  }
   function placeLights(now, px, pz) {
     const lamps = !deep() && sky.night > .05;
     // (up close you see much further, so lamps light their surroundings from further away; each light fades in with
@@ -2845,9 +2865,13 @@ const Render = (() => {
     const edgeD = Math.min(reach, near.length > slots ? Math.sqrt(near[slots][1]) : reach);
     if (!deep() && sky.night > .2) { const l = pool[i++]; l.color.set(0xffc890); l.intensity = sky.night * 1.4; l.distance = 6; l.position.set(px + .4, 2.2, pz + .4); }
     if (deep()) { const l = pool[i++]; l.color.set(0xffd0a0); l.intensity = 2.4; l.distance = 9; l.position.set(px + .6, 2.6, pz + .6); }
-    for (const [s] of near) { if (i >= pool.length) break; const l = pool[i++]; l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : s[5] ? sky.night * 1.6 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]);
+    // the nearest few go to the shadow-casting lights (not in the overhead view, where the shadows would hardly show)
+    let si = 0;
+    for (const [s] of near) { const shadowy = view !== 'iso' && si < shadowLights.length && (s[0] - px) ** 2 + (s[2] - pz) ** 2 < 196;
+      if (!shadowy && i >= pool.length) break; const l = shadowy ? shadowLights[si++] : pool[i++]; if (shadowy) l.shadow.autoUpdate = true; l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : s[5] ? sky.night * 1.6 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]);
       l.intensity *= Math.max(0, Math.min(1, (edgeD - Math.sqrt((s[0] - px) ** 2 + (s[2] - pz) ** 2)) / 6)); }
     for (; i < pool.length; i++) pool[i].intensity = 0;
+    for (; si < shadowLights.length; si++) { shadowLights[si].intensity = 0; shadowLights[si].shadow.autoUpdate = false; }
   }
 
   // ---------- particles, splats and other flat effects (drawn on a 2D layer over the 3D view) ----------
