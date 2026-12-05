@@ -532,7 +532,8 @@ const Render = (() => {
   }
 
   // ---------- walls, roofs and signs ----------
-  const WALL_H = 1.45, CAVE_H = .85, WALL_STUB = .2;
+  // walls and doorways stand well over a person's head (people are about 1.2 tall, a bit less in the close views)
+  const WALL_H = 2, DOOR_H = 1.55, CAVE_H = .85, WALL_STUB = .2, PEOPLE_K = .82;
   // how the house you're in is cut away: 0 Cut (the near side), 1 Up (all walls up), 2 Low (all walls low)
   let wallMode = +localStorage.getItem('emberhollow-walls') || 0;
   function wallCanvas(kind, win) {
@@ -858,14 +859,14 @@ const Render = (() => {
       const dm = doorKey, g = side(dm), D = split ? new Builder() : sd(dm);
       // the wall over the door and its lintel go in a group of their own: when the house is cut away they vanish,
       // so the doorway shows as an open gap between the walls
-      if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, 1.1 + (WALL_H - 1.1) / 2, b.dy, lintel).scale.set(1, WALL_H - 1.1, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, lintel).scale.set(1, h - WALL_H, 1);
+      if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, DOOR_H + (WALL_H - DOOR_H) / 2, b.dy, lintel).scale.set(1, WALL_H - DOOR_H, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, lintel).scale.set(1, h - WALL_H, 1);
         const lOk = (a, c) => !wallAt(a, c) && !isDoor(a, c), lRun = () => false;
-        if (kind.startsWith('stone')) wallRelief(RL, b.dx, b.dy, kind, 1.17, WALL_H, false, false, lOk, lRun);
+        if (kind.startsWith('stone')) wallRelief(RL, b.dx, b.dy, kind, DOOR_H + .07, WALL_H, false, false, lOk, lRun);
         if (h > WALL_H) wallRelief(RL, b.dx, b.dy, kind + 'up', WALL_H, h, false, true, lOk, lRun); }
       const sx = oz ? 1 : 0, sz = ox ? 1 : 0;
-      for (const s of [-1, 1]) D.box('#5a3a1e', b.dx + sx * s * .42 + ox * .5, .55, b.dy + sz * s * .42 + oz * .5, ox ? .08 : .1, 1.1, oz ? .08 : .1);
-      mk(BOX, lintelMat, b.dx + ox * .5, 1.12, b.dy + oz * .5, lintel).scale.set(oz ? .96 : .1, .1, ox ? .96 : .1);
-      D.box('#7d5230', b.dx - ox * .1 + sx * .4, .54, b.dy - oz * .1 + sz * .4, ox ? .7 : .06, 1.04, oz ? .7 : .06);
+      for (const s of [-1, 1]) D.box('#5a3a1e', b.dx + sx * s * .42 + ox * .5, DOOR_H / 2, b.dy + sz * s * .42 + oz * .5, ox ? .08 : .1, DOOR_H, oz ? .08 : .1);
+      mk(BOX, lintelMat, b.dx + ox * .5, DOOR_H + .02, b.dy + oz * .5, lintel).scale.set(oz ? .96 : .1, .1, ox ? .96 : .1);
+      D.box('#7d5230', b.dx - ox * .1 + sx * .4, DOOR_H / 2 - .01, b.dy - oz * .1 + sz * .4, ox ? .7 : .06, DOOR_H - .06, oz ? .7 : .06);
       b.out = [ox, oz];
       if (split) hide(dm).add(D.mesh());
     }
@@ -1077,8 +1078,8 @@ const Render = (() => {
       });
       const set = { k, trees, parts, meshes, base: [] };
       trees.forEach((o, i) => {
-        const h = hash(o.x, o.y), s = (.88 + (h % 100) / 360) * 1.6 * (TREE_SIZE[k] || 1);
-        set.base[i] = M(o.x, Math.min(heightAt(o.x - .2, o.y - .2), heightAt(o.x + .2, o.y - .2), heightAt(o.x - .2, o.y + .2), heightAt(o.x + .2, o.y + .2)) - .02, o.y, s, s * (.92 + (h >> 8) % 20 / 100), s, (h % 628) / 100);
+        const h = hash(o.x, o.y), s = (.88 + (h % 100) / 360) * 1.6 * (TREE_SIZE[k] || 1), sy = 2;
+        set.base[i] = M(o.x, Math.min(heightAt(o.x - .2, o.y - .2), heightAt(o.x + .2, o.y - .2), heightAt(o.x - .2, o.y + .2), heightAt(o.x + .2, o.y + .2)) - .02, o.y, s * 1.3, s * sy * (.92 + (h >> 8) % 20 / 100), s * 1.3, (h % 628) / 100);
         o._set = set; o._i = i; o._dead = null;
         parts.forEach((pt, j) => meshes[j].setColorAt(i, new THREE.Color(pt.c).multiplyScalar(.92 + ((h >> (j + 3)) % 16) / 100)));
       });
@@ -2157,7 +2158,7 @@ const Render = (() => {
     }
     // a lantern on a bracket beside every front door, lit after dark
     for (const b of World.buildings) {
-      if (!b.out) continue; const [ox, oz] = b.out, sx = oz ? -.72 : 0, sz = ox ? -.72 : 0, lx = b.dx + ox * .58 + sx, lz = b.dy + oz * .58 + sz, ly = heightAt(b.dx + ox, b.dy + oz) + 1.45;
+      if (!b.out) continue; const [ox, oz] = b.out, sx = oz ? -.72 : 0, sz = ox ? -.72 : 0, lx = b.dx + ox * .58 + sx, lz = b.dy + oz * .58 + sz, ly = heightAt(b.dx + ox, b.dy + oz) + DOOR_H + .3;
       B.box(iron, lx - ox * .1, ly + .22, lz - oz * .1, ox ? .22 : .03, .03, oz ? .22 : .03).box(iron, lx, ly + .14, lz, .02, .12, .02).box(iron, lx, ly + .07, lz, .17, .03, .17).box(iron, lx, ly - .1, lz, .15, .03, .15).add(CONE, iron, M(lx, ly + .12, lz, .16, .08, .16));
       L.box('#ffd890', lx, ly - .02, lz, .11, .14, .11); LIGHT_SRC.push([lx + ox * .3, ly, lz + oz * .3, 0xffc070, 1.5, 1]);
     }
@@ -2467,11 +2468,11 @@ const Render = (() => {
     const c = Math.cos(camYaw), s = Math.sin(camYaw), cp = Math.cos(camPitch), sp = Math.sin(camPitch);
     _cd.set(-c * cp, sp, -s * cp); _cr.set(s, 0, -c);
     let side = 0;
-    if (view === 'first') { _ch.set(px - c * .12, py + 1.42, pz - s * .12); pcam.position.copy(_ch); }
+    if (view === 'first') { _ch.set(px - c * .1, py + 1.16 * PEOPLE_K, pz - s * .1); pcam.position.copy(_ch); }
     else {
       const inB = World.buildings.find(b => b.tiles.has(World.idx(Math.round(px), Math.round(pz))));
       side = W / H < 1 ? .3 : .5;
-      _ch.set(camTarget.x, camTarget.y + 1.45, camTarget.z);
+      _ch.set(camTarget.x, camTarget.y + 1.35 * PEOPLE_K, camTarget.z);
       // walk back from your head towards where the camera wants to be, and stop before a wall (or, indoors, before
       // leaving the room or rising into the rafters)
       const want = inB ? Math.min(tpDist, 3) : tpDist, top = inB ? WALL_H + .35 + (inB.level || 0) : 99;
@@ -2982,6 +2983,7 @@ const Render = (() => {
     const seen = new Set();
     const show = (e, x, z) => {
       const m = modelOf(e); seen.add(e); m.root.visible = true;
+      if (m.baseS == null) m.baseS = m.root.scale.x; const ws = m.baseS * (view === 'iso' ? 1 : PEOPLE_K); if (m.root.scale.x !== ws) m.root.scale.setScalar(ws);
       const afl = e === P && P.flags.afloat;
       const moving = !afl && (e.trail.length > 1 || (e.free && now - (e.movedAt || 0) < 90)); let y = heightAt(x, z);
       // standing in your boat, rocking on the swell; birds fly at your shoulder
