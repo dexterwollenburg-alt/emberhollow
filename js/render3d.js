@@ -2753,7 +2753,7 @@ const Render = (() => {
   rt.depthTexture = new THREE.DepthTexture(4, 4); rt.depthTexture.format = THREE.DepthStencilFormat; rt.depthTexture.type = THREE.UnsignedInt248Type;
   const postU = { tCol: { value: rt.texture }, tDep: { value: rt.depthTexture }, uRes: { value: new THREE.Vector2(4, 4) }, uNear: { value: .1 }, uFar: { value: 300 }, uOrtho: { value: 1 },
     uRadK: { value: 8 }, uAO: { value: .9 }, uExpo: { value: 1.1 }, uSat: { value: 1.1 }, uShadow: { value: new THREE.Color(.9, .96, 1.1) }, uHi: { value: new THREE.Color(1.05, 1, .94) },
-    uBloom: { value: .25 }, uVig: { value: .25 }, uHaze: { value: .2 }, uHazeC: { value: new THREE.Color(.6, .75, .9) }, uFocus: { value: 60 }, uHazeSpan: { value: 14 }, uChunk: { value: 1 }, uChunkZ: { value: 22 } };
+    uBloom: { value: .25 }, uVig: { value: .25 }, uHaze: { value: .2 }, uHazeC: { value: new THREE.Color(.6, .75, .9) }, uFocus: { value: 60 }, uHazeSpan: { value: 14 }, uChunk: { value: 1 }, uChunkZ: { value: 15 } };
   const postMat = new THREE.ShaderMaterial({ uniforms: postU, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `uniform sampler2D tCol, tDep; uniform vec2 uRes; uniform float uNear, uFar, uOrtho, uRadK, uAO, uExpo, uSat, uBloom, uVig, uHaze, uFocus, uHazeSpan, uChunk, uChunkZ;
