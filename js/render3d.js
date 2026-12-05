@@ -1195,9 +1195,12 @@ const Render = (() => {
           .add(DODE, Art.shade(grey, .08), M(-.3, .55, .22, .72, .62, .72, h % 5)).add(DODE, Art.shade(grey, -.05), M(.04, 1.02, .04, .52, .46, .52, h % 3))
           .add(DODE, Art.shade(grey, -.18), M(-.42, .1, -.38, .6, .4, .55, h % 7));
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = World.obj(o.x + a, o.y + b); if (n && n.t === 'rock') body.add(DODE, Art.shade(grey, -.07), M(a * .55, .45, b * .55, .95, .9, .95, (h >> 3) % 6)); }
+        // each seam is the ore's usual cluster shrunk into a tight knot and set into the face of the heap, at the depth
+        // of the heap's surface for its height (the main stone is about .62 across at y .3, narrowing above and below)
         R.ore(ore, h, w, ht);
         const og = ore.geometry(), mat = o.k === 'moonsilver' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a6a78 }) : VC(), seams = new THREE.Group();
-        for (let s = 0; s < 3; s++) { const a = (h % 7) + s * 2.1, c = new THREE.Mesh(og, mat); c.position.set(Math.cos(a) * .4, .18 + s * .24, Math.sin(a) * .4); c.rotation.y = -a; c.scale.setScalar(.9); c.castShadow = true; seams.add(c); }
+        for (let s = 0; s < 3; s++) { const a = (h % 7) + s * 2.1, yy = .22 + s * .2, rr = .47 * Math.sqrt(Math.max(.05, 1 - ((yy - .3) / .5) ** 2)), c = new THREE.Mesh(og, mat);
+          c.position.set(Math.cos(a) * rr, yy - .1, Math.sin(a) * rr); c.rotation.y = -a; c.scale.setScalar(.45); c.castShadow = true; seams.add(c); }
         const bm = body.mesh(); g.add(bm, seams); g.position.set(o.x, heightAt(o.x, o.y) - .15, o.y);
         g.userData.tile = () => [o.x, o.y]; scene.add(g); rocks.push({ o, ore: seams });
         return;
@@ -2241,7 +2244,10 @@ const Render = (() => {
           // a heap of dug ore in a low wooden bin: loose nuggets, no grey stone (so it is never taken for a rock to mine)
           const ORE = { copper: '#c87a3d', tin: '#c9c9cf', iron: '#a8603c', coal: '#2a2628' }, oc = ORE[o.k] || '#a8603c';
           B.box('#7a5230', x, y + .04, z, .86, .08, .86).box('#8a5a2b', x, y + .13, z - .41, .86, .18, .05).box('#8a5a2b', x, y + .13, z + .41, .86, .18, .05).box('#6b4423', x - .41, y + .13, z, .05, .18, .86).box('#6b4423', x + .41, y + .13, z, .05, .18, .86);
-          for (let i = 0; i < 16; i++) { const t = i / 16, a = i * 2.4 + h % 5, r = .3 * (1 - t), sh = i % 3 ? oc : Art.shade(oc, i % 2 ? .12 : -.12); B.add(DODE, sh, M(x + Math.cos(a) * r, y + .14 + t * .3, z + Math.sin(a) * r, .14, .11, .14, a)); }
+          // a solid heap filling the bin, with lumps lying on its surface (each sits where the heap is at that spot)
+          B.add(DODE, Art.shade(oc, -.08), M(x, y + .1, z, .76, .36, .76, h % 6));
+          for (let i = 0; i < 18; i++) { const a = i * 2.4 + h % 5, rr = .33 * Math.sqrt(((i * 7 + h) % 18 + .5) / 18), top = .1 + .17 * Math.sqrt(Math.max(0, 1 - (rr / .38) ** 2)), sh = i % 3 ? oc : Art.shade(oc, i % 2 ? .12 : -.12);
+            B.add(DODE, sh, M(x + Math.cos(a) * rr, y + top + .01, z + Math.sin(a) * rr, .13, .1, .13, a)); }
           break;
         }
         case 'picks':
@@ -2420,7 +2426,8 @@ const Render = (() => {
       else head.box(d(hair, .15), 0, .2, .1, .222, .04, .03).box(hair, 0, .2, -.15, .09, .09, .07).box(d(hair, -.15), 0, .2, -.125, .1, .03, .02);
     }
     if (L.ears) head.box(S, -.14, .14, -.01, .07, .06, .035, 0, 0, .35).box(S, .14, .14, -.01, .07, .06, .035, 0, 0, -.35);
-    if (L.beard) head.box(L.beard, 0, .03, .1, .2, .09, .035).box(L.beard, 0, -.02, .095, .13, .06, .045).box(d(L.beard, .1), 0, .066, .121, .09, .018, .015);
+    // (under a helmet only the beard below its rim shows: the moustache would poke through the face of it)
+    if (L.beard) { head.box(L.beard, 0, .03, .1, .2, .09, .035).box(L.beard, 0, -.02, .095, .13, .06, .045); if (!L.helm) head.box(d(L.beard, .1), 0, .066, .121, .09, .018, .015); }
     if (L.mask) head.box('#2a2a33', 0, .07, .107, .21, .09, .02);
     if (L.hat) head.box(L.hat, 0, .235, 0, .36, .03, .34).add(CONE, L.hat, M(0, .39, -.02, .26, .3, .26)).add(CONE, Art.shade(L.hat, -.15), M(0, .56, -.07, .12, .12, .12, 0, -.4)).box('#e8b923', 0, .26, 0, .25, .03, .24);
     if (L.helm) head.box(L.helm, 0, .125, 0, .25, .26, .24).box(d(L.helm, .3), 0, .26, 0, .19, .03, .17).box('#15121a', 0, .13, .121, .17, .03, .01).box('#15121a', 0, .085, .121, .035, .07, .01).box(d(L.helm, -.2), 0, .02, .02, .26, .03, .25);
