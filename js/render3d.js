@@ -1172,42 +1172,71 @@ const Render = (() => {
 
   // ---------- rocks ----------
   const rocks = [];
+  // each ore breaks out of its rock as big chunks of its own shape. A chunk is drawn round its own little frame: it sits
+  // on the rock's surface at the origin and stands out along +z, with +y up, so it can be set into any face of the rock
+  const PI2 = Math.PI / 2;
   const ROCKS_LOOK = {
-    copper: { stone: ['#8a7660', '#7d6b58'], size: [1, 1], ore(B, h) { for (let i = 0; i < 6; i++) { const a = i * 1.2 + h % 7, r = .25 + (i % 2) * .06; B.add(ICO, i % 3 === 2 ? '#5aa888' : '#d47a36', M(Math.cos(a) * r, .2 + (i % 3) * .08, Math.sin(a) * r, .13, .11, .13, a)); } } },
-    tin: { stone: ['#9aa2ac', '#8a929c'], size: [1, .9], ore(B, h) { for (let i = 0; i < 5; i++) { const a = i * 1.35 + h % 5, r = .27; B.box(i % 2 ? '#f2f6fa' : '#c8d2dc', Math.cos(a) * r, .2 + (i % 3) * .07, Math.sin(a) * r, .2, .04, .1, -a, .5); } } },
-    iron: { stone: ['#8a6a5e', '#7c5e54'], size: [1.05, 1.05], ore(B, h) { for (let i = 0; i < 5; i++) { const a = i * 1.3 + h % 7, r = .26; B.box(['#5e3226', '#7a4232', '#9a5a40'][i % 3], Math.cos(a) * r, .22 + (i % 3) * .08, Math.sin(a) * r, .14, .14, .14, a, .3); } } },
-    coal: { stone: ['#4a4648', '#3e3a3e'], size: [1.2, .75], ore(B, h) { for (let i = 0; i < 7; i++) { const a = i * 1.1 + h % 7, r = .28 + (i % 2) * .08; B.add(DODE, i % 3 ? '#151316' : '#2e2c36', M(Math.cos(a) * r, .14 + (i % 3) * .06, Math.sin(a) * r, .17, .15, .17, a)); } } },
-    essence: { stone: ['#b8b2c8', '#a8a2bc'], size: [1.1, 1.2], ore(B, h) { for (let i = 0; i < 4; i++) { const a = i * 1.57 + h % 5; B.box(i % 2 ? '#e8e0ff' : '#cfc4f4', Math.cos(a) * .22, .36, Math.sin(a) * .22, .08, .4, .08, a, Math.cos(a) * .3, -Math.sin(a) * .3); } B.box('#f4f0ff', 0, .62, 0, .1, .26, .1, h % 3); } },
-    moonsilver: { stone: ['#4a5468', '#3e4658'], size: [.95, 1.15], ore(B, h) { for (let i = 0; i < 6; i++) { const a = i * 1.05 + h % 7, r = .18 + (i % 2) * .1, t = .3 + (i % 3) * .12; B.add(CONE, i % 2 ? '#7fd8ea' : '#c8f4ff', M(Math.cos(a) * r, .32 + t / 2, Math.sin(a) * r, .1, t, .1, a, Math.cos(a) * .35, -Math.sin(a) * .35)); } } },
+    // copper: round knobbly nuggets, bright orange, with green patina in the cracks
+    copper: { stone: ['#8a7660', '#7d6b58'], size: [1, 1], chunk(B) {
+      B.add(ICO, '#c86a2c', M(0, 0, .1, .42, .36, .38, .3)).add(ICO, '#e08a48', M(.13, .1, .2, .22, .2, .2, 1)).add(ICO, '#b05a26', M(-.14, -.06, .18, .22, .2, .2, 2))
+        .add(ICO, '#f0a868', M(.02, .05, .3, .14, .12, .12)).add(ICO, '#5aa888', M(-.07, .14, .2, .1, .08, .08)).add(ICO, '#4a9878', M(.15, -.1, .15, .09, .07, .08)); } },
+    // tin: a book of thin silvery plates stacked one on another, fanning out of the stone
+    tin: { stone: ['#7c8290', '#70768a'], size: [1, .9], chunk(B) {
+      for (let i = 0; i < 4; i++) { const w = .32 - Math.abs(i - 1.5) * .05, y = -.1 + i * .07, z = .12 + (i % 2) * .03, r = (i - 1.5) * .18;
+        B.box('#4a5058', (i - 1.5) * .015, y - .022, z, w + .01, .012, w * .85 + .01, r, .15).box(i % 2 ? '#c4ccd6' : '#97a1ac', (i - 1.5) * .015, y, z, w, .04, w * .85, r, .15); }
+      B.box('#eef4fa', .03, .135, .2, .1, .012, .05, .27, .15); } },
+    // iron: square blocks grown into each other, rust red and dark metal
+    iron: { stone: ['#8a6a5e', '#7c5e54'], size: [1.05, 1.05], chunk(B) {
+      B.box('#6a3a2c', 0, 0, .12, .3, .3, .3, .4, .3, .2).box('#8a4a34', .14, .1, .22, .2, .2, .2, 1.1, .6, .1).box('#4e2a22', -.14, -.08, .2, .19, .19, .19, .2, .9, .5)
+        .box('#a86448', .02, .17, .17, .13, .13, .13, .7, .2, .8).box('#5a5a62', -.05, -.15, .14, .12, .12, .12, 1.3, .4, .4); } },
+    // coal: a jagged black lump with sharp splinters breaking off it and a few glassy faces
+    coal: { stone: ['#4a4648', '#3e3a3e'], size: [1.2, .75], chunk(B) {
+      B.add(DODE, '#1a181c', M(0, 0, .1, .44, .38, .4, .5, .3)).add(DODE, '#2e2c36', M(.1, .1, .18, .2, .18, .18, 1.2))
+        .add(CONE, '#151316', M(.12, .05, .3, .14, .34, .14, .3, PI2 - .3, -.4)).add(CONE, '#242228', M(-.13, -.04, .28, .12, .3, .12, .5, PI2 + .2, .5))
+        .add(CONE, '#151316', M(0, .17, .22, .1, .26, .1, 0, PI2 - .9, 0)).add(DODE, '#4a4a5a', M(-.05, -.12, .24, .1, .08, .08, .7)); } },
+    // rune essence: pale lilac columns of crystal with pointed tips
+    essence: { stone: ['#b8b2c8', '#a8a2bc'], size: [1.1, 1.2], chunk(B) {
+      for (const [x, y, l, rx, rz] of [[0, 0, .46, 0, 0], [.11, .06, .32, -.35, -.3], [-.1, -.05, .36, .3, .35]]) {
+        const T = new THREE.Matrix4().compose(new V3(x, y, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(PI2 + rx, 0, rz)), new V3(1, 1, 1));
+        B.add(CYL, '#cfc4f4', T.clone().multiply(M(0, l / 2, 0, .12, l, .12))).add(CONE, '#e8e0ff', T.clone().multiply(M(0, l + .06, 0, .12, .12, .12)));
+      } } },
+    // moonsilver: long glowing needles bursting out in a spray
+    moonsilver: { stone: ['#4a5468', '#3e4658'], size: [.95, 1.15], chunk(B) {
+      for (const [x, y, l, rx, rz, c] of [[0, 0, .62, 0, 0, '#c8f4ff'], [.1, .05, .44, -.4, -.4, '#7fd8ea'], [-.1, .04, .48, -.3, .45, '#7fd8ea'], [.02, -.1, .4, .45, .1, '#a8ecf8'], [-.06, -.06, .3, .35, .6, '#c8f4ff']])
+        B.add(CONE, c, new THREE.Matrix4().compose(new V3(x, y, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(PI2 + rx, 0, rz)), new V3(1, 1, 1)).multiply(M(0, l / 2, 0, .11, l, .11))); } },
   };
+  // set one chunk of ore into a rock at (x, y, z), standing out towards angle a (and tipped up by tilt), turned on its own
+  // axis by roll and scaled by k
+  function oreChunk(B, R, x, y, z, a, tilt, roll, k) {
+    const T = new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(-tilt, PI2 - a, roll, 'YXZ')), new V3(k, k, k));
+    const S = Object.create(B); S.add = (g, c, m) => { B.add(g, c, T.clone().multiply(m)); return S; }; R.chunk(S);
+  }
   function buildRocks() {
     World.objs.forEach(o => {
       if (!o || o.t !== 'rock') return;
       const h = hash(o.x, o.y), g = new THREE.Group(), body = new Builder(), ore = new Builder(), k = o.k;
-      // each ore has its own rock and its own look: copper nuggets with green patina on brown stone, flat silvery tin
-      // plates on pale blue-grey stone, rusty iron blocks on red stone, black coal lumps on a low dark boulder, and tall
-      // glowing moonsilver crystals on slate
+      // each ore has its own rock and its own look: a smallish boulder with big chunks of the ore breaking out of it
+      // (round copper nuggets, stacked tin plates, iron blocks, jagged coal, glowing moonsilver needles)
       const R = ROCKS_LOOK[k] || ROCKS_LOOK.copper, grey = R.stone[h % R.stone.length], [w, ht] = R.size;
+      const oreMat = () => o.k === 'moonsilver' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a6a78 }) : VC();
       if (World.get(o.x, o.y) === T.ROCKY) {
-        // in the quarry the ore is part of the hillside: a heap of big angular stones grown together with the rocks
-        // beside it, and the ore breaking out of its faces in three seams
-        body.add(DODE, grey, M(0, .3, 0, 1.3, 1.05, 1.25, h % 6)).add(DODE, Art.shade(grey, -.12), M(.22, .72, -.16, .85, .75, .8, h % 4))
-          .add(DODE, Art.shade(grey, .08), M(-.3, .55, .22, .72, .62, .72, h % 5)).add(DODE, Art.shade(grey, -.05), M(.04, 1.02, .04, .52, .46, .52, h % 3))
-          .add(DODE, Art.shade(grey, -.18), M(-.42, .1, -.38, .6, .4, .55, h % 7));
-        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = World.obj(o.x + a, o.y + b); if (n && n.t === 'rock') body.add(DODE, Art.shade(grey, -.07), M(a * .55, .45, b * .55, .95, .9, .95, (h >> 3) % 6)); }
-        // each seam is the ore's usual cluster shrunk into a tight knot and set into the face of the heap, at the depth
-        // of the heap's surface for its height (the main stone is about .62 across at y .3, narrowing above and below)
-        R.ore(ore, h, w, ht);
-        const og = ore.geometry(), mat = o.k === 'moonsilver' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a6a78 }) : VC(), seams = new THREE.Group();
-        for (let s = 0; s < 3; s++) { const a = (h % 7) + s * 2.1, yy = .22 + s * .2, rr = .47 * Math.sqrt(Math.max(.05, 1 - ((yy - .3) / .5) ** 2)), c = new THREE.Mesh(og, mat);
-          c.position.set(Math.cos(a) * rr, yy - .1, Math.sin(a) * rr); c.rotation.y = -a; c.scale.setScalar(.45); c.castShadow = true; seams.add(c); }
-        const bm = body.mesh(); g.add(bm, seams); g.position.set(o.x, heightAt(o.x, o.y) - .15, o.y);
-        g.userData.tile = () => [o.x, o.y]; scene.add(g); rocks.push({ o, ore: seams });
+        // in the quarry the rock is part of the hillside: a heap of angular stones grown together with the rocks beside
+        // it, the ore breaking out of three of its faces and its top
+        body.add(DODE, grey, M(0, .25, 0, 1, .8, .95, h % 6)).add(DODE, Art.shade(grey, -.12), M(.17, .55, -.12, .62, .55, .6, h % 4))
+          .add(DODE, Art.shade(grey, .08), M(-.24, .42, .17, .55, .48, .55, h % 5)).add(DODE, Art.shade(grey, -.18), M(-.34, .08, -.3, .48, .32, .44, h % 7));
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = World.obj(o.x + a, o.y + b); if (n && n.t === 'rock') body.add(DODE, Art.shade(grey, -.07), M(a * .55, .4, b * .55, .85, .8, .85, (h >> 3) % 6)); }
+        // the main stone is about .5 across at y .25, narrowing above and below: each chunk sits at its surface
+        for (let s = 0; s < 3; s++) { const a = (h % 7) + s * 2.1, yy = .34 + s * .1, rr = .42 * Math.sqrt(Math.max(.1, 1 - ((yy - .25) / .45) ** 2));
+          oreChunk(ore, R, Math.cos(a) * rr, yy, Math.sin(a) * rr, a, .35 + s * .12, s * 1.7 + h % 3, .85); }
+        oreChunk(ore, R, .05, .62, -.02, h % 6, PI2 - .25, h % 5, .75);
+        g.add(body.mesh(), ore.mesh(oreMat())); g.position.set(o.x, heightAt(o.x, o.y) - .15, o.y);
+        g.userData.tile = () => [o.x, o.y]; scene.add(g); rocks.push({ o, ore: g.children[1] });
         return;
       }
-      body.add(DODE, grey, M(0, .2 * ht, 0, .7 * w, .48 * ht, .62 * w, h % 6)).add(DODE, Art.shade(grey, .1), M(.12, .36 * ht, -.06, .38 * w, .3 * ht, .36 * w, h % 4)).add(DODE, Art.shade(grey, -.1), M(-.18 * w, .14, .14, .3 * w, .22, .3 * w));
-      R.ore(ore, h, w, ht);
-      const bm = body.mesh(), om = ore.mesh(o.k === 'moonsilver' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a6a78 }) : VC());
+      body.add(DODE, grey, M(0, .17 * ht, 0, .52 * w, .38 * ht, .48 * w, h % 6)).add(DODE, Art.shade(grey, .1), M(.08, .3 * ht, -.05, .28 * w, .22 * ht, .26 * w, h % 4)).add(DODE, Art.shade(grey, -.1), M(-.14 * w, .1, .1, .24 * w, .18, .24 * w));
+      for (let s = 0; s < 3; s++) { const a = (h % 7) + s * 2.1; oreChunk(ore, R, Math.cos(a) * .2 * w, (.13 + (s % 2) * .06) * ht, Math.sin(a) * .2 * w, a, .35, s * 1.7, .72); }
+      oreChunk(ore, R, 0, .32 * ht, 0, h % 6, PI2 - .2, h % 5, .65);
+      const bm = body.mesh(), om = ore.mesh(oreMat());
       g.add(bm, om); g.position.set(o.x, heightAt(o.x, o.y), o.y); g.rotation.y = (h % 628) / 100;
       { const [sx, sz] = slopeAt(o.x, o.y); if (Math.abs(sx) + Math.abs(sz) > .03) g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), new V3(-sx, 1, -sz).normalize())); }
       g.userData.tile = () => [o.x, o.y]; scene.add(g); rocks.push({ o, ore: om });
