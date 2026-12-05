@@ -3471,12 +3471,19 @@ const Render = (() => {
       if (convo) { p.tz = 0; p.hy = 0; } else if (!work && e.target !== true && !(e === P && fightTarget()) && !e.faceTest && !convo) {
         const tt = now / 1000 + seed * 3, slot = Math.floor(tt / 11), ph = tt - slot * 11, f = (slot * 2654435761 + Math.floor(seed * 10)) >>> 0;
         if (ph < 3.2) {
-          const q = Math.sin(ph / 3.2 * Math.PI) ** .6, kind = f % 6;
+          // an arm with something in its hand (a weapon, a shield, a tool) stays put: only a free hand stretches,
+          // goes behind the back, scratches or folds, so nothing gets swung round behind you unless it is put away
+          const eq = e === P && P.equip || {}, holdR = !!(m.armed || eq.weapon || m.toolKey), holdL = !!(m.shield || eq.shield);
+          const keepR = holdR && [p.rx, p.re, p.rz, p.rez], keepL = holdL && [p.lx, p.le, p.lz, p.lez];
+          const q = Math.sin(ph / 3.2 * Math.PI) ** .6, kind = holdR && holdL && f % 6 !== 0 ? 5 : f % 6;
           if (kind === 0) p.hy = Math.sin(ph * 1.9) * .75 * q;
           else if (kind === 1) { p.rx = p.lx = mix(0, -2.85, q); p.re = p.le = -.35 * q; p.rz = -.25 * q; p.lz = .25 * q; p.tx = -.12 * q; p.hx = -.2 * q; }
           else if (kind === 2) { p.lx = p.rx = mix(0, .5, q); p.le = p.re = mix(p.le, -.35, q); p.lz = mix(p.lz, .16, q); p.rz = mix(p.rz, -.16, q); p.tz = -.04 * q; p.kr = .2 * q; p.tx = mix(p.tx, -.04, q); }
           else if (kind === 3) { p.rx = mix(0, -2.5, q); p.re = mix(p.re, -2.1, q); p.rz = mix(p.rz, -.5, q); p.hx = .12 * q; p.ty = .1 * q; }
           else if (kind === 4) { p.lx = mix(0, -.92, q); p.rx = mix(0, -.8, q); p.le = mix(p.le, -.25, q); p.re = mix(p.re, -.4, q); p.lez = 1.5 * q; p.rez = -1.5 * q; p.lz = p.rz = 0; } // arms folded
+          if (keepR) [p.rx, p.re, p.rz, p.rez] = keepR;
+          if (keepL) [p.lx, p.le, p.lz, p.lez] = keepL;
+          if (kind === 4 && (holdR || holdL)) { p.lez = p.rez = 0; if (!holdL) { p.lx = mix(0, .3, q); p.lz = mix(p.lz, .2, q); } if (!holdR) { p.rx = mix(0, .3, q); p.rz = mix(p.rz, -.2, q); } } // folding needs both hands: a hand on the hip instead
         }
       }
     }
@@ -4320,11 +4327,10 @@ const Render = (() => {
     });
     const endStick = e => { if (!stick || e.pointerId !== stick.id) return; stick = null; G.stick = null; rawStick = null; stickEl.hidden = true; pressed = performance.now(); };
     cv.addEventListener('pointerup', endStick); cv.addEventListener('pointercancel', endStick);
-    // keyboard: WASD or the arrow keys steer the same way
+    // (keyboard walking was removed: see below)
     const keys = new Set(), KEYV = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
     const keyStick = () => { let x = 0, y = 0; for (const k of keys) { x += KEYV[k][0]; y += KEYV[k][1]; } G.stick = x || y ? worldDir(x * 40, y * 40) : (stick ? G.stick : null); rawStick = x || y ? [x * 40, y * 40] : (stick ? rawStick : null); };
-    document.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (KEYV[k] && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); keys.add(k); keyStick(); } });
-    document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (keys.delete(k)) keyStick(); });
+    // (the phone game is tap-to-move only, so the keys no longer walk: walking by keyboard belongs to the PC game)
     window.addEventListener('blur', () => { keys.clear(); if (!stick) { G.stick = null; rawStick = null; } });
     // in joystick mode a tap on the world does nothing, so a stray touch never sends you off somewhere; a long press still opens the menu
     cv.addEventListener('click', e => {
