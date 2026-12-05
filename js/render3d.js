@@ -2725,12 +2725,18 @@ const Render = (() => {
     const r = box.getBoundingClientRect(), cr = cv.getBoundingClientRect(), k = cv.width / cr.width, sz = 88;
     const sx = r.left + 3 + 8 - cr.left, sy = r.top + 3 + 8 - cr.top;
     const x = Math.round(sx * k), w = Math.round(sz * k), y = Math.round(cv.height - (sy + sz) * k);
+    // held steady on them: aimed at a point fixed above their feet at face height (not at the head itself, which sways,
+    // nods and leans as they talk), and eased toward it rather than following every movement
     m.head.localToWorld(_pv.set(0, .11, 0));
+    const ps = m.portSt && m.portSt.n === n ? m.portSt : (m.portSt = { n, h: _pv.y - m.root.position.y, yaw: m.yaw, x: m.root.position.x, z: m.root.position.z });
+    let dy = m.yaw - ps.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); ps.yaw += dy * .08;
+    ps.x += (m.root.position.x - ps.x) * .1; ps.z += (m.root.position.z - ps.z) * .1;
+    _pv.set(ps.x, m.root.position.y + ps.h, ps.z);
     // seen from a little to the speaker's right, so in the picture they face toward the words (to the right), the way
     // they face you
-    const fa = .62, fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), rx = -Math.cos(m.yaw), rz = Math.sin(m.yaw);
+    const fa = .62, fx = Math.sin(ps.yaw), fz = Math.cos(ps.yaw), rx = -Math.cos(ps.yaw), rz = Math.sin(ps.yaw);
     portCam.position.set(_pv.x + (fx * Math.cos(fa) + rx * Math.sin(fa)) * .9, _pv.y + .04, _pv.z + (fz * Math.cos(fa) + rz * Math.sin(fa)) * .9);
-    portCam.lookAt(_pv.x + rx * .06, _pv.y - .02, _pv.z + rz * .06);
+    portCam.lookAt(_pv.x + fx * .09, _pv.y - .02, _pv.z + fz * .09); // the middle of the face, which is forward of the head's middle
     const pm = models.get(P), bg = scene.background, fog = scene.fog, clip = renderer.clippingPlanes;
     if (pm && pm !== m) pm.root.visible = false;
     scene.background = PORT_BG; scene.fog = null;
@@ -3199,7 +3205,8 @@ const Render = (() => {
         const t = now / 260 + seed;
         p.rx = -.55 + Math.sin(t) * .3; p.re = -1.05 + Math.sin(t * 1.6) * .25; p.rz = -.12 + Math.cos(t * .8) * .1;
         p.lx = -.2 + Math.max(0, Math.sin(t * .7 + 2)) * -.4; p.le = -.5 + Math.sin(t * 1.2) * -.2; p.tx = .05; p.hx = Math.sin(t * .9) * .05;
-      } else if (!work && e.target !== true && !(e === P && fightTarget()) && !e.faceTest && !convo) {
+      }
+      if (convo) { p.tz = 0; p.hy = 0; } else if (!work && e.target !== true && !(e === P && fightTarget()) && !e.faceTest && !convo) {
         const tt = now / 1000 + seed * 3, slot = Math.floor(tt / 11), ph = tt - slot * 11, f = (slot * 2654435761 + Math.floor(seed * 10)) >>> 0;
         if (ph < 3.2) {
           const q = Math.sin(ph / 3.2 * Math.PI) ** .6, kind = f % 6;
