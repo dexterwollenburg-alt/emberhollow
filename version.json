@@ -1,5 +1,5 @@
 {
-  "build": 116,
-  "date": "2026-12-05 09:05",
-  "note": "The look-at label sits right of the Chat button instead of under it, and shows the level a thing needs (Mining 15, Woodcutting 30...) in green when you have it, red when you don't"
+  "build": 117,
+  "date": "2026-12-05 09:06",
+  "note": "Anyone you can pickpocket shows a Pickpocket: Thieving tag in the look-at label, green if you can rob them, red if not"
 }

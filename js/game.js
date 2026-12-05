@@ -257,10 +257,12 @@ function levelNeed(o) {
   return r && r[1] > 1 ? r : null;
 }
 // a tag for the look-at label: the level needed, green when you have it, red when you don't
+// (anyone with pockets to pick gets a Thieving tag, level 1 or not, so you can see who can be robbed)
 function needTag(x, y) {
-  const r = levelNeed(World.obj(x, y)); if (!r) return '';
-  const ok = lvl(r[0]) >= r[1];
-  return ` <span style="color:${ok ? '#6ee06a' : '#ff5a4a'}">(${SKILL_NAME[r[0]]} ${r[1]})</span>`;
+  const tag = (s, l, pre) => ` <span style="color:${lvl(s) >= l ? '#6ee06a' : '#ff5a4a'}">(${pre || ''}${SKILL_NAME[s]} ${l})</span>`;
+  const n = G.npcs.find(n => n.x === x && n.y === y && POCKETS[n.type] && NPCS[n.type].opts.includes('Pickpocket'));
+  if (n) return tag('thieving', POCKETS[n.type].lvl, 'Pickpocket: ');
+  const r = levelNeed(World.obj(x, y)); return r ? tag(r[0], r[1]) : '';
 }
 function objDesc(o) {
   if (XOBJ[o.t]) return XOBJ[o.t].desc(o);
