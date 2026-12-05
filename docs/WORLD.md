@@ -68,17 +68,14 @@ dig site, dungeon entrance (red), boss (skull), safe camp.
 ### EH · Emberhollow Isle (Tutorial Island: level 1 only, no xp)
 Stays small on purpose: one village and its surroundings, so new players learn everything without getting lost.
 
-**Tutorial Island rules (build 81).** The old island (y < 96, and the calm water out to the first yellow buoys, x < 116)
-only teaches. Nothing done there gives xp, though lessons still complete. Only level-1 things stand on it: plain trees,
-copper and tin, shrimp, brambles, the midden, fruit stalls, goblins, rats, chickens, cows, the gale altar and the
-homestead's seat space. The way south (the neck of land and the lake bridge) is shut until every lesson whose teacher
-lives on the island is done; after that players come and go freely. The first time they cross they keep only the
-starter kit (every island teacher's tools) and 525 coins. Saves from before build 81 with any xp are let off.
-Everything above level 1 moved into the Southreach: oak/willow/maple/yew, iron and coal (Highland Quarry), trout,
-salmon (Mistfen pools), lobster and swordfish (lagoon shore), the other rune altars (the Rune Stones), the deeper digs
-and the dungeon ladder (the Hollows), the bakery/cloth/gem stalls and a bank (Larkford market), a smithy, an alehouse,
-the full homestead plot with beast pens and garden patches, the Dune Run agility course, and the goblin warcamp,
-wolves and bandits.
+**Tutorial Island rules (build 82).** Both islands are Tutorial Island: the old island and the Southreach joined to it
+by the bridges, with all the water round them. They only teach. Nothing done there gives xp, though lessons still
+complete, and only level-1 things stand there (a sweep at the end of World.build removes or downgrades anything whose
+objLevel() in js/links.js is above 1, and drops monsters above level 4). Higher content waits for the mainland, which
+will be its own map, reached by ship from the east dock once every lesson is done; on leaving, players keep only the
+starter kit (leaveIsland() in js/game.js, not yet called). Skills with no level-1 start become skills to discover on
+the mainland. The dungeon, the Hollow King, oak to yew, iron and coal, trout to swordfish, the other rune altars, the
+deeper digs, dives, caves, wisps and sea zones are all out of reach until then.
 
 | Place | Kind | Levels | What's there |
 |---|---|---|---|

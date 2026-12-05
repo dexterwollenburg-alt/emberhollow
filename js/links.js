@@ -183,3 +183,25 @@ const LINKS = {
   merchanting: "Each trading post also buys the other land's crafts: long-press the post to sell them.",
 };
 { const tips0 = UI.skillTips; UI.skillTips = function (s) { const t = tips0.call(this, s); return LINKS[s] ? `${t} ${LINKS[s]}` : t; }; }
+
+// ---------- the level a thing in the world needs (Tutorial Island keeps only level-1 things) ----------
+function objLevel(o) {
+  const t = o.t, k = o.k;
+  if (t === 'tree') return TREES[k] ? TREES[k].lvl : 1;
+  if (t === 'rock') return ROCKS[k] ? ROCKS[k].lvl : 1;
+  if (FORAGE[t]) return FORAGE[t].lvl;
+  if (t === 'fish') return FISHING[k] ? Math.min(...FISHING[k].fish.map(f => f[1])) : 1;
+  if (t === 'stall') return STALLS[k] ? STALLS[k].lvl : 1;
+  if (t === 'runealtar') return RC[k] ? RC[k].lvl : 1;
+  if (t === 'digspot') return DIGS[k] ? DIGS[k].lvl : 1;
+  if (t === 'wreck') return WRECKS[k] ? WRECKS[k].lvl : 1;
+  if (t === 'seamark') return CHARTS[k] ? CHARTS[k].lvl : 1;
+  if (t === 'cargodrop' || t === 'berth') return ISLES[k] ? ZONES[ISLES[k].zone].lvl : 1;
+  if (t === 'zonebuoy') return 1;
+  if (t === 'wisp') return WISPS[k] ? WISPS[k][0] : 1;
+  if (t === 'hotspot') return HOUSE[k] ? HOUSE[k].tiers[0].lvl : 1;
+  if (NODES[t] && NODES[t].kinds[k]) return NODES[t].kinds[k].lvl;
+  if (o.agil) return o.agil.c.lvl;
+  if (o.cave) return o.cave.c.lvl;
+  return 1;
+}

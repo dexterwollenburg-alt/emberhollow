@@ -142,9 +142,6 @@ const COURSES = {
     { at: [29, 32], t: 'agilog', k: 'n5', name: 'Balance log', verb: 'Walk-across', xp: 7, from: [29, 33], path: [[29, 32, .32], [29, 31, .32], [29, 30, .32], [29, 29, .32], [29, 28, .32], [29, 27, 0]], say: 'You walk carefully along the log...' },
   ] },
 };
-// the Dune Run in the Southreach: the same loop round a pond above the beach, longer and better paid (the island's course teaches, and gives no xp)
-COURSES.dune = { name: 'Dune Run', lvl: 1, lap: 45, obs: COURSES.pond.obs.map(ob => Object.assign({}, ob, {
-  at: [ob.at[0] + 70, ob.at[1] + 77], from: [ob.from[0] + 70, ob.from[1] + 77], path: ob.path.map(([x, y, h]) => [x + 70, y + 77, h]), xp: Math.round(ob.xp * 1.5) })) };
 for (const id in COURSES) COURSES[id].obs.forEach((ob, i) => { ob.c = COURSES[id]; ob.cid = id; ob.i = i; });
 Object.assign(OBJ_DESC, { agilog: 'A log laid across the course. Mind your footing.', agilnet: 'A climbing net, strung tight between two posts.', agilrope: 'A rope hanging over the pond. Hold on tight.', agilwall: 'A low stone wall. Nothing a nimble person cannot get over.' });
 const agilBusy = () => !!(P && P.action && P.action.kind === 'agil');

@@ -46,7 +46,8 @@ each one finished, tested and published before the next starts. The order puts t
 ---
 
 ## Stage B: Tutorial Island
-- B0. ✅ (build 81) The island is level 1 only and gives no xp; the way south opens when its lessons are done; the first crossing keeps only the starter kit. Higher content moved into the Southreach.
+- B0. ✅ (build 82) Both islands (old island and Southreach) are Tutorial Island: level 1 only, no xp. Higher content is stripped until the mainland exists.
+- B0.2 Next big step: the mainland as its own map (Stage D1 loading system first), reached by ship from the east dock after every lesson; leaving keeps only the starter kit. Then put the higher content back there.
 - B0.1 Next: first-person and over-the-shoulder cameras with action combat; isometric goes back to classic tick combat.
 - B1. Elder Maren's starter quest (walk, bank, equip, eat, styles, prayer, map), including the new combat and a prompt.
 - B2. Linked-skill lessons: Ore to armour, A song for supper, Living off the land.
