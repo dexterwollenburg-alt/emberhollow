@@ -1,5 +1,5 @@
 {
-  "build": 110,
-  "date": "2026-12-05 07:52",
-  "note": "First and third person: the camera centres on the part of the view you can actually see. With the inventory or side panel open over the bottom (or side) of the screen, the dot, what F picks and the talking close-up all sit in the middle of what is left, and move back to the middle of the whole screen when it closes; resizing the window keeps them centred too"
+  "build": 111,
+  "date": "2026-12-05 07:56",
+  "note": "Opening the inventory no longer shifts the picture: the view stays where it is, the panel slides over it, and only the dot moves to the middle of the part still showing (F uses what is under it). Talking turns the camera so the face lands on the dot"
 }

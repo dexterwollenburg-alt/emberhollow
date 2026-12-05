@@ -2737,8 +2737,8 @@ const Render = (() => {
   let convoK = 0, convoM = null;
   const _ph = new V3(), _nh = new V3(), _cdir = new V3(), _crt = new V3(), _cpos = new V3(), _clk = new V3(), _cfw = new V3();
   // The part of the view you can actually see: the side panel (the inventory and the rest) covers the bottom of a tall
-  // screen or the right of a wide one when it is open. The close cameras aim at the middle of what is left, so the
-  // dot, F and the talking camera are always in the middle of what you see, whatever is open.
+  // screen or the right of a wide one when it is open. The picture itself stays put when it opens; the dot moves to the
+  // middle of what is left, F picks what is under it, and the talking camera turns so the face lands on it.
   let camFov = 68, camKey = '';
   function viewMid() {
     const cr = cv.getBoundingClientRect(), side = $('#side'); let l = cr.left, t = cr.top, r = cr.right, b = cr.bottom;
@@ -2750,13 +2750,14 @@ const Render = (() => {
     return { x: (l + r) / 2, y: (t + b) / 2, ox: (l + r) / 2 - (cr.left + cr.right) / 2, oy: (t + b) / 2 - (cr.top + cr.bottom) / 2 };
   }
   function applyCam(vm) {
-    const a = Math.abs(vm.ox), b = Math.abs(vm.oy), key = camFov.toFixed(2) + ',' + Math.round(vm.ox) + ',' + Math.round(vm.oy) + ',' + W + ',' + H;
+    const key = camFov.toFixed(2) + ',' + W + ',' + H;
     if (key === camKey) return; camKey = key;
-    // shift the picture so the camera's centre lands on the middle of the visible part, keeping the same scale
-    if (a < 1 && b < 1) { pcam.clearViewOffset(); pcam.aspect = W / H; pcam.fov = camFov; }
-    else { pcam.setViewOffset(W + 2 * a, H + 2 * b, a - vm.ox, b - vm.oy, W, H); pcam.aspect = (W + 2 * a) / (H + 2 * b);
-      pcam.fov = 2 * Math.atan(Math.tan(camFov * Math.PI / 360) * (H + 2 * b) / H) * 180 / Math.PI; }
-    pcam.updateProjectionMatrix();
+    pcam.aspect = W / H; pcam.fov = camFov; pcam.updateProjectionMatrix();
+  }
+  // how far the dot sits from the middle of the picture, as angles: [to the right, upward]
+  function dotAngles() {
+    const vm = viewMid(), t = Math.tan(camFov * Math.PI / 360);
+    return [Math.atan(vm.ox / (W / 2) * t * (W / H)), Math.atan(-vm.oy / (H / 2) * t)];
   }
   function convoCam(dt) {
     const d = UI.dlg, n = d && d.npc, m = n && models.get(n), on = !!(m && m.head && !G.paused);
@@ -2771,9 +2772,10 @@ const Render = (() => {
     if (view === 'first') {
       // turn your head to the speaker's face (this is where you are left looking afterwards, too)
       if (!on) return;
-      const dx = _nh.x - pcam.position.x, dy = _nh.y - pcam.position.y, dz = _nh.z - pcam.position.z, k = Math.min(1, dt * 6);
-      let a = Math.atan2(-dz, -dx) - camYaw; a = Math.atan2(Math.sin(a), Math.cos(a)); yawGoal = null; setYaw(camYaw + a * k);
-      camPitch += (Math.atan2(dy, Math.hypot(dx, dz)) - camPitch) * k;
+      // (aimed a little off the middle when the panel is open, so the face sits on the dot)
+      const dx = _nh.x - pcam.position.x, dy = _nh.y - pcam.position.y, dz = _nh.z - pcam.position.z, k = Math.min(1, dt * 6), [ah, av] = dotAngles();
+      let a = Math.atan2(-dz, -dx) - ah - camYaw; a = Math.atan2(Math.sin(a), Math.cos(a)); yawGoal = null; setYaw(camYaw + a * k);
+      camPitch += (Math.atan2(dy, Math.hypot(dx, dz)) - av - camPitch) * k;
       return;
     }
     // over the shoulder: from behind you and to your right, looking past you at them
@@ -2794,6 +2796,8 @@ const Render = (() => {
     pcam.getWorldDirection(_cfw); const nt = _cfw.multiplyScalar(6).add(pcam.position);
     const e = convoK * convoK * (3 - 2 * convoK);
     pcam.position.lerp(_cpos, e); nt.lerp(_clk, e); pcam.lookAt(nt);
+    // turned a little so the pair sit in the middle of the uncovered part of the screen
+    const [ah, av] = dotAngles(); pcam.rotateY(ah * e); pcam.rotateX(-av * e);
   }
   // From above, the one you are talking to appears in a little framed portrait at the left of the conversation box: the
   // same person, drawn again close up, so you see them blink, look about and talk.
