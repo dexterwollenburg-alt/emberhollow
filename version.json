@@ -1,5 +1,5 @@
 {
-  "build": 103,
-  "date": "2026-12-05 07:05",
-  "note": "Talking reaches 3 tiles now instead of four or five: still across a stall or a counter, but no longer from across the square"
+  "build": 104,
+  "date": "2026-12-05 07:08",
+  "note": "First person: tap Alt to get a pointer and it stays free while any menu, window or the side panel is open; the camera only takes the mouse back once they are all shut, when you tap Alt again, or when you click out in the world. No more head jerk when clicking a menu (the jump browsers send when the mouse is taken back is skipped too)"
 }

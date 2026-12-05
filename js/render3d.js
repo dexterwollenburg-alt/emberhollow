@@ -2785,12 +2785,17 @@ const Render = (() => {
     return [(s * dx + c * dy) / l * push, (-c * dx + s * dy) / l * push];
   }
   // first person: the mouse (on a computer) and the F key
-  let altFree = false, lockTry = 0, softMX = -1, softMY = -1;
+  // Alt lets the cursor go and it stays free while you use the menus: it is only taken back once every menu, window
+  // and the side panel you opened is shut again, or when you press Alt again or click out in the world
+  let altFree = false, sawMenu = false, lockTry = 0, softMX = -1, softMY = -1, lockedAt = 0;
+  const menusOpen = () => !!(UI.dlg || UI.mode || G.paused || !$('#bigmap').hidden || ($('#ctx') && !$('#ctx').hidden) || !document.body.classList.contains('closed'));
+  const freeMouse = () => { altFree = true; sawMenu = false; if (locked()) document.exitPointerLock(); };
   // Some windows (the browser built into the Claude app, for one) don't let a page hold the mouse. There the camera
   // follows the mouse as it moves, with no button held, the cursor is hidden, and resting it near an edge of the screen
   // keeps turning that way.
   let canLock = !(document.featurePolicy && document.featurePolicy.allowsFeature && !document.featurePolicy.allowsFeature('pointer-lock'));
   const softLook = () => view === 'first' && !canLock && finePointer() && !altFree && !UI.dlg && !UI.mode && !G.paused;
+  document.addEventListener('pointerlockchange', () => { if (locked()) lockedAt = performance.now(); });
   const mouseLooks = () => view === 'first' && (locked() || softLook());
   const finePointer = () => matchMedia('(pointer: fine)').matches && !(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
   const locked = () => document.pointerLockElement === cv;
@@ -2833,7 +2838,7 @@ const Render = (() => {
     if (v === 'first') { const lb = $('#hover'); if (lb) lb.innerHTML = ''; }
     resize(); syncViewUi();
     if (typeof Combat !== 'undefined' && Combat.on !== (v !== 'iso')) Combat.set(v !== 'iso');
-    msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : (finePointer() ? 'View: first person. The mouse looks round (hold Alt for a pointer), WASD moves, click to swing, F to use what is in front of you. V changes the view.' + (canLock ? '' : ' (This window will not let the game hold the mouse, so rest it near an edge of the screen to keep turning.)') : 'View: first person. Fights are in real time: drag to look round, the stick to move.'), 'dim');
+    msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : (finePointer() ? 'View: first person. The mouse looks round (Alt gives you a pointer for the menus until you close them, or press Alt again), WASD moves, click to swing, F to use what is in front of you. V changes the view.' + (canLock ? '' : ' (This window will not let the game hold the mouse, so rest it near an edge of the screen to keep turning.)') : 'View: first person. Fights are in real time: drag to look round, the stick to move.'), 'dim');
   }
   function syncViewUi() {
     const b = $('#viewbtn'); if (b) { b.textContent = { iso: 'Iso', third: '3rd', first: '1st' }[view]; b.title = 'View: ' + { iso: 'from above (classic fights)', third: 'over the shoulder (action fights)', first: 'first person (action fights)' }[view] + '. Tap or V to change.'; }
@@ -3687,6 +3692,7 @@ const Render = (() => {
     const wantsPointer = UI.dlg || UI.mode || G.paused || !$('#bigmap').hidden || $('#ctx') && !$('#ctx').hidden;
     if (locked() && wantsPointer) document.exitPointerLock();
     else if (view === 'first' && canLock && !locked() && !wantsPointer && !altFree && finePointer() && now - lockTry > 700) { lockTry = now; lockMouse(); }
+    if (altFree) { if (menusOpen()) sawMenu = true; else if (sawMenu) { altFree = sawMenu = false; softMX = -1; } }
     // where the mouse can't be held: rest it near an edge to keep turning
     const soft = softLook(); document.body.classList.toggle('softlook', soft);
     if (soft && softMX >= 0) {
@@ -4100,28 +4106,33 @@ const Render = (() => {
     if (wb) wb.addEventListener('click', e => { e.stopPropagation(); setWalls((wallMode + 1) % 3); });
     document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) setWalls((wallMode + 1) % 3); });
     cv.addEventListener('wheel', e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 : -1); }, { passive: false });
-    // first person on a computer: the mouse is held in the middle (hidden) and moving it turns your head; hold Alt to
-    // let the cursor go (for the menus), let go of Alt to look round again. Esc lets it go too; click to take it back.
+    // first person on a computer: the mouse is held in the middle (hidden) and moving it turns your head; press Alt to
+    // let the cursor go (for the menus); it is taken back when they are all shut, on Alt again, or a click in the world.
     // in first person, with the mouse held: the left button swings (hold it to keep swinging), as F does
     document.addEventListener('mousedown', e => {
+      // with the cursor let go, a click out in the world (no menus open) takes the mouse back, without swinging
+      if (altFree && e.button === 0 && e.target === cv && view === 'first' && !menusOpen()) { altFree = false; e.preventDefault(); if (canLock) { lockTry = performance.now(); lockMouse(); } return; }
       if (!mouseLooks() || e.button !== 0 || e.target !== cv && !locked()) return;
       e.preventDefault();
       if (typeof Combat !== 'undefined' && Combat.on && !UI.dlg) { combatAttack(performance.now(), true); Combat.hold = true; }
     });
     document.addEventListener('mouseup', e => { if (e.button === 0 && typeof Combat !== 'undefined') Combat.hold = false; });
     document.addEventListener('mousemove', e => {
-      softMX = e.clientX; softMY = e.clientY;
+      const was = softMX; softMX = e.clientX; softMY = e.clientY;
       if (!mouseLooks()) return;
+      // just after the mouse is taken back, browsers can report one big jump: skip it rather than whip your head round
+      if (locked() && performance.now() - lockedAt < 150) return;
+      if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;
+      if (!locked() && was < 0) return;
       yawGoal = null; setYaw(camYaw + e.movementX * .0026); camPitch = Math.max(-1.3, Math.min(1.2, camPitch - e.movementY * .0024));
     });
     document.addEventListener('keydown', e => {
-      if (e.key !== 'Alt' || view !== 'first') return; e.preventDefault();
-      if (locked()) { altFree = true; document.exitPointerLock(); }
+      if (e.key !== 'Alt' || view !== 'first' || e.repeat) return; e.preventDefault();
+      // Alt lets the mouse go; Alt again takes it back (if no menu is open)
+      if (altFree) { if (!menusOpen()) { altFree = false; if (canLock) { lockTry = performance.now(); lockMouse(); } } }
+      else if (locked() || softLook()) freeMouse();
     });
-    document.addEventListener('keyup', e => {
-      if (e.key !== 'Alt') return; e.preventDefault();
-      if (altFree) { altFree = false; if (view === 'first' && !UI.dlg && !UI.mode) lockMouse(); }
-    });
+    document.addEventListener('keyup', e => { if (e.key === 'Alt') e.preventDefault(); });
     // what is under the crosshair, shown at the top of the screen with the key that uses it
     setInterval(() => {
       if (view !== 'first' || !P) return;
