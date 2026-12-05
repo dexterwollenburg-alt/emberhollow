@@ -863,10 +863,10 @@ function spotNear(x, y, r, n, ok) {
 }
 function goTo(n, t) { if (!t) return false; const p = World.findPath(n.x, n.y, (x, y) => x === t[0] && y === t[1]); if (!p || !p.length) return false; n.path = p; n.stuck = 0; return true; }
 function say(n, text) { n.say = text; n.sayAt = performance.now(); }
-// rain: most folk make for the nearest roof (their home, a shop or a neighbour's) and wait it out; about a third have an
-// umbrella and carry on with their day under it
+// rain: most folk have an umbrella and carry on with their day under it; the rest (about a quarter) make for the
+// nearest roof (their home, a shop or a neighbour's), hands over their heads, and wait it out
 function rainShy(n) {
-  if (n.umb == null) n.umb = Math.random() < .35;
+  if (n.umb == null) n.umb = Math.random() < .75;
   return G.raining && !n.umb && (n.role === 'folk' || n.role === 'farmer');
 }
 function seekShelter(n) {
@@ -956,6 +956,18 @@ function npcArrive(n) {
   n.work = t.work ? { kind: t.work } : null;
   n.wait = G.tick + rnd(...(t.linger || [4, 10]));
 }
+// what each of the four market stalls in the square sells: small, cheap things (food for the road, trinkets, cloth)
+const STALL_WARES = {
+  '54,45': { shop: 'stall_fruit', who: 'Fruit seller', lines: ['Apples, berries, nuts from the hazel copse, and honeycomb when the bees are kind.', 'An apple a day, they say. I say two.'] },
+  '59,45': { shop: 'stall_baker', who: 'Baker', lines: ['Bread from my own oven this morning, and shrimp cooked fresh. Something for the road?', 'Mind the crust, it bites back.'] },
+  '54,48': { shop: 'stall_trinkets', who: 'Trinket seller', lines: ['Beads, rings, a candle for a dark night, a cap for a cold one. Little things, but they make a day.', 'That copper ring would suit you. Everyone says so. I say so.'] },
+  '59,48': { shop: 'stall_cloth', who: 'Clothier', lines: ['Wool and linen, thread and needles, and a scarf or two if the wind is up.', 'Spin your own and you will not need me. Until then, here I am.'] },
+};
+SHOPS.stall_fruit = { name: 'Fruit Stall', stock: ['apple', 'crab_apple', 'berries', 'hazelnuts', 'honeycomb'] };
+SHOPS.stall_baker = { name: "Baker's Stall", stock: ['bread', 'cooked_shrimp', 'barley_ale'] };
+SHOPS.stall_trinkets = { name: 'Trinket Stall', stock: ['glass_bead', 'copper_ring', 'tallow_candle', 'wool_cap', 'wool_gloves'] };
+SHOPS.stall_cloth = { name: "Clothier's Stall", stock: ['wool', 'linen_thread', 'needle', 'wool_cloth', 'wool_scarf'] };
+function stallWares(n) { const o = stallOf(n); return o ? STALL_WARES[o.x + ',' + o.y] : null; }
 // the stall a stallholder stands behind
 function stallOf(n) { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const o = World.obj(n.hx + a, n.hy + b); if (o && o.t === 'stall') return o; } return null; }
 // the customer's side of a stall: the tile in front of it, towards the middle of the square
@@ -1122,7 +1134,8 @@ function freeMove(dt, now) {
   P.blendAt = 0;
   if (P.goal || P.action || P.path.length || UI.mode || UI.dlg) { clearActivity(); P.path = []; }
   const [vx, vy] = G.stick, m = Math.hypot(vx, vy); if (m < .01) return;
-  const step = FREE_SPEED * agilSpeed() * Math.max(.4, Math.min(1, m)) * dt, ux = vx / m * step, uy = vy / m * step;
+  // holding Shift: sprinting, about two-thirds faster
+  const step = FREE_SPEED * agilSpeed() * Math.max(.4, Math.min(1, m)) * (G.sprint ? 1.65 : 1) * dt, ux = vx / m * step, uy = vy / m * step;
   // slide along walls: try the whole step, then each half of it on its own (and never get stuck inside something)
   if (!freeClear(P.fx, P.fy)) { P.fx += ux; P.fy += uy; }
   else if (freeClear(P.fx + ux, P.fy + uy)) { P.fx += ux; P.fy += uy; }
@@ -1169,7 +1182,11 @@ function playerTick() {
     const p = pathToGoal(g);
     if (!p) { if (!g.auto) msg("I can't reach that."); P.goal = g = null; P.path = []; } else P.path = p;
   }
-  for (let i = 0, n = stepsPerTick(); i < n && P.path.length && !stunned; i++) {
+  // running (a double click, or Shift held): one tile more each tick
+  const running = (P.runPath || G.sprint) && !(typeof afloat === 'function' && afloat());
+  if (!P.path.length && !P.goal) P.runPath = false;
+  P.running = running && P.path.length > 0;
+  for (let i = 0, n = stepsPerTick() + (running ? 1 : 0); i < n && P.path.length && !stunned; i++) {
     const [nx, ny] = P.path.shift();
     if (World.blocked(nx, ny)) { P.path = []; break; }
     face(P, nx, ny); P.x = nx; P.y = ny; P.trail.push([nx, ny]);
@@ -1353,8 +1370,9 @@ const NPCS = {
   forager: { name: 'Forager Wren', opts: ['Learn', 'Talk-to'], act: [() => teach('forager'), () => UI.talk('Forager Wren', ['Everything in this glade can be picked: brambles, toadstools, herbs, hazel. Try them all as you get better.', 'Seeds? Hold on to them. The farmers on the east road buy them, and they say one day you will grow your own.'])], desc: 'Her pockets are full of seeds and her hair is full of leaves.' },
   gemtrader: { name: 'Della the Gem Trader', opts: ['Trade', 'Talk-to'], desc: 'She squints at everything through a little glass.',
     act: [() => UI.openShop('gems'), () => UI.talk('Della the Gem Trader', ['Gems! Sapphires, emeralds, rubies, and once in a blue moon a diamond. The mine gives them up now and then, and so do birds\' nests and old caskets.', 'Bring me a chisel and a workbench and you can cut them yourself. Cut gems sell for twice as much. I buy either.', 'And keep your fingers off my stall. The guards know me.'])] },
-  stallholder: { name: 'Stallholder', opts: ['Talk-to'], desc: 'Minding the stall, and its takings.',
-    act: [n => { const o = stallOf(n), st = o && STALLS[o.k]; UI.talk(st ? st.name.replace(' stall', '') + ' seller' : 'Stallholder', [['Fresh today! Have a look.', 'Best prices in the square, I promise you.', 'Keep your hands where I can see them, mind. Someone has been helping themselves.'][Math.floor(Math.random() * 3)]]); }] },
+  stallholder: { name: 'Stallholder', opts: ['Trade', 'Talk-to'], desc: 'Minding the stall, and its takings.',
+    act: [n => { const w = stallWares(n); if (w) UI.openShop(w.shop); else NPCS.stallholder.act[1](n); },
+      n => { const w = stallWares(n); UI.talk(w ? w.who : 'Stallholder', [w ? w.lines[Math.floor(Math.random() * w.lines.length)] : 'Fresh today! Have a look.', ['Best prices in the square, I promise you.', 'Keep your hands where I can see them, mind. Someone has been helping themselves.', 'Rain or shine, the market opens.'][Math.floor(Math.random() * 3)]]); }] },
   villager: { name: 'Villager', opts: ['Talk-to', 'Pickpocket'], desc: 'One of the good folk of Emberhollow.',
     act: [() => UI.talk('Villager', [['Lovely day for it, isn\'t it?', 'Mind the stalls. The stallholders turn their backs, but the guards do not.', 'Have you tried lighting a fire on the road? Warms the soul.', 'I buried my old dog\'s bones by the chapel. The altar there is said to be blessed.'][Math.floor(Math.random() * 4)]]), n => pickpocket(n)] },
   farmer: { name: 'Farmer', opts: ['Talk-to', 'Pickpocket', 'Sell-seeds'], desc: 'Strong hands, muddy boots.',

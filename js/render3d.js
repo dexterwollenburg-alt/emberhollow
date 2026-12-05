@@ -298,6 +298,28 @@ const Render = (() => {
     return 1 - Math.min(.42, n * .13);
   }
   let groundMesh, waterMesh, waterMat; const foamLap = { value: 0 }, waterTime = { value: 0 };
+  // wet ground after rain: the earth darkens (dirt most, grass a little), and stone and puddles take on a sheen of the
+  // sky, strongest looking along the ground. uWet climbs while it rains and dries off slowly afterwards
+  const uWet = { value: 0 }, uWetSky = { value: new THREE.Color(0xb8c0c8) };
+  function wetShader(sh, stone) {
+    sh.uniforms.uWet = uWet; sh.uniforms.uWetSky = uWetSky;
+    sh.vertexShader = 'varying vec3 vWetP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWetP = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = 'uniform float uWet;\nuniform vec3 uWetSky;\nvarying vec3 vWetP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float wShine = 0.;
+      if (uWet > .001) {
+        vec3 dc = diffuseColor.rgb; float wSat = max(max(dc.r, dc.g), dc.b) - min(min(dc.r, dc.g), dc.b);
+        float wGreen = ${stone ? '0.' : 'smoothstep(.0, .07, dc.g - max(dc.r, dc.b))'};
+        float wStone = ${stone ? '1.' : '(1. - smoothstep(.06, .16, wSat)) * (1. - wGreen)'};
+        float wDirt = (1. - wGreen) * (1. - wStone);
+        float wN = sin(vWetP.x * .9 + sin(vWetP.z * .7) * 1.7) * sin(vWetP.z * .8 + sin(vWetP.x * .6) * 1.3);
+        float wPud = smoothstep(.4, .75, wN) * (1. - wGreen) * smoothstep(.5, 1., uWet);
+        diffuseColor.rgb *= 1. - uWet * (wGreen * .15 + wStone * .4 + wDirt * .5 + wPud * .15);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * diffuseColor.rgb * 2.2, uWet * .25 * (1. - wGreen));
+        wShine = uWet * (wStone * .4 + wDirt * .14 + wPud * .65);
+      }`).replace('#include <opaque_fragment>', `if (wShine > 0.) { float wF = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 5.);
+        outgoingLight = mix(outgoingLight, uWetSky, clamp(wShine * (.04 + wF * .95), 0., .5)); }
+      #include <opaque_fragment>`);
+  }
   function buildGround() {
     const pos = [], uv = [], col = [], idx = [], wpos = [], wuv = [], fpos = [];
     let n = 0;
@@ -355,6 +377,7 @@ const Render = (() => {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge);`);
       sh.uniforms.uSea = { value: sky.sea };
       sh.fragmentShader = 'uniform vec3 uSea;\n' + sh.fragmentShader;
+      wetShader(sh, false);
     };
     groundMesh = new THREE.Mesh(g, gm);
     groundMesh.receiveShadow = true; scene.add(groundMesh);
@@ -510,7 +533,7 @@ const Render = (() => {
       '#include <begin_vertex>\nvec2 d = uSun * cs.z;\ntransformed.x += cs.x > .5 ? max(0., d.x) : min(0., d.x);\ntransformed.z += cs.y > .5 ? max(0., d.y) : min(0., d.y);');
   };
   function buildCobbles() {
-    const CX = 20, CZ = 16, ROWS = 4, SW = .3, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const CX = 20, CZ = 16, ROWS = 4, SW = .3, mat = new THREE.MeshLambertMaterial({ vertexColors: true }); mat.onBeforeCompile = sh => wetShader(sh, true);
     const isC = (x, y) => World.get(x, y) === T.COBBLE, c = new THREE.Color(), c2 = new THREE.Color();
     for (let bz = 0; bz < World.H; bz += CZ) for (let bx = 0; bx < World.W; bx += CX) {
       const pos = [], col = [], spos = [], scs = [];
@@ -3031,9 +3054,12 @@ const Render = (() => {
     }
     const tx = Math.round(x), tz = Math.round(z); return tx < 0 || tz < 0 || tx >= World.W || tz >= World.H ? 0 : dryMap[tz * World.W + tx];
   }
-  let wetNow = 0;
+  let wetNow = 0, wetT = 0;
   function updateWeather(now, cx, cy, cz, dark) {
     const cover = cloudCover(), wet = wetNow = dark ? 0 : Math.max(0, (cover - .72) / .28);
+    // the ground soaks up over about a minute of rain and dries over a few minutes after
+    { const dts = Math.min(1, Math.max(0, (now - (wetT || now)) / 1000)); wetT = now; const goal = wet > 0 ? Math.min(1, .45 + wet * .8) : 0;
+      uWet.value += goal > uWet.value ? Math.min(goal - uWet.value, dts / 50) : -Math.min(uWet.value - goal, dts / 200); }
     rain.visible = raining = wet > 0;
     if (wet > 0) {
       // the drops: half fall close round you (where you see them most), half further out; each its own length and
@@ -3230,7 +3256,15 @@ const Render = (() => {
     const umb = m.umbG && m.umbG.visible && !work;
     // walking: each leg swings from the hip and folds at the knee as it comes forward; the hips drop as the legs
     // part (so the feet stay on the ground), the shoulders twist against the hips and the arms swing with a bend
-    if (moving) {
+    const sprint = moving && e === P && (P.running || (P.free && G.sprint && G.stick));
+    if (sprint) {
+      // running: a quicker, longer stride, knees driven high, the body leaning in, and the arms bent hard and pumping
+      // from the shoulder; a bounce at each push off
+      const t = now / 68 + seed, w = Math.sin(t), c = Math.cos(t);
+      p.legs = w * .9; p.kl = .2 + Math.max(0, -c) * 1.45; p.kr = .2 + Math.max(0, c) * 1.45;
+      p.lx = -w * 1.05 - .15; p.rx = w * 1.05 - .15; p.le = -1.35 - Math.max(0, -w) * .25; p.re = -1.35 - Math.max(0, w) * .25; p.lz = -.12; p.rz = .12;
+      p.bob = -HIP * (1 - Math.cos(w * .9)) * sc + Math.abs(Math.sin(t)) * .045 * sc; p.ty = -w * .2; p.tz = w * .03; p.tx = .24; p.hy = w * .06; p.hx = -.12;
+    } else if (moving) {
       const t = now / 95 + seed, w = Math.sin(t), c = Math.cos(t);
       p.legs = w * .62; p.kl = .08 + Math.max(0, -c) * .95; p.kr = .08 + Math.max(0, c) * .95;
       p.lx = -w * .55; p.rx = w * .55; p.le = -.3 - Math.max(0, -w) * .4; p.re = -.3 - Math.max(0, w) * .4; p.lz = -.06; p.rz = .06;
@@ -3379,10 +3413,12 @@ const Render = (() => {
     if (du >= 0) { p.roll = ease(du) * 1.45; p.sink = -ease(du) * .15; p.lx = p.rx = -.3; p.two = false; }
     // holding an umbrella up over your head in the right hand
     if (umb && !(su >= 0 && su < 1)) { p.rx = -.5 + (moving ? Math.sin(now / 95 + seed) * .05 : 0); p.re = -1.15; p.rz = -.12; p.two = false; }
+    // caught in the rain with no umbrella: both hands up over the head, hunched forward
+    else if (m.coverHead && !work && !(su >= 0 && su < 1)) { p.lx = p.rx = -2.45; p.le = p.re = -2.05; p.lz = .5; p.rz = -.5; p.tx += .12; p.hx = (p.hx || 0) + .1; p.two = false; }
     if (p.sink <= -.14 && !e.dead && !p.crawl && m.knees) { p.kneel = 1; p.sink = -.2 * sc; }
     // whenever the kind of pose changes (starting or stopping, a new job, squaring up to fight) the limbs move to the
     // new pose over a moment instead of jumping
-    const key = (moving ? 'm' : 's') + (work ? work.kind : '') + (fighting ? 'f' : '') + (umb ? 'u' : '') + (e.dead ? 'd' : '');
+    const key = (moving ? (sprint ? 'r' : 'm') : 's') + (work ? work.kind : '') + (fighting ? 'f' : '') + (umb ? 'u' : '') + (m.coverHead ? 'h' : '') + (e.dead ? 'd' : '');
     if (key !== m.pkey) { m.pkey = key; m.blendT = now; }
     const dtp = Math.min(.1, Math.max(0, (now - (m.lastT || now)) / 1000)); m.lastT = now;
     if (m.pp && now - m.blendT < 450) { const k = Math.min(1, dtp * 9); for (const f of POSE_F) p[f] = m.pp[f] + (p[f] - m.pp[f]) * k; }
@@ -3510,6 +3546,7 @@ const Render = (() => {
         fog.color.lerp(_grey, w * .7);
         if (view !== 'iso') { fog.near -= w * 19; fog.far -= w * 36; scene.background = fog.color; skyU.uHor.value.copy(fog.color); skyU.uZen.value.lerp(fog.color, w * .5); } else { fog.near -= w * 14; fog.far -= w * 18; }
       }
+      uWetSky.value.copy(fog.color);
     }
     // a colour wash over the whole view (warm in the evening, blue at night) and lamp-lit windows after dark
     const washA = dark ? 0 : sky.washA * (postOn ? .55 : 1);
@@ -3599,7 +3636,10 @@ const Render = (() => {
       const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
       if (m.eyes) lookAbout(m, e, now, x, z);
       if (m.kind === 'human' && e !== P) {
-        const want = raining && e.umb && !/guard|captain|soldier|knight/.test(e.type || '') && !World.buildings.some(b => b.tiles.has(World.idx(e.x, e.y))) && !(G.cover && G.cover.has(World.idx(e.x, e.y)));
+        // out in the rain everyone but the guards has an umbrella up (trainers at their posts too), put away again
+        // indoors and under cover; the few with none hold their hands over their heads and hurry for a roof
+        const wetHere = raining && !/guard|captain|soldier|knight/.test(e.type || '') && !World.buildings.some(b => b.tiles.has(World.idx(e.x, e.y))) && !(G.cover && G.cover.has(World.idx(e.x, e.y)));
+        const want = wetHere && e.umb !== false; m.coverHead = wetHere && e.umb === false;
         if (want && !m.umbG) {
           const cols = ['#b8383a', '#2f5f9a', '#3f7a4a', '#d8a040', '#6a4a8a', '#2a2a30'], c = cols[(e.x * 7 + e.y * 13 + (e.hx || 0)) % cols.length], U = new Builder();
           // drawn upright from the hand: a hooked handle, the shaft, and the canopy over the head (the hand sits in
@@ -4064,7 +4104,16 @@ const Render = (() => {
     cv.addEventListener('click', e => {
       // in first person a click never walks or uses anything: on a computer it takes hold of the mouse for looking round
       if (view === 'first') return;
-      if (UI.controls === 'stick' || performance.now() - pressed < 700) return; act(e.clientX, e.clientY); });
+      if (UI.controls === 'stick' || performance.now() - pressed < 700) return;
+      // a double click (or double tap) runs there instead of walking
+      const t = performance.now(), dbl = lastClick && t - lastClick[0] < 420 && Math.hypot(e.clientX - lastClick[1], e.clientY - lastClick[2]) < 40;
+      lastClick = dbl ? null : [t, e.clientX, e.clientY];
+      act(e.clientX, e.clientY); if (P) P.runPath = dbl || (P.runPath && dbl); });
+    let lastClick = null;
+    // Shift held: sprint (in every view)
+    document.addEventListener('keydown', e => { if (e.key === 'Shift') G.sprint = true; });
+    document.addEventListener('keyup', e => { if (e.key === 'Shift') G.sprint = false; });
+    window.addEventListener('blur', () => { G.sprint = false; });
     const menuOpts = (tx, ty) => optionsAt(tx, ty).filter(o => !(UI.controls === 'stick' && o.label === 'Walk here'));
     cv.addEventListener('contextmenu', e => { e.preventDefault(); if (view === 'first' || performance.now() - pressed < 700) return; const [tx, ty] = tileAt(e.clientX, e.clientY); const o = menuOpts(tx, ty); if (o.length) UI.menu(e.clientX, e.clientY, o); });
     cv.addEventListener('touchstart', e => {
@@ -4175,7 +4224,7 @@ const Render = (() => {
     });
   }
 
-  return { get raining() { return raining; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;
