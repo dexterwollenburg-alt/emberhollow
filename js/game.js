@@ -204,9 +204,9 @@ function setGoal(g) { if (agilBusy()) return; clearActivity(); P.path = []; if (
 const adj = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by) === 1;
 const goalPos = g => g.obj || g.item || g.mob || g.npc;
 // talking, trading and so on work from wherever you stand, up to a few tiles away: across a stall or a shop counter,
-// or to someone across the street, as long as no wall stands between you. Only from further off do you walk closer,
+// or to someone a few steps off, as long as no wall stands between you. Only from further off do you walk closer,
 // and then just until you are in reach (picking a pocket still needs you right beside them)
-const TALK_REACH = 4.5;
+const TALK_REACH = 3;
 function talkReach(ax, ay, n) {
   const dx = n.x - ax, dy = n.y - ay; if (!dx && !dy) return false;
   if (Math.hypot(dx, dy) > TALK_REACH) return false;

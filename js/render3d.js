@@ -2804,10 +2804,10 @@ const Render = (() => {
     const r = cv.getBoundingClientRect(), [cx, cy] = tileAt(r.left + r.width / 2, r.top + r.height / 2);
     const ok = (x, y) => { const o = optionsAt(x, y), f = o[0]; return f && f.label !== 'Walk here' ? f : null; };
     const who = (x, y) => G.npcs.some(n => n.x === x && n.y === y), cd = Math.hypot(cx - P.x, cy - P.y);
-    if (cd <= 3 || (cd <= 4.6 && who(cx, cy))) { const f = ok(cx, cy); if (f) return { x: cx, y: cy, opt: f }; }
+    if (cd <= 3 || (cd <= 3.1 && who(cx, cy))) { const f = ok(cx, cy); if (f) return { x: cx, y: cy, opt: f }; }
     // someone to talk to a few tiles off, near the middle of the view
     { const fx = -Math.cos(camYaw), fz = -Math.sin(camYaw); let bn = null, bs = 1e9;
-      for (const n of G.npcs) { const dx = n.x - P.x, dz = n.y - P.y, d = Math.hypot(dx, dz); if (d < 1 || d > 4.6) continue;
+      for (const n of G.npcs) { const dx = n.x - P.x, dz = n.y - P.y, d = Math.hypot(dx, dz); if (d < 1 || d > 3.1) continue;
         const dot = (dx * fx + dz * fz) / d; if (dot < .93) continue; const sc = d - dot * 3; if (sc < bs) { const f = ok(n.x, n.y); if (f) { bs = sc; bn = { x: n.x, y: n.y, opt: f }; } } }
       if (bn && !(Math.hypot(cx - P.x, cy - P.y) <= 2.3 && ok(cx, cy))) return bn; }
     const fx = -Math.cos(camYaw), fz = -Math.sin(camYaw); let best = null, bs = 1e9;
