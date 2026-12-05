@@ -2333,7 +2333,7 @@ const Render = (() => {
     const body = new Builder().box(L.pants, 0, .02, 0, .27, .1, .17).box(L.belt || '#4a3020', 0, .075, 0, .285, .04, .185).box('#e8b923', 0, .075, .095, .045, .035, .01)
       .box(d(sh, -.1), 0, .108, 0, .282, .03, .178).box(sh, 0, .15, 0, .26, .1, .165).box(sh, 0, .245, .004, .31, .13, .19)
       .box(d(sh, -.16), 0, .2, .1, .018, .17, .01).box(d(sh, .08), -.165, .3, 0, .07, .05, .17).box(d(sh, .08), .165, .3, 0, .07, .05, .17)
-      .box(d(sh, .16), 0, .314, .004, .2, .025, .19).box(d(S, -.1), 0, .298, .097, .06, .03, .01).box(S, 0, .34, 0, .085, .06, .085);
+      .box(d(sh, .16), 0, .318, .004, .2, .02, .198).box(S, 0, .345, 0, .085, .05, .085); // collar (standing just proud of the chest, so the two faces never fight), neck
     if (L.ribs) body.box('#2a2622', 0, .26, .1, .24, .025, .01).box('#2a2622', 0, .19, .1, .22, .025, .01).box('#cfcbbf', 0, .22, .101, .05, .2, .01);
     if (L.cape) body.box(L.cape, 0, .14, -.11, .3, .4, .03).box(d(L.cape, .15), 0, .32, -.1, .3, .04, .05);
     const bm = new THREE.Mesh(body.geometry(), mat);
@@ -3117,14 +3117,14 @@ const Render = (() => {
   }
   // where a pair of eyes looks: someone talking to you looks at you; anyone else near you glances at you now and then;
   // otherwise the eyes wander, and every few seconds they blink
-  const seed2 = e => (e.x || 0) * 1.7 + (e.y || 0) * 2.3;
+  const seed2 = e => { const m = models.get(e); return m ? (m.seed2 != null ? m.seed2 : (m.seed2 = (e.x || 0) * 1.7 + (e.y || 0) * 2.3)) : 0; };
   function lookAbout(m, e, now, x, z) {
     const st = m.eyeSt || (m.eyeSt = { tx: 0, ty: 0, cx: 0, cy: 0, next: 0, blink: now + 1500 + Math.random() * 4000, b0: 0 });
     let look = null;
     if (e !== P && P) {
       const d = Math.hypot(e.x - P.x, e.y - P.y), def = e.type && typeof NPCS !== 'undefined' && NPCS[e.type];
       if (UI.dlg && (UI.dlg.npc === e || (def && def.name === UI.dlg.name)) && d < 3.5) look = [P.x, P.y];
-      else if (d < 3 && (now / 1000 + (e.x * 7 + e.y * 3) % 5) % 6 < 1.6) look = [P.x, P.y];
+      else if (d < 3 && (now / 1000 + seed2(e) % 5) % 6 < 1.6) look = [P.x, P.y];
     } else if (e === P && UI.dlg && UI.dlg.npc) look = [UI.dlg.npc.x, UI.dlg.npc.y]; // you look at whoever you talk to
     if (look) {
       let rel = Math.atan2(look[0] - x, look[1] - z) - m.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
@@ -3182,7 +3182,10 @@ const Render = (() => {
   const POSE_F = ['lx', 'rx', 'lz', 'rz', 'le', 're', 'lez', 'rez', 'tx', 'ty', 'tz', 'fwd', 'bob', 'hx', 'legs', 'sink', 'kl', 'kr', 'crouch', 'kneel'];
   function humanPose(m, e, now, moving, work) {
     const p = { lx: 0, rx: 0, lz: 0, rz: 0, le: -.15, re: -.15, lez: 0, rez: 0, tx: 0, ty: 0, tz: 0, fwd: 0, bob: 0, hx: 0, hy: null, legs: 0, roll: 0, sink: 0, two: false, kl: .04, kr: .04, crouch: 0, kneel: 0 };
-    const seed = (e.hx || e.x || 0) * 7.3, sc = m.root.scale.y;
+    // each person's own offset for their stride, breathing and fidgets, so not everyone moves in step. Fixed once, when
+    // they are first drawn: taken from where they stand at any moment, it jumped every time they crossed into a new tile,
+    // which knocked the walk out of rhythm
+    const seed = m.seed != null ? m.seed : (m.seed = (e.hx || e.x || 0) * 7.3), sc = m.root.scale.y;
     // between one step and the next (or while turning to a new direction) you may stand still for a moment: keep
     // walking through it rather than dropping into the standing pose and back
     if (moving) m.mvT = now; else if (!work && now - (m.mvT || -1e9) < 180) moving = true;

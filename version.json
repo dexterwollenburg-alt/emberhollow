@@ -1,5 +1,5 @@
 {
-  "build": 99,
-  "date": "2026-12-05 06:50",
-  "note": "First person on a computer works like other first-person games: changing to it (V) takes hold of the mouse straight away, with no click needed; the mouse turns the camera, the left button swings (hold to keep swinging), F uses what is in front of you, hold Alt for a pointer. The mouse is let go for conversations, menus and the map, and taken back as soon as they close. V now changes the view (T no longer does); Auto-fight moved to G. The view button by the minimap only shows on phones and tablets"
+  "build": 100,
+  "date": "2026-12-05 06:53",
+  "note": "Smooth walking: each person's stride timing was offset by the tile they stood on, so it jumped every time they crossed into a new tile; it is now fixed once per person, and the walk runs on without hitches. The collar sits just proud of the shirt (no more flicker where the two met) and the patch of skin at the neckline is gone"
 }
