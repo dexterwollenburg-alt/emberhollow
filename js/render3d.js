@@ -1046,20 +1046,21 @@ const Render = (() => {
       // hang one sign from the wall face at (wx, wz), reaching out in the direction (ox, oz)
       const hang = (wx, wz, ox, oz) => {
         const sx = oz ? 1 : 0, sz = ox ? 1 : 0, at = d => [wx + ox * d, wz + oz * d];
-        const SB = new Builder(), iron = '#3a3a42', D = .62, Y = 1.2, TILT = .25;
+        const SB = new Builder(), iron = '#3a3a42', D = .62, Y = 1.2;
         // wall plate, the arm reaching out, a curled brace under it, and a knob on the end
         { const [cx, cz] = at(.02); SB.box(iron, cx, Y - .1, cz, ox ? .04 : .12, .3, oz ? .04 : .12); }
         { const [cx, cz] = at(D / 2 + .02); SB.box(iron, cx, Y, cz, ox ? D + .06 : .04, .04, oz ? D + .06 : .04); }
         { const [cx, cz] = at(.17); SB.box(iron, cx, Y - .12, cz, ox ? .34 : .025, .025, oz ? .34 : .025, 0, oz ? -.7 * oz : 0, ox ? .7 * ox : 0); }
         { const [cx, cz] = at(D + .05); SB.add(ICO, iron, M(cx, Y, cz, .06, .06, .06)); }
-        // it belongs with the walls that are hidden while the house is cut away
-        lintel.add(SB.mesh());
-        // the board hangs from the end of the arm, tipped a little toward the street: painted on both faces, wood between
-        const [bx, bz] = at(D), board = new THREE.Group();
-        board.rotation.order = 'YXZ'; board.rotation.y = Math.atan2(ox, oz); board.rotation.x = -TILT; board.position.set(bx, Y - .26, bz);
+        // the board hangs under the arm on two rings, in line with it (its faces to either side, along the street):
+        // painted on both faces, wood between
+        const BC = D / 2 + .1, [bx, bz] = at(BC), board = new THREE.Group();
+        for (const d of [BC - .14, BC + .14]) { const [rx, rz] = at(d); SB.box(iron, rx, Y - .065, rz, .02, .11, .02); }
+        board.rotation.order = 'YXZ'; board.rotation.y = Math.atan2(ox, oz) + Math.PI / 2; board.position.set(bx, Y - .26, bz);
         const wood = new THREE.Mesh(BOX, signWood); wood.scale.set(.39, .35, .02); wood.position.y = -.035; board.add(wood);
         for (const f of [1, -1]) { const pl = new THREE.Mesh(signPlane, smat); pl.position.z = .013 * f; if (f < 0) pl.rotation.y = Math.PI; board.add(pl); }
-        lintel.add(board);
+        // (all of it belongs with the walls that are hidden while the house is cut away)
+        lintel.add(SB.mesh(), board);
       };
       const [ox, oz] = b.out, sx = oz ? 1 : 0, sz = ox ? 1 : 0, side = b.porch ? (Math.max(b.porch.w, b.porch.h) / 2 + .35) : .72;
       hang(b.dx + sx * side + ox * .5, b.dy + sz * side + oz * .5, ox, oz);
