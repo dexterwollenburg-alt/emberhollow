@@ -747,7 +747,7 @@ const Render = (() => {
     if (alongX) D.box(kind.startsWith('stone') ? '#8b8a94' : '#7d5230', x, sill - .02, z, ow + .14, .05, 1.12); else D.box(kind.startsWith('stone') ? '#8b8a94' : '#7d5230', x, sill - .02, z, 1.12, .05, ow + .14);
   }
   const signWood = new THREE.MeshLambertMaterial({ color: 0x4a2e18 }), signPlane = new THREE.PlaneGeometry(.47, .5);
-  const houses = [], lintelMat = new THREE.MeshLambertMaterial({ color: 0x5a3a1e });
+  const houses = [], signBoards = [], lintelMat = new THREE.MeshLambertMaterial({ color: 0x5a3a1e });
   function roofTex(color) {
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), rand = Art.rng(color.length * 31);
     g.fillStyle = color; g.fillRect(0, 0, 16, 16);
@@ -1113,6 +1113,7 @@ const Render = (() => {
         const BC = D / 2 + .1, [bx, bz] = at(BC), board = new THREE.Group();
         for (const d of [BC - .14, BC + .14]) { const [rx, rz] = at(d); SB.box(iron, rx, Y - .065, rz, .02, .11, .02); }
         board.rotation.order = 'YXZ'; board.rotation.y = Math.atan2(ox, oz) + Math.PI / 2; board.position.set(bx, Y - .26, bz);
+        board.userData.sign = b; signBoards.push(board);
         const wood = new THREE.Mesh(BOX, signWood); wood.scale.set(.39, .35, .02); wood.position.y = -.035; board.add(wood);
         for (const f of [1, -1]) { const pl = new THREE.Mesh(signPlane, smat); pl.position.z = .013 * f; if (f < 0) pl.rotation.y = Math.PI; board.add(pl); }
         // (all of it belongs with the walls that are hidden while the house is cut away)
@@ -4153,6 +4154,17 @@ const Render = (() => {
 
   // ---------- picking what is under the pointer ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  // the building whose shop sign is at this point on the screen (and not too far off, nor hidden behind the ground or a
+  // prop, nor cut away with its wall), or null
+  function signAt(cx, cy) {
+    const r = cv.getBoundingClientRect();
+    ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam);
+    const shown = signBoards.filter(s => { for (let o = s; o; o = o.parent) if (!o.visible) return false; return true; });
+    const h = ray.intersectObjects([...shown, staticMesh, groundMesh], true)[0];
+    if (!h || h.distance > (view === 'iso' ? 1e9 : 14)) return null;
+    let o = h.object; while (o && !o.userData.sign) o = o.parent;
+    return o ? o.userData.sign : null;
+  }
   function tileAt(cx, cy) {
     const r = cv.getBoundingClientRect();
     ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
@@ -4253,6 +4265,7 @@ const Render = (() => {
       if (view === 'first') return;
       if (performance.now() - moveT < 40) return; moveT = performance.now();
       const [tx, ty] = tileAt(e.clientX, e.clientY), o = optionsAt(tx, ty); hover = [tx, ty];
+      const sb = signAt(e.clientX, e.clientY); label.classList.toggle('wrap', !!sb); if (sb) { label.innerHTML = signText(sb); return; }
       label.innerHTML = UI.optHtml(o[0]) + (o[0].label !== 'Walk here' ? needTag(tx, ty) : '') + (o.length > 2 ? ` <small>/ ${o.length - 1} more options</small>` : '');
     });
     cv.addEventListener('mouseleave', () => { label.innerHTML = ''; hover = null; });
@@ -4390,6 +4403,9 @@ const Render = (() => {
     // what is under the crosshair, shown at the top of the screen with the key that uses it
     setInterval(() => {
       if (view !== 'first' || !P) return;
+      // a shop sign right under the crosshair says what the place is; otherwise, what F would use
+      const vm = viewMid(), sb = signAt(vm.x, vm.y);
+      label.classList.toggle('wrap', !!sb); if (sb) { label.innerHTML = signText(sb); return; }
       const t = fpTarget(); label.innerHTML = t ? '<b>F</b> ' + UI.optHtml(t.opt) + needTag(t.x, t.y) : '';
     }, 150);
     // the view button (on a phone) or V on a keyboard: from above, over the shoulder, first person

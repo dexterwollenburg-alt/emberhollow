@@ -1,5 +1,5 @@
 {
-  "build": 126,
-  "date": "2026-12-05 21:15",
-  "note": "Chunky pixels in the close views stop sooner: things further than about 15 tiles off (was 22) keep the finer pixels"
+  "build": 127,
+  "date": "2026-12-05 21:20",
+  "note": "Shop signs: look at the sign hanging outside a shop or workshop (crosshair in first person, pointer in the other views) and the label at the top left names the place and its keeper, what it sells and which skill is taught there"
 }

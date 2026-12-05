@@ -275,6 +275,27 @@ function needTag(x, y) {
   if (n) return tag('thieving', POCKETS[n.type].lvl, 'Pickpocket: ');
   const r = levelNeed(World.obj(x, y)); return r ? tag(r[0], r[1]) : '';
 }
+// what a building's hanging sign tells you, for the look-at label: the shop's name (or what the place is and whose it is)
+// and what is sold or taught there, worked out from whoever keeps the place
+const SIGN_KIND = { coins: 'Bank', bag: 'General store', sword: 'Smithy', meat: 'Inn', hide: 'Tannery', scroll: "Elder's house", fish: 'Tackle shop',
+  tankard: 'Alehouse', candle: 'Chandlery', quill: "Scribe's study", crate: 'Trading post', gear: "Tinker's workshop", yarn: 'Weaving mill',
+  shroom: "Mycologist's hut", ward: "Warden's lodge", gem: "Gem cutter's", star: 'Observatory', glass: 'Glassworks' };
+const SIGN_IN = { sword: 'a furnace and anvil free to use', tankard: 'brewing vats', star: 'a telescope', scroll: 'the village elder lives here', meat: 'a kitchen range' };
+function signText(b) {
+  const kind = SIGN_KIND[b.sign[0]] || 'Shop', rs = G.npcs.filter(n => bldAt(n.hx, n.hy) === b);
+  const keeps = n => /openShop|teach\(/.test(NPCS[n.type].act.map(String).join(' '));
+  // nobody keeping it from inside: whoever trades or teaches just outside the door
+  const r = rs.find(keeps) || rs[0] || G.npcs.filter(n => keeps(n) && !bldAt(n.hx, n.hy) && Math.hypot(n.hx - b.dx, n.hy - b.dy) < 7).sort((p, q) => Math.hypot(p.hx - b.dx, p.hy - b.dy) - Math.hypot(q.hx - b.dx, q.hy - b.dy))[0];
+  if (!r) return `<b>${kind}</b>` + (SIGN_IN[b.sign[0]] ? ` <span style="color:#d8cba8">· ${SIGN_IN[b.sign[0]]}</span>` : '');
+  const d = NPCS[r.type], src = d.act.map(String).join(' '), sk = (src.match(/openShop\('(\w+)'\)/) || [])[1], tk = (src.match(/teach\('(\w+)'\)/) || [])[1];
+  const shop = sk && SHOPS[sk], ls = tk ? [...new Set(LESSONS.filter(l => l[1] === tk).map(l => SKILL_NAME[l[0]]))] : [];
+  let out = shop ? `<b>${shop.name}</b> <small>(${d.name})</small>` : `<b>${kind}</b> <small>(${d.name})</small>`;
+  const more = [];
+  if (shop && shop.stock && shop.stock.length) { const w = shop.stock.slice(0, 3).map(i => ITEMS[i] ? ITEMS[i].name.toLowerCase() : i); more.push('sells ' + w.join(', ') + (shop.stock.length > 3 ? ' and more' : '')); }
+  if (ls.length) more.push(ls.join(' and ') + ' lessons');
+  if (b.sign[0] === 'coins') more.push('keeps your coins and items safe');
+  return out + (more.length ? ` <span style="color:#d8cba8">· ${more.join(' · ')}</span>` : '');
+}
 function objDesc(o) {
   if (XOBJ[o.t]) return XOBJ[o.t].desc(o);
   if (o.t === 'tree') return o.dead ? 'A tree stump.' : `${cap(an(TREES[o.k].name.toLowerCase()))}. Needs Woodcutting level ${TREES[o.k].lvl}.`;
