@@ -204,6 +204,26 @@ const SHOPS = {
   fishing: { name: "Old Gil's Tackle", stock: ['small_net', 'fishing_rod', 'lobster_cage', 'harpoon'] },
 };
 
+// the Adventurer's Handbook (Menu tab): how the game works, in short
+const HANDBOOK = [
+  ['Getting about', ['Tap the ground to walk there. Tap a thing to do its first action: chop a tree, talk to someone, open a door.',
+    'Hold your finger on anything (or right-click it) to see every option.', 'Drag the ground with one finger to turn the camera, pinch (or use the mouse wheel) to zoom. The compass by the map turns you back to north.',
+    'Tap Map under the little map (or press M) for the world map. Teachers you still have lessons with are marked on it.', 'The button by the map cuts walls away when you are indoors (C on a keyboard).']],
+  ['Your bag and gear', ['Tap an item in your bag to use it: eat food, wield a weapon, wear armour. Hold it for more options, like Drop.',
+    'Your bag holds 28 things. Anything you leave with a banker, or in a bank chest, is kept safe for good.', 'The Gear tab shows what you have on. Tap a piece to take it off.']],
+  ['Skills', ['Every skill goes from level 1 to 99, at an old-school pace. The more you do a thing, the better you get at it.',
+    'Higher levels open better trees, ores, fish, recipes and gear. The Skills tab says what each level brings.', 'Skills feed each other: ore becomes bars, bars become armour; logs feed fires, fires cook fish.',
+    'Now and then a little glowing ember mote rises while you work. Tap it quickly for extra xp.']],
+  ['Fighting', ['Tap a creature to attack it. Fights go tick by tick, old-school style.',
+    'Your combat style (Combat tab) picks the skill a fight trains: Accurate for Attack, Aggressive for Strength, Defensive for Defence. Hitpoints always grows.',
+    "The level beside a creature's name is coloured: green is safe, yellow and orange are a stretch, red is far beyond you."]],
+  ['Food, health and prayer', ['Cooked food heals you: tap it in your bag, even mid-fight. Raw food must be cooked on a range or a fire first.',
+    'Prayers (Prayer tab) help in a fight but drain prayer points. Pray at an altar to fill them up again.']],
+  ['Tutorial Island', ['This island, and the Southreach over the bridges, is Tutorial Island. Nothing done here counts towards your levels: it is for learning.',
+    'Elder Maren in the square starts you off. Then every skill has a teacher with a lesson; your Quests tab lists them, and the map marks them.',
+    'The task board in the square shows what is left to do. When it is all ticked, Harbourmaster Quint on the east dock signs you off for the mainland.',
+    'When you leave, you take the starter kit your teachers gave you. Everything else stays behind.']],
+];
 const QUESTS = [
   // Elder Maren's starter quest: how the game works (map, bank, gear, fighting, food, prayer); then the teachers.
   // Each step after the first finishes by itself when you do the thing (firstStep() in js/game.js)

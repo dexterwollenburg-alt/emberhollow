@@ -330,6 +330,12 @@ function optionsAt(tx, ty) {
     if (o.t === 'altar' && (invCount('bones') || invCount('big_bones'))) out.push({ label: 'Offer-bones', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'offer' }) });
     ex.push({ label: 'Examine', name, col: '#6fe0e8', fn: () => msg(objDesc(o)) });
   }
+  // anywhere on the homestead plot's floor: build on the nearest furniture space
+  if (!o && typeof HOUSE !== 'undefined' && tx >= 81 && tx <= 87 && ty >= 51 && ty <= 57) {
+    let best = null, bd = 1e9;
+    for (const k in HOUSE) { const [hx, hy] = HOUSE[k].at, h = World.obj(hx, hy), d = Math.hypot(hx - tx, hy - ty); if (h && h.t === 'hotspot' && d < bd) { bd = d; best = h; } }
+    if (best && best.t === 'hotspot') out.push({ label: 'Build', name: objName(best), col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: best, opt: 'build' }) });
+  }
   for (const g of G.ground) if (g.x === tx && g.y === ty) out.push({ label: 'Take', name: ITEMS[g.id].name + (g.n > 1 ? ` (${g.n})` : ''), col: '#ffa94a', fn: () => setGoal({ kind: 'ground', item: g }) });
   out.push({ label: 'Walk here', name: '', fn: () => walkTo(tx, ty) });
   return out.concat(ex);

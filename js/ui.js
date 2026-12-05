@@ -195,6 +195,9 @@ const UI = {
       body.appendChild(grid);
       const all = el('button', 'wide', 'Deposit whole inventory'); all.onclick = () => depositAll();
       body.appendChild(all); body.appendChild(el('div', 'hint', 'Click an item in your inventory to deposit it. Click an item here to take it out.'));
+    } else if (this.mode === 'handbook') {
+      head.innerHTML = "<b>Adventurer's Handbook</b>";
+      for (const [h, lines] of HANDBOOK) { body.appendChild(el('div', 'sub', h)); const ul = el('ul', 'hb'); for (const l of lines) ul.appendChild(el('li', '', l)); body.appendChild(ul); }
     } else if (this.mode === 'shop') {
       head.innerHTML = `<b>${this.shop.name}</b>`;
       body.appendChild(this.qtyBar([1, 5, 10]));
@@ -368,6 +371,7 @@ const UI = {
   },
   tab_opts(p) {
     const btn = (label, fn) => { const b = el('button', 'wide', label); b.onclick = fn; p.appendChild(b); return b; };
+    btn("Adventurer's Handbook", () => this.open('handbook'));
     btn('Sound effects: ' + (Sfx.on ? 'On' : 'Off'), () => { Sfx.on = !Sfx.on; this.dirty = true; Save.save(); });
     btn('Music: ' + (Music.on ? 'On' : 'Off'), () => { Music.on = !Music.on; if (Music.on) Music.start(); this.dirty = true; Save.save(); });
     btn('Zoom in', () => Render.setZoom(Render.zoom + 1));

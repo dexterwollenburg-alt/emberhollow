@@ -2826,7 +2826,10 @@ const Render = (() => {
     if (!userZoom) zoom = H < 500 ? 5 : 4;
     // the pixel look: the world is drawn small and blown up with hard edges. Chunky draws about 360 rows in every view
     // (the overhead look, carried into the close views); fine keeps the close views at about 720 rows
-    let ps = !pixel ? 1 / dpr : view === 'iso' || pixel === 2 ? Math.max(2, Math.round(H * dpr / 360)) : Math.max(1, Math.round(H * dpr / 720));
+    // zoomed out past the middle the overhead view gets more rows (up to about 650 at the furthest), so the blocks shrink
+    // with everything else instead of turning crunchy
+    const rows = view === 'iso' ? 360 * Math.max(1, ZOOMS[zoom] / 6.1) : 360;
+    let ps = !pixel ? 1 / dpr : view === 'iso' || pixel === 2 ? Math.max(rows > 360 ? 1 : 2, Math.round(H * dpr / rows)) : Math.max(1, Math.round(H * dpr / 720));
     // chunky in a close view (with the finishing pass on): draw at about half the block size and let the finishing pass
     // make the blocks, only where things are near (see uChunk in the post shader). The blocks are a little smaller than
     // the overhead view's (about 500 rows), which reads better that close up
@@ -4205,13 +4208,15 @@ const Render = (() => {
     const dot = (x, y, col, r) => { mctx.fillStyle = col; mctx.fillRect(x + .5 - r / 2, y + .5 - r / 2, r, r); };
     for (const g of G.ground) dot(g.x, g.y, '#ff5a5a', 1);
     for (const m of G.mobs) if (!m.dead) dot(m.x, m.y, '#ff9d2e', 1.5);
-    for (const n of G.npcs) dot(n.x, n.y, '#ffee55', 1.5);
+    for (const n of G.npcs) dot(n.x, n.y, teachLeft(n) ? '#6fe0ff' : '#ffee55', teachLeft(n) ? 2.5 : 1.5);
     dot(px, pz, '#ffffff', 2);
     mctx.setTransform(1, 0, 0, 1, 0, 0);
     // the compass needle points to north on screen
     const ce = $('#compass'); if (ce) ce.firstChild.style.transform = `rotate(${Math.atan2(cs, sn)}rad)`;
   }
   const compact = () => mm.getBoundingClientRect().width < 100;
+  // a teacher you still have a lesson with: the skill of the first one not done, else null
+  function teachLeft(n) { if (typeof LESSONS === 'undefined') return null; const l = LESSONS.find(([sk, who]) => who === n.type && P.lessons[sk] !== 2); return l ? l[0] : null; }
   const bm = $('#bigmap canvas'), bctx = bm.getContext('2d');
   const MAPICON = { bank: ['coins'], furnace: ['bar', '#b87a3d'], anvil: ['sword', '#cfd5dd'], range: ['meat', '#a5602f'], workbench: ['needle'], ladder: ['map'] };
   const NPCICON = { shopkeeper: ['bag'], fisher: ['fish', '#8fa7b8'], elder: ['scroll'], captain: ['scroll'] };
@@ -4233,6 +4238,11 @@ const Render = (() => {
     const inSigned = (x, y) => signed.some(b => b.tiles.has(y * World.W + x));
     for (let y = R.y; y < R.y + R.h; y++) for (let x = R.x; x < R.x + R.w; x++) { const o = World.obj(x, y); if (o && MAPICON[o.t] && !inSigned(x, y)) icon(MAPICON[o.t], x, y); }
     for (const n of G.npcs) if (NPCICON[n.type] && !signed.some(b => b.sign.join() === NPCICON[n.type].join())) icon(NPCICON[n.type], n.x, n.y);
+    // the teachers you still have a lesson with: their skill's icon on a pale blue disc, bigger than the others
+    { const tz = Math.round(ic * 1.6), seen = new Set();
+      for (const n of G.npcs) { const sk = teachLeft(n); if (!sk || seen.has(n.type)) continue; seen.add(n.type);
+        const [px, py] = at(n.x + .5, n.y + .5); bctx.fillStyle = 'rgba(20,40,60,.85)'; bctx.strokeStyle = '#6fe0ff'; bctx.lineWidth = Math.max(2, k * .35);
+        bctx.beginPath(); bctx.arc(px, py, tz * .62, 0, 6.3); bctx.fill(); bctx.stroke(); bctx.drawImage(Art.icon(SKILL_ICON[sk]), px - tz / 2, py - tz / 2, tz, tz); } }
     const sz = Math.max(24, Math.round(ic * 2.2));
     for (const b of signed) {
       let sx = 0, sy = 0; for (const i of b.tiles) { sx += i % World.W; sy += (i / World.W) | 0; }
