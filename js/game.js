@@ -860,12 +860,37 @@ function seekShelter(n) {
   const here = (b) => b ? Math.hypot(b.dx - n.x, b.dy - n.y) : 1e9;
   const cands = [n.homeB, ...(G.shopsB || []), ...(n.town ? n.town.homes.map(h => bldAt(...h)) : [])].filter(Boolean).sort((a, b) => here(a) - here(b));
   for (const b of cands.slice(0, 4)) { const s = spotIn(b, n); if (s && goTo(n, s)) { n.target = { linger: [30, 70], shelter: true }; return true; } }
+  // no room to go into: stand under a lean-to over someone's door or beside a market stall, out of the rain
+  const spot = coverSpot(n);
+  if (spot && goTo(n, spot)) { n.target = { linger: [30, 70], shelter: true }; return true; }
   n.umb = true; return false; // nowhere to go: out comes the umbrella
+}
+// the dry places outdoors: the three tiles in front of each door (under its lean-to or porch) and the tiles beside the
+// market stalls (under their canopies)
+function coverTiles() {
+  if (G.cover) return G.cover;
+  const c = G.cover = new Set();
+  for (const b of World.buildings) {
+    if (b.level || !b.door) continue;
+    for (const [ox, oy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const fx = b.door[0] + ox, fy = b.door[1] + oy; if (b.tiles.has(World.idx(fx, fy))) continue;
+      for (const s of [-1, 0, 1]) { const tx = fx + (oy ? s : 0), ty = fy + (ox ? s : 0); if (!bldAt(tx, ty)) c.add(World.idx(tx, ty)); }
+      break;
+    }
+  }
+  for (let y = 0; y < World.H; y++) for (let x = 0; x < 146; x++) { const o = World.obj(x, y); if (o && o.t === 'stall') for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (!bldAt(x + a, y + b)) c.add(World.idx(x + a, y + b)); }
+  return c;
+}
+function coverSpot(n) {
+  const c = coverTiles(), taken = new Set(G.npcs.filter(m => m !== n).map(m => World.idx(...(m.path && m.path.length ? m.path[m.path.length - 1] : [m.x, m.y]))));
+  let best = null, bd = 26;
+  for (const i of c) { const x = i % World.W, y = (i / World.W) | 0, d = Math.hypot(x - n.x, y - n.y); if (d < bd && !taken.has(i) && standable(x, y, n)) { bd = d; best = [x, y]; } }
+  return best;
 }
 // choose what a townsperson does next
 function nextErrand(n) {
   n.work = null; n.chat = null;
-  if (rainShy(n)) { if (bldAt(n.x, n.y)) { n.target = { linger: [20, 40], shelter: true }; npcArrive(n); return; } if (seekShelter(n)) return; }
+  if (rainShy(n)) { if (bldAt(n.x, n.y) || coverTiles().has(World.idx(n.x, n.y))) { n.target = { linger: [20, 40], shelter: true }; npcArrive(n); return; } if (seekShelter(n)) return; }
   if (n.role === 'trader') {
     const atHome = n.x === n.hx && n.y === n.hy, s = atHome && n.stations.length > 1 && Math.random() < .55 ? n.stations[1 + Math.floor(Math.random() * (n.stations.length - 1))] : n.stations[0];
     n.target = s; if (n.x === s.x && n.y === s.y) npcArrive(n); else if (!goTo(n, [s.x, s.y])) { n.wait = G.tick + 6; }
@@ -990,7 +1015,7 @@ function npcsTick() {
     n.trail = [[n.x, n.y]];
     const busy = (P.goal && P.goal.npc === n) || (P.action && P.action.npc === n) || (UI.dlg && UI.dlg.npc === n) || n.still > G.tick;
     // caught out when the rain starts: drop the errand and go in
-    if (n.role && !busy && rainShy(n) && !bldAt(n.x, n.y) && !(n.target && n.target.shelter)) { n.path = null; n.chat = null; n.work = null; if (!seekShelter(n)) n.wait = 0; }
+    if (n.role && !busy && rainShy(n) && !bldAt(n.x, n.y) && !coverTiles().has(World.idx(n.x, n.y)) && !(n.target && n.target.shelter)) { n.path = null; n.chat = null; n.work = null; if (!seekShelter(n)) n.wait = 0; }
     if (n.role === 'seller') { if (!busy) { const o = stallOf(n); if (o) face(n, 2 * o.x - n.x, 2 * o.y - n.y); } continue; }
     if (n.role) { if (!busy) lifeStep(n); else if (n.chat) { n.chat.with.chat = null; n.chat = null; n.work = null; } continue; }
     if (NPC_WORK[n.type]) continue;

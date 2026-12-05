@@ -1002,6 +1002,18 @@ const Render = (() => {
       if (oz) { for (const x of [x0 + .08, x1 - .08]) PB.box('#6b4423', x, .6, outer - oz * .08, .1, 1.2, .1); quad([x0 - .1, WALL_H - .1, outer - oz * (q.h + .1), x1 + .1, WALL_H - .1, outer - oz * (q.h + .1), x0 - .1, 1.15, outer + oz * .12, x1 + .1, 1.15, outer + oz * .12], [0, 0, x1 - x0, 0, 0, 1, x1 - x0, 1]); }
       else { for (const z of [z0 + .08, z1 - .08]) PB.box('#6b4423', outer - ox * .08, .6, z, .1, 1.2, .1); quad([outer - ox * (q.w + .1), WALL_H - .1, z0 - .1, outer - ox * (q.w + .1), WALL_H - .1, z1 + .1, outer + ox * .12, 1.15, z0 - .1, outer + ox * .12, 1.15, z1 + .1], [0, 0, z1 - z0, 0, 0, 1, z1 - z0, 1]); }
       const pm = PB.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true })); roof.add(pm);
+    } else if (b.out && !b.level) {
+      // a lean-to over the door: a shingled board sloping out from the wall on two brackets, wide enough for a few
+      // people to stand under out of the rain
+      const [ox, oz] = b.out, PB = new Builder(), wx = b.dx + ox * .5, wz = b.dy + oz * .5, a = .3, Wd = 2.7, Dp = 1.05, y0 = WALL_H - .1;
+      const at = (dd, s) => [wx + ox * dd + (oz ? s : 0), wz + oz * dd + (ox ? s : 0)], rc = b.roof || '#7a4a30';
+      { const [cx, cz] = at(Dp / 2, 0), y = y0 - Math.sin(a) * Dp / 2;
+        PB.box(rc, cx, y, cz, oz ? Wd : Dp, .05, oz ? Dp : Wd, 0, oz ? oz * a : 0, ox ? -ox * a : 0);
+        for (let i = 1; i < 4; i++) { const dd = Dp * i / 4, [sx, sz] = at(dd, 0); PB.box(Art.shade(rc, -.18), sx, y0 - Math.sin(a) * dd + .03, sz, oz ? Wd + .02 : .03, .025, oz ? .03 : Wd + .02); }
+        const [fx, fz] = at(Dp, 0); PB.box('#5a3a1e', fx, y0 - Math.sin(a) * Dp - .03, fz, oz ? Wd + .04 : .05, .09, oz ? .05 : Wd + .04);
+        const [rx, rz] = at(.03, 0); PB.box('#5a3a1e', rx, y0 + .02, rz, oz ? Wd + .04 : .06, .08, oz ? .06 : Wd + .04); }
+      for (const s of [-1, 1]) { const [cx, cz] = at(.32, s * (Wd / 2 - .15)); PB.box('#5a3a1e', cx, y0 - .32, cz, oz ? .07 : .62, .07, oz ? .62 : .07, 0, oz ? -oz * .75 : 0, ox ? ox * .75 : 0); }
+      const pm = PB.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true })); roof.add(pm);
     }
     grp.add(roof);
     if (b.sign) {
@@ -2300,49 +2312,76 @@ const Render = (() => {
   // ---------- people and animals ----------
   // A person is a few coloured boxes: legs, body, arms and a head, each on its own pivot so it can swing.
   function part(build, x, y, z, mat) { const m = new THREE.Mesh(build.geometry(), mat); m.castShadow = true; const g = new THREE.Group(); g.position.set(x, y, z); g.add(m); return g; }
-  const ARM_UP = .17, ARM_FO = .178; // shoulder to elbow, elbow to the middle of the hand
+  const ARM_UP = .18, ARM_FO = .185; // shoulder to elbow, elbow to the middle of the hand
+  // A person, built from blocks but shaped like one: a smaller head on a neck, a chest broader than the waist, hips,
+  // legs that bend at the knee and boots with toes, hands with a thumb. The face has a jaw, ears, a nose, brows that
+  // lift and frown, a mouth that moves when they talk, and eyes (white, coloured iris, pupil) that look about.
+  const HIP = .42;
   function humanModel(L, scale = 1.3) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), S = L.skin, sh = L.shirt;
-    const d = (c, k) => Art.shade(c, k);
-    const leg = () => new Builder().box(L.pants, 0, -.14, 0, .12, .28, .13).box(L.boots || '#4a3020', 0, -.31, .015, .13, .08, .17);
-    const legL = part(leg(), -.075, .35, 0, mat), legR = part(leg(), .075, .35, 0, mat);
-    const body = new Builder().box(sh, 0, .5, 0, .32, .3, .19).box(d(sh, .15), 0, .62, .005, .34, .06, .2).box(L.belt || '#4a3020', 0, .36, 0, .33, .045, .2).box('#e8b923', 0, .36, .1, .05, .04, .02).box(d(S, -.15), 0, .655, .07, .1, .02, .05);
-    if (L.ribs) body.box('#2a2622', 0, .55, .1, .24, .025, .01).box('#2a2622', 0, .47, .1, .22, .025, .01).box('#cfcbbf', 0, .5, .101, .05, .2, .01);
-    if (L.cape) body.box(L.cape, 0, .42, -.115, .32, .46, .03);
-    const bm = new THREE.Mesh(body.geometry(), mat); bm.castShadow = true; bm.position.y = -.36;
+    const d = (c, k) => Art.shade(c, k), boots = L.boots || '#4a3020';
+    let hh = 0; for (const ch of (L.hair || '') + S + sh + (L.pants || '')) hh = (hh * 31 + ch.charCodeAt(0)) >>> 0;
+    // legs: a thigh from the hip, and below the knee a shin and a boot
+    const leg = () => {
+      const th = part(new Builder().box(L.pants, 0, -.1, 0, .115, .215, .13).box(d(L.pants, -.08), 0, -.19, .002, .112, .03, .128), 0, 0, 0, mat);
+      const kn = part(new Builder().box(L.pants, 0, -.055, 0, .106, .12, .122).box(d(boots, .14), 0, -.115, .004, .122, .03, .135)
+        .box(boots, 0, -.17, .018, .118, .09, .17).box(d(boots, -.15), 0, -.205, .1, .118, .03, .03).box(d(boots, -.3), 0, -.216, .02, .12, .01, .18), 0, -.2, 0, mat);
+      th.add(kn); return [th, kn];
+    };
+    const [legL, knL] = leg(), [legR, knR] = leg(); legL.position.set(-.075, HIP, 0); legR.position.set(.075, HIP, 0);
+    // the body, from the hips up (the torso turns and leans at the hips)
+    const body = new Builder().box(L.pants, 0, .02, 0, .27, .1, .17).box(L.belt || '#4a3020', 0, .075, 0, .285, .04, .185).box('#e8b923', 0, .075, .095, .045, .035, .01)
+      .box(d(sh, -.1), 0, .108, 0, .282, .03, .178).box(sh, 0, .15, 0, .26, .1, .165).box(sh, 0, .245, .004, .31, .13, .19)
+      .box(d(sh, -.16), 0, .2, .1, .018, .17, .01).box(d(sh, .08), -.165, .3, 0, .07, .05, .17).box(d(sh, .08), .165, .3, 0, .07, .05, .17)
+      .box(d(sh, .16), 0, .314, .004, .2, .025, .19).box(d(S, -.1), 0, .298, .097, .06, .03, .01).box(S, 0, .34, 0, .085, .06, .085);
+    if (L.ribs) body.box('#2a2622', 0, .26, .1, .24, .025, .01).box('#2a2622', 0, .19, .1, .22, .025, .01).box('#cfcbbf', 0, .22, .101, .05, .2, .01);
+    if (L.cape) body.box(L.cape, 0, .14, -.11, .3, .4, .03).box(d(L.cape, .15), 0, .32, -.1, .3, .04, .05);
+    const bm = new THREE.Mesh(body.geometry(), mat);
     // each arm is an upper arm hanging from the shoulder and a forearm hanging from the elbow, so it can bend
     const limb = side => {
-      const up = new Builder().box(d(sh, -.08), 0, -ARM_UP / 2 + .005, 0, .095, ARM_UP + .01, .105);
-      const fo = new Builder().box(d(sh, -.15), 0, -(ARM_FO - .035) / 2, 0, .087, ARM_FO - .025, .097).box(S, 0, -ARM_FO, 0, .08, .075, .09);
-      if (side < 0 && L.shield) fo.box(L.shield, -.075, -.09, .03, .04, .27, .23).box(d(L.shield, .4), -.098, -.09, .03, .01, .07, .07);
-      const shoulder = part(up, side * .205, .24, 0, mat), elbow = part(fo, 0, -ARM_UP, 0, mat); shoulder.add(elbow); return [shoulder, elbow];
+      const up = new Builder().box(d(sh, -.05), 0, -ARM_UP / 2 + .005, 0, .09, ARM_UP + .01, .1);
+      const fo = new Builder().box(d(sh, -.1), 0, -.055, 0, .085, .115, .095).box(d(sh, .12), 0, -.118, 0, .09, .025, .1).box(S, 0, -.145, 0, .068, .04, .078)
+        .box(S, 0, -ARM_FO, .005, .075, .07, .085).box(d(S, -.08), 0, -ARM_FO - .042, .008, .07, .02, .08).box(S, -side * .035, -ARM_FO + .012, .035, .025, .045, .03);
+      if (side < 0 && L.shield) fo.box(L.shield, -.075, -.09, .03, .04, .27, .23).box(d(L.shield, .4), -.098, -.09, .03, .01, .07, .07).box(d(L.shield, -.25), -.077, -.09, .03, .042, .275, .025);
+      const shoulder = part(up, side * .2, .27, 0, mat), elbow = part(fo, 0, -ARM_UP, 0, mat); shoulder.add(elbow); return [shoulder, elbow];
     };
     const [armL, elL] = limb(-1), [armR, elR] = limb(1);
-    const head = new Builder().box(S, 0, .13, 0, .26, .25, .24);
-    const hair = L.hair;
+    // the head: a skull over a narrower jaw, ears, a nose; hair in one of a few styles
+    const head = new Builder().box(S, 0, .045, .004, .19, .09, .19).box(S, 0, .145, 0, .22, .15, .21).box(d(S, -.06), 0, .085, .1, .2, .03, .01)
+      .box(S, -.115, .12, -.01, .03, .06, .05).box(S, .115, .12, -.01, .03, .06, .05)
+      .box(d(S, -.1), 0, .098, .108, .032, .05, .03).box(d(S, -.3), 0, .075, .118, .022, .008, .012);
+    const hair = L.hair, style = hh % 4;
     if (!L.helm) {
-      head.box(hair, 0, .27, -.005, .28, .07, .26).box(hair, 0, .17, -.115, .28, .2, .05).box(hair, -.135, .19, -.02, .03, .14, .2).box(hair, .135, .19, -.02, .03, .14, .2).box(d(hair, .2), 0, .235, .12, .26, .04, .03);
+      head.box(hair, 0, .232, -.005, .235, .045, .225).box(hair, 0, .15, -.105, .235, .17, .035).box(hair, -.114, .175, -.025, .025, .1, .16).box(hair, .114, .175, -.025, .025, .1, .16);
+      if (style === 0) head.box(d(hair, .15), 0, .205, .1, .222, .035, .03);
+      else if (style === 1) head.box(d(hair, .15), -.03, .2, .1, .17, .045, .03).box(hair, 0, .02, -.11, .22, .22, .04).box(hair, -.114, .07, -.06, .03, .14, .08).box(hair, .114, .07, -.06, .03, .14, .08);
+      else if (style === 2) head.box(d(hair, .15), .04, .205, .1, .15, .035, .03).box(d(hair, .1), -.07, .195, .1, .08, .05, .03).box(hair, 0, .27, -.02, .16, .04, .16);
+      else head.box(d(hair, .15), 0, .2, .1, .222, .04, .03).box(hair, 0, .2, -.15, .09, .09, .07).box(d(hair, -.15), 0, .2, -.125, .1, .03, .02);
     }
-    head.box(d(S, -.12), 0, .1, .13, .035, .045, .03).box(d(S, -.35), 0, .045, .121, .07, .015, .01);
-    if (L.ears) head.box(S, -.16, .15, 0, .08, .07, .04).box(S, .16, .15, 0, .08, .07, .04);
-    if (L.beard) head.box(L.beard, 0, .03, .11, .24, .11, .05).box(L.beard, 0, -.04, .11, .14, .06, .05);
-    if (L.mask) head.box('#2a2a33', 0, .055, .122, .27, .1, .02);
-    if (L.hat) head.box(L.hat, 0, .275, 0, .42, .03, .4).add(CONE, L.hat, M(0, .44, -.02, .3, .34, .3)).add(CONE, Art.shade(L.hat, -.15), M(0, .64, -.07, .14, .14, .14, 0, -.4)).box('#e8b923', 0, .3, 0, .3, .03, .29);
-    if (L.helm) head.box(L.helm, 0, .145, 0, .3, .3, .28).box(d(L.helm, .3), 0, .3, 0, .22, .03, .2).box('#15121a', 0, .15, .141, .2, .03, .01).box('#15121a', 0, .1, .141, .04, .08, .01);
-    if (L.crown) { head.box('#e8b923', 0, .3, 0, .29, .05, .27); for (const [a, b] of [[-.12, .12], [.12, .12], [-.12, -.12], [.12, -.12], [0, .13]]) head.box('#e8b923', a, .35, b, .04, .06, .03); head.box('#7fd8ea', 0, .3, .14, .05, .04, .01); }
-    const headG = part(head, 0, .28, 0, mat);
-    // eyes: whites with dark pupils that glance about, blink now and then, and look at whoever is talking to them
-    // (none under a closed helm)
-    let eyes = null;
+    if (L.ears) head.box(S, -.14, .14, -.01, .07, .06, .035, 0, 0, .35).box(S, .14, .14, -.01, .07, .06, .035, 0, 0, -.35);
+    if (L.beard) head.box(L.beard, 0, .03, .1, .2, .09, .035).box(L.beard, 0, -.02, .095, .13, .06, .045).box(d(L.beard, .1), 0, .066, .121, .09, .018, .015);
+    if (L.mask) head.box('#2a2a33', 0, .07, .107, .21, .09, .02);
+    if (L.hat) head.box(L.hat, 0, .235, 0, .36, .03, .34).add(CONE, L.hat, M(0, .39, -.02, .26, .3, .26)).add(CONE, Art.shade(L.hat, -.15), M(0, .56, -.07, .12, .12, .12, 0, -.4)).box('#e8b923', 0, .26, 0, .25, .03, .24);
+    if (L.helm) head.box(L.helm, 0, .125, 0, .25, .26, .24).box(d(L.helm, .3), 0, .26, 0, .19, .03, .17).box('#15121a', 0, .13, .121, .17, .03, .01).box('#15121a', 0, .085, .121, .035, .07, .01).box(d(L.helm, -.2), 0, .02, .02, .26, .03, .25);
+    if (L.crown) { head.box('#e8b923', 0, .25, 0, .245, .045, .23); for (const [a, b] of [[-.1, .1], [.1, .1], [-.1, -.1], [.1, -.1], [0, .11]]) head.box('#e8b923', a, .29, b, .035, .05, .03); head.box('#7fd8ea', 0, .25, .118, .045, .035, .01); }
+    const headG = part(head, 0, .355, 0, mat);
+    // the face's moving parts: eyes (none under a closed helm), brows and a mouth
+    let eyes = null, brows = null, mouth = null;
     if (!L.helm) {
-      eyes = new THREE.Group(); eyes.position.set(0, .14, .121);
-      eyes.add(new THREE.Mesh(new Builder().box('#f2efe6', -.06, 0, 0, .064, .058, .008).box('#f2efe6', .06, 0, 0, .064, .058, .008).geometry(), mat));
-      const pupils = new THREE.Mesh(new Builder().box('#1a1218', -.06, -.004, .005, .03, .038, .006).box('#1a1218', .06, -.004, .005, .03, .038, .006).geometry(), mat);
+      const irisC = ['#3a5a7a', '#5a3a22', '#3a6a4a', '#6a5a3a', '#4a4a5a'][hh % 5];
+      eyes = new THREE.Group(); eyes.position.set(0, .135, .105);
+      eyes.add(new THREE.Mesh(new Builder().box('#f2efe6', -.052, 0, 0, .048, .036, .008).box('#f2efe6', .052, 0, 0, .048, .036, .008)
+        .box(d(S, -.2), -.052, .02, .002, .052, .008, .01).box(d(S, -.2), .052, .02, .002, .052, .008, .01).geometry(), mat));
+      const pupils = new THREE.Mesh(new Builder().box(irisC, -.052, -.002, .005, .024, .03, .005).box(irisC, .052, -.002, .005, .024, .03, .005)
+        .box('#100c10', -.052, -.002, .008, .012, .016, .004).box('#100c10', .052, -.002, .008, .012, .016, .004).box('#fff', -.046, .006, .0105, .005, .005, .002).box('#fff', .058, .006, .0105, .005, .005, .002).geometry(), mat);
       eyes.add(pupils); eyes.userData.pupils = pupils; headG.add(eyes);
+      const bc = d(hair || S, -.18);
+      brows = [-1, 1].map(s => { const g = part(new Builder().box(bc, 0, 0, 0, .056, .014, .012), s * .052, .168, .108, mat); headG.add(g); return g; });
+      if (!L.mask) { mouth = part(new Builder().box('#6a2e2c', 0, 0, 0, .062, .014, .01).box(d(S, -.15), 0, -.014, -.002, .05, .008, .01), 0, .05, L.beard ? .122 : .101, mat); headG.add(mouth); }
     }
     // a weapon rides in the right hand, a work tool can replace it
     const weapon = new THREE.Group(); weapon.position.y = .27 - ARM_FO; elR.add(weapon);
-    if (L.weapon) { const w = new Builder().box(L.weapon, 0, -.27, .27, .03, .06, .42).box('#c9a23a', 0, -.27, .05, .14, .03, .03).box('#6b4423', 0, -.27, .0, .03, .03, .07); weapon.add(new THREE.Mesh(w.geometry(), mat)); }
+    if (L.weapon) { const w = new Builder().box(L.weapon, 0, -.27, .27, .03, .06, .42).box(d(L.weapon, .25), 0, -.255, .27, .012, .015, .4).box('#c9a23a', 0, -.27, .05, .14, .03, .03).box('#6b4423', 0, -.27, .0, .03, .03, .07).box('#c9a23a', 0, -.27, -.045, .04, .04, .03); weapon.add(new THREE.Mesh(w.geometry(), mat)); }
     if (L.staff) { const w = new Builder().box('#7d5230', 0, -.1, .05, .045, 1.08, .045).box('#c9a23a', 0, .42, .05, .07, .04, .07).add(ICO, L.staff, M(0, .5, .05, .13, .13, .13)); weapon.add(new THREE.Mesh(w.geometry(), mat)); }
     const tool = new THREE.Group(); tool.position.set(0, .27 - ARM_FO, -.1); elR.add(tool);
     // a bow rides in the left hand; it is turned every frame to stand upright whatever the arm is doing
@@ -2355,10 +2394,10 @@ const Render = (() => {
       bowG.add(new THREE.Mesh(bw.geometry(), mat));
     }
     // the upper body bends at the hips, so it can lean into a swing or twist with it
-    const torso = new THREE.Group(); torso.position.y = .36; torso.add(bm, armL, armR, headG);
+    const torso = new THREE.Group(); torso.position.y = HIP; torso.add(bm, armL, armR, headG);
     root.add(legL, legR, torso); root.scale.setScalar(scale); root.rotation.order = 'YXZ';
     root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    return { root, mat, legs: [legL, legR], arms: [armL, armR], elbows: [elL, elR], head: headG, eyes, torso, weapon, tool, bowG, toolKey: '', height: .95 * scale, kind: 'human', shield: !!L.shield, armed: !!(L.weapon || L.staff) };
+    return { root, mat, legs: [legL, legR], knees: [knL, knR], arms: [armL, armR], elbows: [elL, elR], head: headG, eyes, brows, mouth, torso, weapon, tool, bowG, toolKey: '', height: 1.02 * scale, kind: 'human', shield: !!L.shield, armed: !!(L.weapon || L.staff) };
   }
   function animalModel(type) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), b = new Builder(), legs = [];
@@ -2421,8 +2460,23 @@ const Render = (() => {
         .box('#8a2a12', -.14, .36, -.02, .05, .16, .26, 0, 0, .5).box('#8a2a12', .14, .36, -.02, .05, .16, .26, 0, 0, -.5).box('#b83a1a', 0, .24, -.3, .08, .07, .22, 0, .3).box('#b83a1a', 0, .2, -.46, .05, .05, .14, 0, .4).box('#e8a040', 0, .24, -.54, .07, .02, .07, Math.PI / 4);
       for (const [x, z] of [[-.08, .1], [.08, .1], [-.08, -.1], [.08, -.1]]) leg(x, .18, z, .06, .18, '#8a2a12'); height = .62;
     }
+    // eyes: [x, y, z, size, side-facing?, iris] - each animal's eyes get a white (or a coloured iris) and a dark pupil
+    // that wanders and blinks; side eyes look forward and back, front eyes left and right
+    const EYES = { chicken: [.061, .36, .14, .03, 1], rat: [.056, .14, .21, .024, 1], cow: [.121, .66, .5, .048, 1], sheep: [.05, .53, .445, .028, 0],
+      wolf: [.101, .57, .4, .036, 1, '#ffd23a'], hound: [.081, .43, .3, .032, 1], magpie: [.041, .215, .11, .02, 1, '#ffd23a'], otter: [.045, .19, .29, .024, 0],
+      eagle: [.061, .34, .18, .026, 1, '#ffd23a'], drake: [.066, .49, .31, .03, 1, '#ffd23a'] };
+    let eyes = null; const es = EYES[type];
+    if (es) {
+      const [ex, ey, ez, sz, side, iris] = es, wc = iris || '#f2efe6', W = new Builder(), Pp = new Builder();
+      for (const s of [-1, 1]) {
+        if (side) { W.box(wc, s * (ex + .003), 0, 0, .008, sz, sz * 1.1); Pp.box('#141016', s * (ex + .008), -sz * .05, 0, .006, sz * .62, sz * .5); }
+        else { W.box(wc, s * ex, 0, .004, sz * 1.1, sz, .008); Pp.box('#141016', s * ex, -sz * .05, .009, sz * .5, sz * .62, .006); }
+      }
+      eyes = new THREE.Group(); eyes.position.set(0, ey, ez); eyes.add(new THREE.Mesh(W.geometry(), mat));
+      const pupils = new THREE.Mesh(Pp.geometry(), mat); eyes.add(pupils); eyes.userData = { pupils, side, k: sz / .06 }; root.add(eyes);
+    }
     const bm = new THREE.Mesh(b.geometry(), mat); bm.castShadow = true; root.add(bm); root.scale.setScalar(1.3); height *= 1.3; root.rotation.order = 'YXZ';
-    return { root, mat, legs, arms: [], head: null, height, kind: 'animal', type };
+    return { root, mat, legs, arms: [], head: null, eyes, height, kind: 'animal', type };
   }
   // practice yard: a straw dummy on a post, and an archery target on a stand
   function practiceModel(type) {
@@ -2919,7 +2973,7 @@ const Render = (() => {
   // The left hand reaches for a point on the handle the right hand is holding: given where that point is,
   // work out how far the elbow must bend and which way the shoulder must turn (elbow kept out and down).
   const _g = new V3(), _d = new V3(), _h = new V3(), _ev = new V3(), _pp = new V3(), _q1 = new THREE.Quaternion(), _qt = new THREE.Quaternion();
-  const GRIP = new V3(0, -ARM_FO, -.09), SHOULDER_L = new V3(-.205, .24, 0), POLE = new V3(-1, -.7, -.5);
+  const GRIP = new V3(0, -ARM_FO, -.09), SHOULDER_L = new V3(-.2, .27, 0), POLE = new V3(-1, -.7, -.5);
   function reachLeft(m) {
     m.root.updateMatrixWorld(true);
     m.elbows[1].localToWorld(_g.copy(GRIP)); m.torso.worldToLocal(_g);
@@ -2961,6 +3015,7 @@ const Render = (() => {
   }
   // where a pair of eyes looks: someone talking to you looks at you; anyone else near you glances at you now and then;
   // otherwise the eyes wander, and every few seconds they blink
+  const seed2 = e => (e.x || 0) * 1.7 + (e.y || 0) * 2.3;
   function lookAbout(m, e, now, x, z) {
     const st = m.eyeSt || (m.eyeSt = { tx: 0, ty: 0, cx: 0, cy: 0, next: 0, blink: now + 1500 + Math.random() * 4000, b0: 0 });
     let look = null;
@@ -2971,19 +3026,61 @@ const Render = (() => {
     }
     if (look) {
       let rel = Math.atan2(look[0] - x, look[1] - z) - m.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-      st.tx = Math.max(-.016, Math.min(.016, Math.sin(rel) * .03)); st.ty = .002;
+      st.tx = m.eyes.userData.side ? Math.cos(rel) * .016 : Math.max(-.016, Math.min(.016, Math.sin(rel) * .03)); st.ty = .002;
+      st.hy = Math.max(-.9, Math.min(.9, rel)) * .75;
     } else if (now > st.next) { st.next = now + 700 + Math.random() * 2800; st.tx = (Math.random() - .5) * .03; st.ty = (Math.random() - .5) * .016; }
     const k = Math.min(1, .3); st.cx += (st.tx - st.cx) * k; st.cy += (st.ty - st.cy) * k;
-    m.eyes.userData.pupils.position.set(st.cx, st.cy, 0);
+    if (!look) st.hy = 0;
+    st.ch = (st.ch || 0) + ((st.hy || 0) - (st.ch || 0)) * .12;
+    if (m.head && m.kind === 'human') m.head.rotation.y += st.ch;
+    if (m.mouth) {
+      const def = e.type && typeof NPCS !== 'undefined' && NPCS[e.type], d = UI.dlg;
+      const talking = now - (e.sayAt || -1e9) < 2200 || (d && d.at && ((def && def.name === d.name) || (e === P && d.name === 'You')) && now - d.at < Math.min(4000, 400 + (d.lines[d.i] || '').length * 45));
+      m.mouth.scale.y = talking ? 1 + Math.abs(Math.sin(now / 75 + seed2(e))) * 3.2 : 1;
+      const fight = e === P ? !!fightTarget() : e.target === true;
+      for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; m.brows[i].position.y = .168 + (talking ? .008 * Math.max(0, Math.sin(now / 400)) : 0) - (fight ? .006 : 0); m.brows[i].rotation.z = fight ? s * .3 : 0; }
+    }
+    const ek = m.eyes.userData.k || 1;
+    if (m.eyes.userData.side) m.eyes.userData.pupils.position.set(0, st.cy * ek, st.cx * ek); else m.eyes.userData.pupils.position.set(st.cx * ek, st.cy * ek, 0);
     if (now > st.blink) { st.b0 = now; st.blink = now + 2200 + Math.random() * 4500; }
     m.eyes.scale.y = now - st.b0 < 120 ? .12 : 1;
   }
   function humanPose(m, e, now, moving, work) {
-    const p = { lx: 0, rx: 0, lz: 0, rz: 0, le: -.15, re: -.15, tx: 0, ty: 0, fwd: 0, bob: 0, hx: 0, legs: 0, roll: 0, sink: 0, two: false };
-    const seed = (e.hx || e.x || 0) * 7.3;
-    // walking: legs and arms swing, the body bobs
-    if (moving) { const w = Math.sin(now / 95); p.legs = w * .7; p.lx = -w * .55; p.rx = w * .55; p.le = -.35 - Math.max(0, -w) * .35; p.re = -.35 - Math.max(0, w) * .35; p.bob = Math.abs(w) * .035; }
-    else { p.bob = Math.sin(now / 650 + seed) * .006; p.lz = -.05 + Math.sin(now / 900 + seed) * .02; p.rz = .05 - Math.sin(now / 900 + seed) * .02; }
+    const p = { lx: 0, rx: 0, lz: 0, rz: 0, le: -.15, re: -.15, tx: 0, ty: 0, tz: 0, fwd: 0, bob: 0, hx: 0, hy: null, legs: 0, roll: 0, sink: 0, two: false, kl: .04, kr: .04, crouch: 0 };
+    const seed = (e.hx || e.x || 0) * 7.3, sc = m.root.scale.y;
+    // walking: each leg swings from the hip and folds at the knee as it comes forward; the hips drop as the legs
+    // part (so the feet stay on the ground), the shoulders twist against the hips and the arms swing with a bend
+    if (moving) {
+      const t = now / 95 + seed, w = Math.sin(t), c = Math.cos(t);
+      p.legs = w * .62; p.kl = .08 + Math.max(0, -c) * .95; p.kr = .08 + Math.max(0, c) * .95;
+      p.lx = -w * .55; p.rx = w * .55; p.le = -.3 - Math.max(0, -w) * .4; p.re = -.3 - Math.max(0, w) * .4; p.lz = -.06; p.rz = .06;
+      p.bob = -HIP * (1 - Math.cos(w * .62)) * sc + Math.abs(Math.sin(t)) * .008; p.ty = -w * .1; p.tz = w * .025; p.tx = .06; p.hy = w * .08;
+    } else {
+      // standing: breathing, the weight drifting from foot to foot, and now and then a fidget: a look round, a
+      // stretch, a hand on the hip, a scratch of the head
+      const br = Math.sin(now / 700 + seed), sway = Math.sin(now / 2300 + seed * 3);
+      p.bob = br * .005; p.tx = -.01 + br * .012; p.tz = sway * .03; p.lz = -.06 + br * .02; p.rz = .06 - br * .02; p.le = p.re = -.18 - br * .03;
+      p.kl = .05 + Math.max(0, sway) * .14; p.kr = .05 + Math.max(0, -sway) * .14;
+      if (!work && e.target !== true && !(e === P && fightTarget())) {
+        const tt = now / 1000 + seed * 3, slot = Math.floor(tt / 11), ph = tt - slot * 11, f = (slot * 2654435761 + Math.floor(seed * 10)) >>> 0;
+        if (ph < 3.2) {
+          const q = Math.sin(ph / 3.2 * Math.PI) ** .6, kind = f % 6;
+          if (kind === 0) p.hy = Math.sin(ph * 1.9) * .75 * q;
+          else if (kind === 1) { p.rx = p.lx = mix(0, -2.85, q); p.re = p.le = -.35 * q; p.rz = -.25 * q; p.lz = .25 * q; p.tx = -.12 * q; p.hx = -.2 * q; }
+          else if (kind === 2) { p.lz = mix(p.lz, .6, q); p.le = mix(p.le, -1.6, q); p.lx = mix(0, .15, q); p.tz = -.06 * q; p.kr = .2 * q; }
+          else if (kind === 3) { p.rx = mix(0, -2.5, q); p.re = mix(p.re, -2.1, q); p.rz = mix(p.rz, -.5, q); p.hx = .12 * q; p.ty = .1 * q; }
+          else if (kind === 4) { p.lx = p.rx = mix(0, -.5, q); p.le = p.re = mix(p.le, -1.9, q); p.lz = .35 * q; p.rz = -.35 * q; } // arms folded
+        }
+      }
+    }
+    // a villager you walk up to waves hello
+    if (e !== P && m.kind === 'human' && P) {
+      const dd = Math.hypot(e.x - P.x, e.y - P.y);
+      if (dd < 2.6 && !m.near) { m.near = true; if (!work && e.target !== true && ((e.x * 3 + e.y) % 5) < 3) m.waveAt = now + 250; }
+      else if (dd > 5) m.near = false;
+      const wu = (now - (m.waveAt || -1e9)) / 1700;
+      if (wu >= 0 && wu < 1 && !moving) { const q = Math.sin(wu * Math.PI) ** .5; p.rx = mix(p.rx, -2.6, q); p.re = mix(p.re, -.5, q); p.rz = mix(p.rz, -.35, q) + Math.sin(now / 90) * .35 * q; p.hx = -.08 * q; }
+    }
     // locked on to a monster and moving: you keep facing it, so you sidestep round it or back away (legs step the way you go)
     p.side = 0; p.ahead = 1;
     const locked = e === P && moving && G.stick && Combat.on && Combat.lockOn && lockOk(Combat.lock);
@@ -3062,10 +3159,11 @@ const Render = (() => {
       else { const t = now / 260; p.rx = -.7 + Math.sin(t) * .14; p.lx = -.7 - Math.sin(t) * .14; p.re = p.le = -.9; p.rz = -.15; p.lz = .15; p.tx = .22; }
     }
     // standing ready to fight: weapon up, shield forward
-    const ft = e === P && fightTarget(), fighting = e === P ? ft && (Combat.on ? distTo(ft) <= playerReach() + .3 : inRange(P.x, P.y, ft)) : e.target;
+    const ft = e === P && fightTarget(), fighting = e === P ? ft && (Combat.on ? distTo(ft) <= playerReach() + .3 : inRange(P.x, P.y, ft)) : e.target === true;
     if (fighting && (!moving || locked) && !work) {
       if (m.bowG) { p.lx = -1.62; p.le = -.05; p.lz = .05; p.rx = -1.6; p.re = -2.2; p.rz = -.25; p.ty = .35; p.legs = .25; }
-      else { p.rx = -.35; p.re = -1.1; p.lx = -.45; p.le = m.shield ? -1.2 : -1.4; p.lz = .15; p.legs = .2; p.tx = .06; }
+      else { p.rx = -.35; p.re = -1.1; p.lx = -.45; p.le = m.shield ? -1.2 : -1.4; p.lz = .15; p.legs = .2; p.tx = .1; }
+      if (!moving) { p.crouch = .3; p.ty += .2; }
     }
     // attacking: a slash with a weapon, a punch without one, or loosing an arrow and drawing the next
     const su = (now - (e.swing || -1e9)) / 460;
@@ -3092,13 +3190,20 @@ const Render = (() => {
     // falling over when knocked out
     const du = e.dead ? (now - (e.diedAt || now)) / 550 : -1;
     if (du >= 0) { p.roll = ease(du) * 1.45; p.sink = -ease(du) * .15; p.lx = p.rx = -.3; p.two = false; }
-    m.legs[0].rotation.set(p.legs * p.ahead, 0, Math.max(0, p.legs) * p.side * .7); m.legs[1].rotation.set((moving ? -p.legs : -p.legs * .3) * p.ahead, 0, Math.max(0, -p.legs) * p.side * .7);
+    // crouched (a fighting stance): both thighs forward, knees bent twice as far, the hips lowered to keep the feet down
+    const cr = p.crouch;
+    m.legs[0].rotation.set(p.legs * p.ahead - cr, 0, Math.max(0, p.legs) * p.side * .7); m.legs[1].rotation.set((moving ? -p.legs : -p.legs * .3) * p.ahead - cr, 0, Math.max(0, -p.legs) * p.side * .7);
+    if (m.knees) {
+      m.knees[0].rotation.x = p.kl + cr * 2; m.knees[1].rotation.x = p.kr + cr * 2; p.bob -= HIP * (1 - Math.cos(cr)) * sc;
+      // kneeling at work: one foot planted in front, the other knee on the ground
+      if (p.sink <= -.14 && !e.dead && !p.crawl) { m.legs[0].rotation.x = -1.45; m.knees[0].rotation.x = 1.5; m.legs[1].rotation.x = .25; m.knees[1].rotation.x = 1.75; p.sink = -.2 * sc; }
+    }
     m.arms[0].rotation.set(p.lx, 0, p.lz); m.arms[1].rotation.set(p.rx, 0, p.rz);
     m.arms[0].position.copy(SHOULDER_L); m.elbows[0].rotation.set(p.le, 0, 0); m.elbows[1].rotation.set(p.re, 0, 0);
-    m.torso.rotation.set(p.tx, p.ty, 0);
+    m.torso.rotation.set(p.tx, p.ty, p.tz || 0);
     if (p.two) reachLeft(m); // both hands on the handle
     if (m.bowG) m.bowG.rotation.x = -(p.lx + p.le);
-    if (m.head) m.head.rotation.set(p.hx, work ? 0 : Math.sin(now / 1800 + seed) * .15, 0);
+    if (m.head) m.head.rotation.set(p.hx, p.hy != null ? p.hy : work ? 0 : Math.sin(now / 1800 + seed) * .15, 0);
     return p;
   }
   function animalPose(m, e, now, moving) {
@@ -3286,7 +3391,7 @@ const Render = (() => {
       const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
       if (m.eyes) lookAbout(m, e, now, x, z);
       if (m.kind === 'human' && e !== P) {
-        const want = raining && e.umb && !World.buildings.some(b => b.tiles.has(World.idx(e.x, e.y)));
+        const want = raining && e.umb && !World.buildings.some(b => b.tiles.has(World.idx(e.x, e.y))) && !(G.cover && G.cover.has(World.idx(e.x, e.y)));
         if (want && !m.umbG) {
           const cols = ['#b8383a', '#2f5f9a', '#3f7a4a', '#d8a040', '#6a4a8a', '#2a2a30'], c = cols[(e.x * 7 + e.y * 13 + (e.hx || 0)) % cols.length], U = new Builder();
           U.box('#3a2a20', .12, .78, .05, .025, .62, .025).add(CONE, c, M(.12, 1.16, .05, .95, .26, .95)).add(CONE, Art.shade(c, -.2), M(.12, 1.12, .05, .9, .2, .9))

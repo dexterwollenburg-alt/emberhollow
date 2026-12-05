@@ -140,7 +140,7 @@ const UI = {
 
   // ----- dialogue -----
   talk(name, lines, done) { this.closeModal(); this.dlg = { name, lines, i: 0, done }; this.showLine(); },
-  showLine() { const d = this.dlg, box = $('#dialog'); box.hidden = false; box.innerHTML = `<b>${d.name}</b><p>${d.lines[d.i]}</p><i>${d.i < d.lines.length - 1 ? 'Click here to continue' : 'Click here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`; },
+  showLine() { const d = this.dlg, box = $('#dialog'); box.hidden = false; d.at = performance.now(); box.innerHTML = `<b>${d.name}</b><p>${d.lines[d.i]}</p><i>${d.i < d.lines.length - 1 ? 'Click here to continue' : 'Click here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`; },
   nextLine() {
     const d = this.dlg; if (!d) return;
     if (++d.i < d.lines.length) { this.showLine(); return; }
