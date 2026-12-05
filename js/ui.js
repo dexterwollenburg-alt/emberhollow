@@ -352,7 +352,8 @@ const UI = {
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
     btn('Pixel look: ' + (Render.pixel ? 'On' : 'Off'), () => { Render.setPixel(!Render.pixel); this.dirty = true; });
     btn('Controls: ' + (this.controls === 'stick' ? 'Joystick + action button' : 'Tap to move'), () => this.setControls(this.controls === 'stick' ? 'tap' : 'stick'));
-    btn('Combat: ' + (Combat.on ? 'Action' : 'Classic'), () => Combat.set(!Combat.on));
+    { const V = ['iso', 'third', 'first'], N = { iso: 'From above (classic fights)', third: 'Over the shoulder (action fights)', first: 'First person (action fights)' };
+      btn('View: ' + N[Render.view], () => { Render.setView(V[(V.indexOf(Render.view) + 1) % 3]); UI.dirty = true; }); }
     if (Combat.on) btn('Auto-fight: ' + (Combat.auto ? 'On' : 'Off'), () => Combat.setAuto(!Combat.auto));
     if (Combat.on) btn('Lock-on: ' + (Combat.lockOn ? 'On' : 'Off'), () => Combat.setLock(!Combat.lockOn));
     btn('Save now', () => { Save.save(); msg('Game saved.'); });

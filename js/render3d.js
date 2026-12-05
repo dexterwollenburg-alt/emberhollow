@@ -11,7 +11,14 @@ const Render = (() => {
   const scene = new THREE.Scene();
   const SEA = new THREE.Color('#2a5a8e'), CAVE_BG = new THREE.Color('#06040a');
   scene.background = SEA.clone();
-  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 300);
+  const ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 300), pcam = new THREE.PerspectiveCamera(68, 1, .05, 220);
+  let cam = ocam;
+  // the view: 'iso' (raised above, classic tick-by-tick fights), 'third' (over your shoulder) or 'first' (through your
+  // own eyes); the two close views fight in real time (action combat)
+  const VIEWS = ['iso', 'third', 'first'];
+  let view = VIEWS.includes(localStorage.getItem('emberhollow-view')) ? localStorage.getItem('emberhollow-view') : 'iso';
+  let camPitch = -.2, tpDist = +localStorage.getItem('emberhollow-tpdist') || 4.2, rawStick = null;
+  const closeSky = new THREE.Color();
   // a light haze toward the top of the view gives the world some depth
   const fog = new THREE.Fog(0x2a5a8e, 56, 92);
   const hemi = new THREE.HemisphereLight(0xdcebff, 0x5c4a30, 1.5);
@@ -2428,13 +2435,56 @@ const Render = (() => {
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     fxc.width = Math.round(W * dpr); fxc.height = Math.round(H * dpr);
     const hh = ZOOMS[zoom], hw = hh * W / H;
-    Object.assign(cam, { left: -hw, right: hw, top: hh, bottom: -hh }); cam.updateProjectionMatrix();
+    Object.assign(ocam, { left: -hw, right: hw, top: hh, bottom: -hh }); ocam.updateProjectionMatrix();
+    pcam.aspect = W / H; pcam.updateProjectionMatrix();
     sun.shadow.mapSize.set(H < 500 ? 1024 : 2048, H < 500 ? 1024 : 2048);
   }
   function setZoom(z) { zoom = Math.max(1, Math.min(6, z)); userZoom = true; resize(); }
+  // zooming in a close view moves the camera nearer your shoulder (or further back)
+  function zoomBy(d) {
+    if (view === 'iso') { setZoom(zoom + d); return; }
+    tpDist = Math.max(1.8, Math.min(8, tpDist - d * .6)); localStorage.setItem('emberhollow-tpdist', tpDist.toFixed(2));
+  }
+  // where the close cameras sit: just behind and to the right of your head, or in it
+  const _cd = new V3(), _cr = new V3(), _ch = new V3();
+  function placeClose(px, py, pz) {
+    cam = pcam;
+    const c = Math.cos(camYaw), s = Math.sin(camYaw), cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+    _cd.set(-c * cp, sp, -s * cp); _cr.set(s, 0, -c);
+    let side = 0;
+    if (view === 'first') { _ch.set(px - c * .12, py + 1.42, pz - s * .12); pcam.position.copy(_ch); }
+    else {
+      const inB = World.buildings.some(b => b.tiles.has(World.idx(Math.round(px), Math.round(pz))));
+      const dist = inB ? Math.min(tpDist, 2.2) : tpDist; side = .55;
+      _ch.set(camTarget.x, camTarget.y + 1.45, camTarget.z);
+      pcam.position.copy(_ch).addScaledVector(_cd, -dist).addScaledVector(_cr, side);
+      const g = heightAt(pcam.position.x, pcam.position.z) + .35; if (pcam.position.y < g) pcam.position.y = g;
+    }
+    pcam.lookAt(_ch.x + _cd.x * 20 + _cr.x * side, _ch.y + _cd.y * 20, _ch.z + _cd.z * 20 + _cr.z * side);
+  }
+  // a push on the stick or the keys, turned into a way to walk: in the close views, relative to where the camera faces
+  function closeDir(dx, dy) {
+    const c = Math.cos(camYaw), s = Math.sin(camYaw), l = Math.hypot(dx, dy) || 1, push = Math.min(1, Math.hypot(dx, dy) / 40);
+    return [(s * dx + c * dy) / l * push, (-c * dx + s * dy) / l * push];
+  }
+  function setView(v) {
+    if (!VIEWS.includes(v) || !P) return;
+    const was = view; view = v; localStorage.setItem('emberhollow-view', v);
+    // first person looks the way you were facing
+    if (v === 'first' && was !== 'first') { const fy = P.free && P.yaw != null ? P.yaw : dirYaw(P.dir); yawGoal = null; setYaw(Math.atan2(-Math.cos(fy), -Math.sin(fy))); }
+    if (v !== 'iso') camPitch = v === 'first' ? -.12 : -.2;
+    cam = v === 'iso' ? ocam : pcam;
+    syncViewUi();
+    if (typeof Combat !== 'undefined' && Combat.on !== (v !== 'iso')) Combat.set(v !== 'iso');
+    msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : 'View: first person. Fights are in real time: drag to look round, WASD or the stick to move.', 'dim');
+  }
+  function syncViewUi() {
+    const b = $('#viewbtn'); if (b) { b.textContent = { iso: 'Iso', third: '3rd', first: '1st' }[view]; b.title = 'View: ' + { iso: 'from above (classic fights)', third: 'over the shoulder (action fights)', first: 'first person (action fights)' }[view] + '. Tap or T to change.'; }
+    document.body.classList.toggle('view-first', view === 'first'); document.body.classList.toggle('view-close', view !== 'iso');
+  }
   function setPixel(on) { pixel = on; localStorage.setItem('emberhollow-pixel', on ? '1' : '0'); resize(); }
   const _v = new V3();
-  function toScreen(x, y, z) { _v.set(x, y, z).project(cam); return [(_v.x + 1) / 2 * W * dpr, (1 - _v.y) / 2 * H * dpr]; }
+  function toScreen(x, y, z) { _v.set(x, y, z).project(cam); if (_v.z > 1) return [-1e5, -1e5]; return [(_v.x + 1) / 2 * W * dpr, (1 - _v.y) / 2 * H * dpr]; }
   const pxPerTile = () => H * dpr / (2 * ZOOMS[zoom]);
 
   // ---------- lights that follow the action ----------
@@ -2814,7 +2864,15 @@ const Render = (() => {
     camTarget.lerp(new V3(px, py, pz), camTarget.lengthSq() ? Math.min(1, dt * 12) : 1);
     if (yawSpin) { yawGoal = null; setYaw(camYaw + yawSpin * dt * 2.2); }
     if (yawGoal !== null) { let d = ((yawGoal - camYaw + Math.PI * 3) % TAU) - Math.PI; if (Math.abs(d) < .01) { setYaw(yawGoal); yawGoal = null; } else setYaw(camYaw + d * Math.min(1, dt * 9)); }
-    updateCam(); cam.position.copy(camTarget).add(camOff); cam.lookAt(camTarget);
+    updateCam();
+    if (view === 'iso') { cam = ocam; cam.position.copy(camTarget).add(camOff); cam.lookAt(camTarget); }
+    else {
+      // the keys and the stick steer by the camera, so turning while you walk turns your path too
+      if (rawStick && !G.paused) G.stick = closeDir(rawStick[0], rawStick[1]);
+      placeClose(px, py, pz);
+      // in first person you face wherever you look (unless locked on to a monster)
+      if (view === 'first' && !(Combat.on && Combat.lockOn && lockOk(Combat.lock))) { const fx = -Math.cos(camYaw), fz = -Math.sin(camYaw); P.yaw = Math.atan2(fx, fz); P.dir = dirOf(fx, fz, P.dir); }
+    }
     updateSky();
     sun.position.copy(camTarget).add(sky.dir); sun.target.position.copy(camTarget);
     if (dark) { scene.background = CAVE_BG; hemi.intensity = .38; hemi.color.set(0xdcebff); hemi.groundColor.set(0x5c4a30); sun.intensity = 0; scene.fog = null; }
@@ -2822,6 +2880,9 @@ const Render = (() => {
       scene.background = sky.sea; sun.color.copy(sky.sun); sun.intensity = sky.sunI;
       hemi.color.copy(sky.hs); hemi.groundColor.copy(sky.hg); hemi.intensity = sky.hi;
       fog.color.copy(sky.sea); scene.fog = fog;
+      // in the close views the sky is overhead: a pale sky colour, with the far sea fading into it
+      if (view !== 'iso') { closeSky.copy(sky.hs).lerp(sky.sea, .45); scene.background = closeSky; fog.color.copy(closeSky); fog.near = 28; fog.far = 92; }
+      else { fog.near = 56; fog.far = 92; }
     }
     // a colour wash over the whole view (warm in the evening, blue at night) and lamp-lit windows after dark
     const washA = dark ? 0 : sky.washA;
@@ -2847,9 +2908,11 @@ const Render = (() => {
     // houses: when you are close the roof lifts away and the house is cut away round you, wall piece by wall piece
     // (Cut: pieces on the camera's side of you drop to a stub, the rest stay up; Up: all walls up; Low: all walls low)
     const cdl = Math.hypot(camOff.x, camOff.z) || 1, cdx = camOff.x / cdl, cdz = camOff.z / cdl, wk = Math.min(1, dt * 8);
+    const pTile = World.idx(Math.round(px), Math.round(pz)), wmode = view === 'iso' ? wallMode : view === 'third' ? 0 : 1;
     for (const hs of houses) {
-      const b = hs.b, near = px >= b.x - 2.5 && px <= b.x + b.w + 1.5 && pz >= b.y - 2.5 && pz <= b.y + b.h + 1.5;
-      hs.fade += ((near ? 0 : 1) - hs.fade) * Math.min(1, dt * 7);
+      // (in the close views the walls stay up, and the roof lifts only while you are inside)
+      const b = hs.b, near = view === 'iso' ? px >= b.x - 2.5 && px <= b.x + b.w + 1.5 && pz >= b.y - 2.5 && pz <= b.y + b.h + 1.5 : b.tiles.has(pTile);
+      hs.fade += ((near && view !== 'first' ? 0 : 1) - hs.fade) * Math.min(1, dt * 7);
       hs.roof.visible = hs.fade > .02; hs.roof.traverse(o => { if (o.material) o.material.opacity = hs.fade; });
       // the piece-by-piece copy is made as you come up to the house, so it is ready by the time you reach it
       const close = px >= b.x - 7 && px <= b.x + b.w + 6 && pz >= b.y - 7 && pz <= b.y + b.h + 6;
@@ -2857,7 +2920,7 @@ const Render = (() => {
       if (hs.split) {
         let up = true;
         for (const pt of hs.split.parts) {
-          const goal = !near || wallMode === 1 ? 1 : wallMode === 2 || (pt.c && (pt.c[0] - px) * cdx + (pt.c[1] - pz) * cdz > -1.2) ? WALL_STUB : 1;
+          const goal = !near || wmode === 1 ? 1 : wmode === 2 || (pt.c && (pt.c[0] - px) * cdx + (pt.c[1] - pz) * cdz > -1.2) ? WALL_STUB : 1;
           pt.cur += (goal - pt.cur) * wk; if (Math.abs(pt.cur - 1) < .01) pt.cur = 1; else up = false;
           pt.g.scale.y = pt.cur; const tall = pt.cur > .9; if (pt.relief) pt.relief.visible = tall; if (pt.hide) pt.hide.visible = tall;
         }
@@ -2939,7 +3002,7 @@ const Render = (() => {
       if (e.type === 'golem' && !flash) m.mat.emissive.set(0x10181a);
       return m;
     };
-    const R2 = 26 * 26;
+    const R2 = (view === 'iso' ? 26 : 40) ** 2;
     let wi = 0;
     for (const m of G.mobs) {
       if (m.dead && !(now - (m.diedAt || -1e9) < 650)) continue; const [x, z] = entPos(m, t);
@@ -2961,6 +3024,7 @@ const Render = (() => {
     }
     if (G.pet && !P.flags.afloat) { const [x, z] = entPos(G.pet, t); show(G.pet, x, z); }
     show(P, px, pz);
+    if (view === 'first') { const m = models.get(P); if (m) m.root.visible = false; }
     // your boat, while you are out on the water
     if (P.flags.afloat) {
       const tier = P.flags.boat || 1;
@@ -2989,7 +3053,7 @@ const Render = (() => {
     renderer.render(scene, cam);
     // a faint outline of the player shows through trees and walls in front of them
     const pm = models.get(P);
-    if (pm) { renderer.autoClear = false; xray.add(pm.root); renderer.render(xray, cam); scene.add(pm.root); renderer.autoClear = true; }
+    if (pm && view === 'iso') { renderer.autoClear = false; xray.add(pm.root); renderer.render(xray, cam); scene.add(pm.root); renderer.autoClear = true; }
     drawOverlay(now, t, dt, px, pz, dark);
     drawMini(px, pz);
     if (!$('#bigmap').hidden && Math.floor(now / 250) !== drawMap.last) { drawMap.last = Math.floor(now / 250); drawMap(); }
@@ -3291,6 +3355,7 @@ const Render = (() => {
     const inStickZone = cx => { const r = cv.getBoundingClientRect(); return UI.controls === 'stick' && cx - r.left < r.width * .45; };
     // turn a push on the screen into one of the eight map directions, whatever way the camera looks
     const worldDir = (dx, dy) => {
+      if (view !== 'iso') return closeDir(dx, dy);
       const a = toScreen(P.x, 0, P.y), b = toScreen(P.x + 1, 0, P.y), c = toScreen(P.x, 0, P.y + 1);
       const ex = [b[0] - a[0], b[1] - a[1]], ey = [c[0] - a[0], c[1] - a[1]], det = ex[0] * ey[1] - ey[0] * ex[1];
       const wx = (dx * ey[1] - ey[0] * dy) / det, wy = (ex[0] * dy - dx * ex[1]) / det, wl = Math.hypot(wx, wy) || 1, push = Math.min(1, Math.hypot(dx, dy) / 40);
@@ -3309,16 +3374,16 @@ const Render = (() => {
       let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0; const d = Math.hypot(dx, dy), max = 40;
       if (d > max) { dx *= max / d; dy *= max / d; }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      G.stick = d > 8 ? worldDir(dx, dy) : null;
+      G.stick = d > 8 ? worldDir(dx, dy) : null; rawStick = d > 8 ? [dx, dy] : null;
     });
-    const endStick = e => { if (!stick || e.pointerId !== stick.id) return; stick = null; G.stick = null; stickEl.hidden = true; pressed = performance.now(); };
+    const endStick = e => { if (!stick || e.pointerId !== stick.id) return; stick = null; G.stick = null; rawStick = null; stickEl.hidden = true; pressed = performance.now(); };
     cv.addEventListener('pointerup', endStick); cv.addEventListener('pointercancel', endStick);
     // keyboard: WASD or the arrow keys steer the same way
     const keys = new Set(), KEYV = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
-    const keyStick = () => { let x = 0, y = 0; for (const k of keys) { x += KEYV[k][0]; y += KEYV[k][1]; } G.stick = x || y ? worldDir(x * 40, y * 40) : (stick ? G.stick : null); };
+    const keyStick = () => { let x = 0, y = 0; for (const k of keys) { x += KEYV[k][0]; y += KEYV[k][1]; } G.stick = x || y ? worldDir(x * 40, y * 40) : (stick ? G.stick : null); rawStick = x || y ? [x * 40, y * 40] : (stick ? rawStick : null); };
     document.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (KEYV[k] && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); keys.add(k); keyStick(); } });
     document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (keys.delete(k)) keyStick(); });
-    window.addEventListener('blur', () => { keys.clear(); if (!stick) G.stick = null; });
+    window.addEventListener('blur', () => { keys.clear(); if (!stick) { G.stick = null; rawStick = null; } });
     // in joystick mode a tap on the world does nothing, so a stray touch never sends you off somewhere; a long press still opens the menu
     cv.addEventListener('click', e => { if (UI.controls === 'stick' || performance.now() - pressed < 700) return; act(e.clientX, e.clientY); });
     const menuOpts = (tx, ty) => optionsAt(tx, ty).filter(o => !(UI.controls === 'stick' && o.label === 'Walk here'));
@@ -3334,25 +3399,26 @@ const Render = (() => {
     const touches = new Map(); let turn = null, pinch = null;
     cv.addEventListener('pointerdown', e => {
       if (stick && e.pointerId === stick.id) return;
-      if (e.pointerType === 'mouse' && e.button !== 1) return;
+      if (e.pointerType === 'mouse' && e.button !== 1 && !(view !== 'iso' && e.button === 0)) return;
       if (e.button === 1) e.preventDefault();
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size === 2 && !stick) { const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; turn = null; }
-      else if (touches.size === 1) turn = { id: e.pointerId, x: e.clientX, moved: e.button === 1 };
+      else if (touches.size === 1) turn = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: e.button === 1 };
     });
     cv.addEventListener('pointermove', e => {
       const t = touches.get(e.pointerId); if (!t) return;
       t.x = e.clientX; t.y = e.clientY;
       if (pinch && touches.size === 2) {
         const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (d > pinch.d * 1.25) { setZoom(zoom + 1); pinch.d = d; } else if (d < pinch.d / 1.25) { setZoom(zoom - 1); pinch.d = d; }
+        if (d > pinch.d * 1.25) { zoomBy(1); pinch.d = d; } else if (d < pinch.d / 1.25) { zoomBy(-1); pinch.d = d; }
         clearTimeout(timer); pressed = performance.now(); return;
       }
       if (!turn || turn.id !== e.pointerId) return;
-      const dx = e.clientX - turn.x;
-      if (!turn.moved && Math.abs(dx) < 14) return;
+      const dx = e.clientX - turn.x, dy = e.clientY - turn.y;
+      if (!turn.moved && Math.hypot(dx, view === 'iso' ? 0 : dy) < 14) return;
       turn.moved = true; clearTimeout(timer); pressed = performance.now(); hover = null;
-      yawGoal = null; setYaw(camYaw + dx * .0075); turn.x = e.clientX;
+      yawGoal = null; setYaw(camYaw + dx * (view === 'iso' ? .0075 : .006)); turn.x = e.clientX;
+      if (view !== 'iso') { camPitch = Math.max(-1.1, Math.min(.75, camPitch - dy * .005)); turn.y = e.clientY; }
     });
     const endTurn = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (turn && turn.id === e.pointerId) { if (turn.moved) pressed = performance.now(); turn = null; } };
     cv.addEventListener('pointerup', endTurn); cv.addEventListener('pointercancel', endTurn);
@@ -3366,7 +3432,14 @@ const Render = (() => {
     setWalls(wallMode);
     if (wb) wb.addEventListener('click', e => { e.stopPropagation(); setWalls((wallMode + 1) % 3); });
     document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) setWalls((wallMode + 1) % 3); });
-    cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+    cv.addEventListener('wheel', e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+    // the view button (T on a keyboard): from above, over the shoulder, first person
+    const vb = $('#viewbtn'); if (vb) vb.addEventListener('click', e => { e.stopPropagation(); setView(VIEWS[(VIEWS.indexOf(view) + 1) % 3]); });
+    document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) setView(VIEWS[(VIEWS.indexOf(view) + 1) % 3]); });
+    syncViewUi();
+    // the fights follow the view: classic from above, action up close
+    if (typeof Combat !== 'undefined' && Combat.on !== (view !== 'iso')) { Combat.on = view !== 'iso'; localStorage.setItem('emberhollow-combat2', Combat.on ? 'action' : 'classic'); for (const m of G.mobs) syncHp(m); }
+    cam = view === 'iso' ? ocam : pcam;
     mm.addEventListener('click', e => {
       if (compact()) { openMap(); return; }
       const r = mm.getBoundingClientRect(), k = mm.width / r.width, dx = ((e.clientX - r.left) * k - mm.width / 2) / MS, dy = ((e.clientY - r.top) * k - mm.height / 2) / MS;
@@ -3388,7 +3461,7 @@ const Render = (() => {
     });
   }
 
-  return { get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;

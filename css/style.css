@@ -396,3 +396,9 @@ body:not(.closed) #dialog { left: calc((100% - var(--sidew)) / 2); width: min(48
 /* the walls button by the minimap: how the house you're in is cut away (Cut / Up / Low) */
 #wallsbtn { position: absolute; right: -6px; top: -6px; min-width: 34px; height: 26px; padding: 0 6px; border-radius: 13px; font-size: 11px; font-weight: bold;
   color: #ffcf6a; background: radial-gradient(circle at 40% 35%, #4a3f33, #221d18); border: 2px solid #8a7558; box-shadow: 0 1px 4px #000; z-index: 3; cursor: pointer; }
+/* the view button (from above, over the shoulder, first person), under the walls button */
+#viewbtn { position: absolute; right: -6px; top: 24px; min-width: 34px; height: 26px; padding: 0 6px; border-radius: 13px; font-size: 11px; font-weight: bold;
+  color: #9fe0ff; background: radial-gradient(circle at 40% 35%, #33404a, #181d22); border: 2px solid #58758a; box-shadow: 0 1px 4px #000; z-index: 3; cursor: pointer; }
+body.view-close #wallsbtn { display: none; }
+#xhair { display: none; position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff8; box-shadow: 0 0 0 1px #0008; pointer-events: none; z-index: 5; }
+body.view-first #xhair { display: block; }
