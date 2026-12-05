@@ -4241,7 +4241,7 @@ const Render = (() => {
     bctx.fillStyle = '#fff'; bctx.strokeStyle = '#000'; bctx.lineWidth = Math.max(2, k * .5);
     bctx.beginPath(); bctx.arc(px, py, Math.max(4, k * 1.3) * pulse, 0, 6.3); bctx.fill(); bctx.stroke();
   }
-  function openMap() { UI.closeMenu(); $('#bigmap').hidden = false; drawMap(); }
+  function openMap() { UI.closeMenu(); $('#bigmap').hidden = false; drawMap(); if (typeof firstStep === 'function') firstStep('map'); }
   function closeMap() { $('#bigmap').hidden = true; }
 
   // ---------- input ----------

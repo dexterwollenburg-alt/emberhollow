@@ -141,7 +141,7 @@ function equipItem(i) {
     P.inv[i] = null; UI.dirty = true; Sfx.play('equip'); return;
   }
   const old = P.equip[e.slot]; P.equip[e.slot] = s.id; P.inv[i] = old ? { id: old, n: 1 } : null;
-  UI.dirty = true; Sfx.play('equip');
+  UI.dirty = true; Sfx.play('equip'); if (e.slot === 'weapon') firstStep('wield');
 }
 function unequip(slot) {
   const id = P.equip[slot]; if (!id) return;
@@ -153,7 +153,7 @@ function eat(i) {
   const s = P.inv[i], it = ITEMS[s.id];
   if (G.tick < P.eatAt) return;
   P.inv[i] = null; P.hp = Math.min(maxHp(), P.hp + it.heal); P.eatAt = G.tick + 3; P.atkCd = Math.max(P.atkCd, 3);
-  msg(`You eat the ${it.name.toLowerCase()}. It heals some health.`); Sfx.play('eat'); UI.dirty = true;
+  msg(`You eat the ${it.name.toLowerCase()}. It heals some health.`); Sfx.play('eat'); UI.dirty = true; firstStep('eat');
 }
 function playerLook() {
   const c = s => P.equip[s] && ITEMS[P.equip[s]].col;
@@ -170,7 +170,7 @@ function deposit(i, q) {
   const id = s.id, n = Math.min(q, invCount(id));
   if (ITEMS[id].stack || n > 1) removeItem(id, n); else P.inv[i] = null;
   const b = P.bank.find(b => b.id === id); if (b) b.n += n; else P.bank.push({ id, n });
-  UI.dirty = true;
+  UI.dirty = true; firstStep('bank');
 }
 function depositAll() { for (let i = 0; i < INV_SIZE; i++) if (P.inv[i]) deposit(i, 1e9); }
 function withdraw(bi, q) {
@@ -562,7 +562,7 @@ function playerAttack(m, o = {}) {
   let dmg = Math.random() < hitChance(aRoll, dRoll) ? 1 + Math.floor(Math.random() * max) : 0;
   if (o.scale && dmg) dmg = Math.max(1, sround(dmg * o.scale));
   dmg = Math.min(dmg, m.hp); m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = performance.now(); if (dmg) m.hurtAt = performance.now(); else m.blockAt = performance.now();
-  splat(m, dmg); Sfx.play(dmg ? 'hit' : 'miss');
+  splat(m, dmg); Sfx.play(dmg ? 'hit' : 'miss'); if (m.def.still) firstStep('dummy');
   const sk = st === 'accurate' ? 'attack' : st === 'aggressive' ? 'strength' : 'defence';
   if (dmg) { if (capped(m, sk)) capNote(m); else { const k = actXp(); addXp(sk, dmg * 4 * k); addXp('hitpoints', dmg * 1.33 * k); } }
   if (m.def.still) { if (m.hp <= 0) m.hp = m.def.hp; return; }
@@ -704,7 +704,7 @@ function togglePrayer(id) {
   else {
     if (lvl('prayer') < p.lvl) { msg(`You need a Prayer level of ${p.lvl} to use ${p.name}.`); return; }
     if (P.pp < 1) { msg('You have run out of prayer points. Pray at an altar to recharge them.'); return; }
-    P.prayers = P.prayers.filter(x => PRAYER_BY[x].stat !== p.stat); P.prayers.push(id);
+    P.prayers = P.prayers.filter(x => PRAYER_BY[x].stat !== p.stat); P.prayers.push(id); firstStep('pray');
   }
   Sfx.play('blip'); UI.dirty = true;
 }
@@ -718,7 +718,7 @@ function prayerTick() {
 function prayAt(o, opt) {
   if (opt === 'offer') { P.action = { kind: 'offer', obj: o, cd: 1 }; return; }
   P.pp = lvl('prayer'); P.kneel = performance.now(); Sfx.play('chime'); fx(o.x, o.y, 'level', 16);
-  msg('You kneel and pray. Your prayer points are restored.'); UI.dirty = true;
+  msg('You kneel and pray. Your prayer points are restored.'); UI.dirty = true; firstStep('pray');
 }
 // bones offered at an altar give twice the xp of burying them
 function offerTick(a) {
@@ -1441,19 +1441,23 @@ function tanHides() {
   msg(`Wick tans ${n} hide${n > 1 ? 's' : ''} into leather for ${n * 2} coins.`);
 }
 function questMsg(t) { msg(t, 'quest'); UI.dirty = true; }
+// First Steps, Elder Maren's starter quest: each step is a thing to do once, and it finishes the moment you do it.
+// The hooks call firstStep('map' | 'bank' | 'wield' | 'dummy' | 'eat' | 'pray')
+const FIRST_STEPS = [null, 'map', 'bank', 'wield', 'dummy', 'eat', 'pray'];
+function firstStep(ev) {
+  const q = P.quests.first; if (!q || FIRST_STEPS[q] !== ev) return;
+  P.quests.first = q + 1; if (!G.fast) Sfx.play('chime');
+  questMsg(`First Steps: done! Next: ${QUESTS[0].text[q + 1]}`);
+  if (FIRST_STEPS[q + 1] === 'wield' && P.equip.weapon) firstStep('wield'); // already holding one
+}
 function elderTalk() {
-  const N = 'Elder Maren', q = P.quests.first || 0;
-  if (q === 0) UI.talk(N, ['Welcome to Emberhollow, traveller. You look like someone who could make a life here.', 'Everything here is earned with your own two hands. The more you do a thing, the better you get at it.', 'Let us start simple. Take your axe to the trees west of the village and bring me 3 logs.'], () => { P.quests.first = 1; questMsg('Quest started: First Steps.'); });
-  else if (q === 1) {
-    if (invCount('logs') >= 3) { removeItem('logs', 3); UI.talk(N, ['Good, strong logs. You have the knack.', 'Now, food. Take this net to the lake, south down the road, and catch some shrimp. Cook them on the range in the kitchen and bring me 2.'], () => { giveItem('small_net'); P.quests.first = 2; questMsg('Elder Maren hands you a small fishing net.'); }); }
-    else UI.talk(N, ['I still need 3 logs. Click a tree west of the village to start chopping.']);
-  } else if (q === 2) {
-    if (invCount('cooked_shrimp') >= 2) { removeItem('cooked_shrimp', 2); UI.talk(N, ['Mmm. Only slightly burnt.', 'Last lesson. Follow the road north to the mine. Dig up one copper ore and one tin ore, and smelt them into a bronze bar at the furnace in the smithy.'], () => { P.quests.first = 3; UI.dirty = true; }); }
-    else UI.talk(N, ['Bring me 2 cooked shrimp. Net them at the lake to the south, then cook them on the range in the kitchen.']);
-  } else if (q === 3) {
-    if (invCount('bronze_bar') >= 1) { removeItem('bronze_bar', 1); UI.talk(N, ['A fine bar. You could hammer bars like this into weapons and armour at the anvil.', 'You have learned all I can teach. Take these coins and this amulet. The rest of Emberhollow is yours to explore.', 'If you want a real challenge one day, the mainland is full of them.'], () => { giveItem('coins', 150); giveItem('amulet_vigor'); P.quests.first = 4; questMsg('Quest complete: First Steps!'); Sfx.play('level'); }); }
-    else UI.talk(N, ['Bring me a bronze bar. Mine copper and tin at the mine to the north, then use the furnace in the smithy.']);
-  } else UI.talk(N, ['Good to see you keeping busy. The village is better for it.']);
+  const N = 'Elder Maren', q = P.quests.first || 0, step = QUESTS[0].text[q];
+  if (q === 0) UI.talk(N, ['Welcome to Emberhollow, traveller. You look like someone who could make a life here.', 'This island is where newcomers learn. Nothing you do here counts towards your levels: that starts on the mainland, once you have learned what the island can teach.', 'Before the teachers, let me show you how things work. Take these shrimp; you will want them later.', 'First, open your world map. Tap Map under the little map at the top, or press M.'],
+    () => { P.quests.first = 1; P.flags.fs2 = 1; giveItem('cooked_shrimp', 2); questMsg('Quest started: First Steps. ' + QUESTS[0].text[1]); });
+  else if (q < 7) UI.talk(N, ['Still learning the ropes? Here is what to do next.', step]);
+  else if (q === 7) UI.talk(N, ['Map, bank, a blade in your hand, a full belly and a prayer. You are ready.', 'Take these coins and this amulet. Now go and find the teachers: every skill has one somewhere on the island. Guide Esk, here in the square, knows where they all are.', 'Your Quests tab keeps a list of the lessons. When every one is done, the harbourmaster will let you sail for the mainland.'],
+    () => { giveItem('coins', 150); giveItem('amulet_vigor'); P.quests.first = 8; questMsg('Quest complete: First Steps!'); Sfx.play('level'); });
+  else UI.talk(N, ['Good to see you keeping busy. The village is better for it.']);
 }
 function captainTalk() {
   const N = 'Captain Rhoswen', q = P.quests.king || 0;

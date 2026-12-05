@@ -205,12 +205,18 @@ const SHOPS = {
 };
 
 const QUESTS = [
-  { id: 'first', name: 'First Steps', done: 4, text: [
+  // Elder Maren's starter quest: how the game works (map, bank, gear, fighting, food, prayer); then the teachers.
+  // Each step after the first finishes by itself when you do the thing (firstStep() in js/game.js)
+  { id: 'first', name: 'First Steps', done: 8, text: [
     'Speak to Elder Maren in the village square to begin.',
-    'Bring Elder Maren 3 logs. Chop the trees west of the village.',
-    'Bring Elder Maren 2 cooked shrimp. Net shrimp at the lake south of the village, then cook them on the range in the kitchen.',
-    'Bring Elder Maren a bronze bar. Mine copper and tin north of the village, then smelt them at the furnace in the smithy.',
-    'Complete! Reward: 150 coins and an Amulet of vigor.'] },
+    'Open the world map: tap Map under the minimap (or press M).',
+    'Put something in the bank. It is the building with the coins sign, west of the square: talk to Banker Tolly or use a bank chest.',
+    'Wield the bronze dagger from your bag: tap it (or right-click it and choose Wield).',
+    'Go to the Practice Yard west of the village. Pick a combat style on the Combat tab, then hit a training dummy.',
+    'Fighting costs health. Eat one of the shrimp Elder Maren gave you: tap it in your bag.',
+    'Pray at the altar in the chapel, north-west of the square, or turn on a prayer on the Prayer tab.',
+    'Go back to Elder Maren in the village square.',
+    'Complete! Reward: 150 coins and an Amulet of vigor. Next: find the teachers (see Island lessons above).'] },
   { id: 'king', name: 'The Hollow King', done: 3, text: [
     'Speak to Captain Rhoswen at the mine, north of the village. (Dangerous: combat level 40+ recommended.)',
     'Climb down the ladder in the mine and slay the Hollow King in the deepest chamber.',

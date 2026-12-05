@@ -21,6 +21,8 @@ const Save = {
     P.bank = (d.bank || []).filter(b => ok(b.id));
     P.equip = {}; for (const k in d.equip) if (ok(d.equip[k])) P.equip[k] = d.equip[k];
     P.style = d.style || 'accurate'; P.quests = d.quests || {}; P.flags = d.flags || {};
+    // First Steps was rewritten in build 131: finished saves stay finished, part-way ones start the new one from its first step
+    if (P.quests.first && !P.flags.fs2) { P.quests.first = P.quests.first >= 4 ? 8 : 1; P.flags.fs2 = 1; }
     P.ammo = d.ammo || 0; if (!P.ammo) delete P.equip.ammo; P.lessons = d.lessons || {}; P.farm = d.farm || {}; P.spell = d.spell && SPELL_BY[d.spell] ? d.spell : null;
     P.pp = d.pp != null ? Math.min(d.pp, lvl('prayer')) : lvl('prayer'); P.prayers = (d.prayers || []).filter(id => PRAYERS.some(p => p.id === id));
     if (!World.blocked(d.x, d.y)) { P.x = d.x; P.y = d.y; P.trail = [[d.x, d.y]]; }
