@@ -65,14 +65,26 @@ dig site, dungeon entrance (red), boss (skull), safe camp.
 
 ## 2. The lands
 
-### EH · Emberhollow Isle (levels 1–20, tutorial)
+### EH · Emberhollow Isle (Tutorial Island: level 1 only, no xp)
 Stays small on purpose: one village and its surroundings, so new players learn everything without getting lost.
+
+**Tutorial Island rules (build 81).** The old island (y < 96, and the calm water out to the first yellow buoys, x < 116)
+only teaches. Nothing done there gives xp, though lessons still complete. Only level-1 things stand on it: plain trees,
+copper and tin, shrimp, brambles, the midden, fruit stalls, goblins, rats, chickens, cows, the gale altar and the
+homestead's seat space. The way south (the neck of land and the lake bridge) is shut until every lesson whose teacher
+lives on the island is done; after that players come and go freely. The first time they cross they keep only the
+starter kit (every island teacher's tools) and 525 coins. Saves from before build 81 with any xp are let off.
+Everything above level 1 moved into the Southreach: oak/willow/maple/yew, iron and coal (Highland Quarry), trout,
+salmon (Mistfen pools), lobster and swordfish (lagoon shore), the other rune altars (the Rune Stones), the deeper digs
+and the dungeon ladder (the Hollows), the bakery/cloth/gem stalls and a bank (Larkford market), a smithy, an alehouse,
+the full homestead plot with beast pens and garden patches, the Dune Run agility course, and the goblin warcamp,
+wolves and bandits.
 
 | Place | Kind | Levels | What's there |
 |---|---|---|---|
 | Emberhollow village ✅ | Town | 1–15 | Bank, smith, cook, shops, chapel, teachers, square with stalls |
 | Woodsman's Camp ✅ | Camp | 1–15 | Woodcutting and Firemaking, log pile |
-| The mine ✅ / Rune Circle ✅ | Site | 1–30 | Copper, tin, iron, coal, rune essence |
+| The mine ✅ / Rune Circle ✅ | Site | 1 | Copper, tin, rune essence, the gale altar |
 | Practice Yard ✅ | Camp | 1–10 | Dummies, targets, Slayer Master Vey |
 | Pondside Course ✅ | Course | 1–20 | Agility |
 | Barrow Field ✅, beast pens ✅, brewhouse ✅, east dock ✅ | Sites | 1–30 | Archaeology, Beastcraft, Brewing, Sailing |

@@ -88,6 +88,11 @@ function fx(x, y, kind, n, col) { if (!G.fast && typeof Render !== 'undefined') 
 function msg(text, cls) { if (!G.fast) UI.log(text, cls); }
 
 function addXp(skill, amt) {
+  if (onIsland(P.x, P.y)) {
+    if (P.lessons[skill] === 1) lessonDone(skill);
+    if (amt > 0 && !G.fast && !G.islandNote) { G.islandNote = 1; msg('Nothing done on Tutorial Island counts towards your levels. The island only teaches: your xp starts in the Southreach.', 'dim'); }
+    return;
+  }
   const before = baseLvl(skill);
   amt *= XP_RATE;
   P.xp[skill] = Math.min(2e8, P.xp[skill] + amt);
@@ -880,7 +885,7 @@ function nextErrand(n) {
     }
   }
   if (r < .6) { const b = G.shopsB[Math.floor(Math.random() * G.shopsB.length)], tr = G.npcs.find(t => t.bld === b); n.target = { linger: [8, 24] }; if (goTo(n, spotIn(b, n, tr && tr.hx, tr && tr.hy))) return; }
-  if (r < .7) { const stalls = G.npcs.filter(m => m.role === 'seller').map(stallOf).filter(Boolean), o = stalls[Math.floor(Math.random() * stalls.length)];
+  if (r < .7) { const stalls = G.npcs.filter(m => m.role === 'seller').map(stallOf).filter(o => o && Math.abs(o.y - n.y) < 30), o = stalls[Math.floor(Math.random() * stalls.length)];
     if (o) { const f = stallFront(o); n.target = { linger: [5, 12], face: [o.x, o.y] }; if (goTo(n, standable(f[0], f[1], n) ? f : spotNear(f[0], f[1], 1, n))) return; } }
   if (r < .85) { n.target = { linger: [25, 60] }; if (goTo(n, spotIn(n.homeB, n))) return; }
   n.target = { linger: [4, 12] }; if (!goTo(n, spotNear(56, 48, 9, n))) n.wait = G.tick + 4;
@@ -903,7 +908,7 @@ function npcArrive(n) {
 // the stall a stallholder stands behind
 function stallOf(n) { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const o = World.obj(n.hx + a, n.hy + b); if (o && o.t === 'stall') return o; } return null; }
 // the customer's side of a stall: the tile in front of it, towards the middle of the square
-function stallFront(o) { const ax = 56.5 - o.x, ay = 46.5 - o.y, l = Math.hypot(ax, ay); return [o.x + Math.round(ax / l), o.y + Math.round(ay / l)]; }
+function stallFront(o) { if (o.y >= 96) return [o.x, o.y + 1]; const ax = 56.5 - o.x, ay = 46.5 - o.y, l = Math.hypot(ax, ay); return [o.x + Math.round(ax / l), o.y + Math.round(ay / l)]; }
 // ---------- night: townsfolk go home to bed ----------
 // Villagers sleep in their own cottages, farmers and guards bed down at the inn. The first to bed gets the bed;
 // anyone else rolls out a bedroll on the floor. They get up again in the morning.
@@ -1034,7 +1039,7 @@ function arrive(g) {
     default: if (XOBJ[o.t]) XOBJ[o.t].use(o, g); break;
     case 'bank': UI.openBank(); break;
     case 'ladder':
-      if (o.k === 'down') { teleport(155, 48); msg('You climb down into the dark.'); } else { teleport(58, 10); msg('You climb back up to the mine.'); }
+      if (o.k === 'down') { teleport(155, 48); msg('You climb down into the dark.'); } else { teleport(21, 120); msg('You climb back up into the Hollows.'); }
       break;
   }
 }
@@ -1169,12 +1174,12 @@ const LESSONS = [
 ];
 // what each teacher says, and the tools they hand you if you have none
 const TEACH = {
-  woodcutting: [['Trees give logs, and logs are the start of half the skills on this island.', 'Click a tree to chop it. A better axe, and a higher level, cut faster. Oaks need level 15, willows by the lake need 30.', 'Logs go in your pack. Burn them, carve them, or sell them.', 'Keep an eye out: birds nest in these trees, and a nest sometimes falls while you chop. Search it, there is often something shiny inside.'], [['bronze_axe', 1]]],
+  woodcutting: [['Trees give logs, and logs are the start of half the skills on this island.', 'Click a tree to chop it. A better axe, and a higher level, cut faster. Oaks, willows, maples and yews grow out in the Southreach: oaks need level 15, willows 30.', 'Logs go in your pack. Burn them, carve them, or sell them.', 'Keep an eye out: birds nest in these trees, and a nest sometimes falls while you chop. Search it, there is often something shiny inside.'], [['bronze_axe', 1]]],
   firemaking: [['A fire keeps you warm and cooks your supper. Use your tinderbox on logs, or right-click the logs and choose Light.', 'You cannot light fires on floors, cobbles or bridges. Out here on the dirt is perfect.', 'After each fire you step aside, so you can lay a whole line of them. Better logs need a higher level and give more xp.', 'Or pick a fire, any fire, and choose Add-logs. Stand and feed it log after log, like I do with this one.'], [['tinderbox', 1], ['logs', 1]]],
   fletching: [['Use a knife on logs to carve them. One log makes fifteen arrow shafts, or a bow if you are skilled enough.', 'Add feathers to shafts to make headless arrows, then add arrowtips. Brenna will tell you how to smith tips at the anvil.', 'Chickens on the farm drop feathers, and Odd sells them too.'], [['knife', 1], ['logs', 1]]],
-  attack: [['Welcome to the yard. Fighting trains four skills at once, and your combat style picks which.', 'Accurate trains Attack: you hit more often. Aggressive trains Strength: you hit harder. Defensive trains Defence: you get hit less.', 'Every hit also trains Hitpoints, your health. Change style on the Combat tab and try each one on a dummy.', 'The dummies stop teaching you at level 10. After that, the rats by the lake and the goblins east of the farm are fair game.'], [['bronze_dagger', 1]]],
+  attack: [['Welcome to the yard. Fighting trains four skills at once, and your combat style picks which.', 'Accurate trains Attack: you hit more often. Aggressive trains Strength: you hit harder. Defensive trains Defence: you get hit less.', 'Every hit also trains Hitpoints, your health. Change style on the Combat tab and try each one on a dummy.', 'Out in the Southreach, the chickens, cows and rats round Larkford are a fair start. Then goblins, wolves and bandits.'], [['bronze_dagger', 1]]],
   ranged: [['A bow lets you fight from a distance. Wield the bow, then wield your arrows, and they go in your ammo slot.', 'Click a target to shoot it. Most arrows can be picked up from the ground afterwards.', 'On the Combat tab, Rapid shoots faster and Longrange lets you stand further back. The targets stop teaching you at level 10.'], [['shortbow', 1], ['bronze_arrow', 30]]],
-  mining: [['Rocks hold ore. Copper and tin, on the west side of the mine, are where everyone starts.', 'Click a rock to mine it. When it runs dry, it grows back in a little while. Iron needs level 15, coal 30.', 'Take your ore to Brenna at the smithy and she will show you how to smelt it.', 'Now and then you will find a gem in the rock. Della at the market buys them, and cut ones fetch double.'], [['bronze_pickaxe', 1]]],
+  mining: [['Rocks hold ore. Copper and tin, on the west side of the mine, are where everyone starts.', 'Click a rock to mine it. When it runs dry, it grows back in a little while. Iron (level 15) and coal (30) are in the Highland Quarry, in the Southreach.', 'Take your ore to Brenna at the smithy and she will show you how to smelt it.', 'Now and then you will find a gem in the rock. Della at the market buys them, and cut ones fetch double.'], [['bronze_pickaxe', 1]]],
   smithing: [['Smelt ore into bars at my furnace: one copper and one tin make bronze.', 'Then hammer bars into weapons, armour and arrowtips at the anvil. Better metals need more skill.'], []],
   fishing: [['Shrimp bite right here on the north shore. Click the ripples with a small net in your pack.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
   cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'At first you will burn plenty. The better you get, the less you burn. Cooked food heals you: click it in your pack to eat.'], [['raw_shrimp', 1]]],
@@ -1195,6 +1200,10 @@ function teach(type) {
 }
 function lessonDone(skill) {
   P.lessons[skill] = 2; questMsg(`Lesson complete: ${SKILL_NAME[skill]}!`); if (!G.fast) Sfx.play('chime');
+  if (!P.flags.graduated && islandLessons().every(([sk]) => P.lessons[sk] === 2)) {
+    P.flags.graduated = 1; questMsg('You have finished every lesson on Tutorial Island! The way south to the Southreach is open: over the neck of land below the Barrow Field, or the bridge east of the lake.');
+    questMsg('When you first cross, you keep only the starter tools the teachers gave you. Everything else stays behind.'); if (!G.fast) Sfx.play('level');
+  }
   if (LESSONS.every(([sk]) => P.lessons[sk] === 2) && !P.flags.lessonsDone) {
     P.flags.lessonsDone = 1; giveItem('coins', 500); questMsg('You have finished every lesson on the island! Guide Esk sends 500 coins with her congratulations.'); if (!G.fast) Sfx.play('level');
   }
@@ -1203,11 +1212,56 @@ function guideTalk() {
   const left = LESSONS.filter(([sk]) => P.lessons[sk] !== 2), next = left.find(([sk]) => !P.lessons[sk]) || left[0];
   const lines = ['Welcome to Emberhollow! Every skill on this island has a teacher, and every teacher has a lesson for you.',
     'Your Quests tab lists them all: who to see, where to find them, and what to do.',
+    'This is Tutorial Island: nothing you do here counts towards your levels. Finish the lessons and the way south to the Southreach opens, and there everything counts.',
     'One more thing: while you work, a little glowing ember mote sometimes rises nearby. Click it quickly for extra xp!'];
   if (!left.length) lines.push('And you have done every one of them! The island has nothing left to teach you. Go and make your name.');
   else lines.push(`If you are not sure where to begin, try ${NPCS[next[1]].name} at the ${next[2].split(',')[0]}. Signposts mark each place.`);
   UI.talk('Guide Esk', lines);
 }
+
+// ---------- Tutorial Island ----------
+// The old island (and the calm water round it) only teaches: nothing done there gives xp. The way south is shut until
+// every lesson whose teacher lives on the island is done. The first time you cross, you keep only the starter kit.
+const onIsland = (x, y) => y < 96 && x < 116;
+let _isleLessons = null;
+const islandLessons = () => _isleLessons || (_isleLessons = LESSONS.filter(([, t]) => { const s = World.npcSpawns.find(n => n[0] === t); return s && s[2] < 96; }));
+// saves from before the island became a tutorial already have levels: they keep everything and come and go freely
+function graduated() {
+  if (P.flags.graduated) return true;
+  if (SKILLS.some(s => s.id !== 'hitpoints' && P.xp[s.id] > 0) || P.xp.hitpoints > XP_TABLE[10]) { P.flags.graduated = P.flags.leftIsland = 1; return true; }
+  if (islandLessons().every(([sk]) => P.lessons[sk] === 2)) { P.flags.graduated = 1; return true; }
+  return false;
+}
+// the starter kit: the first tools every teacher hands out, the rest of your things stay on the island
+function leaveIsland() {
+  P.flags.leftIsland = 1;
+  const kit = new Map([['bronze_axe', 1], ['bronze_pickaxe', 1], ['bronze_dagger', 1], ['tinderbox', 1], ['knife', 1]]);
+  for (const [sk] of islandLessons()) for (const [id, n] of (TEACH[sk] && TEACH[sk][1]) || []) if (ITEMS[id] && id !== 'coins') kit.set(id, Math.max(kit.get(id) || 0, n));
+  P.inv = new Array(INV_SIZE).fill(null); P.bank = []; P.equip = {}; P.ammo = 0;
+  let i = 0; P.inv[i++] = { id: 'coins', n: 525 };
+  for (const [id, n] of kit) { if (i < INV_SIZE) P.inv[i++] = { id, n }; else P.bank.push({ id, n }); }
+  questMsg('You step off Tutorial Island. Everything you gathered there stays behind: you set out with the starter kit and 525 coins.');
+  questMsg('From here on, everything counts. Larkford is just to the south.');
+  UI.dirty = true; if (!G.fast) Sfx.play('level');
+}
+// the way south: held shut until the lessons are done
+let _shutAt = 0;
+function islandGate(f) {
+  return function (...a) {
+    if (!P) return f.apply(this, a);
+    const ox = P.x, oy = P.y, ofx = P.fx, ofy = P.fy, r = f.apply(this, a);
+    if (P.y >= 96 && oy < 96) {
+      if (!graduated()) {
+        P.x = ox; P.y = oy; P.fx = ofx; P.fy = ofy; P.path = []; P.goal = null; P.trail = [[ox, oy]];
+        if (Date.now() - _shutAt > 4000) { _shutAt = Date.now(); const left = islandLessons().filter(([sk]) => P.lessons[sk] !== 2).length;
+          msg(`The way south is shut until you have finished the island's lessons (${left} left). Your Quests tab lists them.`, 'quest'); }
+      } else if (!P.flags.leftIsland) leaveIsland();
+    }
+    return r;
+  };
+}
+playerTick = islandGate(playerTick); freeMove = islandGate(freeMove);
+{ const tp = teleport; teleport = (x, y) => { tp(x, y); if (P && y >= 96 && x < 140 && graduated() && !P.flags.leftIsland) leaveIsland(); /* graduated() first: an old save is let off there */ }; }
 
 // ---------- villagers and quests ----------
 const NPCS = {
@@ -1223,7 +1277,7 @@ const NPCS = {
   tanner: { name: 'Tanner Wick', opts: ['Tan hides', 'Talk-to', 'Learn'], desc: 'His hands are stained brown.',
     act: [() => tanHides(), () => UI.talk('Tanner Wick', ['Bring me cowhides and I will tan them into leather for 2 coins each.', 'With a needle and thread you can stitch leather into armour at my workbench.']), () => teach('tanner')] },
   fisher: { name: 'Old Gil', opts: ['Trade', 'Talk-to', 'Learn'], desc: 'He has been fishing here since before the lake was wet.',
-    act: [() => UI.openShop('fishing'), () => UI.talk('Old Gil', ['Shrimp bite right here on the north shore. All you need is a net.', 'Trout and salmon want a rod, over on the west bank by the willows. For lobster and swordfish, walk the road east to the dock.']), () => teach('fisher')] },
+    act: [() => UI.openShop('fishing'), () => UI.talk('Old Gil', ['Shrimp bite right here on the north shore. All you need is a net.', 'Trout and salmon want a rod, in the Mistfen pools down in the Southreach. For lobster and swordfish, try the lagoon shore past the Glassworks.']), () => teach('fisher')] },
   captain: { name: 'Captain Rhoswen', opts: ['Talk-to'], act: [() => captainTalk()], desc: 'She keeps one hand on her sword.' },
   guide: { name: 'Guide Esk', opts: ['Talk-to', 'Lessons'], act: [() => guideTalk(), () => { UI.tab = 'quests'; UI.dirty = true; guideTalk(); }], desc: 'She knows every corner of the island.' },
   forester: { name: 'Forester Hale', opts: ['Learn'], act: [() => teach('forester')], desc: 'Smells of sawdust and pine.' },
@@ -1278,14 +1332,14 @@ function elderTalk() {
     if (invCount('cooked_shrimp') >= 2) { removeItem('cooked_shrimp', 2); UI.talk(N, ['Mmm. Only slightly burnt.', 'Last lesson. Follow the road north to the mine. Dig up one copper ore and one tin ore, and smelt them into a bronze bar at the furnace in the smithy.'], () => { P.quests.first = 3; UI.dirty = true; }); }
     else UI.talk(N, ['Bring me 2 cooked shrimp. Net them at the lake to the south, then cook them on the range in the kitchen.']);
   } else if (q === 3) {
-    if (invCount('bronze_bar') >= 1) { removeItem('bronze_bar', 1); UI.talk(N, ['A fine bar. You could hammer bars like this into weapons and armour at the anvil.', 'You have learned all I can teach. Take these coins and this amulet. The rest of Emberhollow is yours to explore.', 'If you want a real challenge one day, Captain Rhoswen up at the mine is looking for help.'], () => { giveItem('coins', 150); giveItem('amulet_vigor'); P.quests.first = 4; questMsg('Quest complete: First Steps!'); Sfx.play('level'); }); }
+    if (invCount('bronze_bar') >= 1) { removeItem('bronze_bar', 1); UI.talk(N, ['A fine bar. You could hammer bars like this into weapons and armour at the anvil.', 'You have learned all I can teach. Take these coins and this amulet. The rest of Emberhollow is yours to explore.', 'If you want a real challenge one day, Captain Rhoswen, by the Hollows in the Southreach, is looking for help.'], () => { giveItem('coins', 150); giveItem('amulet_vigor'); P.quests.first = 4; questMsg('Quest complete: First Steps!'); Sfx.play('level'); }); }
     else UI.talk(N, ['Bring me a bronze bar. Mine copper and tin at the mine to the north, then use the furnace in the smithy.']);
   } else UI.talk(N, ['Good to see you keeping busy. The village is better for it.']);
 }
 function captainTalk() {
   const N = 'Captain Rhoswen', q = P.quests.king || 0;
-  if (q === 0) UI.talk(N, ['Halt. The ladder in this mine leads somewhere old, and something down there has woken up.', 'The miners call it the Hollow King. Skeletons and worse walk the tunnels because of it.', 'If you think you are strong enough, go down and put it to rest. Bring good armour and plenty of food.'], () => { P.quests.king = 1; questMsg('Quest started: The Hollow King.'); });
+  if (q === 0) UI.talk(N, ['Halt. That ladder leads down somewhere old, and something down there has woken up.', 'The gravediggers call it the Hollow King. Skeletons and worse walk the tunnels because of it.', 'If you think you are strong enough, go down and put it to rest. Bring good armour and plenty of food.'], () => { P.quests.king = 1; questMsg('Quest started: The Hollow King.'); });
   else if (q === 1) UI.talk(N, ['The Hollow King still walks. It waits in the deepest chamber, south of the skeleton hall.']);
   else if (q === 2) UI.talk(N, ['It is done? I can feel it. The air is lighter already.', 'Emberhollow owes you a great debt. Take this, with my thanks.'], () => { giveItem('coins', 1500); ['attack', 'strength', 'defence'].forEach(s => addXp(s, 3000)); P.quests.king = 3; questMsg('Quest complete: The Hollow King!'); Sfx.play('level'); });
-  else UI.talk(N, ['The mine is safe again, thanks to you. Well, safer.']);
+  else UI.talk(N, ['The Hollows are safe again, thanks to you. Well, safer.']);
 }
