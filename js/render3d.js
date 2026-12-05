@@ -2478,8 +2478,7 @@ const Render = (() => {
   updateCam();
   const camTarget = new V3();
   // ---------- atmosphere: one finishing pass over the whole picture ----------
-  // The scene is drawn into an off-screen image, then finished in one go: soft shadow where surfaces meet (ambient
-  // occlusion, found from the depth of each pixel), a colour grade that shifts with the hour and the weather (cool
+  // The scene is drawn into an off-screen image, then finished in one go: a colour grade that shifts with the hour and the weather (cool
   // shadows and warm light by day, rose at dusk, deep blue at night, grey and soft under cloud), a glow round bright
   // lights, a haze with distance, and a gentle darkening at the edges. Atmosphere can be switched off in the menu.
   let postOn = localStorage.getItem('emberhollow-post') !== '0';
@@ -2497,19 +2496,7 @@ const Render = (() => {
       void main() {
         vec3 c = texture2D(tCol, vUv).rgb; float d0 = texture2D(tDep, vUv).r, z0 = lin(d0);
         bool skyPx = d0 > .99999;
-        // ambient occlusion: a pixel sunk below the average of the pixels on either side of it is in a crease or a corner
-        float occ = 0.0;
-        if (!skyPx) {
-          float r = uOrtho > .5 ? uRadK : uRadK / max(z0, .5); r = clamp(r, 1.5, 28.0);
-          float cap = uOrtho > .5 ? .9 : .6 + z0 * .02, rot = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.283;
-          for (int i = 0; i < 6; i++) {
-            float a = float(i) * .5236 + rot, f = (float(i) + 1.0) / 6.0; vec2 o = vec2(cos(a), sin(a)) * r * f / uRes;
-            float za = zAt(vUv + o), zb = zAt(vUv - o), dz = z0 - (za + zb) * .5;
-            occ += smoothstep(.02, .35, dz) * (1.0 - smoothstep(cap, cap * 2.5, dz));
-          }
-          occ /= 6.0;
-        }
-        c *= 1.0 - occ * uAO;
+        // (no ambient occlusion: worked out from depth alone it came out as speckled dark halos round people)
         // a soft glow round the brightest things (lit windows, lamps, the sun on water)
         vec3 glow = vec3(0.0);
         for (int i = 0; i < 8; i++) { float a = float(i) * .785; vec2 o = vec2(cos(a), sin(a)) * 5.0 / uRes; vec3 s = texture2D(tCol, vUv + o).rgb; glow += max(s - .85, 0.0); }

@@ -1,5 +1,5 @@
 {
-  "build": 89,
-  "date": "2026-12-05 05:08",
-  "note": "Atmosphere: soft shading where things meet, a colour grade that follows the hour and the weather (cool shadows and warm sun by day, rose at dusk, deep blue nights, grey muted rain), a glow round lit windows and lamps, haze with distance and gently darkened edges. Menu, Atmosphere to switch it off on slower phones"
+  "build": 90,
+  "date": "2026-12-05 05:10",
+  "note": "Atmosphere: the speckled dark halo round people and things is gone (the shading that made it is taken out); the colour grade, glow, haze and edges stay"
 }
