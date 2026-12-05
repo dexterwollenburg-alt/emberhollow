@@ -2347,9 +2347,11 @@ const Render = (() => {
     };
     const [armL, elL] = limb(-1), [armR, elR] = limb(1);
     // the head: a skull over a narrower jaw, ears, a nose; hair in one of a few styles
+    // a faint warmth on the cheeks: the skin colour with only a touch of pink in it
+    const blush = '#' + new THREE.Color(S).lerp(new THREE.Color('#e07a6a'), .18).getHexString();
     const head = new Builder().box(S, 0, .05, 0, .2, .1, .21).box(S, 0, .15, 0, .22, .15, .21)
       .box(S, -.115, .12, -.01, .03, .06, .05).box(S, .115, .12, -.01, .03, .06, .05)
-      .box(d(S, -.06), 0, .098, .11, .026, .036, .02).box(Art.shade('#e07a6a', 0), -.07, .085, .1055, .03, .016, .002).box(Art.shade('#e07a6a', 0), .07, .085, .1055, .03, .016, .002);
+      .box(d(S, -.06), 0, .098, .11, .026, .036, .02).box(blush, -.07, .085, .1055, .03, .016, .002).box(blush, .07, .085, .1055, .03, .016, .002);
     const hair = L.hair, style = hh % 4;
     if (!L.helm) {
       head.box(hair, 0, .232, -.005, .235, .045, .225).box(hair, 0, .15, -.105, .235, .17, .035).box(hair, -.114, .175, -.025, .025, .1, .16).box(hair, .114, .175, -.025, .025, .1, .16);
@@ -2376,7 +2378,13 @@ const Render = (() => {
       eyes.add(pupils); eyes.userData.pupils = pupils; headG.add(eyes);
       const bc = d(hair || S, -.18);
       brows = [-1, 1].map(s => { const g = part(new Builder().box(bc, 0, 0, 0, .05, .01, .01), s * .05, .172, .107, mat); headG.add(g); return g; });
-      if (!L.mask) { mouth = part(new Builder().box(d(S, -.42), 0, 0, 0, .05, .01, .008), 0, .06, L.beard ? .122 : .106, mat); headG.add(mouth); }
+      if (!L.mask) {
+        // the mouth: lips that part to show a dark inside when talking, and corners that turn up in a smile or down
+        // in a frown
+        const mz = L.beard ? .122 : .106;
+        mouth = part(new Builder().box('#3a1618', 0, 0, -.001, .044, .01, .006).box(d(S, -.42), 0, .004, .001, .05, .003, .008).box(d(S, -.42), 0, -.004, .001, .044, .003, .008), 0, .06, mz, mat); headG.add(mouth);
+        mouth.userData.corners = [-1, 1].map(s => { const c = part(new Builder().box(d(S, -.42), 0, 0, 0, .012, .009, .008), s * .029, .06, mz, mat); headG.add(c); return c; });
+      }
     }
     // a weapon rides in the right hand, a work tool can replace it
     const weapon = new THREE.Group(); weapon.position.y = .27 - ARM_FO; elR.add(weapon);
@@ -3045,9 +3053,29 @@ const Render = (() => {
     if (m.mouth) {
       const def = e.type && typeof NPCS !== 'undefined' && NPCS[e.type], d = UI.dlg;
       const talking = now - (e.sayAt || -1e9) < 2200 || (d && d.at && ((def && def.name === d.name) || (e === P && d.name === 'You')) && now - d.at < Math.min(4000, 400 + (d.lines[d.i] || '').length * 45));
-      m.mouth.scale.y = talking ? 1 + Math.abs(Math.sin(now / 75 + seed2(e))) * 2.2 : 1;
-      const fight = e === P ? !!fightTarget() : e.target === true;
-      for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; m.brows[i].position.y = .172 + (talking ? .008 * Math.max(0, Math.sin(now / 400)) : 0) - (fight ? .006 : 0); m.brows[i].rotation.z = fight ? s * .3 : 0; }
+      const fight = e === P ? !!fightTarget() : e.target === true, hurt = now - (e.hurtAt || -1e9), sd = seed2(e);
+      // the mood: an "oh!" when hurt, a frown squaring up to a fight, a smile when greeting you or chatting with you;
+      // some folk are just cheerful
+      let mood = hurt >= 0 && hurt < 550 ? 'ow' : fight ? 'cross' : (now - (m.waveAt || -1e9) < 2200 || (look && !talking) || (Math.floor(sd * 10) % 3 === 0)) ? 'glad' : 'calm';
+      // caught out in the rain with no umbrella: a worried look
+      if (mood !== 'ow' && mood !== 'cross' && raining && e !== P && !(m.umbG && m.umbG.visible) && !dryAt(x, z)) mood = 'worried';
+      // a quick lift of the brows on catching your eye
+      if (look && !st.lookOn) m.flashT = now; st.lookOn = !!look;
+      // talking: the lips open and close in an uneven run of syllables, shut for a moment between words
+      let open = 0;
+      if (talking) { const t = now / 1000 * 11 + sd; open = Math.max(0, Math.sin(t) * .6 + Math.sin(t * 2.3 + 1) * .3 + Math.sin(t * .37) * .3 + .25); if (Math.sin(now / 430 + sd) > .78) open = 0; }
+      if (mood === 'ow') open = 2.4;
+      const mu = m.mouth.userData; mu.o = (mu.o || 0) + (open - (mu.o || 0)) * .5;
+      m.mouth.scale.set(mood === 'ow' ? .6 : 1 - mu.o * .08, 1 + mu.o * 2.4, 1);
+      const cy = .06 + (mood === 'glad' ? .006 : mood === 'cross' || mood === 'worried' ? -.005 : 0) * (1 - Math.min(1, mu.o)), cx = mood === 'ow' ? .016 : .029;
+      for (let i = 0; i < 2; i++) { const c = mu.corners[i], s = i ? 1 : -1; c.position.set(s * cx, cy, c.position.z); c.visible = mood !== 'ow'; }
+      // the brows: raised high in pain or surprise, drawn down and in when cross, lifted at the middle when worried,
+      // a little up and soft when glad; while talking they rise on the stressed syllables. They ease from one look to
+      // the next rather than jumping.
+      const BR = { ow: [.013, .26], cross: [-.007, -.32], worried: [.004, .22], glad: [.004, .08], calm: [0, 0] }[mood];
+      const lift = BR[0] + (talking ? Math.max(0, mu.o - .7) * .01 : 0) + (now - (m.flashT || -1e9) < 450 ? .009 : 0), tilt = BR[1];
+      for (let i = 0; i < 2; i++) { const b = m.brows[i], s = i ? 1 : -1;
+        b.position.y += (.172 + lift - b.position.y) * .3; b.rotation.z += (-s * tilt - b.rotation.z) * .3; }
     }
     const ek = m.eyes.userData.k || 1;
     if (m.eyes.userData.side) m.eyes.userData.pupils.position.set(0, st.cy * ek, st.cx * ek); else m.eyes.userData.pupils.position.set(st.cx * ek, st.cy * ek, 0);
