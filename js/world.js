@@ -4,6 +4,9 @@ const World = (() => {
   // the map: the island and the eastern sea (x below 140) with the caves beyond; the island first filled rows 0-95,
   // and the Southreach was added below it (OH keeps the old island's own generation exactly as it was)
   const W = 200, H = 160, OH = 96;
+  // the empty strip between the old island and the Southreach is cut out once everything is placed: rows CUT0 to
+  // CUT0 + CUT - 1 go, and everything south of them (west of x 140) slides up by CUT rows
+  const CUT0 = 89, CUT = 10;
   const T = { VOID: 0, GRASS: 1, FLOWER: 2, PATH: 3, SAND: 4, WATER: 5, WOOD: 6, STONE: 7, WALL: 8, ROCKY: 9, CAVE: 10, BRIDGE: 11, COBBLE: 12 };
   const WALK = [0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1];
   const MINI = ['#0d0b10', '#4c8a3a', '#57963f', '#b89a62', '#dccb8c', '#3b78c2', '#9b6b3c', '#8b8a94', '#3a3840', '#8c8475', '#5a5262', '#8f6238', '#a59a88'];
@@ -516,7 +519,7 @@ const World = (() => {
       { let lx = 96; while (get(lx, 136) !== T.WATER && lx < 130) lx++;
         for (let x = lx; x < lx + 12; x++) set(x, 136, T.BRIDGE);
         berth('lagoon', 'the lagoon pier', lx + 12, 136, [lx + 11, 136], [lx + 12, 137]);
-        spawn(['diver', lx - 1, 135]); deco(lx - 2, 137, 'sign', 'The lagoon pier. Diving lessons from Diver Marisol. Deeper further out.');
+        wipe(lx - 1, 135); spawn(['diver', lx - 1, 135]); deco(lx - 2, 137, 'sign', 'The lagoon pier. Diving lessons from Diver Marisol. Deeper further out.');
         for (const [dx, k] of [[1, 'shallows'], [3, 'shallows'], [5, 'kelp'], [7, 'coral'], [9, 'dropoff'], [11, 'trench']]) { for (const y of [135, 137]) if (get(lx + dx, y) === T.WATER && !objs[idx(lx + dx, y)]) put(lx + dx, y, 'divespot', k); }
       }
       // --- the roads ---
@@ -600,6 +603,137 @@ const World = (() => {
       else objs[idx(x, y)] = null;
     }
     for (let i = mobSpawns.length - 1; i >= 0; i--) { const m = mobSpawns[i], M = MOBS[m.type]; if (m.x < 140 && M && M.lvl > 4) mobSpawns.splice(i, 1); }
+    // --- close up the empty strip between the two old islands ---
+    {
+      const X1 = 140, S0 = CUT0 + CUT, up = (x, y) => x < X1 && y >= S0;
+      for (let y = CUT0; y < H; y++) for (let x = 0; x < X1; x++) {
+        const sy = y + CUT, i = idx(x, y);
+        if (sy < H) { ter[i] = ter[idx(x, sy)]; objs[i] = objs[idx(x, sy)]; if (objs[i]) objs[i].y = y; }
+        else { ter[i] = T.WATER; objs[i] = null; }
+      }
+      const res = [...reserved]; reserved.clear();
+      for (const i of res) { const x = i % W, y = (i / W) | 0; if (x < X1 && y >= CUT0 && y < S0) continue; reserved.add(up(x, y) ? idx(x, y - CUT) : i); }
+      for (const m of mobSpawns) if (up(m.x, m.y)) m.y -= CUT;
+      for (const n of npcSpawns) if (up(n[1], n[2])) n[2] -= CUT;
+      for (const b of buildings) if (up(b.x, b.y)) {
+        b.tiles = new Set([...b.tiles].map(i => i - CUT * W)); b.y -= CUT; b.dy -= CUT; b.door = [b.dx, b.dy];
+        b.parts = b.parts.map(p => p.r ? Object.assign({}, p, { cy: p.cy - CUT }) : Object.assign({}, p, { y: p.y - CUT }));
+        if (b.chimney) b.chimney = [b.chimney[0], b.chimney[1] - CUT];
+        if (b.porch) b.porch = Object.assign({}, b.porch, { y: b.porch.y - CUT });
+      }
+      for (const k in BERTHS) { const B = BERTHS[k]; if (up(B.at[0], B.at[1])) { B.at = [B.at[0], B.at[1] - CUT]; B.land = [B.land[0], B.land[1] - CUT]; B.sea = [B.sea[0], B.sea[1] - CUT]; } }
+      for (const l of REGIONS.surface.labels) if (up(l[1], l[2])) l[2] -= CUT;
+      REGIONS.surface.h -= CUT;
+    }
+    // --- one island, with a natural coast ---
+    // The two islands were drawn as rounded boxes. Here the sea between them is filled in, so they are one island,
+    // and the whole outline is blurred and cut again along a wandering line: corners round off, bays bite in and
+    // headlands push out. Only open ground changes: nothing built, paved or placed by hand is moved or drowned.
+    {
+      const X1 = 140, SX = 113; // the coast may not reach past SX (the islets and the sailing waters are out there)
+      const hs = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7 + 17.3) * 43758.5453; return v - Math.floor(v); };
+      const sm = t => t * t * (3 - 2 * t);
+      const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = sm(x - i), v = sm(y - j); return (hs(i, j) * (1 - u) + hs(i + 1, j) * u) * (1 - v) + (hs(i, j + 1) * (1 - u) + hs(i + 1, j + 1) * u) * v; };
+      const noise = (x, y) => (vn(x / 36, y / 36) * .55 + vn(x / 15 + 7, y / 15 + 3) * .3 + vn(x / 5 + 2, y / 5 + 9) * .15) * 2 - 1;
+      const flood = (start, ok) => {
+        const m = new Uint8Array(W * H), q = [];
+        for (const [x, y] of start) if (ok(x, y) && !m[idx(x, y)]) { m[idx(x, y)] = 1; q.push(idx(x, y)); }
+        for (let h = 0; h < q.length; h++) { const c = q[h], cx = c % W, cy = (c / W) | 0;
+          for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + a, ny = cy + b; if (nx < 0 || ny < 0 || nx >= X1 || ny >= H) continue; const n = idx(nx, ny); if (!m[n] && ok(nx, ny)) { m[n] = 1; q.push(n); } } }
+        return m;
+      };
+      const rim = []; for (let y = 0; y < H; y++) rim.push([0, y], [X1 - 1, y]); for (let x = 0; x < X1; x++) rim.push([x, 0], [x, H - 1]);
+      const seaOf = () => flood(rim, (x, y) => get(x, y) === T.WATER);
+      let ocean = seaOf();
+      const oldOcean = ocean;
+      const main = flood([[56, 47]], (x, y) => !ocean[idx(x, y)]);
+      // things the sea must keep: anything standing in the water, piers and bridges, and the islets' shores
+      const MAN = new Set([T.WALL, T.WOOD, T.STONE, T.PATH, T.COBBLE, T.BRIDGE, T.ROCKY, T.CAVE]);
+      const LOOSE = new Set(['tree', 'bush', 'berrybush', 'boulder', 'rockpile', 'stump', 'mushrooms', 'flowerpatch', 'herbpatch', 'nutbush']);
+      const canFill = (x, y) => {
+        if (x > SX || x < 4 || y < 4 || y > H - 6 || !ocean[idx(x, y)]) return false;
+        for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const tx = x + a, ty = y + b; if (!inb(tx, ty)) continue; const i = idx(tx, ty);
+          if (objs[i] || reserved.has(i) || get(tx, ty) === T.BRIDGE) return false;
+          if (Math.abs(a) <= 2 && !ocean[i] && !main[i] && get(tx, ty) !== T.WATER) return false; } // an islet
+        for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const tx = x + a, ty = y + b; if (inb(tx, ty) && !ocean[idx(tx, ty)] && !main[idx(tx, ty)] && get(tx, ty) !== T.WATER) return false; }
+        return true;
+      };
+      const canDrown = (x, y) => {
+        const i0 = idx(x, y); if (!main[i0]) return false;
+        const t0 = get(x, y); if (t0 !== T.GRASS && t0 !== T.FLOWER && t0 !== T.SAND) return false;
+        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const tx = x + a, ty = y + b; if (!inb(tx, ty)) continue; const i = idx(tx, ty);
+          if (MAN.has(get(tx, ty)) || reserved.has(i)) return false;
+          const o = objs[i]; if (o && !(LOOSE.has(o.t) && (o.t !== 'tree' || o.k === 'tree'))) return false; }
+        return true;
+      };
+      const drown = (x, y) => { objs[idx(x, y)] = null; set(x, y, T.WATER); };
+      // 1. the channel between the islands becomes land
+      // (its middle is walled off from the sea by the neck of land and the bridge, so it is filled as plain water)
+      for (let y = 87; y <= 101; y++) for (let x = 4; x <= 108; x++) {
+        if (get(x, y) !== T.WATER) continue;
+        let ok = true; for (let b = -2; b <= 2 && ok; b++) for (let a = -2; a <= 2; a++) { const i = idx(x + a, y + b); if (objs[i] && get(x + a, y + b) === T.WATER) { ok = false; break; } }
+        if (ok) set(x, y, T.GRASS);
+      }
+      // bridges left standing on dry land become paths
+      for (let y = 84; y <= 104; y++) for (let x = 0; x < X1; x++) if (get(x, y) === T.BRIDGE && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => get(x + a, y + b) === T.WATER)) set(x, y, T.PATH);
+      ocean = seaOf();
+      // 2. blur the island's outline, and cut it again along a wandering line
+      const L = new Float32Array(W * H), tmp = new Float32Array(W * H), R = 15;
+      for (let y = 0; y < H; y++) for (let x = 0; x < X1; x++) L[idx(x, y)] = ocean[idx(x, y)] ? 0 : 1;
+      for (let pass = 0; pass < 2; pass++) {
+        for (let y = 0; y < H; y++) for (let x = 0; x < X1; x++) { let s2 = 0, n = 0; for (let a = -R; a <= R; a++) { const tx = x + a; if (tx < 0 || tx >= X1) continue; s2 += L[idx(tx, y)]; n++; } tmp[idx(x, y)] = s2 / n; }
+        for (let y = 0; y < H; y++) for (let x = 0; x < X1; x++) { let s2 = 0, n = 0; for (let b = -R; b <= R; b++) { const ty = y + b; if (ty < 0 || ty >= H) continue; s2 += tmp[idx(x, ty)]; n++; } L[idx(x, y)] = s2 / n; }
+      }
+      for (let y = 0; y < H; y++) for (let x = 0; x < X1; x++) {
+        const i = idx(x, y), want = L[i] > .5 - Math.max(-.45, Math.min(.4, noise(x, y) * 1.9));
+        if (want && ocean[i] && canFill(x, y)) set(x, y, T.GRASS);
+        else if (!want && !ocean[i] && canDrown(x, y)) drown(x, y);
+      }
+      // 3. tidy: no lone spits of sand or one-tile coves
+      for (let pass = 0; pass < 2; pass++) {
+        ocean = seaOf();
+        for (let y = 1; y < H - 1; y++) for (let x = 1; x < X1 - 1; x++) {
+          let land = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && !ocean[idx(x + a, y + b)]) land++;
+          if (ocean[idx(x, y)] && land >= 6 && canFill(x, y)) set(x, y, T.GRASS);
+          else if (!ocean[idx(x, y)] && land <= 2 && canDrown(x, y)) drown(x, y);
+        }
+      }
+      // 3b. no stranded scraps: little bits of land the sea has cut off from the island sink (the islets stay)
+      ocean = seaOf();
+      { const seen = new Uint8Array(W * H);
+        for (let y = 0; y < H; y++) for (let x = 0; x < X1; x++) {
+          const i0 = idx(x, y); if (seen[i0] || ocean[i0] || !main[i0]) continue;
+          const comp = [i0]; seen[i0] = 1;
+          for (let h = 0; h < comp.length; h++) { const c = comp[h], cx = c % W, cy = (c / W) | 0;
+            for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + a, ny = cy + b; if (nx < 0 || ny < 0 || nx >= X1 || ny >= H) continue; const n = idx(nx, ny); if (!seen[n] && !ocean[n]) { seen[n] = 1; comp.push(n); } } }
+          if (comp.length < 60 && !comp.some(c => buildings.some(bd => bd.tiles.has(c)))) for (const c of comp) { objs[c] = null; reserved.delete(c); ter[c] = T.WATER; }
+        }
+      }
+      for (let i = mobSpawns.length - 1; i >= 0; i--) if (get(mobSpawns[i].x, mobSpawns[i].y) === T.WATER) mobSpawns.splice(i, 1);
+      // 4. beaches along the new shore, a tile or two wide; the old beaches now inland grow over with grass
+      ocean = seaOf();
+      const far = new Uint8Array(W * H).fill(99), q = [];
+      for (let y = 0; y < H; y++) for (let x = 0; x < X1; x++) if (ocean[idx(x, y)]) { far[idx(x, y)] = 0; q.push(idx(x, y)); }
+      for (let h = 0; h < q.length; h++) { const c = q[h], cx = c % W, cy = (c / W) | 0; if (far[c] >= 4) continue;
+        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const nx = cx + a, ny = cy + b; if (nx < 0 || ny < 0 || nx >= X1 || ny >= H) continue; const n = idx(nx, ny); if (far[n] > far[c] + 1) { far[n] = far[c] + 1; q.push(n); } } }
+      const nearWater = (x, y) => { for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (get(x + a, y + b) === T.WATER) return true; return false; };
+      const oldFar = (x, y) => { for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (inb(x + a, y + b) && oldOcean[idx(x + a, y + b)]) return true; return false; };
+      for (let y = 0; y < H; y++) for (let x = 0; x < X1; x++) {
+        const i = idx(x, y), t = get(x, y); if (ocean[i]) continue;
+        const wide = vn(x / 7 + 4, y / 7 + 1) > .55 ? 2 : 1;
+        if ((t === T.GRASS || t === T.FLOWER) && far[i] <= wide) set(x, y, T.SAND);
+        else if (t === T.SAND && far[i] > wide + 1 && (oldFar(x, y) || (y > 82 && y < 94)) && !(x > 86 && y > 102) && !nearWater(x, y)) set(x, y, T.GRASS);
+      }
+    }
+    // the dunes keep their sand pits, kelp beds and salt pans, wherever the new shore put them
+    {
+      const wetBy = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => get(x + a, y + b) === T.WATER);
+      const need = (t, k, n, ok) => { let have = objs.filter(o => o && o.t === t && o.x < 140).length;
+        for (let y = 96; y < H && have < n; y++) for (let x = 84; x < 125 && have < n; x++) { const i = idx(x, y); if (!objs[i] && !reserved.has(i) && get(x, y) === T.SAND && (x * 7 + y * 13) % 4 === 0 && ok(x, y)) { put(x, y, t, k); have++; } } };
+      need('kelpbed', 'shore', 6, (x, y) => get(x + 1, y) === T.WATER);
+      need('saltpan', 'pan', 3, wetBy);
+      need('sandpit', 'dune', 4, (x, y) => !wetBy(x, y));
+    }
     // --- doorways: nothing may stand in or in front of a door, and every door gets a path to the nearest road ---
     for (const b of buildings) {
       const ins = (x, y) => b.tiles.has(idx(x, y));
@@ -661,7 +795,7 @@ const World = (() => {
       // places that sit on a flat piece of ground: [x, y, radius, height] (no height: flattened where it already is)
       const PLAT = [[15, 9, 5, 1.9], [58, 14, 7, 1.1], [90, 17, 8, 1.6], [86, 74, 6, .15], [17, 76, 5, 1], [19, 44, 4], [36, 57, 6], [14, 58, 4], [9, 18, 3], [9, 40, 3], [98, 42, 2], [32, 29, 6], [95, 31, 4], [54, 31, 3], [39, 11, 4], [84, 54, 4], [94, 54, 4], [34, 84, 6], [44, 21, 5],
         // the Southreach: Larkford and the pastures flat, the fen low, the quarry up on its plateau, Star Hill high
-        [60, 114, 9, .4], [62, 138, 9, .5], [22, 112, 9, .2], [16, 126, 7, .35], [20, 142, 9, 1.9], [33, 135, 3], [92, 107, 5, 2.6], [81, 135, 4, .4], [82, 104, 4], [39, 117, 6], [41, 125, 6]];
+        [60, 114, 9, .4], [62, 138, 9, .5], [22, 112, 9, .2], [16, 126, 7, .35], [20, 142, 9, 1.9], [33, 135, 3], [92, 107, 5, 2.6], [81, 135, 4, .4], [82, 104, 4], [39, 117, 6], [41, 125, 6]].map(p => p[0] < 140 && p[1] >= CUT0 + CUT ? [p[0], p[1] - CUT, ...p.slice(2)] : p);
       const raw = (i, j) => { const f = fbm(i, j), hill = .35 + Math.pow(Math.max(0, f - .2) / .8, 1.25) * 4.2;
         return hill * ss(1, 4.5, at(dWater, i, j)) * ss(2, 5.5, at(dBuild, i, j)) * ss(1.5, 5, at(dFarm, i, j)) * ss(7, 15, Math.hypot(i - 57, j - 48)); };
       const pv = PLAT.map(([x, y, r, h]) => h != null ? h : raw(x, y));

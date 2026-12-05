@@ -29,7 +29,7 @@ const RC = {};
   .forEach(([k, l, xp, step]) => { const R = RUNES.find(r => r[0] === k); RC[k] = { k, lvl: l, xp, step, rune: k + '_rune', name: R[1], col: R[2] }; });
 // where each altar stands: five in the ring west of the mine, the storm altar on the eastern meadows, the weave altar in the Old Grove
 // the gale altar is in the island's Rune Circle; every other altar stands at the Rune Stones in the Southreach
-const RC_AT = { gale: [39, 8], spirit: [41, 100], tide: [47, 100], stone: [48, 103], ember: [40, 103], storm: [41, 106], weave: [47, 106] };
+const RC_AT = { gale: [39, 8], spirit: [41, 90], tide: [47, 90], stone: [48, 93], ember: [40, 93], storm: [41, 96], weave: [47, 96] }; // (all but gale wait for the mainland)
 const rcPer = R => 1 + Math.floor(lvl('runecraft') / R.step);
 XOBJ.runealtar = {
   name: o => `${RC[o.k].name} altar`,

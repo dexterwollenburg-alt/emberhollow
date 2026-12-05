@@ -913,7 +913,7 @@ function stallFront(o) { if (o.y >= 96) return [o.x, o.y + 1]; const ax = 56.5 -
 // Villagers sleep in their own cottages, farmers and guards bed down at the inn. The first to bed gets the bed;
 // anyone else rolls out a bedroll on the floor. They get up again in the morning.
 // Larkford: the square round the bandstand, and the shops its folk drop into
-const TOWNS = { larkford: { x: 60, y: 113, r: 7, homes: [[52, 105], [66, 104], [48, 118], [72, 118], [59, 124]], ok: (x, y) => World.get(x, y) !== World.T.WATER } };
+const TOWNS = { larkford: { x: 60, y: 103, r: 7, homes: [[52, 95], [66, 94], [48, 108], [72, 108], [59, 114]], ok: (x, y) => World.get(x, y) !== World.T.WATER } };
 function bedFor(n) {
   const b = n.role === 'folk' ? n.homeB : World.buildings[3];
   if (!b) return null;

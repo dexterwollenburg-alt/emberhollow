@@ -68,6 +68,13 @@ dig site, dungeon entrance (red), boss (skull), safe camp.
 ### EH · Emberhollow Isle (Tutorial Island: level 1 only, no xp)
 Stays small on purpose: one village and its surroundings, so new players learn everything without getting lost.
 
+**One island (build 83).** The old island and the Southreach are one island now: World.build cuts the empty rows
+89-98 out (CUT0/CUT in js/world.js; everything south and west of x 140 slides 10 rows north, so Southreach
+coordinates written in the code before the cut are 10 more than where things end up), fills the old channel, and
+redraws the whole coast: the outline is blurred and cut again along a noise line, so corners round off into
+headlands and bays bite in. Only open ground changes; anything built, paved or placed stays, and little stranded
+scraps of land sink. Fixed Southreach spots in other files (TELES, CAVE_OUT, TOWNS, RC_AT) are written after the cut.
+
 **Tutorial Island rules (build 82).** Both islands are Tutorial Island: the old island and the Southreach joined to it
 by the bridges, with all the water round them. They only teach. Nothing done there gives xp, though lessons still
 complete, and only level-1 things stand there (a sweep at the end of World.build removes or downgrades anything whose

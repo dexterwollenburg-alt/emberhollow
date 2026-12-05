@@ -45,6 +45,7 @@ function boot() {
   spotsInit();
   UI.init();
   const had = Save.load();
+  if (had && P.x < 140 && !(P.flags && P.flags.afloat) && World.blocked(P.x, P.y)) { P.x = SPAWN[0]; P.y = SPAWN[1]; P.trail = [[P.x, P.y]]; }
   Render.init();
   if (had) {
     msg('Welcome back to Emberhollow.', 'quest');

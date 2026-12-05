@@ -232,7 +232,7 @@ item('paper', 'Paper', ['scroll', '#f4efe0'], 5, 'A sheet of rough reed paper.',
 item('ink', 'Ink', ['vial', '#1a1a2a'], 5, 'A pot of black ink.', { stack: true });
 recipes('paperpress', 'scribing', 'press', null, [['paper', 1, 6, [['reeds', 2]]]]);
 station('paperpress', 'Paper press', 'A screw press for squeezing pulped reeds into sheets.', 'Paper press - what would you like to make?');
-const TELES = { village: ['Emberhollow', [56, 49]], larkford: ['Larkford', [60, 118]], dock: ['the east dock', [100, 48]], dunes: ['the Glassworks dunes', [95, 131]], highlands: ['the Highland Quarry', [23, 137]], fen: ['the Mistfen', [30, 109]] };
+const TELES = { village: ['Emberhollow', [56, 49]], larkford: ['Larkford', [60, 108]], dock: ['the east dock', [100, 48]], dunes: ['the Glassworks dunes', [95, 121]], highlands: ['the Highland Quarry', [23, 127]], fen: ['the Mistfen', [30, 99]] };
 const SCROLLS = [
   ['field_notes', 'Field notes', 1, 10, [['paper', 1], ['ink', 1]], null, 'Neat notes on island plants and animals. Collectors buy them.'],
   ['scroll_village', 'Emberhollow scroll', 8, 18, [['paper', 1], ['ink', 1]], 'village'], ['scroll_larkford', 'Larkford scroll', 16, 26, [['paper', 1], ['ink', 1]], 'larkford'],
@@ -309,7 +309,7 @@ XINV.push((s, i, out, nm) => { if (s.id === 'oyster') out.unshift({ label: 'Open
 // The caves under the Highland Quarry. Squeeze, climb and wade through three loops of passages, each harder
 // than the last; the deeper loops need a light. Crystals and glowcaps grow down there too.
 // Each obstacle: where it stands, model, start tile, the steps across (x, y, height), level, xp, and whether you need a light.
-const CAVE_IN = [152, 103], CAVE_OUT = [9, 137];
+const CAVE_IN = [152, 103], CAVE_OUT = [9, 127];
 const CAVES = {
   upper: { name: 'Upper Passages', lvl: 1, lap: 30, obs: [
     { at: [160, 103], t: 'squeeze', name: 'Squeeze', verb: 'Squeeze-through', xp: 9, from: [159, 103], path: [[160, 103, -.15], [161, 103, -.15], [162, 103, 0]], say: 'You turn sideways and squeeze into the gap...' },
