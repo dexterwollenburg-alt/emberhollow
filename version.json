@@ -1,5 +1,5 @@
 {
-  "build": 71,
-  "date": "2026-12-05 02:53",
-  "note": "Lock-on waits for you to attack the next monster; only Auto-fight moves it on by itself"
+  "build": 72,
+  "date": "2026-12-05 03:19",
+  "note": "Locked on, you sidestep and back away facing the monster, weapon up; lock-on on by default everywhere"
 }

@@ -14,8 +14,8 @@ const Combat = {
   last: null,        // the one you last hit, preferred when picking what to swing at
   pauseUntil: 0,     // Auto-fight waits a moment after you walk off by yourself
   // lock-on: the monster you are locked on to; you keep facing it while you move, and your swings and shots go at it.
-  // On by default on phones and tablets (no mouse to aim with), a Menu switch on a computer
-  lockOn: (v => v ? v === 'on' : matchMedia('(pointer: coarse)').matches)(localStorage.getItem('emberhollow-lockon')),
+  // On by default everywhere; Menu tab → Lock-on switches it off
+  lockOn: localStorage.getItem('emberhollow-lockon') !== 'off',
   lock: null,
   buffer: 0,         // an attack pressed during a swing, done the moment that swing ends
   bolts: [],         // arrows and spells in flight

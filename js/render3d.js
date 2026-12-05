@@ -2516,6 +2516,10 @@ const Render = (() => {
     // walking: legs and arms swing, the body bobs
     if (moving) { const w = Math.sin(now / 95); p.legs = w * .7; p.lx = -w * .55; p.rx = w * .55; p.le = -.35 - Math.max(0, -w) * .35; p.re = -.35 - Math.max(0, w) * .35; p.bob = Math.abs(w) * .035; }
     else { p.bob = Math.sin(now / 650 + seed) * .006; p.lz = -.05 + Math.sin(now / 900 + seed) * .02; p.rz = .05 - Math.sin(now / 900 + seed) * .02; }
+    // locked on to a monster and moving: you keep facing it, so you sidestep round it or back away (legs step the way you go)
+    p.side = 0; p.ahead = 1;
+    const locked = e === P && moving && G.stick && Combat.on && Combat.lockOn && lockOk(Combat.lock);
+    if (locked) { const rel = Math.atan2(G.stick[0], G.stick[1]) - (P.yaw || 0); p.side = Math.sin(rel); p.ahead = Math.cos(rel); p.lx *= .4; p.rx *= .4; }
     if (work && !moving) {
       const k = work.kind;
       if (k === 'chop') { const [a, hit] = swingCurve((now % 1000) / 1000, -2.4, -.55, -.8); p.rx = a; p.re = -1.15 * (1 - hit) - .12; p.rz = -.42; p.ty = -.4 + hit * .65; p.tx = hit * .18; p.legs = .15; p.two = true; }
@@ -2591,7 +2595,7 @@ const Render = (() => {
     }
     // standing ready to fight: weapon up, shield forward
     const ft = e === P && fightTarget(), fighting = e === P ? ft && (Combat.on ? distTo(ft) <= playerReach() + .3 : inRange(P.x, P.y, ft)) : e.target;
-    if (fighting && !moving && !work) {
+    if (fighting && (!moving || locked) && !work) {
       if (m.bowG) { p.lx = -1.62; p.le = -.05; p.lz = .05; p.rx = -1.6; p.re = -2.2; p.rz = -.25; p.ty = .35; p.legs = .25; }
       else { p.rx = -.35; p.re = -1.1; p.lx = -.45; p.le = m.shield ? -1.2 : -1.4; p.lz = .15; p.legs = .2; p.tx = .06; }
     }
@@ -2620,7 +2624,7 @@ const Render = (() => {
     // falling over when knocked out
     const du = e.dead ? (now - (e.diedAt || now)) / 550 : -1;
     if (du >= 0) { p.roll = ease(du) * 1.45; p.sink = -ease(du) * .15; p.lx = p.rx = -.3; p.two = false; }
-    m.legs[0].rotation.x = p.legs; m.legs[1].rotation.x = moving ? -p.legs : -p.legs * .3;
+    m.legs[0].rotation.set(p.legs * p.ahead, 0, Math.max(0, p.legs) * p.side * .7); m.legs[1].rotation.set((moving ? -p.legs : -p.legs * .3) * p.ahead, 0, Math.max(0, -p.legs) * p.side * .7);
     m.arms[0].rotation.set(p.lx, 0, p.lz); m.arms[1].rotation.set(p.rx, 0, p.rz);
     m.arms[0].position.copy(SHOULDER_L); m.elbows[0].rotation.set(p.le, 0, 0); m.elbows[1].rotation.set(p.re, 0, 0);
     m.torso.rotation.set(p.tx, p.ty, 0);
