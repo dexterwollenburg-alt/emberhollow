@@ -1,5 +1,5 @@
 {
-  "build": 86,
-  "date": "2026-12-05 04:53",
-  "note": "Bigger world for the close views: walls 2.0 high and doorways 1.55 (people are about 1.2), trees twice as tall, and people drawn a little smaller over the shoulder and in first person"
+  "build": 87,
+  "date": "2026-12-05 04:57",
+  "note": "Roofs that meet at an angle now stop at each other, so no roof runs through the room inside; far-off textures are smoothed and the close views draw at a finer resolution, so things far ahead are easier to make out"
 }

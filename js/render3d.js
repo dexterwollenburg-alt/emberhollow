@@ -89,8 +89,23 @@ const Render = (() => {
     mesh(mat) { const m = new THREE.Mesh(this.geometry(), mat || VC()); m.castShadow = true; m.receiveShadow = true; return m; }
   }
   const VC = () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  // a roof material that hides whatever of it reaches inside another part of the same house, below that part's roof:
+  // where two roofs meet at an angle, each stops at the other, so from inside you see no roof running through the room
+  // (from outside those bits were hidden under the other roof anyway). U holds each part's footprint and roof shape.
+  function clipMat(m, U) {
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uFoot = U.uFoot; sh.uniforms.uRf = U.uRf;
+      sh.vertexShader = 'attribute float aPart;\nvarying float vPart;\nvarying vec3 vLP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = aPart; vLP = position;');
+      sh.fragmentShader = 'uniform vec4 uFoot[8];\nuniform vec4 uRf[8];\nvarying float vPart;\nvarying vec3 vLP;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        for (int i = 0; i < 8; i++) { if (abs(float(i) - vPart) < .5) continue; vec4 f = uFoot[i];
+          if (vLP.x > f.x && vLP.x < f.z && vLP.z > f.y && vLP.z < f.w) { vec4 r = uRf[i]; float d = r.z > .5 ? abs(vLP.z - r.w) : abs(vLP.x - r.w); if (vLP.y < r.x - r.y * d - .04) discard; } }`);
+    };
+    m.customProgramCacheKey = () => 'roofclip';
+    return m;
+  }
   function tex(canvas, repeat) {
-    const t = new THREE.CanvasTexture(canvas); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
+    const t = new THREE.CanvasTexture(canvas); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
@@ -891,14 +906,19 @@ const Render = (() => {
     const trim = new THREE.MeshLambertMaterial({ color: 0x5a3a1e, transparent: true });
     // under the shingles the roof is darker, so the gaps between tiles read as shadow
     const under = mat.clone(); under.color.setScalar(.62);
+    const clipU = { uFoot: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1, 1, 0, 0)) }, uRf: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } };
+    clipMat(mat, clipU); clipMat(under, clipU); clipMat(gmat, clipU);
+    let curP = -1; const marks = [];
+    const partAttr = (g, n) => g.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(n).fill(curP), 1));
     const S = { p: [], c: [] }, RC = new Builder(); RC.noFix = true;
     // the roof seen from inside (in the close views): open timber up to the peak, no flat ceiling
     const BM = new Builder(); BM.noFix = true; const beamCol = '#5a3a20', beamDk = '#46301a';
     const capCol = Art.shade(b.roof, -.22), barge = '#4a2e18';
-    const quad = (pts, uv, m2) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals(); const m = new THREE.Mesh(g, m2 || mat); m.castShadow = m.receiveShadow = true; roof.add(m); };
-    const tri = pts => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, gmat); m.castShadow = true; roof.add(m); };
-    for (const p of b.parts) {
-      const H0 = (p.ht || WALL_H) - .05;
+    const quad = (pts, uv, m2) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals(); partAttr(g, 4); const m = new THREE.Mesh(g, m2 || mat); m.castShadow = m.receiveShadow = true; roof.add(m); };
+    const tri = pts => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); partAttr(g, 3); const m = new THREE.Mesh(g, gmat); m.castShadow = true; roof.add(m); };
+    for (let pi = 0; pi < b.parts.length; pi++) {
+      const p = b.parts[pi], H0 = (p.ht || WALL_H) - .05;
+      curP = pi; marks.push([S.p.length, RC.p.length, BM.p.length, pi]);
       if (p.r) {
         // a steep cone with a short eave, so the tower's walls stay in view and its point rises above the house roof
         const rr = p.r + .35, ch = rr * 1.7, cm = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true }); cm.map.repeat.set(8, 3);
@@ -909,6 +929,7 @@ const Render = (() => {
         continue;
       }
       const ov = .22, x0 = p.x - .5 - ov, x1 = p.x + p.w - .5 + ov, z0 = p.y - .5 - ov, z1 = p.y + p.h - .5 + ov;
+      if (p.roof !== 'spire' && pi < 8) clipU.uFoot.value[pi].set(p.x - .5, p.y - .5, p.x + p.w - .5, p.y + p.h - .5);
       if (p.roof === 'spire') {
         const rr = Math.hypot(x1 - x0, z1 - z0) / 2, cm = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true }); cm.map.repeat.set(4, 3);
         const c = new THREE.Mesh(new THREE.ConeGeometry(rr, rr * 2.2, 4, 1, true), cm); c.rotation.y = Math.PI / 4; c.position.set((x0 + x1) / 2, H0 + rr * 1.1, (z0 + z1) / 2); c.castShadow = true; roof.add(c);
@@ -921,6 +942,7 @@ const Render = (() => {
       const alongX = (p.ridge || (p.w >= p.h ? 'x' : 'z')) === 'x';
       if (alongX) {
         const zm = (z0 + z1) / 2, H1 = H0 + (z1 - z0) * .42, L = Math.hypot(zm - z0, H1 - H0);
+        if (pi < 8) clipU.uRf.value[pi].set(H1, (H1 - H0) / (zm - z0), 1, zm);
         quad([x0, H0, z0, x1, H0, z0, x0, H1, zm, x1, H1, zm], [0, 0, x1 - x0, 0, 0, L, x1 - x0, L], under);
         quad([x0, H0, z1, x1, H0, z1, x0, H1, zm, x1, H1, zm], [0, 0, x1 - x0, 0, 0, L, x1 - x0, L], under);
         for (const x of [x0 + ov, x1 - ov]) tri([x, H0, z0 + ov, x, H0, z1 - ov, x, H1 - .05, zm]);
@@ -936,6 +958,7 @@ const Render = (() => {
           BM.box(beamDk, (x0 + x1) / 2, H1 - .13, zm, x1 - x0 - ov * 2, .11, .11); }
       } else {
         const xm = (x0 + x1) / 2, H1 = H0 + (x1 - x0) * .42, L = Math.hypot(xm - x0, H1 - H0);
+        if (pi < 8) clipU.uRf.value[pi].set(H1, (H1 - H0) / (xm - x0), 0, xm);
         quad([x0, H0, z0, x0, H0, z1, xm, H1, z0, xm, H1, z1], [0, 0, z1 - z0, 0, 0, L, z1 - z0, L], under);
         quad([x1, H0, z0, x1, H0, z1, xm, H1, z0, xm, H1, z1], [0, 0, z1 - z0, 0, 0, L, z1 - z0, L], under);
         for (const z of [z0 + ov, z1 - ov]) tri([x0 + ov, H0, z, x1 - ov, H0, z, xm, H1 - .05, z]);
@@ -950,11 +973,16 @@ const Render = (() => {
           BM.box(beamDk, xm, H1 - .13, (z0 + z1) / 2, .11, .11, z1 - z0 - ov * 2); }
       }
     }
+    curP = -1;
+    // which part each merged vertex came from, so each roof can be cut where it runs into another part
+    const pidOf = (col, len) => { const a = new Float32Array(len / 3).fill(-1); marks.forEach((mk, j) => a.fill(mk[3], mk[col] / 3, (j + 1 < marks.length ? marks[j + 1][col] : len) / 3)); return a; };
+    const tagged = (g, col, len) => { if (g.attributes.position.count === len / 3) g.setAttribute('aPart', new THREE.Float32BufferAttribute(pidOf(col, len), 1)); return g; };
     if (S.p.length) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(S.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(S.c, 3)); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true })); m.castShadow = m.receiveShadow = true; roof.add(m);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(S.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(S.c, 3)); g.computeVertexNormals(); tagged(g, 0, S.p.length);
+      const m = new THREE.Mesh(g, clipMat(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }), clipU)); m.castShadow = m.receiveShadow = true; roof.add(m);
     }
-    if (RC.p.length) roof.add(RC.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true })));
+    if (RC.p.length) { const rm = RC.mesh(clipMat(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }), clipU)); tagged(rm.geometry, 1, RC.p.length); roof.add(rm); }
+    const beamClip = BM.p.length ? clipMat(new THREE.MeshLambertMaterial({ vertexColors: true }), clipU) : null, beamLen = BM.p.length;
     // a porch: two posts and a sloping roof over the door
     if (b.porch) {
       const q = b.porch, [ox, oz] = b.out, x0 = q.x - .5, x1 = q.x + q.w - .5, z0 = q.y - .5, z1 = q.y + q.h - .5, PB = new Builder();
@@ -993,7 +1021,7 @@ const Render = (() => {
       if (oz < 0) { let y = b.dy; while (isIn(b.dx, y + 1)) y++; hang(b.dx + .72, y + .5, 0, 1); }
     }
     grp.position.y = b.level || 0; scene.add(grp);
-    let beams = null; if (BM.p.length) { beams = BM.mesh(); beams.visible = false; grp.add(beams); }
+    let beams = null; if (BM.p.length) { beams = BM.mesh(beamClip); tagged(beams.geometry, 2, beamLen); beams.visible = false; grp.add(beams); }
     houses.push({ b, walls, roof, beams, fade: 1, split: null });
   }
   // dungeon walls: any empty space beside a cave floor becomes a rock wall
@@ -2446,7 +2474,7 @@ const Render = (() => {
     const r = cv.parentElement.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     if (!userZoom) zoom = H < 500 ? 5 : 4;
-    const ps = pixel ? Math.max(2, Math.round(H * dpr / 360)) : 1 / dpr;
+    const ps = pixel ? (view === 'iso' ? Math.max(2, Math.round(H * dpr / 360)) : Math.max(1, Math.round(H * dpr / 720))) : 1 / dpr;
     renderer.setPixelRatio(1); renderer.setSize(Math.ceil(W * dpr / ps), Math.ceil(H * dpr / ps), false);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     fxc.width = Math.round(W * dpr); fxc.height = Math.round(H * dpr);
@@ -2504,7 +2532,7 @@ const Render = (() => {
     if (v === 'first' && was !== 'first') { const fy = P.free && P.yaw != null ? P.yaw : dirYaw(P.dir); yawGoal = null; setYaw(Math.atan2(-Math.cos(fy), -Math.sin(fy))); }
     if (v !== 'iso') camPitch = v === 'first' ? -.12 : -.2;
     cam = v === 'iso' ? ocam : pcam;
-    syncViewUi();
+    resize(); syncViewUi();
     if (typeof Combat !== 'undefined' && Combat.on !== (v !== 'iso')) Combat.set(v !== 'iso');
     msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : 'View: first person. Fights are in real time: drag to look round, WASD or the stick to move.', 'dim');
   }
