@@ -2820,9 +2820,10 @@ const Render = (() => {
     // (the overhead look, carried into the close views); fine keeps the close views at about 720 rows
     let ps = !pixel ? 1 / dpr : view === 'iso' || pixel === 2 ? Math.max(2, Math.round(H * dpr / 360)) : Math.max(1, Math.round(H * dpr / 720));
     // chunky in a close view (with the finishing pass on): draw at about half the block size and let the finishing pass
-    // make the blocks, only where things are near (see uChunk in the post shader)
+    // make the blocks, only where things are near (see uChunk in the post shader). The blocks are a little smaller than
+    // the overhead view's (about 500 rows), which reads better that close up
     postU.uChunk.value = 1;
-    if (pixel === 2 && view !== 'iso' && postOn) { const fps = Math.max(1, Math.round(ps / 2)); postU.uChunk.value = Math.max(2, Math.round(ps / fps)); ps = fps; }
+    if (pixel === 2 && view !== 'iso' && postOn) { ps = Math.max(2, Math.round(H * dpr / 500)); const fps = Math.max(1, Math.round(ps / 2)); postU.uChunk.value = Math.max(2, Math.round(ps / fps)); ps = fps; }
     renderer.setPixelRatio(1); renderer.setSize(Math.ceil(W * dpr / ps), Math.ceil(H * dpr / ps), false); postSize();
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     fxc.width = Math.round(W * dpr); fxc.height = Math.round(H * dpr);
@@ -4132,13 +4133,17 @@ const Render = (() => {
       g.fillStyle = sp.dmg ? '#b3261e' : '#2f6fd0'; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = s; g.stroke();
       g.fillStyle = '#fff'; g.fillText(sp.dmg, x, y + s * .5); g.globalAlpha = 1;
     }
-    // townsfolk chatting: a line of yellow text over their heads for a few seconds
-    g.font = `bold ${5 * s}px Verdana, sans-serif`; g.lineJoin = 'round'; g.lineWidth = 1.6 * s;
+    // townsfolk chatting: a line of yellow text over their heads for a few seconds, seen only by someone near enough to
+    // overhear it (it fades out between 7 and 9 tiles away). Up close the text is smaller, as you are right by them
+    const fs = view === 'iso' ? 5 * s : Math.max(10, Math.round(H * dpr / 75));
+    g.font = `bold ${fs}px Verdana, sans-serif`; g.lineJoin = 'round'; g.lineWidth = fs * .32;
     for (const n of G.npcs) {
       if (!n.say || !models.has(n)) continue;
       const age = now - n.sayAt; if (age > 3200) { n.say = null; continue; }
-      const [x, y] = top(n); g.globalAlpha = age > 2700 ? (3200 - age) / 500 : 1;
-      g.strokeStyle = '#000'; g.strokeText(n.say, x, y - 4 * s); g.fillStyle = '#ffff3a'; g.fillText(n.say, x, y - 4 * s); g.globalAlpha = 1;
+      const [nx, nz] = entPos(n, t), far = Math.hypot(nx - px, nz - pz), hear = 1 - Math.max(0, Math.min(1, (far - 7) / 2));
+      if (hear <= 0) continue;
+      const [x, y] = top(n); g.globalAlpha = hear * (age > 2700 ? (3200 - age) / 500 : 1);
+      g.strokeStyle = '#000'; g.strokeText(n.say, x, y - fs * .8); g.fillStyle = '#ffff3a'; g.fillText(n.say, x, y - fs * .8); g.globalAlpha = 1;
     }
     if (fx.click) {
       const a = (now - fx.click.t) / 350;

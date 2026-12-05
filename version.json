@@ -1,5 +1,5 @@
 {
-  "build": 124,
-  "date": "2026-12-05 21:09",
-  "note": "Chunky pixel look keeps the distance readable: in first person and over the shoulder, things near you are drawn in big chunky pixels like the overhead view, while things further off (about 20 tiles and beyond, blended over a ragged band) keep finer pixels so people and places far away can still be made out"
+  "build": 125,
+  "date": "2026-12-05 21:13",
+  "note": "Smoother chunky pixels up close in first person (about 500 rows instead of 360). Townsfolk's yellow chat lines only show when you're near enough to overhear (fading out between 7 and 9 tiles), and in the close views they're smaller"
 }
