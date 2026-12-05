@@ -1,5 +1,5 @@
 {
-  "build": 120,
-  "date": "2026-12-05 09:47",
-  "note": "Shallow water fades smoothly into the deep: the sea deepens over about eight tiles from the shore in one long slope (pale and clear, then a middle blue, then deep) instead of a ring per tile"
+  "build": 121,
+  "date": "2026-12-05 09:55",
+  "note": "Smoother in town: lamp shadows redraw in turn instead of all every frame, the island's props are cut into chunks so shadows only draw what is near, and house walls cast their shadows as one block each (a frame in town at night: 5.7 million triangles down to about 1 million, 3000 draw calls down to about 1000)"
 }

@@ -94,6 +94,20 @@ const Render = (() => {
       return g;
     }
     mesh(mat) { const m = new THREE.Mesh(this.geometry(), mat || VC()); m.castShadow = true; m.receiveShadow = true; return m; }
+    // the same, cut into square chunks of the map (size tiles across), one mesh each: the camera and every shadow
+    // (above all the lamps', each drawn six times) then only draw the chunks they can see instead of the whole island
+    chunks(mat, size) {
+      if (!this.noFix) this.dezfight();
+      const p = this.p, n = this.n, c = this.c, u = this.u, hasU = u.length === p.length / 3 * 2, parts = new Map(), g = new THREE.Group();
+      for (let t = 0, nt = p.length / 9; t < nt; t++) {
+        const o = t * 9, k = Math.floor((p[o] + p[o + 3] + p[o + 6]) / 3 / size) + ',' + Math.floor((p[o + 2] + p[o + 5] + p[o + 8]) / 3 / size);
+        let b = parts.get(k); if (!b) { parts.set(k, b = new Builder()); b.noFix = true; }
+        for (let i = 0; i < 9; i++) { b.p.push(p[o + i]); b.n.push(n[o + i]); b.c.push(c[o + i]); }
+        if (hasU) for (let i = 0; i < 6; i++) b.u.push(u[t * 6 + i]);
+      }
+      for (const b of parts.values()) g.add(b.mesh(mat));
+      return g;
+    }
   }
   const VC = () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   // a roof material that hides whatever of it reaches inside another part of the same house, below that part's roof:
@@ -690,11 +704,17 @@ const Render = (() => {
   const cylMats = {};
   const cylMat = (kind, win) => cylMats[kind + win] || (cylMats[kind + win] = sideMat(kind, win, true));
   // Each wall tile is a box. Walls facing the camera are kept in their own group so they can be cut away.
+  // (their shadows are cast by one merged block per group instead of box by box: a textured box is six draws in every
+  // shadow pass, and a town has hundreds of them. The block draws nothing on screen, only into the shadows, and it
+  // sits in the same group, so a cut-away wall takes its shadow with it)
+  const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   function wallBoxes(list, h, kind, parent) {
+    const SB = new Builder(); SB.noFix = true;
     for (const [x, y, win] of list) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1, h, 1), wallMat(kind, win));
-      m.position.set(x, h / 2, y); m.castShadow = m.receiveShadow = true; parent.add(m);
+      m.position.set(x, h / 2, y); m.receiveShadow = true; parent.add(m); SB.box('#000', x, h / 2, y, 1, h, 1);
     }
+    if (list.length) { const sm = new THREE.Mesh(SB.geometry(), SHADOW_ONLY); sm.castShadow = true; sm.receiveShadow = false; sm.renderOrder = -5; parent.add(sm); }
   }
   // ---------- windows: a real opening through the wall, with a glazed casement set in the middle of its thickness ----------
   const glassMat = new THREE.MeshLambertMaterial({ color: 0xcfe6f7, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide, emissive: 0xffb050, emissiveIntensity: 0 });
@@ -2435,7 +2455,7 @@ const Render = (() => {
     if (L.p.length) { const lm = L.mesh(glowMat); scene.add(lm); }
     if (C.p.length) { const cm = C.mesh(crystalMat); scene.add(cm); }
     if (BT.p.length) { anim.boats = BT.mesh(); scene.add(anim.boats); }
-    const m = B.mesh(); m.userData.static = true; scene.add(m);
+    const m = B.chunks(VC(), 12); m.userData.static = true; scene.add(m);
     return m;
   }
 
@@ -3029,11 +3049,15 @@ const Render = (() => {
     // the nearest few go to the shadow-casting lights (not in the overhead view, where the shadows would hardly show)
     let si = 0;
     for (const [s] of near) { const shadowy = view !== 'iso' && si < shadowLights.length && (s[0] - px) ** 2 + (s[2] - pz) ** 2 < 196;
-      if (!shadowy && i >= pool.length) break; const l = shadowy ? shadowLights[si++] : pool[i++]; if (shadowy) l.shadow.autoUpdate = true; l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : s[5] ? sky.night * 1.6 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]);
+      if (!shadowy && i >= pool.length) break; const l = shadowy ? shadowLights[si++] : pool[i++]; if (shadowy && l.userData.src !== s) { l.userData.src = s; l.shadow.needsUpdate = true; } l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : s[5] ? sky.night * 1.6 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]);
       l.intensity *= Math.max(0, Math.min(1, (edgeD - Math.sqrt((s[0] - px) ** 2 + (s[2] - pz) ** 2)) / 6)); }
     for (; i < pool.length; i++) pool[i].intensity = 0;
-    for (; si < shadowLights.length; si++) { shadowLights[si].intensity = 0; shadowLights[si].shadow.autoUpdate = false; }
+    const lit = si; for (; si < shadowLights.length; si++) { shadowLights[si].intensity = 0; shadowLights[si].userData.src = null; }
+    // a lamp's shadows only change as people walk through its light, so the lit ones take turns redrawing theirs, one
+    // a frame, rather than all of them every frame
+    if (lit) shadowLights[shadowTurn++ % lit].shadow.needsUpdate = true;
   }
+  let shadowTurn = 0;
 
   // ---------- particles, splats and other flat effects (drawn on a 2D layer over the 3D view) ----------
   const parts = [];
@@ -4124,7 +4148,7 @@ const Render = (() => {
       while (o && !o.userData.ent && !o.userData.tile && o.parent) o = o.parent;
       if (o && o.userData.ent) { const e = o.userData.ent; return [e.x, e.y]; }
       if (o && o.userData.tile) return o.userData.tile();
-      const p = h.point.clone(); if (h.face && h.object === staticMesh) p.addScaledVector(h.face.normal, -.08);
+      const p = h.point.clone(); if (h.face && h.object.parent === staticMesh) p.addScaledVector(h.face.normal, -.08);
       return [Math.round(p.x), Math.round(p.z)];
     }
     return [P.x, P.y];
@@ -4189,6 +4213,17 @@ const Render = (() => {
   let staticMesh;
   function init() {
     buildHeights(); buildGround(); buildGrass(); buildCobbles(); World.buildings.forEach(b => buildHouse(b)); buildCaveWalls(); buildTrees(); buildRocks(); staticMesh = buildStatics();
+    // flat panels (floors, glass, boards) throw next to no shadow but cost a draw in every shadow pass: they cast none
+    scene.traverse(o => { if (o.isMesh && o.castShadow && o.geometry.attributes.position && o.geometry.attributes.position.count <= 6) o.castShadow = false; });
+    // textured wall boxes (six draws each in every shadow pass): in each group they share, their shadows are cast by one
+    // merged block that draws nothing on screen; it sits in the same group, so a cut-away wall takes its shadow with it
+    const groups = []; scene.traverse(o => { if (o.children && o.children.length > 1) groups.push(o); });
+    for (const g of groups) {
+      const boxes = g.children.filter(m => m.isMesh && m.castShadow && Array.isArray(m.material)); if (boxes.length < 2) continue;
+      const SB = new Builder(); SB.noFix = true;
+      for (const m of boxes) { m.updateMatrix(); SB.add(m.geometry, '#000', m.matrix); m.castShadow = false; }
+      const sm = new THREE.Mesh(SB.geometry(), SHADOW_ONLY); sm.castShadow = true; g.add(sm);
+    }
     for (const set of treeSets) for (const o of set.trees) placeTree(o, 0);
     resize(); window.addEventListener('resize', () => { resize(); if (!$('#bigmap').hidden) drawMap(); });
     const label = $('#hover');
@@ -4364,7 +4399,7 @@ const Render = (() => {
     });
   }
 
-  return { get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get pitch() { return camPitch; }, set pitch(v) { camPitch = v; }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get renderer() { return renderer; }, get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get pitch() { return camPitch; }, set pitch(v) { camPitch = v; }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;
