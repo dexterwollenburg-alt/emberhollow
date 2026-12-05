@@ -574,6 +574,7 @@ const Art = (() => {
     runewright: { skin: '#c98a5a', hair: '#e8e4d8', beard: '#e8e4d8', shirt: '#6a6a8a', pants: '#4a4a5a', belt: '#7fa8ff', cape: '#4a5a8a' },
     huntsman: { skin: '#d9a57a', hair: '#6b4423', beard: '#6b4423', shirt: '#5a6a3a', pants: '#5a4630', belt: '#8a5a2b', boots: '#4a3020', cape: '#7a5a3a' },
     slayer: { skin: '#b9825a', hair: '#1a1a20', helm: '#4a4a55', shirt: '#2a2a33', pants: '#3a2a2a', belt: '#a83c3c', weapon: '#cfd5dd', cape: '#6a1a1a' },
+    harbourmaster: { skin: '#a8724e', hair: '#2a2018', shirt: '#2f4a6a', pants: '#3a3a42', belt: '#c9a23a', boots: '#2a2018', hat: '#1f2f4a' },
     shipwright: { skin: '#c98f66', hair: '#d8d0c0', beard: '#d8d0c0', shirt: '#3a5a8a', pants: '#4a4038', belt: '#2a2018', boots: '#2a2018' },
     antiquarian: { skin: '#e3b58c', hair: '#8a5a3a', shirt: '#a8834a', pants: '#5a4a3a', belt: '#6b4423', boots: '#5a4024', hat: '#a8834a' },
     brewer: { skin: '#f0c8a0', hair: '#c0392b', beard: '#c0392b', shirt: '#e8e0c8', pants: '#5a4630', belt: '#8a5a2b' },

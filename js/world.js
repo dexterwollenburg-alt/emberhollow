@@ -234,7 +234,7 @@ const World = (() => {
       if (best) { reserved.add(idx(...best)); npcSpawns.push(look ? ['stallholder', best[0], best[1], look] : ['gemtrader', best[0], best[1]]); }
     });
     // --- more life in the village ---
-    put(65, 44, 'noticeboard');
+    put(65, 44, 'noticeboard'); put(66, 44, 'taskboard'); // the island task board: everything to do before you leave
     // banners around the square, and barrels and crates outside the shops
     [[52, 45], [62, 45], [51, 50], [61, 52]].forEach(([x, y], i) => { if (!objs[idx(x, y)] && !reserved.has(idx(x, y))) put(x, y, 'banner', ['#a83c3c', '#3f6aa8', '#c9a23a', '#3f7a5a'][i]); });
     // goods kept in little yards beside the buildings that use them, grouped the way someone would actually stack them:
@@ -390,7 +390,7 @@ const World = (() => {
     // a footpath that clears its own way through the trees, and bridges any water it crosses
     const footpath = pts => { road(pts, .75); for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 3); for (let k = 0; k <= n; k++) { const px = ax + (bx - ax) * k / n, py = ay + (by - ay) * k / n; for (let y = Math.floor(py - .75); y <= py + .75; y++) for (let x = Math.floor(px - .75); x <= px + .75; x++) if ((x - px) ** 2 + (y - py) ** 2 <= .5625) wipe(x, y); } } };
     // Sailing: Shipwright Odell and his slipway by the east dock, and a mooring at the end of the quay
-    wipe(96, 46); spawn(['shipwright', 96, 46]); wipe(95, 44); deco(95, 44, 'slipway'); wipe(94, 46); deco(94, 46, 'sign', 'The east dock. Sailing lessons, boats and cargo runs from Shipwright Odell.');
+    wipe(96, 46); spawn(['shipwright', 96, 46]); spawn(['harbourmaster', 100, 47]); // she signs you off the island wipe(95, 44); deco(95, 44, 'slipway'); wipe(94, 46); deco(94, 46, 'sign', 'The east dock. Sailing lessons, boats and cargo runs from Shipwright Odell.');
     const berth = (id, name, x, y, land, sea) => { objs[idx(x, y)] = null; put(x, y, 'berth', id); BERTHS[id] = { name, land, sea, at: [x, y] }; reserved.add(idx(land[0], land[1])); reserved.add(idx(sea[0], sea[1])); };
     berth('dock', 'the east dock', 104, 49, [104, 48], [104, 50]);
     // three islets out in the eastern sea, each with a mooring on its west shore, a jetty store and a cairn

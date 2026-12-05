@@ -62,7 +62,7 @@ body.chatmin #chat div.fresh { padding: 2px 7px; margin-bottom: 2px; border-radi
 #lbox i { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .5s ease; pointer-events: none; }
 #lbox i:first-child { top: 0; } #lbox i:last-child { bottom: 0; }
 body.convo #lbox i { height: 9vh; }
-#dialog p { margin: 6px 0; font-size: 14px; }
+#dialog p { margin: 6px 0; font-size: 14px; white-space: pre-line; }
 #dialog i { color: #2f4f9a; font-size: 12px; }
 
 #modal { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, calc(100% - 16px)); max-height: calc(100% - 16px); display: flex; flex-direction: column; background: #2b2620; border: 3px solid #5a4a38; border-radius: 6px; box-shadow: 0 6px 24px #000; }

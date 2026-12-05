@@ -243,7 +243,7 @@ function objVerb(o) {
     case 'bank': return 'Open'; case 'ladder': return 'Climb-' + o.k;
     case 'fire': return 'Cook'; case 'altar': return 'Pray'; case 'fletch': return 'Fletch';
     case 'stall': return STALLS[o.k] ? 'Steal-from' : null;
-    case 'gob_chest': return 'Picklock'; case 'shrine': return 'Pray'; case 'noticeboard': return 'Read';
+    case 'gob_chest': return 'Picklock'; case 'shrine': return 'Pray'; case 'noticeboard': case 'taskboard': return 'Read';
   }
   return null;
 }
@@ -792,6 +792,26 @@ const NOTICES = [
   'The guards remind all citizens that stealing from the market stalls is a crime. They will be watching. Mostly.',
   'The old shrine in the Old Grove still answers prayers, for those who walk that far.',
 ];
+// ---------- the island task board and the harbourmaster's sign-off ----------
+// everything a newcomer does before leaving Tutorial Island: [what, done?]
+function islandTasks() {
+  const done = LESSONS.filter(([sk]) => P.lessons[sk] === 2).length, lq = QUESTS.filter(q => q.linked);
+  return [[`First Steps, with Elder Maren in the square`, (P.quests.first || 0) >= 8],
+    [`Every teacher's lesson (${done} of ${LESSONS.length} done)`, done === LESSONS.length],
+    ...lq.map(q => [`${q.name}, with ${NPCS[q.linked.giver].name}`, (P.quests[q.id] || 0) >= q.done])];
+}
+function readTasks() {
+  const t = islandTasks(), left = t.filter(x => !x[1]).length;
+  UI.talk('Island task board', [t.map(([w, d]) => `${d ? '✔' : '○'} ${w}`).join('\n'),
+    left ? `${left} still to do. When the list is done, Harbourmaster Quint on the east dock will sign you off.` : 'All done! Harbourmaster Quint on the east dock will sign you off.']);
+}
+function harbourTalk() {
+  const N = 'Harbourmaster Quint', left = islandTasks().filter(x => !x[1]);
+  if (P.flags.signedOff) UI.talk(N, ['You are on my list for the first ship to the mainland. She is still being fitted out.', 'When she sails, you will be aboard. Until then the island is yours to wander.']);
+  else if (left.length) UI.talk(N, ['Off the island? Not yet, friend. Everyone finishes the task board in the square first.', 'You still have to do: ' + left.map(x => x[0].replace(/ \(.*\)/, '')).join('; ') + '.']);
+  else UI.talk(N, ['Let me see your list... every box ticked. Well done.', 'I am signing you off. When the ship to the mainland sails, you will be on it, with the starter kit your teachers gave you. Everything else stays here.'],
+    () => { P.flags.signedOff = 1; questMsg('Harbourmaster Quint signs you off Tutorial Island!'); if (!G.fast) Sfx.play('level'); });
+}
 function readNotices() { const i = Math.floor(Math.random() * NOTICES.length); UI.talk('Notice board', [NOTICES[i], NOTICES[(i + 3) % NOTICES.length]]); }
 function pickpocket(n) {
   const T = POCKETS[n.type], name = NPCS[n.type].name.toLowerCase();
@@ -1144,6 +1164,7 @@ function arrive(g) {
     case 'altar': case 'shrine': prayAt(o, g.opt); break;
     case 'gob_chest': startPicklock(o); break;
     case 'noticeboard': readNotices(); break;
+    case 'taskboard': readTasks(); break;
     case 'stall': startSteal(o); break;
     case 'patch': useFarmPatch(o, g.seed); break;
     case 'herbtable': if (!invCount('pestle')) msg('You need a pestle and mortar to mix potions. Apothecary Sorrel sells them.'); else UI.openMake(o); break;
@@ -1383,6 +1404,7 @@ function islandGate(f) {
 
 // ---------- villagers and quests ----------
 const NPCS = {
+  harbourmaster: { name: 'Harbourmaster Quint', opts: ['Talk-to', 'Tasks'], act: [() => harbourTalk(), () => readTasks()], desc: 'She keeps the east dock, and the list of who may leave the island.' },
   elder: { name: 'Elder Maren', opts: ['Talk-to'], act: [() => elderTalk()], desc: 'The village elder. She has seen a lot of winters.' },
   banker: { name: 'Banker Tolly', opts: ['Bank', 'Talk-to'], desc: 'He counts things. Constantly.',
     act: [() => UI.openBank(), () => UI.talk('Banker Tolly', ['Welcome to the Bank of Emberhollow. Anything you leave with me is kept safe, and it stays safe even if you get knocked out.', 'The chests behind me work too, if I look busy.'])] },
