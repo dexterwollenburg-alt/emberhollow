@@ -823,9 +823,11 @@ function harbourTalk() {
   if (g === 3) UI.talk(N, ['You are on my list for the first ship to the mainland. She is still being fitted out.', 'When she sails, you will be aboard, sash and all. Until then the island is yours to wander.']);
   else if (left.length && !P.flags.signedOff) UI.talk(N, ['Off the island? Not yet, friend. Everyone finishes the task board in the square first.', 'You still have to do: ' + left.map(x => x[0].replace(/ \(.*\)/, '')).join('; ') + '.']);
   else if (g === 0) UI.talk(N, ['Let me see your list... every box ticked. Well done.', "One last thing before I sign you off: the Islander's trial. The mainland is not as kind as this place.",
-    'First, beat the goblin chief. He keeps a hut in Redfang Camp, in the hills to the north-east, and he hits harder than his goblins, so take food. Then bring me supplies for the voyage: something cooked to eat, a bronze bar, and some logs.', "Do that, and you will wear the Islander's sash."],
-    () => { P.quests.grad = 1; questMsg("Quest started: The Islander's trial. Beat the goblin chief in Redfang Camp."); });
-  else if (g === 1) UI.talk(N, ['Have you beaten the goblin chief yet? His hut is in Redfang Camp, in the hills to the north-east.', 'Eat when you are hurt, and wear the best gear your teachers gave you.']);
+    'First, beat the goblin chief. He keeps a hut in Redfang Camp, in the hills to the north-east.',
+    'A warning, mind: he is a tough fight, much harder than his goblins, and he swings first. Do not go without food. Fill your bag with cooked food and eat whenever your health gets low, or he will knock you flat.',
+    'Wear the best gear your teachers gave you, too. Then, once he is beaten, bring me supplies for the voyage: something cooked to eat, a bronze bar, and some logs.', "Do that, and you will wear the Islander's sash."],
+    () => { P.quests.grad = 1; questMsg("Quest started: The Islander's trial. Beat the goblin chief in Redfang Camp. He is a tough fight: take plenty of cooked food!"); });
+  else if (g === 1) UI.talk(N, ['Have you beaten the goblin chief yet? His hut is in Redfang Camp, in the hills to the north-east.', 'Remember: he hits hard. Take plenty of cooked food and eat whenever your health gets low. If he knocks you out, eat up, heal and try again.']);
   else {
     const miss = GRAD_NEED.filter(([f]) => !P.inv.some(s => s && f(s.id)));
     if (miss.length) { UI.talk(N, ['The chief himself, eh? Good. Now the supplies.', 'You still need to bring me ' + miss.map(m => m[1]).join(', ') + '.']); return; }
