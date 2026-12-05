@@ -268,7 +268,7 @@ const Render = (() => {
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
     return 1 - Math.min(.42, n * .13);
   }
-  let groundMesh, waterMesh, waterMat, waterTex; const foamLap = { value: 0 };
+  let groundMesh, waterMesh, waterMat; const foamLap = { value: 0 }, waterTime = { value: 0 };
   function buildGround() {
     const pos = [], uv = [], col = [], idx = [], wpos = [], wuv = [], fpos = [];
     let n = 0;
@@ -321,13 +321,40 @@ const Render = (() => {
     // water surface: a see-through layer above the lake bed
     const wi = []; for (let i = 0; i < wpos.length / 12; i++) wi.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3);
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2)); wg.setIndex(wi); wg.computeVertexNormals();
-    waterTex = [0, 1].map(f => tex(Art.terrain('water', f), true));
-    waterMat = new THREE.MeshPhongMaterial({ map: waterTex[0], transparent: true, opacity: .8, specular: 0xfff4dd, shininess: 90 });
+    // The water is painted in the shader, in pixels the size of the grass texture's, so it never repeats tile by tile:
+    // pale and clear in the shallows by the shore, deep blue out in the middle (from a small map of how far each tile is
+    // from land), soft patches of colour drifting across it, lines of ripples that wander and cross, and the odd glint.
+    const W = World.W, H = World.H, dd = new Uint8Array(W * H * 4);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = World.get(i, j) === T.WATER ? depth(i, j) : 0; dd[(j * W + i) * 4] = Math.max(0, d - 1) * 85; }
+    const depthTex = new THREE.DataTexture(dd, W, H); depthTex.magFilter = depthTex.minFilter = THREE.LinearFilter; depthTex.needsUpdate = true;
+    waterMat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: .8, specular: 0xfff4dd, shininess: 90 });
     // out at the edges of the map the sea fades into the sky, so it seems to go on for ever
     waterMat.onBeforeCompile = sh => {
-      sh.uniforms.uSea = { value: sky.sea };
+      sh.uniforms.uSea = { value: sky.sea }; sh.uniforms.uT = waterTime; sh.uniforms.uDepth = { value: depthTex };
       sh.vertexShader = 'varying vec2 vWXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWXZ = transformed.xz;');
-      sh.fragmentShader = 'uniform vec3 uSea;\nvarying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>
+      sh.fragmentShader = 'uniform vec3 uSea;\nuniform float uT;\nuniform sampler2D uDepth;\nvarying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+        vec2 px = (floor(vWXZ * 16.) + .5) / 16.;
+        float dep = texture2D(uDepth, (px + .5) / vec2(${W}., ${H}.)).r;
+        vec3 deep = vec3(.13, .33, .62), mid = vec3(.2, .45, .74), shal = vec3(.36, .66, .8);
+        vec3 c = mix(mid, deep, smoothstep(.35, 1., dep));
+        c = mix(c, shal, 1. - smoothstep(0., .45, dep));
+        float pt = sin(px.x * .23 + uT * .12) + sin(px.y * .19 - uT * .09) + sin((px.x + px.y) * .13 + 1.7);
+        c *= 1. + pt * .035;
+        // gentle swells: broad lighter and darker bands rolling slowly across
+        float sw = sin(px.x * .55 + px.y * .35 + uT * .7 + sin(px.y * .3 + uT * .25)) * .5 + sin(-px.x * .3 + px.y * .6 - uT * .5) * .5;
+        c *= 1. + sw * .045;
+        // ripples: short pixel dashes, one now and then in each half-tile cell, sliding along and fading in and out
+        vec2 pp = floor(vWXZ * 16.), cell = floor(pp / 8.), loc = pp - cell * 8.;
+        float h1 = fract(sin(dot(cell, vec2(41.3, 289.1))) * 43758.5), h2 = fract(h1 * 13.7), h3 = fract(h1 * 71.3);
+        float ph = fract(uT * (.25 + h3 * .2) + h1);
+        float sx = floor(h2 * 3.) + floor(ph * 3.), ln = 2. + floor(h3 * 3.);
+        float dash = step(.35, h1) * step(ph, .7) * step(abs(loc.y - (1. + floor(h3 * 6.))), .1) * step(sx, loc.x) * step(loc.x, sx + ln - 1.);
+        c = mix(c, vec3(.62, .83, .97), dash * (.55 - abs(ph - .35)) * 1.4);
+        float hh = fract(sin(dot(floor(vWXZ * 16.), vec2(12.9898, 78.233))) * 43758.5453);
+        c = mix(c, vec3(1.), step(.996, hh) * step(.75, sin(uT * 2.6 + hh * 80.)) * .85);
+        float sh2 = 1. - smoothstep(0., .12, dep);
+        c = mix(c, vec3(.82, .92, .98), sh2 * step(.82, sin(px.x * 2.3 + px.y * 1.9 - uT * 2.) * .5 + .5) * .35);
+        diffuseColor = vec4(pow(c, vec3(2.2)), mix(.62, .86, smoothstep(0., .6, dep)));`).replace('#include <fog_fragment>', `#include <fog_fragment>
         float edge = max(max(smoothstep(133., 139.5, vWXZ.x), smoothstep(3.5, -.5, vWXZ.x)), max(smoothstep(2.5, -.5, vWXZ.y), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWXZ.y)));
         gl_FragColor = vec4(mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge), mix(gl_FragColor.a, 1., edge));`);
     };
@@ -2777,9 +2804,8 @@ const Render = (() => {
     grassTime.value = now / 1000;
     { const d = sky.dir, k = 1 / Math.max(.35, d.y), L = Math.hypot(d.x, d.z) * k, m = L > 3.2 ? 3.2 / L : 1;
       cobSun.value.set(-d.x * k * m, -d.z * k * m); cobShadowMat.opacity = (dark ? .12 : .42 * (1 - sky.night * .75)); }
-    // water shimmer
-    const wf = Math.floor(now / 500) % 2; if (wf !== waterFrame) { waterFrame = wf; waterMat.map = waterTex[wf]; }
-    waterTex[wf].offset.set(Math.sin(now / 4000) * .05, now / 30000);
+    // water ripples (drawn in its shader)
+    waterTime.value = now / 1000;
     foamLap.value = Math.sin(now / 900);
 
     // trees: show stumps, and wobble the one being chopped
