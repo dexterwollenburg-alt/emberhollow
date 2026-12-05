@@ -187,14 +187,14 @@ function buy(id, q) {
     if (!canHold(id)) { msg('Your inventory is full.'); break; }
     removeItem('coins', price); addItem(id, 1);
   }
-  if (got) Sfx.play('coin');
+  if (got) { Sfx.play('coin'); qEvent('buy', id); }
 }
 function sell(i, q) {
   const s = P.inv[i]; if (!s || s.id === 'coins') return;
   const id = s.id, n = Math.min(q, invCount(id)), price = sellPrice(id);
   if (n > 1 || ITEMS[id].stack) removeItem(id, n); else P.inv[i] = null;
   if (price) addItem('coins', price * n);
-  Sfx.play('coin'); UI.dirty = true;
+  Sfx.play('coin'); UI.dirty = true; qEvent('sell', id);
 }
 
 // ---------- movement and goals ----------
@@ -243,7 +243,7 @@ function objVerb(o) {
     case 'bank': return 'Open'; case 'ladder': return 'Climb-' + o.k;
     case 'fire': return 'Cook'; case 'altar': return 'Pray'; case 'fletch': return 'Fletch';
     case 'stall': return STALLS[o.k] ? 'Steal-from' : null;
-    case 'gob_chest': return 'Picklock'; case 'shrine': return 'Pray'; case 'noticeboard': case 'taskboard': return 'Read';
+    case 'gob_chest': return 'Picklock'; case 'shrine': return 'Pray'; case 'noticeboard': case 'taskboard': case 'toolboard': return 'Read';
   }
   return null;
 }
@@ -609,6 +609,7 @@ function shoot(m, o = {}) {
   if (m.hp <= 0) { killMob(m); m.diedAt += delay; }
 }
 function killMob(m) {
+  qEvent('kill', m);
   m.dead = true; m.diedAt = performance.now(); m.target = false; m.respawn = G.tick + m.def.respawn; fx(m.x, m.y, 'puff', 14);
   if (P.goal && P.goal.mob === m) P.goal = null;
   XKILL.forEach(f => f(m));
@@ -636,8 +637,9 @@ function mobAttack(m, mul = 1, acc = 1, scale = 1) {
   else if (!P.goal && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
 }
 function die() {
-  msg('Oh dear, you have been knocked out! You wake up back in the village.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
-  teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2; P.roll = null; Combat.focus = null; Combat.lock = null; Combat.bolts = [];
+  const pit = inPit(P.x, P.y);
+  msg(pit ? 'The rats get the better of you! You come round at the pit gate, with everything you had. In the practice pit nothing is ever lost.' : 'Oh dear, you have been knocked out! You wake up back in the village.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
+  if (pit) teleport(PIT.gate[0], PIT.gate[1]); else teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2; P.roll = null; Combat.focus = null; Combat.lock = null; Combat.bolts = [];
   for (const m of G.mobs) m.target = false;
   UI.closeModal(); UI.dirty = true;
 }
@@ -818,6 +820,22 @@ function harbourTalk() {
   else UI.talk(N, ['Let me see your list... every box ticked. Well done.', 'I am signing you off. When the ship to the mainland sails, you will be on it, with the starter kit your teachers gave you. Everything else stays here.'],
     () => { P.flags.signedOff = 1; questMsg('Harbourmaster Quint signs you off Tutorial Island!'); if (!G.fast) Sfx.play('level'); });
 }
+// the practice pit, west of the Practice Yard: rats that bite first, somewhere safe to learn what danger feels like
+const PIT = { x0: 22, y0: 53, x1: 24, y1: 57, gate: [23, 51] };
+const inPit = (x, y) => x >= PIT.x0 && x <= PIT.x1 && y >= PIT.y0 && y <= PIT.y1;
+// the toolmaker board: every common tool, which skill makes it and from what, and who sells one on the island
+const TOOLS_BOARD = ['bronze_axe', 'bronze_pickaxe', 'tinderbox', 'knife', 'needle', 'chisel', 'saw', 'spade', 'trowel', 'small_net', 'fishing_rod', 'snare'];
+function readTools() {
+  const line = id => {
+    const it = ITEMS[id]; if (!it) return null;
+    const r = RECIPES.find(r => r.out && r.out[0] === id), sh = Object.values(SHOPS).find(s => s.stock.includes(id));
+    const one = ([i, n]) => { const nm = ITEMS[i].name.toLowerCase(); return n > 1 ? `${n} ${nm}${/s$/.test(nm) ? "" : "s"}` : /s$/.test(nm) ? nm : an(nm); };
+    const made = r ? `${r.skill[0].toUpperCase() + r.skill.slice(1)} ${r.lvl}, from ${r.in.map(one).join(' and ')}` : 'found, not made';
+    return `• ${it.name}: ${made}.${sh ? ' ' + sh.name + ' sells one.' : ''}`;
+  };
+  const all = TOOLS_BOARD.map(line).filter(Boolean), half = Math.ceil(all.length / 2);
+  UI.talk('Toolmaker board', ['Every tool is made by a skill. Here you can buy them; out in the world you will make your own.', all.slice(0, half).join('\n'), all.slice(half).join('\n')]);
+}
 function readNotices() { const i = Math.floor(Math.random() * NOTICES.length); UI.talk('Notice board', [NOTICES[i], NOTICES[(i + 3) % NOTICES.length]]); }
 function pickpocket(n) {
   const T = POCKETS[n.type], name = NPCS[n.type].name.toLowerCase();
@@ -844,7 +862,7 @@ function pickTick(a) {
 }
 
 // ---------- monsters ----------
-function makeMob(s) { const d = MOBS[s.type]; return { type: s.type, def: d, x: s.x, y: s.y, sx: s.x, sy: s.y, hp: d.hp, hpMode: 'c', target: false, cd: 0, dead: false, respawn: 0, trail: [[s.x, s.y]], dir: 2, lastHit: -99, swing: 0, hurtAt: -1e9 }; }
+function makeMob(s) { const d = s.def || MOBS[s.type]; return { type: s.type, def: d, x: s.x, y: s.y, sx: s.x, sy: s.y, hp: d.hp, hpMode: 'c', target: false, cd: 0, dead: false, respawn: 0, trail: [[s.x, s.y]], dir: 2, lastHit: -99, swing: 0, hurtAt: -1e9 }; }
 function mobFree(m, x, y) {
   if (World.blocked(x, y) || (x === P.x && y === P.y)) return false;
   for (const o of G.mobs) if (o !== m && !o.dead && o.x === x && o.y === y) return false;
@@ -1131,7 +1149,7 @@ function mobsTick() {
     if (m.cd > 0) m.cd--;
     const dx = P.x - m.x, dy = P.y - m.y, d = Math.max(Math.abs(dx), Math.abs(dy));
     const home = Math.max(Math.abs(m.x - m.sx), Math.abs(m.y - m.sy));
-    if (!m.target && m.def.aggro && d <= 3 && cb <= m.def.lvl * 2) m.target = true;
+    if (!m.target && m.def.aggro && d <= 3 && (m.def.pit || cb <= m.def.lvl * 2)) m.target = true;
     if (m.target) {
       if (Combat.on) continue; // action combat moves and swings it every frame instead (js/combat.js)
       if (home > 12 || d > 10) { m.target = false; continue; }
@@ -1171,6 +1189,7 @@ function arrive(g) {
     case 'gob_chest': startPicklock(o); break;
     case 'noticeboard': readNotices(); break;
     case 'taskboard': readTasks(); break;
+    case 'toolboard': readTools(); break;
     case 'stall': startSteal(o); break;
     case 'patch': useFarmPatch(o, g.seed); break;
     case 'herbtable': if (!invCount('pestle')) msg('You need a pestle and mortar to mix potions. Apothecary Sorrel sells them.'); else UI.openMake(o); break;

@@ -234,6 +234,16 @@ const LINKED = [
       ['get', id => id === 'raw_shrimp', 'Net a shrimp. Old Gil at the lake can lend you a net.'],
       ['get', id => id === 'cooked_shrimp', 'Cook the shrimp on your fire.'],
       ['eat', () => true, 'Eat it.']] },
+  { id: 'trade', name: 'Buying and selling', giver: 'shopkeeper', where: 'in the general store', reward: [['coins', 50]],
+    hello: ['Coins make the world go round. Every shop buys as well as sells, but a shop pays less than it charges, so do not sell what you will want back.', 'Things that took skill to make fetch more than things you just picked up. Sell me something, then buy something. Anything.'],
+    steps: [
+      ['sell', () => true, 'Sell something to a shop: open the shop, then tap an item in your bag.'],
+      ['buy', () => true, 'Buy something from any shop.']] },
+  { id: 'pit', name: 'A taste of danger', giver: 'slayer', where: 'at the Practice Yard', reward: [['cooked_shrimp', 3], ['coins', 40]],
+    hello: ['Out in the world some beasts will not wait for you to swing first. Better to learn that here.', 'The practice pit, just west of the yard, is full of rats that bite first. Beat one, then eat to heal up. If they knock you out, you lose nothing in there.'],
+    steps: [
+      ['kill', m => m.def && m.def.pit, 'Beat a pit rat in the practice pit, west of the Practice Yard. They attack first!'],
+      ['eat', () => true, 'Eat something to heal up.']] },
 ];
 for (const L of LINKED) {
   const who = NPCS[L.giver].name, rw = L.reward.map(([id, n]) => `${n > 1 ? n + ' ' : ''}${ITEMS[id].name.toLowerCase()}`).join(' and ');
@@ -250,7 +260,13 @@ for (const L of LINKED) {
     else UI.talk(N, ['Keep at it.', L.steps[q - 1][2]]);
   };
 }
-// something happened that a lesson step might be waiting for: 'get' (an item came into your bag), 'wear', 'eat', 'fire', 'tip'
+// day and night: the first dusk and the first dawn each bring a tip
+setInterval(() => {
+  if (typeof P === 'undefined' || !P || G.paused || typeof Render === 'undefined' || !Render.renderer) return;
+  if (Render.night > .6 && !P.flags.tipNight) { P.flags.tipNight = 1; msg('Night is falling. Lamps along the paths light the way, and a fire gives light and warmth. A whole day and night pass in about twenty minutes.', 'quest'); }
+  else if (Render.night < .15 && P.flags.tipNight && !P.flags.tipDay) { P.flags.tipDay = 1; msg('The sun is up again. Nothing on the island stops at night: work by lamplight, or wait for the day if you like to see far.', 'quest'); }
+}, 3000);
+// something happened that a lesson step might be waiting for: 'get' (an item came into your bag), 'wear', 'eat', 'fire', 'tip', 'sell', 'buy', 'kill'
 function qEvent(ev, id) {
   for (const L of LINKED) {
     const q = P.quests[L.id] || 0, s = L.steps[q - 1]; if (!s || s[0] !== ev || !s[1](id)) continue;

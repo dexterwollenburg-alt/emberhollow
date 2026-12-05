@@ -296,7 +296,7 @@ Object.assign(OBJ_DESC, {
   stake: 'Sharpened logs, lashed together into a wall. Goblin work.', gobtower: 'A rickety goblin lookout. It leans more than it should.', totem: 'A goblin totem, hung with bones and feathers.',
   spit: 'Something is roasting on the spit. Best not to ask what.', cage: 'A rough wooden cage. It is empty, thankfully.', gobhut: 'The goblin chief\'s hut, stitched from hides.',
   gob_chest: 'A goblin loot chest. It has a cheap lock.', banner: 'A banner flapping in the wind.', bonepile: 'A heap of gnawed bones.', drum: 'A goblin war drum, made from a barrel and a cowhide.',
-  hedge: 'A neatly clipped hedge.', planter: 'A flower box, bright with blooms.', washline: 'Washing hung out to dry.', taskboard: 'The island task board: everything a newcomer must do before the harbourmaster will sign them off.', noticeboard: 'The village notice board. Folk pin up news and odd jobs.',
+  hedge: 'A neatly clipped hedge.', planter: 'A flower box, bright with blooms.', washline: 'Washing hung out to dry.', toolboard: 'The toolmaker board: where every tool comes from, and which skill makes it.', taskboard: 'The island task board: everything a newcomer must do before the harbourmaster will sign them off.', noticeboard: 'The village notice board. Folk pin up news and odd jobs.',
   bunting: 'Strings of little flags, left up from the last festival.', pond: 'A still woodland pond.', den: 'A wolf den, dug in under the rocks. It smells awful.',
   shrine: 'An old stone shrine in the heart of the grove. It feels peaceful here.', stump: 'An old tree stump.', mushrooms: 'A ring of toadstools.', berrybush: 'A bramble heavy with dark berries.',
   hunterhut: 'An old hunter\'s lean-to of branches and hide.', trap: 'A rusty old snare. Best not to step in it.', rockpile: 'A pile of loose rocks.', wagon: 'A covered wagon, its wheels sunk in the mud.',
@@ -307,7 +307,7 @@ Object.assign(OBJ_DESC, {
   beehives: 'Beehives.', gemstall: 'A stall of glittering stones.', well: 'The village well.', flowerbed: 'A bed of flowers.',
 });
 Object.assign(OBJ_NAME, { stake: 'Stake wall', gobtower: 'Lookout tower', totem: 'Goblin totem', spit: 'Roasting spit', cage: 'Cage', gobhut: "Chief's hut", gob_chest: 'Loot chest', banner: 'Banner', bonepile: 'Bone pile', drum: 'War drum',
-  hedge: 'Hedge', planter: 'Flower box', washline: 'Washing line', noticeboard: 'Notice board', taskboard: 'Island task board', bunting: 'Bunting', pond: 'Pond', den: 'Wolf den', shrine: 'Grove shrine', stump: 'Tree stump', mushrooms: 'Toadstools', berrybush: 'Bramble', hunterhut: "Hunter's lean-to", trap: 'Old snare', rockpile: 'Rock pile', wagon: 'Covered wagon',
+  hedge: 'Hedge', planter: 'Flower box', washline: 'Washing line', noticeboard: 'Notice board', taskboard: 'Island task board', toolboard: 'Toolmaker board', bunting: 'Bunting', pond: 'Pond', den: 'Wolf den', shrine: 'Grove shrine', stump: 'Tree stump', mushrooms: 'Toadstools', berrybush: 'Bramble', hunterhut: "Hunter's lean-to", trap: 'Old snare', rockpile: 'Rock pile', wagon: 'Covered wagon',
   sacks: 'Grain sacks', bucket: 'Bucket', chopblock: 'Chopping block', sawhorse: 'Sawhorse', orepile: 'Ore heap', picks: 'Pickaxes', minelamp: 'Mine lantern', quench: 'Quenching trough', fishcrate: 'Fish crate', lobsterpot: 'Lobster pot', candles: 'Candles' });
 def('berries', 'Berries', ['apple', '#5a2a6a'], 3, { heal: 2, desc: 'Sweet, dark and a little squashed.' });
 

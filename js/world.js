@@ -234,7 +234,7 @@ const World = (() => {
       if (best) { reserved.add(idx(...best)); npcSpawns.push(look ? ['stallholder', best[0], best[1], look] : ['gemtrader', best[0], best[1]]); }
     });
     // --- more life in the village ---
-    put(65, 44, 'noticeboard'); put(66, 44, 'taskboard'); // the island task board: everything to do before you leave
+    put(65, 44, 'noticeboard'); put(66, 44, 'taskboard'); put(66, 50, 'toolboard'); // the toolmaker board by the smithy door // the island task board: everything to do before you leave
     // banners around the square, and barrels and crates outside the shops
     [[52, 45], [62, 45], [51, 50], [61, 52]].forEach(([x, y], i) => { if (!objs[idx(x, y)] && !reserved.has(idx(x, y))) put(x, y, 'banner', ['#a83c3c', '#3f6aa8', '#c9a23a', '#3f7a5a'][i]); });
     // goods kept in little yards beside the buildings that use them, grouped the way someone would actually stack them:
@@ -383,6 +383,13 @@ const World = (() => {
     for (let y = 51; y <= 56; y++) for (let x = 81; x <= 85; x++) { wipe(x, y); set(x, y, T.STONE); }
     for (const k of ['seat', 'chair', 'stand']) { const [x, y] = HOUSE[k].at; put(x, y, 'hotspot', k); }
     spawn(['builder', 80, 54]); wipe(80, 52); deco(80, 52, 'sign', 'Homestead plot. Construction lessons from Builder Moss.'); wipe(80, 57); deco(80, 57, 'lumber'); wipe(79, 56); deco(79, 56, 'sawhorse');
+    // the practice pit, west of the Practice Yard: a fenced square of rats that bite first (see PIT in game.js)
+    for (let y = 52; y <= 58; y++) for (let x = 21; x <= 25; x++) { wipe(x, y); set(x, y, y === 52 || y === 58 || x === 21 || x === 25 ? T.GRASS : T.SAND); }
+    for (let x = 21; x <= 25; x++) { if (x !== 23) put(x, 52, 'fence'); put(x, 58, 'fence'); }
+    for (let y = 53; y <= 57; y++) { put(21, y, 'fence').v = 1; put(25, y, 'fence').v = 1; }
+    wipe(19, 52); deco(19, 52, 'sign', 'The practice pit. The rats in here bite first. Get knocked out and you wake at the gate with everything you had.');
+    { const def = Object.assign({}, MOBS.rat, { name: 'Pit rat', lvl: 1, max: 1, aggro: true, pit: true, respawn: 15, drops: [['bones', 1, 1, 1]], desc: 'A rat kept for practice. It bites first, but not hard.' });
+      [[22, 54], [24, 55], [23, 57]].forEach(([x, y]) => { mobSpawns.push({ type: 'rat', x, y, def }); reserved.add(idx(x, y)); }); }
     // --- the newest skills' places ---
     const isLand = (x, y) => [T.GRASS, T.FLOWER, T.SAND, T.PATH].includes(get(x, y));
     const onLand = (x, y, t, k) => isLand(x, y) && !objs[idx(x, y)] ? put(x, y, t, k) : null;

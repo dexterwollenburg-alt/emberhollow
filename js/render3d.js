@@ -307,7 +307,7 @@ const Render = (() => {
     });
   }
   // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
-  const SOLID = new Set(['table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'taskboard', 'shrine', 'berrybush', 'nutbush', 'crabtree']);
+  const SOLID = new Set(['table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'taskboard', 'toolboard', 'shrine', 'berrybush', 'nutbush', 'crabtree']);
   function ao(i, j) {
     let n = 0;
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
@@ -1338,7 +1338,7 @@ const Render = (() => {
   function slopeAt(x, z, r = .4) { return [(heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r), (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r)]; }
   // Tall upright things (posts, poles, towers) stay plumb and are set down to the low side so they never float;
   // everything else is tipped to lie flat against the hillside.
-  const UPRIGHT = new Set(['telescope', 'loom', 'spinwheel', 'bandstand', 'tradepost', 'paperpress', 'cavemouth', 'caverope', 'dipvat', 'tallowpot', 'glassfurnace', 'wisp', 'reedbed', 'flax', 'berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'taskboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
+  const UPRIGHT = new Set(['telescope', 'loom', 'spinwheel', 'bandstand', 'tradepost', 'paperpress', 'cavemouth', 'caverope', 'dipvat', 'tallowpot', 'glassfurnace', 'wisp', 'reedbed', 'flax', 'berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'taskboard', 'toolboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
   function slopeMatrix(t, x, y, z) {
     const [sx, sz] = slopeAt(x, z); if (Math.abs(sx) + Math.abs(sz) < .03) return null;
     if (UPRIGHT.has(t)) { const low = Math.min(heightAt(x - .35, z - .35), heightAt(x + .35, z - .35), heightAt(x - .35, z + .35), heightAt(x + .35, z + .35)); return new THREE.Matrix4().makeTranslation(0, low - y, 0); }
@@ -1877,6 +1877,13 @@ const Render = (() => {
           B.box(woodD, x - .4, y + .65, z, .07, 1.3, .07).box(woodD, x + .4, y + .65, z, .07, 1.3, .07).box('#5a3a1e', x, y + .9, z, .86, .62, .05).box('#3f6a4a', x, y + 1.35, z, 1, .05, .3, 0, .25)
             .box('#f1ede4', x, y + .9, z + .03, .62, .48, .01);
           for (let i = 0; i < 5; i++) B.box(i < 2 ? '#3f9a4a' : '#8a7a6a', x - .22, y + 1.06 - i * .085, z + .04, .05, .05, .01).box('#6a6258', x + .05, y + 1.06 - i * .085, z + .04, .36, .02, .01);
+          break;
+        case 'toolboard': // the toolmaker board by the smithy: a board hung with the outlines of tools
+          B.box(woodD, x - .4, y + .65, z, .07, 1.3, .07).box(woodD, x + .4, y + .65, z, .07, 1.3, .07).box('#6b4423', x, y + .9, z, .86, .62, .05).box('#4a4a52', x, y + 1.35, z, 1, .05, .3, 0, .25)
+            .box('#d8cfbf', x, y + .9, z + .03, .7, .5, .01)
+            .box('#8a5a2b', x - .2, y + .9, z + .04, .03, .36, .02).box('#9aa3ad', x - .16, y + 1.05, z + .04, .1, .08, .02) // an axe
+            .box('#8a5a2b', x, y + .9, z + .04, .03, .36, .02).box('#9aa3ad', x, y + 1.06, z + .04, .22, .04, .02) // a pickaxe
+            .box('#9aa3ad', x + .2, y + .95, z + .04, .04, .2, .02).box('#5a3a1e', x + .2, y + .8, z + .04, .05, .1, .02); // a knife
           break;
         case 'noticeboard':
           B.box(woodD, x - .4, y + .65, z, .07, 1.3, .07).box(woodD, x + .4, y + .65, z, .07, 1.3, .07).box('#8a5a2b', x, y + .9, z, .86, .6, .05).box('#6b4423', x, y + 1.35, z, 1, .05, .3, 0, .25)
