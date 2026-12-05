@@ -2347,9 +2347,9 @@ const Render = (() => {
     };
     const [armL, elL] = limb(-1), [armR, elR] = limb(1);
     // the head: a skull over a narrower jaw, ears, a nose; hair in one of a few styles
-    const head = new Builder().box(S, 0, .045, .004, .19, .09, .19).box(S, 0, .145, 0, .22, .15, .21).box(d(S, -.06), 0, .085, .1, .2, .03, .01)
+    const head = new Builder().box(S, 0, .05, 0, .2, .1, .21).box(S, 0, .15, 0, .22, .15, .21)
       .box(S, -.115, .12, -.01, .03, .06, .05).box(S, .115, .12, -.01, .03, .06, .05)
-      .box(d(S, -.1), 0, .098, .108, .032, .05, .03).box(d(S, -.3), 0, .075, .118, .022, .008, .012);
+      .box(d(S, -.06), 0, .098, .11, .026, .036, .02).box(Art.shade('#e07a6a', 0), -.07, .085, .1055, .03, .016, .002).box(Art.shade('#e07a6a', 0), .07, .085, .1055, .03, .016, .002);
     const hair = L.hair, style = hh % 4;
     if (!L.helm) {
       head.box(hair, 0, .232, -.005, .235, .045, .225).box(hair, 0, .15, -.105, .235, .17, .035).box(hair, -.114, .175, -.025, .025, .1, .16).box(hair, .114, .175, -.025, .025, .1, .16);
@@ -2369,15 +2369,14 @@ const Render = (() => {
     let eyes = null, brows = null, mouth = null;
     if (!L.helm) {
       const irisC = ['#3a5a7a', '#5a3a22', '#3a6a4a', '#6a5a3a', '#4a4a5a'][hh % 5];
-      eyes = new THREE.Group(); eyes.position.set(0, .135, .105);
-      eyes.add(new THREE.Mesh(new Builder().box('#f2efe6', -.052, 0, 0, .048, .036, .008).box('#f2efe6', .052, 0, 0, .048, .036, .008)
-        .box(d(S, -.2), -.052, .02, .002, .052, .008, .01).box(d(S, -.2), .052, .02, .002, .052, .008, .01).geometry(), mat));
-      const pupils = new THREE.Mesh(new Builder().box(irisC, -.052, -.002, .005, .024, .03, .005).box(irisC, .052, -.002, .005, .024, .03, .005)
-        .box('#100c10', -.052, -.002, .008, .012, .016, .004).box('#100c10', .052, -.002, .008, .012, .016, .004).box('#fff', -.046, .006, .0105, .005, .005, .002).box('#fff', .058, .006, .0105, .005, .005, .002).geometry(), mat);
+      eyes = new THREE.Group(); eyes.position.set(0, .132, .105);
+      eyes.add(new THREE.Mesh(new Builder().box('#f4f1ea', -.05, 0, 0, .046, .046, .008).box('#f4f1ea', .05, 0, 0, .046, .046, .008).geometry(), mat));
+      const pupils = new THREE.Mesh(new Builder().box(irisC, -.05, -.003, .005, .03, .04, .005).box(irisC, .05, -.003, .005, .03, .04, .005)
+        .box('#100c10', -.05, -.003, .008, .016, .024, .004).box('#100c10', .05, -.003, .008, .016, .024, .004).box('#fff', -.044, .009, .0105, .007, .007, .002).box('#fff', .056, .009, .0105, .007, .007, .002).geometry(), mat);
       eyes.add(pupils); eyes.userData.pupils = pupils; headG.add(eyes);
       const bc = d(hair || S, -.18);
-      brows = [-1, 1].map(s => { const g = part(new Builder().box(bc, 0, 0, 0, .056, .014, .012), s * .052, .168, .108, mat); headG.add(g); return g; });
-      if (!L.mask) { mouth = part(new Builder().box('#6a2e2c', 0, 0, 0, .062, .014, .01).box(d(S, -.15), 0, -.014, -.002, .05, .008, .01), 0, .05, L.beard ? .122 : .101, mat); headG.add(mouth); }
+      brows = [-1, 1].map(s => { const g = part(new Builder().box(bc, 0, 0, 0, .05, .01, .01), s * .05, .172, .107, mat); headG.add(g); return g; });
+      if (!L.mask) { mouth = part(new Builder().box(d(S, -.42), 0, 0, 0, .05, .01, .008), 0, .06, L.beard ? .122 : .106, mat); headG.add(mouth); }
     }
     // a weapon rides in the right hand, a work tool can replace it
     const weapon = new THREE.Group(); weapon.position.y = .27 - ARM_FO; elR.add(weapon);
@@ -2892,7 +2891,16 @@ const Render = (() => {
   const RAIN = 700, rPos = new Float32Array(RAIN * 6), rSeed = Float32Array.from({ length: RAIN * 3 }, () => Math.random());
   const rGeo = new THREE.BufferGeometry(); rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3).setUsage(THREE.DynamicDrawUsage));
   const rain = new THREE.LineSegments(rGeo, new THREE.LineBasicMaterial({ color: 0xdce6f4, transparent: true, opacity: .5, depthWrite: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
-  let raining = false, splashT = 0;
+  let raining = false, splashT = 0, dryMap = null;
+  // where no rain falls: 1 under a roof, 2 under a lean-to or a stall's canopy
+  function dryAt(x, z) {
+    if (!dryMap) {
+      dryMap = new Uint8Array(World.W * World.H);
+      for (const b of World.buildings) for (const i of b.tiles) dryMap[i] = 1;
+      if (typeof coverTiles === 'function') for (const i of coverTiles()) if (!dryMap[i]) dryMap[i] = 2;
+    }
+    const tx = Math.round(x), tz = Math.round(z); return tx < 0 || tz < 0 || tx >= World.W || tz >= World.H ? 0 : dryMap[tz * World.W + tx];
+  }
   function updateWeather(now, cx, cy, cz, dark) {
     const cover = cloudCover(), wet = dark ? 0 : Math.max(0, (cover - .72) / .28);
     rain.visible = raining = wet > 0;
@@ -2904,13 +2912,14 @@ const Render = (() => {
         const near = i % 2, span = (view === 'iso' ? 26 : 22) * (near ? .45 : 1), sp = 13 + rSeed[i * 3 + 2] * 6, len = .45 + rSeed[(i * 7) % (RAIN * 3)] * .6;
         const x0 = cx + (rSeed[i * 3] - .5) * span * 2, z0 = cz + (rSeed[i * 3 + 1] - .5) * span * 2, y = cy - 2 + (((rSeed[i * 3 + 2] * hgt - t * sp) % hgt) + hgt) % hgt;
         const x = x0 - (y - cy) * gust, z = z0 - (y - cy) * gust * .4;
+        const dry = dryAt(x, z); if (dry && y < cy + (dry === 1 ? 4.6 : WALL_H)) { rPos.fill(0, i * 6, i * 6 + 6); rPos[i * 6 + 1] = rPos[i * 6 + 4] = -99; continue; }
         rPos[i * 6] = x; rPos[i * 6 + 1] = y; rPos[i * 6 + 2] = z; rPos[i * 6 + 3] = x + gust * len; rPos[i * 6 + 4] = y + len; rPos[i * 6 + 5] = z + gust * .4 * len;
       }
       rGeo.setDrawRange(0, n * 2); rGeo.attributes.position.needsUpdate = true; rain.material.opacity = .45 + wet * .4;
       // splashes where the drops land, thickest round you
       const due = Math.min(40, Math.floor((now - splashT) / 1000 * 60 * wet)); if (due > 0) splashT = now;
       for (let i = 0; i < due; i++) { const r = Math.sqrt(Math.random()) * (view === 'iso' ? 12 : 9), a = Math.random() * 6.283, sx = cx + Math.cos(a) * r, sz = cz + Math.sin(a) * r;
-        burstAt(sx, heightAt(sx, sz), sz, 'drip', 2); }
+        if (!dryAt(sx, sz)) burstAt(sx, heightAt(sx, sz), sz, 'drip', 2); }
     } else splashT = now;
     return cover;
   }
@@ -3036,18 +3045,23 @@ const Render = (() => {
     if (m.mouth) {
       const def = e.type && typeof NPCS !== 'undefined' && NPCS[e.type], d = UI.dlg;
       const talking = now - (e.sayAt || -1e9) < 2200 || (d && d.at && ((def && def.name === d.name) || (e === P && d.name === 'You')) && now - d.at < Math.min(4000, 400 + (d.lines[d.i] || '').length * 45));
-      m.mouth.scale.y = talking ? 1 + Math.abs(Math.sin(now / 75 + seed2(e))) * 3.2 : 1;
+      m.mouth.scale.y = talking ? 1 + Math.abs(Math.sin(now / 75 + seed2(e))) * 2.2 : 1;
       const fight = e === P ? !!fightTarget() : e.target === true;
-      for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; m.brows[i].position.y = .168 + (talking ? .008 * Math.max(0, Math.sin(now / 400)) : 0) - (fight ? .006 : 0); m.brows[i].rotation.z = fight ? s * .3 : 0; }
+      for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; m.brows[i].position.y = .172 + (talking ? .008 * Math.max(0, Math.sin(now / 400)) : 0) - (fight ? .006 : 0); m.brows[i].rotation.z = fight ? s * .3 : 0; }
     }
     const ek = m.eyes.userData.k || 1;
     if (m.eyes.userData.side) m.eyes.userData.pupils.position.set(0, st.cy * ek, st.cx * ek); else m.eyes.userData.pupils.position.set(st.cx * ek, st.cy * ek, 0);
     if (now > st.blink) { st.b0 = now; st.blink = now + 2200 + Math.random() * 4500; }
     m.eyes.scale.y = now - st.b0 < 120 ? .12 : 1;
   }
+  const POSE_F = ['lx', 'rx', 'lz', 'rz', 'le', 're', 'lez', 'rez', 'tx', 'ty', 'tz', 'fwd', 'bob', 'hx', 'legs', 'sink', 'kl', 'kr', 'crouch', 'kneel'];
   function humanPose(m, e, now, moving, work) {
-    const p = { lx: 0, rx: 0, lz: 0, rz: 0, le: -.15, re: -.15, tx: 0, ty: 0, tz: 0, fwd: 0, bob: 0, hx: 0, hy: null, legs: 0, roll: 0, sink: 0, two: false, kl: .04, kr: .04, crouch: 0 };
+    const p = { lx: 0, rx: 0, lz: 0, rz: 0, le: -.15, re: -.15, lez: 0, rez: 0, tx: 0, ty: 0, tz: 0, fwd: 0, bob: 0, hx: 0, hy: null, legs: 0, roll: 0, sink: 0, two: false, kl: .04, kr: .04, crouch: 0, kneel: 0 };
     const seed = (e.hx || e.x || 0) * 7.3, sc = m.root.scale.y;
+    // between one step and the next (or while turning to a new direction) you may stand still for a moment: keep
+    // walking through it rather than dropping into the standing pose and back
+    if (moving) m.mvT = now; else if (!work && now - (m.mvT || -1e9) < 180) moving = true;
+    const umb = m.umbG && m.umbG.visible && !work;
     // walking: each leg swings from the hip and folds at the knee as it comes forward; the hips drop as the legs
     // part (so the feet stay on the ground), the shoulders twist against the hips and the arms swing with a bend
     if (moving) {
@@ -3067,9 +3081,9 @@ const Render = (() => {
           const q = Math.sin(ph / 3.2 * Math.PI) ** .6, kind = f % 6;
           if (kind === 0) p.hy = Math.sin(ph * 1.9) * .75 * q;
           else if (kind === 1) { p.rx = p.lx = mix(0, -2.85, q); p.re = p.le = -.35 * q; p.rz = -.25 * q; p.lz = .25 * q; p.tx = -.12 * q; p.hx = -.2 * q; }
-          else if (kind === 2) { p.lz = mix(p.lz, .6, q); p.le = mix(p.le, -1.6, q); p.lx = mix(0, .15, q); p.tz = -.06 * q; p.kr = .2 * q; }
+          else if (kind === 2) { p.lx = p.rx = mix(0, .5, q); p.le = p.re = mix(p.le, -.35, q); p.lz = mix(p.lz, .16, q); p.rz = mix(p.rz, -.16, q); p.tz = -.04 * q; p.kr = .2 * q; p.tx = mix(p.tx, -.04, q); }
           else if (kind === 3) { p.rx = mix(0, -2.5, q); p.re = mix(p.re, -2.1, q); p.rz = mix(p.rz, -.5, q); p.hx = .12 * q; p.ty = .1 * q; }
-          else if (kind === 4) { p.lx = p.rx = mix(0, -.5, q); p.le = p.re = mix(p.le, -1.9, q); p.lz = .35 * q; p.rz = -.35 * q; } // arms folded
+          else if (kind === 4) { p.lx = mix(0, -.92, q); p.rx = mix(0, -.8, q); p.le = mix(p.le, -.25, q); p.re = mix(p.re, -.4, q); p.lez = 1.5 * q; p.rez = -1.5 * q; p.lz = p.rz = 0; } // arms folded
         }
       }
     }
@@ -3153,7 +3167,7 @@ const Render = (() => {
       else if (k === 'talk') {
         // whoever has just spoken talks with their hands; the other listens, one hand on the hip, nodding along
         if (now - (e.sayAt || -1e9) < 2400) { const t = now / 210 + seed; p.rx = -1 + Math.sin(t) * .5; p.re = -1.2 + Math.sin(t * 1.7) * .35; p.rz = -.3 + Math.cos(t * .9) * .2; p.lx = -.6 + Math.sin(t * 1.3 + 1) * .4; p.le = -1 + Math.cos(t * 1.1) * .3; p.lz = .25; p.tx = .04 + Math.sin(t * .7) * .05; p.ty = Math.sin(t * .45) * .14; p.hx = Math.sin(t * .9) * .1; }
-        else { const t = now / 520 + seed; p.lz = .55; p.le = -1.5; p.lx = .1; p.rx = -.1; p.re = -.3; p.hx = Math.max(0, Math.sin(t)) * .22; p.ty = .06; }
+        else { const t = now / 520 + seed; p.lx = p.rx = .5; p.le = p.re = -.35; p.lz = .16; p.rz = -.16; p.hx = Math.max(0, Math.sin(t)) * .22; p.ty = .06; }
       }
       else if (k === 'smelt') { const t = (Math.sin(now / 420) + 1) / 2; p.rx = p.lx = -1.1 + t * .3; p.re = p.le = -.4 - t * .5; p.tx = .12 + t * .08; }
       else { const t = now / 260; p.rx = -.7 + Math.sin(t) * .14; p.lx = -.7 - Math.sin(t) * .14; p.re = p.le = -.9; p.rz = -.15; p.lz = .15; p.tx = .22; }
@@ -3190,16 +3204,29 @@ const Render = (() => {
     // falling over when knocked out
     const du = e.dead ? (now - (e.diedAt || now)) / 550 : -1;
     if (du >= 0) { p.roll = ease(du) * 1.45; p.sink = -ease(du) * .15; p.lx = p.rx = -.3; p.two = false; }
+    // holding an umbrella up over your head in the right hand
+    if (umb && !(su >= 0 && su < 1)) { p.rx = -.5 + (moving ? Math.sin(now / 95 + seed) * .05 : 0); p.re = -1.15; p.rz = -.12; p.two = false; }
+    if (p.sink <= -.14 && !e.dead && !p.crawl && m.knees) { p.kneel = 1; p.sink = -.2 * sc; }
+    // whenever the kind of pose changes (starting or stopping, a new job, squaring up to fight) the limbs move to the
+    // new pose over a moment instead of jumping
+    const key = (moving ? 'm' : 's') + (work ? work.kind : '') + (fighting ? 'f' : '') + (umb ? 'u' : '') + (e.dead ? 'd' : '');
+    if (key !== m.pkey) { m.pkey = key; m.blendT = now; }
+    const dtp = Math.min(.1, Math.max(0, (now - (m.lastT || now)) / 1000)); m.lastT = now;
+    if (m.pp && now - m.blendT < 450) { const k = Math.min(1, dtp * 9); for (const f of POSE_F) p[f] = m.pp[f] + (p[f] - m.pp[f]) * k; }
+    const pp = m.pp || (m.pp = {}); for (const f of POSE_F) pp[f] = p[f];
     // crouched (a fighting stance): both thighs forward, knees bent twice as far, the hips lowered to keep the feet down
     const cr = p.crouch;
     m.legs[0].rotation.set(p.legs * p.ahead - cr, 0, Math.max(0, p.legs) * p.side * .7); m.legs[1].rotation.set((moving ? -p.legs : -p.legs * .3) * p.ahead - cr, 0, Math.max(0, -p.legs) * p.side * .7);
     if (m.knees) {
       m.knees[0].rotation.x = p.kl + cr * 2; m.knees[1].rotation.x = p.kr + cr * 2; p.bob -= HIP * (1 - Math.cos(cr)) * sc;
       // kneeling at work: one foot planted in front, the other knee on the ground
-      if (p.sink <= -.14 && !e.dead && !p.crawl) { m.legs[0].rotation.x = -1.45; m.knees[0].rotation.x = 1.5; m.legs[1].rotation.x = .25; m.knees[1].rotation.x = 1.75; p.sink = -.2 * sc; }
+      const kn = p.kneel;
+      if (kn > .001) { const L0 = m.legs[0].rotation, L1 = m.legs[1].rotation, K0 = m.knees[0].rotation, K1 = m.knees[1].rotation;
+        L0.x = mix(L0.x, -1.45, kn); K0.x = mix(K0.x, 1.5, kn); L1.x = mix(L1.x, .25, kn); K1.x = mix(K1.x, 1.75, kn); }
     }
     m.arms[0].rotation.set(p.lx, 0, p.lz); m.arms[1].rotation.set(p.rx, 0, p.rz);
-    m.arms[0].position.copy(SHOULDER_L); m.elbows[0].rotation.set(p.le, 0, 0); m.elbows[1].rotation.set(p.re, 0, 0);
+    m.arms[0].position.copy(SHOULDER_L); m.elbows[0].rotation.set(p.le, 0, p.lez); m.elbows[1].rotation.set(p.re, 0, p.rez);
+    if (m.umbG) m.umbG.rotation.set(-(p.tx + p.rx + p.re), 0, -p.rz);
     m.torso.rotation.set(p.tx, p.ty, p.tz || 0);
     if (p.two) reachLeft(m); // both hands on the handle
     if (m.bowG) m.bowG.rotation.x = -(p.lx + p.le);
@@ -3391,13 +3418,16 @@ const Render = (() => {
       const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
       if (m.eyes) lookAbout(m, e, now, x, z);
       if (m.kind === 'human' && e !== P) {
-        const want = raining && e.umb && !World.buildings.some(b => b.tiles.has(World.idx(e.x, e.y))) && !(G.cover && G.cover.has(World.idx(e.x, e.y)));
+        const want = raining && e.umb && !/guard|captain|soldier|knight/.test(e.type || '') && !World.buildings.some(b => b.tiles.has(World.idx(e.x, e.y))) && !(G.cover && G.cover.has(World.idx(e.x, e.y)));
         if (want && !m.umbG) {
           const cols = ['#b8383a', '#2f5f9a', '#3f7a4a', '#d8a040', '#6a4a8a', '#2a2a30'], c = cols[(e.x * 7 + e.y * 13 + (e.hx || 0)) % cols.length], U = new Builder();
-          U.box('#3a2a20', .12, .78, .05, .025, .62, .025).add(CONE, c, M(.12, 1.16, .05, .95, .26, .95)).add(CONE, Art.shade(c, -.2), M(.12, 1.12, .05, .9, .2, .9))
-            .box('#d8d0c0', .12, 1.31, .05, .03, .06, .03);
-          for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; U.box(Art.shade(c, .15), .12 + Math.cos(a) * .44, 1.03, .05 + Math.sin(a) * .44, .03, .03, .03); }
-          m.umbG = U.mesh(); m.root.add(m.umbG);
+          // drawn upright from the hand: a hooked handle, the shaft, and the canopy over the head (the hand sits in
+          // front of the shoulder, so the canopy is centred back over the head)
+          const ox = 0, oz = 0;
+          U.box('#3a2a20', 0, -.04, .025, .028, .05, .06).box('#3a2a20', 0, .3, 0, .025, .66, .025).add(CONE, c, M(ox, .74, oz, .95, .26, .95)).add(CONE, Art.shade(c, -.2), M(ox, .7, oz, .9, .2, .9))
+            .box('#d8d0c0', ox, .89, oz, .03, .06, .03);
+          for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; U.box(Art.shade(c, .15), ox + Math.cos(a) * .44, .61, oz + Math.sin(a) * .44, .03, .03, .03); }
+          m.umbG = new THREE.Group(); m.umbG.add(U.mesh()); m.umbG.position.set(0, -ARM_FO, 0); m.elbows[1].add(m.umbG);
         }
         if (m.umbG) m.umbG.visible = want;
       }

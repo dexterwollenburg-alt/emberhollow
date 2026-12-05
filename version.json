@@ -1,5 +1,5 @@
 {
-  "build": 92,
-  "date": "2026-12-05 05:35",
-  "note": "People redesigned: a smaller head on a neck, broader chest, knees and boots with toes, hands with a thumb; faces with a jaw, nose, brows that lift and frown, a mouth that moves when talking, eyes with a coloured iris; four hair styles. Walking strides with bent knees and hips that drop, shoulders twist; standing folk breathe, shift weight and fidget (look round, stretch, fold arms, scratch the head); villagers wave when you walk up; fighters crouch; kneeling plants one knee. Animals get eyes that look about and blink. Doors get a lean-to, and folk with nowhere to go shelter under one or beside a market stall in the rain"
+  "build": 93,
+  "date": "2026-12-05 05:39",
+  "note": "Smoother animation: a short pause between steps or a change of direction no longer drops into the standing pose, and any change of pose (start, stop, a job, a fight, an umbrella) blends over a moment. Umbrellas are held up in the hand; guards go without. No rain inside houses or under lean-tos and stall canopies, and no splashes there. A friendlier face: larger eyes that are mostly iris, a small nose, a thin mouth, fine brows, rosy cheeks. Folded arms cross in front of the chest and the hand-on-hip pose is now hands behind the back (no more elbows in the chest)"
 }
