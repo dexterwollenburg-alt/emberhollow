@@ -41,11 +41,14 @@ const Combat = {
 };
 const MOB_SPEED = 2.3;              // tiles a second; you walk 3.4, so you can always get away
 const MOB_REACH = 1.15, MOB_STOP = .95, MOB_GAP = .75, TAU2 = Math.PI * 2;
+// in first person a monster fighting you keeps a little further off (and everyone's reach grows to match), so it stands
+// in front of you where you can see it rather than in your face
+const fpGap = () => typeof Render !== 'undefined' && Render.view === 'first' ? .8 : 0;
 // where something really is: free movers between the tiles, everyone else on their tile
 const combatPos = e => e === P ? (P.free && !P.blendAt ? [P.fx, P.fy] : [P.x, P.y]) : e.free ? [e.fx, e.fy] : [e.x, e.y];
 const distTo = m => { const [px, py] = combatPos(P), [mx, my] = combatPos(m); return Math.hypot(mx - px, my - py); };
 // how far you can hit from: arm's length, or a bow's or a spell's range
-function playerReach() { const r = attackRange(); return r === 1 ? 1.4 : r + .5; }
+function playerReach() { const r = attackRange(); return r === 1 ? 1.4 + fpGap() : r + .5; }
 // ---------- lock-on ----------
 const lockOk = m => !!(m && !m.dead && G.mobs.includes(m) && !m.def.still && distTo(m) <= 12);
 // lock on to a monster (when lock-on is switched on)
@@ -125,7 +128,7 @@ function combatAttack(now, press) {
   const [mx, my] = combatPos(m); faceTo(mx, my);
   clearActivity(); P.path = []; P.goal = null; Combat.last = m; lockTo(m);
   const d = distTo(m);
-  if (d > playerReach() - .1) { if (!P.free) { P.free = true; P.fx = P.x; P.fy = P.y; } P.blendAt = 0; const [px, py] = combatPos(P), go = Math.min(.8, d - 1), ux = (mx - px) / d, uy = (my - py) / d; for (let s = 0; s < go; s += .1) slide(P, ux * .1, uy * .1); P.movedAt = now; }
+  if (d > playerReach() - .1) { if (!P.free) { P.free = true; P.fx = P.x; P.fy = P.y; } P.blendAt = 0; const [px, py] = combatPos(P), go = Math.min(.8, d - 1 - fpGap()), ux = (mx - px) / d, uy = (my - py) / d; for (let s = 0; s < go; s += .1) slide(P, ux * .1, uy * .1); P.movedAt = now; }
   // the combo: two quick hits and a heavy third
   if (now - (P.swingEnd || 0) > COMBO_GAP) P.combo = 0;
   const k = P.combo || 0, mul = COMBO[k];
@@ -218,8 +221,9 @@ function syncHp(m) {
 // is (x, y) inside a wind-up's shape? pad: your own size
 function inShape(w, x, y, pad = FREE_R) {
   const dx = x - w.x, dy = y - w.y, d = Math.hypot(dx, dy), s = w.mv.shape;
-  if (s === 'circle') return d <= w.mv.r + pad;
-  if (s === 'cone') { if (d > w.mv.r + pad) return false; if (d < .5) return true; let a = Math.abs(Math.atan2(dx, dy) - w.yaw) % TAU2; if (a > Math.PI) a = TAU2 - a; return a <= w.mv.arc / 2 + pad / d; }
+  const R = w.r || w.mv.r;
+  if (s === 'circle') return d <= R + pad;
+  if (s === 'cone') { if (d > R + pad) return false; if (d < .5) return true; let a = Math.abs(Math.atan2(dx, dy) - w.yaw) % TAU2; if (a > Math.PI) a = TAU2 - a; return a <= w.mv.arc / 2 + pad / d; }
   const along = dx * Math.sin(w.yaw) + dy * Math.cos(w.yaw), side = Math.abs(dx * Math.cos(w.yaw) - dy * Math.sin(w.yaw));
   return along >= -pad && along <= w.mv.len + pad && side <= w.mv.w / 2 + pad;
 }
@@ -228,12 +232,12 @@ function inShape(w, x, y, pad = FREE_R) {
 function windUp(m, now, d, dx, dy, mv) {
   if (!mv) {
     if (now < (m.nextMove || 0)) return false;
-    const can = (m.def.moves || []).map(id => MOVES[id]).filter(mv => mv && d <= mv.from); if (!can.length) return false;
+    const can = (m.def.moves || []).map(id => MOVES[id]).filter(mv => mv && d <= mv.from + fpGap()); if (!can.length) return false;
     mv = can[Math.floor(Math.random() * can.length)];
-  } else if (d > mv.from) return false;
+  } else if (d > mv.from + fpGap()) return false;
   const l = d || 1, yaw = Math.atan2(dx, dy);
   const ahead = mv.shape === 'circle' ? mv.ahead : 0;
-  m.wind = { mv, x: m.fx + dx / l * ahead, y: m.fy + dy / l * ahead, yaw, start: now, end: now + mv.wind };
+  m.wind = { mv, r: mv.r + (mv.shape === 'line' ? 0 : fpGap()), x: m.fx + dx / l * ahead, y: m.fy + dy / l * ahead, yaw, start: now, end: now + mv.wind };
   m.nextMove = now + mv.wind + mv.every * (.8 + Math.random() * .4); Sfx.play('windup');
   if (!P.flags.rollTip) { P.flags.rollTip = 1; msg(`The ${m.def.name.toLowerCase()} is winding up: get out of the red shape before it fills! Roll with the Roll button (or Space).`, 'quest'); }
   return true;
@@ -305,6 +309,9 @@ function combatRoll(now = performance.now()) {
 }
 // slide something free-moving along a step, off walls and trees
 function slide(e, ux, uy) {
+  // you can't walk into a monster that is fighting you: you stop a body's width off (wider in first person)
+  if (e === P) { const near = (x, y) => G.mobs.some(m => !m.dead && m.target === true && m.free && Math.hypot(m.fx - x, m.fy - y) < .8 + fpGap() && Math.hypot(m.fx - x, m.fy - y) < Math.hypot(m.fx - e.fx, m.fy - e.fy));
+    if (near(e.fx + ux, e.fy + uy)) { if (!near(e.fx + ux, e.fy)) uy = 0; else if (!near(e.fx, e.fy + uy)) ux = 0; else return; } }
   if (freeClear(e.fx + ux, e.fy + uy)) { e.fx += ux; e.fy += uy; } else if (freeClear(e.fx + ux, e.fy)) e.fx += ux; else if (freeClear(e.fx, e.fy + uy)) e.fy += uy;
   const tx = Math.round(e.fx), ty = Math.round(e.fy);
   if ((tx !== e.x || ty !== e.y) && !World.blocked(tx, ty)) { e.x = tx; e.y = ty; }
@@ -435,7 +442,7 @@ function autoFrame(dt, now) {
   }
   if (!f || f.dead || P.roll) return;
   // go to it and swing, unless you are steering yourself
-  const stick = G.stick && Math.hypot(G.stick[0], G.stick[1]) > .1, d = distTo(f), want = isRanged() ? playerReach() - 1 : 1.2;
+  const stick = G.stick && Math.hypot(G.stick[0], G.stick[1]) > .1, d = distTo(f), want = isRanged() ? playerReach() - 1 : 1.2 + fpGap();
   if (!stick && d > want && !agilBusy()) { const [mx, my] = combatPos(f); steerTo(mx, my, dt, now); }
   if (d <= playerReach()) { Combat.last = f; combatAttack(now); }
 }
@@ -481,7 +488,7 @@ function combatFrame(dt, now) {
     // too far from you, or led too far from home: it gives up
     if (d > 10 || Math.hypot(m.fx - m.sx, m.fy - m.sy) > 12) { m.target = false; combatDrop(m); continue; }
     if (now < (m.dazedUntil || 0)) continue;
-    const rg = MOB_RANGED[m.type], stop = rg ? rg.keep : MOB_STOP;
+    const rg = MOB_RANGED[m.type], stop = rg ? rg.keep : MOB_STOP + fpGap();
     if (d > stop) {
       // straight at you; when a tree or wall is in the way it works out a path round it (World.findPath) and walks that
       // to its end, then goes straight again. It plans again if it gets stuck, or if you have moved well away.
@@ -515,7 +522,7 @@ function combatFrame(dt, now) {
     // its rotation: a big move when it comes round to one (and you are within its reach), else a quick swing
     const rot = rotation(m), step = rot[(m.rot || 0) % rot.length];
     if (step !== 'hit') { if (windUp(m, now, d, dx, dy, MOVES[step])) { m.rot = (m.rot || 0) + 1; continue; } }
-    const reach = rg ? rg.reach : MOB_REACH;
+    const reach = rg ? rg.reach : MOB_REACH + fpGap();
     if (d <= reach) {
       m.swing = now; m.nextSwing = now + mobSwingMs(m);
       if (step === 'hit') m.rot = (m.rot || 0) + 1;

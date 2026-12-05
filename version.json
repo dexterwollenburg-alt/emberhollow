@@ -1,5 +1,5 @@
 {
-  "build": 128,
-  "date": "2026-12-05 21:41",
-  "note": "Shop signs show just the name of the place: Odd's General Store, Emberhollow Bank, Brenna's Forge and so on"
+  "build": 129,
+  "date": "2026-12-05 21:46",
+  "note": "First-person fights: monsters stop about 1.75 tiles off instead of under your nose, so you can see what you're fighting; your reach, theirs and their big moves' warning areas grow to match, and you can't walk into a monster that's fighting you"
 }

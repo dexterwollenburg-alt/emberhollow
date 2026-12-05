@@ -3138,14 +3138,14 @@ const Render = (() => {
     return windMarks[i];
   }
   function showWind(mk, w, u, now) {
-    const mv = w.mv, sh = mv.shape, sx = Math.sin(w.yaw), sz = Math.cos(w.yaw), far = sh === 'line' ? mv.len : mv.r;
+    const mv = w.mv, sh = mv.shape, sx = Math.sin(w.yaw), sz = Math.cos(w.yaw), far = sh === 'line' ? mv.len : (w.r || mv.r);
     // lie just above the highest ground under the shape
     let gy = heightAt(w.x, w.y); for (const k of [.5, 1]) for (const o of sh === 'circle' ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[sx, sz]]) gy = Math.max(gy, heightAt(w.x + o[0] * far * k, w.y + o[1] * far * k));
     mk.g.visible = true; mk.g.position.set(w.x, gy + .12, w.y); mk.g.rotation.y = sh === 'circle' ? 0 : w.yaw;
     const geo = sh === 'circle' ? DISC : sh === 'cone' ? sector(mv.arc) : STRIP;
     mk.base.geometry = mk.fill.geometry = geo; mk.ring.visible = sh === 'circle';
     if (sh === 'line') { mk.base.scale.set(mv.w, 1, mv.len); mk.fill.scale.set(mv.w, 1, Math.max(.01, mv.len * u)); }
-    else { mk.base.scale.setScalar(mv.r); mk.fill.scale.setScalar(Math.max(.01, mv.r * u)); mk.ring.scale.setScalar(mv.r); }
+    else { const R = w.r || mv.r; mk.base.scale.setScalar(R); mk.fill.scale.setScalar(Math.max(.01, R * u)); mk.ring.scale.setScalar(R); }
     const blink = u > .75 ? Math.abs(Math.sin(now / 45)) : 0;
     mk.ring.material.opacity = .8 - blink * .3; mk.base.material.opacity = .16 + blink * .14;
   }
