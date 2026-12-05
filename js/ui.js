@@ -372,7 +372,7 @@ const UI = {
     btn('Music: ' + (Music.on ? 'On' : 'Off'), () => { Music.on = !Music.on; if (Music.on) Music.start(); this.dirty = true; Save.save(); });
     btn('Zoom in', () => Render.setZoom(Render.zoom + 1));
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
-    btn('Pixel look: ' + (Render.pixel ? 'On' : 'Off'), () => { Render.setPixel(!Render.pixel); this.dirty = true; });
+    btn('Pixel look: ' + ['Off', 'Fine', 'Chunky'][Render.pixel], () => { Render.setPixel((Render.pixel + 2) % 3); this.dirty = true; });
     btn('Atmosphere: ' + (Render.post ? 'On' : 'Off'), () => { Render.setPost(!Render.post); this.dirty = true; });
     btn('Controls: ' + (this.controls === 'stick' ? 'Joystick + action button' : 'Tap to move'), () => this.setControls(this.controls === 'stick' ? 'tap' : 'stick'));
     { const V = ['iso', 'third', 'first'], N = { iso: 'From above (classic fights)', third: 'Over the shoulder (action fights)', first: 'First person (action fights)' };

@@ -2735,7 +2735,7 @@ const Render = (() => {
 
   // ---------- camera ----------
   const ZOOMS = [0, 11, 9, 7.4, 6.1, 5, 4.1];
-  let zoom = 3, userZoom = false, pixel = localStorage.getItem('emberhollow-pixel') !== '0', W = 1, H = 1, dpr = 1;
+  let zoom = 3, userZoom = false, pixel = ({ '0': 0, fine: 1 })[localStorage.getItem('emberhollow-pixel')] ?? 2, W = 1, H = 1, dpr = 1;
   const ELEV = 52 * Math.PI / 180, camOff = new V3();
   // the camera's angle round you, saved between games: 45 degrees (from the south-east, looking north-west) is the classic view
   const savedYaw = localStorage.getItem('emberhollow-yaw');
@@ -2806,7 +2806,9 @@ const Render = (() => {
     const r = cv.parentElement.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     if (!userZoom) zoom = H < 500 ? 5 : 4;
-    const ps = pixel ? (view === 'iso' ? Math.max(2, Math.round(H * dpr / 360)) : Math.max(1, Math.round(H * dpr / 720))) : 1 / dpr;
+    // the pixel look: the world is drawn small and blown up with hard edges. Chunky draws about 360 rows in every view
+    // (the overhead look, carried into the close views); fine keeps the close views at about 720 rows
+    const ps = !pixel ? 1 / dpr : view === 'iso' || pixel === 2 ? Math.max(2, Math.round(H * dpr / 360)) : Math.max(1, Math.round(H * dpr / 720));
     renderer.setPixelRatio(1); renderer.setSize(Math.ceil(W * dpr / ps), Math.ceil(H * dpr / ps), false); postSize();
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     fxc.width = Math.round(W * dpr); fxc.height = Math.round(H * dpr);
@@ -3020,7 +3022,7 @@ const Render = (() => {
     const b = $('#viewbtn'); if (b) { b.textContent = { iso: 'Iso', third: '3rd', first: '1st' }[view]; b.title = 'View: ' + { iso: 'from above (classic fights)', third: 'over the shoulder (action fights)', first: 'first person (action fights)' }[view] + '. Tap or V to change.'; }
     document.body.classList.toggle('view-first', view === 'first'); document.body.classList.toggle('view-close', view !== 'iso');
   }
-  function setPixel(on) { pixel = on; localStorage.setItem('emberhollow-pixel', on ? '1' : '0'); resize(); }
+  function setPixel(k) { pixel = +k; localStorage.setItem('emberhollow-pixel', ['0', 'fine', '1'][pixel]); resize(); }
   const _v = new V3();
   function toScreen(x, y, z) { _v.set(x, y, z).project(cam); if (_v.z > 1) return [-1e5, -1e5]; return [(_v.x + 1) / 2 * W * dpr, (1 - _v.y) / 2 * H * dpr]; }
   const pxPerTile = () => H * dpr / (2 * ZOOMS[zoom]);
