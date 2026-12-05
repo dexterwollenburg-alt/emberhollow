@@ -2719,7 +2719,7 @@ const Render = (() => {
     fxc.width = Math.round(W * dpr); fxc.height = Math.round(H * dpr);
     const hh = ZOOMS[zoom], hw = hh * W / H;
     Object.assign(ocam, { left: -hw, right: hw, top: hh, bottom: -hh }); ocam.updateProjectionMatrix();
-    pcam.aspect = W / H; pcam.updateProjectionMatrix();
+    pcam.aspect = W / H; camKey = ''; pcam.updateProjectionMatrix();
     sun.shadow.mapSize.set(H < 500 ? 1024 : 2048, H < 500 ? 1024 : 2048);
   }
   function setZoom(z) { zoom = Math.max(1, Math.min(6, z)); userZoom = true; resize(); }
@@ -2736,6 +2736,28 @@ const Render = (() => {
   // the left, them beyond you), and black bars close in from the top and bottom. It all eases back when you are done.
   let convoK = 0, convoM = null;
   const _ph = new V3(), _nh = new V3(), _cdir = new V3(), _crt = new V3(), _cpos = new V3(), _clk = new V3(), _cfw = new V3();
+  // The part of the view you can actually see: the side panel (the inventory and the rest) covers the bottom of a tall
+  // screen or the right of a wide one when it is open. The close cameras aim at the middle of what is left, so the
+  // dot, F and the talking camera are always in the middle of what you see, whatever is open.
+  let camFov = 68, camKey = '';
+  function viewMid() {
+    const cr = cv.getBoundingClientRect(), side = $('#side'); let l = cr.left, t = cr.top, r = cr.right, b = cr.bottom;
+    if (side && !document.body.classList.contains('closed')) {
+      const sr = side.getBoundingClientRect();
+      if (sr.width >= cr.width * .9 && sr.top > t + 40 && sr.top < b) b = sr.top;
+      else if (sr.height >= cr.height * .9 && sr.left > l + 40 && sr.left < r) r = sr.left;
+    }
+    return { x: (l + r) / 2, y: (t + b) / 2, ox: (l + r) / 2 - (cr.left + cr.right) / 2, oy: (t + b) / 2 - (cr.top + cr.bottom) / 2 };
+  }
+  function applyCam(vm) {
+    const a = Math.abs(vm.ox), b = Math.abs(vm.oy), key = camFov.toFixed(2) + ',' + Math.round(vm.ox) + ',' + Math.round(vm.oy) + ',' + W + ',' + H;
+    if (key === camKey) return; camKey = key;
+    // shift the picture so the camera's centre lands on the middle of the visible part, keeping the same scale
+    if (a < 1 && b < 1) { pcam.clearViewOffset(); pcam.aspect = W / H; pcam.fov = camFov; }
+    else { pcam.setViewOffset(W + 2 * a, H + 2 * b, a - vm.ox, b - vm.oy, W, H); pcam.aspect = (W + 2 * a) / (H + 2 * b);
+      pcam.fov = 2 * Math.atan(Math.tan(camFov * Math.PI / 360) * (H + 2 * b) / H) * 180 / Math.PI; }
+    pcam.updateProjectionMatrix();
+  }
   function convoCam(dt) {
     const d = UI.dlg, n = d && d.npc, m = n && models.get(n), on = !!(m && m.head && !G.paused);
     if (on) convoM = m;
@@ -2743,7 +2765,7 @@ const Render = (() => {
     document.body.classList.toggle('convo', on);
     // narrow a little toward them (less on a tall phone screen, which is already narrow side to side)
     const asp = Math.min(1.6, W / H), fov = 68 - convoK * (view === 'first' ? 6 + 12 * asp : 4 + 8 * asp);
-    if (Math.abs(pcam.fov - fov) > .01) { pcam.fov = fov; pcam.updateProjectionMatrix(); }
+    camFov = fov;
     if (convoK < .002 || !convoM || !convoM.head) { if (!on) convoM = null; return; }
     convoM.head.localToWorld(_nh.set(0, .12, 0));
     if (view === 'first') {
@@ -2859,7 +2881,7 @@ const Render = (() => {
   // the thing you would use with F: whatever is under the crosshair if it is close, otherwise the nearest usable thing
   // ahead of you
   function fpTarget() {
-    const r = cv.getBoundingClientRect(), [cx, cy] = tileAt(r.left + r.width / 2, r.top + r.height / 2);
+    const vm = viewMid(), [cx, cy] = tileAt(vm.x, vm.y);
     const ok = (x, y) => { const o = optionsAt(x, y), f = o[0]; return f && f.label !== 'Walk here' ? f : null; };
     const who = (x, y) => G.npcs.some(n => n.x === x && n.y === y), cd = Math.hypot(cx - P.x, cy - P.y);
     if (cd <= 3 || (cd <= 3.1 && who(cx, cy))) { const f = ok(cx, cy); if (f) return { x: cx, y: cy, opt: f }; }
@@ -3771,6 +3793,10 @@ const Render = (() => {
     else if (view === 'first' && canLock && !locked() && !wantsPointer && !altFree && finePointer() && now - lockTry > 700) { lockTry = now; lockMouse(); }
 
     // where the mouse can't be held: rest it near an edge to keep turning
+    // the close cameras centre on the visible part of the view, and the dot in first person marks that middle
+    const vm = viewMid(); if (view !== 'iso') applyCam(vm);
+    if (view === 'first') { const xl = Math.round(vm.x) + 'px', xt = Math.round(vm.y) + 'px', xh = $('#xhair');
+      if (xh && (xh.style.left !== xl || xh.style.top !== xt)) { xh.style.left = xl; xh.style.top = xt; } }
     const soft = softLook(); document.body.classList.toggle('softlook', soft);
     if (soft && softMX >= 0) {
       const r = cv.getBoundingClientRect(), ex = (softMX - r.left) / r.width, ey = (softMY - r.top) / r.height, edge = .07;
