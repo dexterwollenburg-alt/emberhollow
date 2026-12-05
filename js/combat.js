@@ -444,8 +444,9 @@ function combatFrame(dt, now) {
   if (!Combat.on || !P || G.paused) return;
   for (const m of G.mobs) if (m.hpMode !== 'a') syncHp(m);
   if (Combat.lock && !lockOk(Combat.lock)) {
-    // the one you were locked on to is down (or far off): on to the nearest one still fighting you, if any
-    let best = null, bd = 6; for (const m of G.mobs) if (m.target && !m.dead && distTo(m) < bd) { bd = distTo(m); best = m; }
+    // the one you were locked on to is down (or far off). Fighting yourself, the lock waits for you to attack the next
+    // one; with Auto-fight on it moves to the nearest one still fighting you
+    let best = null, bd = 6; if (Combat.auto) for (const m of G.mobs) if (m.target && !m.dead && distTo(m) < bd) { bd = distTo(m); best = m; }
     Combat.lock = Combat.lockOn ? best : null;
   }
   if (Combat.hold) combatAttack(now);

@@ -562,7 +562,7 @@ function mobAttack(m, mul = 1, acc = 1, scale = 1) {
   if (P.hp <= 0) { die(); return; }
   // fight back by yourself: classic combat; in action combat while tapping to move, or with Auto-fight on (with the
   // joystick and no Auto-fight you swing yourself)
-  if (Combat.on) { if (Combat.lockOn && !lockOk(Combat.lock)) Combat.lock = m; if (!Combat.focus && (UI.controls !== 'stick' || Combat.auto) && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); Combat.focus = m; } }
+  if (Combat.on) { if (Combat.lockOn && Combat.auto && !lockOk(Combat.lock)) Combat.lock = m; if (!Combat.focus && (UI.controls !== 'stick' || Combat.auto) && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); Combat.focus = m; } }
   else if (!P.goal && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
 }
 function die() {
@@ -1231,7 +1231,7 @@ const NPCS = {
   bowyer: { name: 'Bowyer Fenn', opts: ['Learn'], act: [() => teach('bowyer')], desc: 'Always whittling something.' },
   instructor: { name: 'Sergeant Bram', opts: ['Learn', 'Fighting tips'], act: [() => teach('instructor'), () => UI.talk('Sergeant Bram', Combat.on ? [
     'Out there, a fight does not wait for you. Every monster has its own rhythm of quick swings and big moves, and you swing as fast as you press: the action button (F on a keyboard). Hit it three times running and the third blow lands heavy.',
-    'Lock on! Hit a monster and you lock on to it: you keep facing it while you move round it, and your swings and arrows go at it. The Target button (Tab) picks the next one. You can switch lock-on off on the Menu tab.',
+    'Lock on! Hit a monster and you lock on to it: you keep facing it while you move round it, and your swings and arrows go at it. When it drops, hit the next one to lock on to that. The Target button (Tab) picks the next one. You can switch lock-on off on the Menu tab.',
     'Watch for the red shapes on the ground! A circle, a wedge or a long strip means something big is coming down there. Get out of it before it fills: Roll (Space) makes you safe while you tumble.',
     'That sparring post by the dummies swings its arm round when you come close. Practise rolling out of it. Dodging big moves trains your Agility, and better Agility lets you roll again sooner.',
     'Every kind of weapon has two tricks, on the buttons by the action button (1 and 2): fists jab and shove, daggers flurry and lunge, swords cleave and parry, bows loose volleys and pinning shots, staffs blast a nova and blink away.',
