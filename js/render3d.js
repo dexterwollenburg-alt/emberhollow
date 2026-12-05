@@ -379,7 +379,12 @@ const Render = (() => {
         float hh = fract(sin(dot(floor(vWXZ * 16.), vec2(12.9898, 78.233))) * 43758.5453);
         c = mix(c, vec3(1.), step(.996, hh) * step(.75, sin(uT * 2.6 + hh * 80.)) * .85);
         float sh2 = 1. - smoothstep(0., .12, dep);
-        c = mix(c, vec3(.82, .92, .98), sh2 * step(.82, sin(px.x * 2.3 + px.y * 1.9 - uT * 2.) * .5 + .5) * .35);
+        // glimmers in the shallows: bent and unevenly spaced (the lines wander, bunch up and spread out), and broken into
+        // pieces, with whole patches left plain, so they never read as stripes
+        float warp = sin(px.y * .7 + uT * .3) * 2.6 + sin(px.x * .9 - px.y * .4) * 1.9 + sin((px.x + px.y) * .31) * 3.2;
+        float gl = sin(px.x * 2.3 + px.y * 1.9 - uT * 1.6 + warp) * .5 + .5;
+        float gmask = step(.5, fract(sin(dot(floor(px * 1.4), vec2(27.1, 61.7))) * 43758.5)) * step(.3, fract(sin(dot(floor(px * 3.), vec2(91.3, 17.9))) * 24634.6));
+        c = mix(c, vec3(.82, .92, .98), sh2 * step(.86, gl) * gmask * .32);
         diffuseColor = vec4(pow(c, vec3(2.2)), mix(.62, .86, smoothstep(0., .6, dep)));`).replace('#include <fog_fragment>', `#include <fog_fragment>
         float edge = max(max(smoothstep(133., 139.5, vWXZ.x), smoothstep(3.5, -.5, vWXZ.x)), max(smoothstep(2.5, -.5, vWXZ.y), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWXZ.y)));
         gl_FragColor = vec4(mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge), mix(gl_FragColor.a, 1., edge));`);
