@@ -4176,7 +4176,7 @@ const Render = (() => {
     // the spot picked on a map, on the ground in chunky pixels: the tile's outline pops out twice, then a red outline
     // stays until you get there
     if (mapDest) {
-      const age = now - mapDest.t, h = heightAt(mapDest.x, mapDest.y) + .03, b = Math.max(2, Math.round(s * 1.6));
+      const age = now - mapDest.t, h = heightAt(mapDest.x, mapDest.y) + .03, b = Math.max(1, Math.round(s * .8));
       const edge = (sz, col, al) => {
         const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => toScreen(mapDest.x + u * sz / 2, h, mapDest.y + v * sz / 2));
         g.fillStyle = col; g.globalAlpha = al;
@@ -4184,8 +4184,9 @@ const Render = (() => {
           for (let q = 0; q < n; q++) g.fillRect(Math.round((x0 + (x1 - x0) * q / n) / b) * b, Math.round((y0 + (y1 - y0) * q / n) / b) * b, b, b); }
         g.globalAlpha = 1;
       };
-      for (let i = 0; i < 2; i++) { const a = (age - i * 260) / 520; if (a >= 0 && a <= 1) edge(.5 + Math.floor(a * 4) * .35, '#ffe14a', 1 - Math.floor(a * 4) / 4); }
-      edge(1, '#ff4632', Math.floor(now / 300) % 2 ? .95 : .6);
+      // a subtle touch: one small pop, then a faint outline a little smaller than the tile
+      { const a = age / 420; if (a <= 1) edge(.35 + Math.floor(a * 3) * .15, '#ffe14a', .55 * (1 - Math.floor(a * 3) / 3)); }
+      edge(.7, '#ff5a3c', .3 + (Math.floor(now / 400) % 2) * .12);
     }
     if (fx.click) {
       const a = (now - fx.click.t) / 350;
@@ -4243,12 +4244,12 @@ const Render = (() => {
     dot(px, pz, '#ffffff', 2);
     // where you sent yourself from a map: a red flag on the little map until you get there
     if (mapDest) { if (P.x === mapDest.x && P.y === mapDest.y || performance.now() - mapDest.t > 1500 && !(P.path && P.path.length)) mapDest = null;
-      else { const pu = 1.6 + Math.sin(performance.now() / 160) * .5; mctx.fillStyle = '#000'; mctx.fillRect(mapDest.x + .5 - pu - .6, mapDest.y + .5 - pu - .6, pu * 2 + 1.2, pu * 2 + 1.2); mctx.fillStyle = '#ff3a28'; mctx.fillRect(mapDest.x + .5 - pu, mapDest.y + .5 - pu, pu * 2, pu * 2); } }
+      else { const pu = 1; mctx.fillStyle = 'rgba(0,0,0,.6)'; mctx.fillRect(mapDest.x + .5 - pu - .5, mapDest.y + .5 - pu - .5, pu * 2 + 1, pu * 2 + 1); mctx.fillStyle = '#ff3a28'; mctx.fillRect(mapDest.x + .5 - pu, mapDest.y + .5 - pu, pu * 2, pu * 2); } }
     mctx.setTransform(1, 0, 0, 1, 0, 0);
     // a click on the little map: a quick ring where you tapped
     if (miniFlash) { const a = (performance.now() - miniFlash.t) / 700;
-      if (a > 1) miniFlash = null; else { const st = Math.floor(a * 4), r = Math.round((3 + st * 3) * w / 160), t = Math.max(2, Math.round(w / 75)), x = Math.round(miniFlash.x), y = Math.round(miniFlash.y);
-        mctx.fillStyle = '#ffe14a'; mctx.globalAlpha = 1 - st / 4; mctx.fillRect(x - r, y - r, r * 2, t); mctx.fillRect(x - r, y + r - t, r * 2, t); mctx.fillRect(x - r, y - r, t, r * 2); mctx.fillRect(x + r - t, y - r, t, r * 2); mctx.globalAlpha = 1; } }
+      if (a > 1) miniFlash = null; else { const st = Math.floor(a * 3), r = Math.round((2 + st * 1.5) * w / 160), t = Math.max(1, Math.round(w / 150)), x = Math.round(miniFlash.x), y = Math.round(miniFlash.y);
+        mctx.fillStyle = '#ffe14a'; mctx.globalAlpha = .7 * (1 - st / 3); mctx.fillRect(x - r, y - r, r * 2, t); mctx.fillRect(x - r, y + r - t, r * 2, t); mctx.fillRect(x - r, y - r, t, r * 2); mctx.fillRect(x + r - t, y - r, t, r * 2); mctx.globalAlpha = 1; } }
     // the compass needle points to north on screen
     const ce = $('#compass'); if (ce) ce.firstChild.style.transform = `rotate(${Math.atan2(cs, sn)}rad)`;
   }

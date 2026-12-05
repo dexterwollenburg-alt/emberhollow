@@ -57,6 +57,7 @@ each one finished, tested and published before the next starts. The order puts t
 - B5. Toolmaker board, trading lesson, the safe practice cave, day and night tips.
 - B6. The graduation challenge and the Islander's sash.
 - B7. (later, the user's wish) Construction by placing: Builder Moss teaches you to make a crafting bench first; you put the bench down anywhere in the building yard, then make furniture at it (bench, chair, nightstand...) and place each piece wherever you like in the yard. Replaces the fixed marked squares (build 137).
+  - The materials must come from the other skills, never just from a shop: logs and planks (Woodcutting, sawing), nails (Smithing), and later bricks and cut stone from Masonry. Masonry and Construction work together to build whole houses; Crafting then makes what goes inside them (rugs, curtains, pots, ornaments). See js/links.js for how skills feed each other.
 
 ## Stage C: fill the first two lands to about level 50
 - C1. Missing gathering tiers: silver and gold, sprats/perch/crayfish/eel, hazel and mistbark.
