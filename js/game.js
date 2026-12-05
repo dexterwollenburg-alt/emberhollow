@@ -1331,7 +1331,7 @@ const NPCS = {
     'Watch for the red shapes on the ground! A circle, a wedge or a long strip means something big is coming down there. Get out of it before it fills: Roll (Space) makes you safe while you tumble.',
     'That sparring post by the dummies swings its arm round when you come close. Practise rolling out of it. Dodging big moves trains your Agility, and better Agility lets you roll again sooner.',
     'Every kind of weapon has two tricks, on the buttons by the action button (1 and 2): fists jab and shove, daggers flurry and lunge, swords cleave and parry, bows loose volleys and pinning shots, staffs blast a nova and blink away.',
-    'Hurt? The food button (X) eats the best thing in your pack. And if you would rather watch, switch on Auto-fight (V): it picks targets, swings, uses your tricks, eats and dodges for you. Now get out there!']
+    'Hurt? The food button (X) eats the best thing in your pack. And if you would rather watch, switch on Auto-fight (G): it picks targets, swings, uses your tricks, eats and dodges for you. Now get out there!']
     : ['Fights here go turn by turn: click a monster and you will trade blows until one of you drops. You can switch to action combat on the Menu tab.'])], desc: 'Teaches the village to fight. Loudly.' },
   archer: { name: 'Archer Lin', opts: ['Learn'], act: [() => teach('archer')], desc: 'She never seems to miss.' },
   miner: { name: 'Miner Dunn', opts: ['Learn'], act: [() => teach('miner')], desc: 'There is rock dust in his beard.' },

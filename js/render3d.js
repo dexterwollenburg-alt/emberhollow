@@ -2780,7 +2780,7 @@ const Render = (() => {
     return [(s * dx + c * dy) / l * push, (-c * dx + s * dy) / l * push];
   }
   // first person: the mouse (on a computer) and the F key
-  let altFree = false;
+  let altFree = false, lockTry = 0;
   const finePointer = () => matchMedia('(pointer: fine)').matches && !(navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
   const locked = () => document.pointerLockElement === cv;
   function lockMouse() { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
@@ -2809,13 +2809,14 @@ const Render = (() => {
     if (v !== 'iso') camPitch = v === 'first' ? -.12 : -.2;
     cam = v === 'iso' ? ocam : pcam;
     if (v !== 'first' && locked()) document.exitPointerLock();
+    if (v === 'first' && finePointer() && !altFree) lockMouse();
     if (v === 'first') { const lb = $('#hover'); if (lb) lb.innerHTML = ''; }
     resize(); syncViewUi();
     if (typeof Combat !== 'undefined' && Combat.on !== (v !== 'iso')) Combat.set(v !== 'iso');
-    msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : 'View: first person. Fights are in real time: drag to look round, WASD or the stick to move.', 'dim');
+    msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : (finePointer() ? 'View: first person. The mouse looks round (hold Alt for a pointer), WASD moves, click to swing, F to use what is in front of you. V changes the view.' : 'View: first person. Fights are in real time: drag to look round, the stick to move.'), 'dim');
   }
   function syncViewUi() {
-    const b = $('#viewbtn'); if (b) { b.textContent = { iso: 'Iso', third: '3rd', first: '1st' }[view]; b.title = 'View: ' + { iso: 'from above (classic fights)', third: 'over the shoulder (action fights)', first: 'first person (action fights)' }[view] + '. Tap or T to change.'; }
+    const b = $('#viewbtn'); if (b) { b.textContent = { iso: 'Iso', third: '3rd', first: '1st' }[view]; b.title = 'View: ' + { iso: 'from above (classic fights)', third: 'over the shoulder (action fights)', first: 'first person (action fights)' }[view] + '. Tap or V to change.'; }
     document.body.classList.toggle('view-first', view === 'first'); document.body.classList.toggle('view-close', view !== 'iso');
   }
   function setPixel(on) { pixel = on; localStorage.setItem('emberhollow-pixel', on ? '1' : '0'); resize(); }
@@ -3647,7 +3648,9 @@ const Render = (() => {
 
     placeLights(now, px, pz);
     if (!warmed) warmUp(px, pz);
-    if (locked() && (UI.dlg || UI.mode || G.paused || !$('#bigmap').hidden)) document.exitPointerLock();
+    const wantsPointer = UI.dlg || UI.mode || G.paused || !$('#bigmap').hidden || $('#ctx') && !$('#ctx').hidden;
+    if (locked() && wantsPointer) document.exitPointerLock();
+    else if (view === 'first' && !locked() && !wantsPointer && !altFree && finePointer() && now - lockTry > 700) { lockTry = now; lockMouse(); }
     if (postOn) renderer.setRenderTarget(rt);
     renderer.render(scene, cam);
     // a faint outline of the player shows through trees and walls in front of them
@@ -4001,7 +4004,7 @@ const Render = (() => {
     // in joystick mode a tap on the world does nothing, so a stray touch never sends you off somewhere; a long press still opens the menu
     cv.addEventListener('click', e => {
       // in first person a click never walks or uses anything: on a computer it takes hold of the mouse for looking round
-      if (view === 'first') { if (finePointer() && !locked() && !altFree) lockMouse(); return; }
+      if (view === 'first') return;
       if (UI.controls === 'stick' || performance.now() - pressed < 700) return; act(e.clientX, e.clientY); });
     const menuOpts = (tx, ty) => optionsAt(tx, ty).filter(o => !(UI.controls === 'stick' && o.label === 'Walk here'));
     cv.addEventListener('contextmenu', e => { e.preventDefault(); if (view === 'first' || performance.now() - pressed < 700) return; const [tx, ty] = tileAt(e.clientX, e.clientY); const o = menuOpts(tx, ty); if (o.length) UI.menu(e.clientX, e.clientY, o); });
@@ -4053,6 +4056,13 @@ const Render = (() => {
     cv.addEventListener('wheel', e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 : -1); }, { passive: false });
     // first person on a computer: the mouse is held in the middle (hidden) and moving it turns your head; hold Alt to
     // let the cursor go (for the menus), let go of Alt to look round again. Esc lets it go too; click to take it back.
+    // in first person, with the mouse held: the left button swings (hold it to keep swinging), as F does
+    document.addEventListener('mousedown', e => {
+      if (!locked() || view !== 'first' || e.button !== 0) return;
+      e.preventDefault();
+      if (typeof Combat !== 'undefined' && Combat.on && !UI.dlg) { combatAttack(performance.now(), true); Combat.hold = true; }
+    });
+    document.addEventListener('mouseup', e => { if (e.button === 0 && typeof Combat !== 'undefined') Combat.hold = false; });
     document.addEventListener('mousemove', e => {
       if (!locked() || view !== 'first') return;
       yawGoal = null; setYaw(camYaw + e.movementX * .0026); camPitch = Math.max(-1.3, Math.min(1.2, camPitch - e.movementY * .0024));
@@ -4070,9 +4080,9 @@ const Render = (() => {
       if (view !== 'first' || !P) return;
       const t = fpTarget(); label.innerHTML = t ? '<b>F</b> ' + UI.optHtml(t.opt) : '';
     }, 150);
-    // the view button (T on a keyboard): from above, over the shoulder, first person
+    // the view button (on a phone) or V on a keyboard: from above, over the shoulder, first person
     const vb = $('#viewbtn'); if (vb) vb.addEventListener('click', e => { e.stopPropagation(); setView(VIEWS[(VIEWS.indexOf(view) + 1) % 3]); });
-    document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) setView(VIEWS[(VIEWS.indexOf(view) + 1) % 3]); });
+    document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'v' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) setView(VIEWS[(VIEWS.indexOf(view) + 1) % 3]); });
     syncViewUi();
     // the fights follow the view: classic from above, action up close
     if (typeof Combat !== 'undefined' && Combat.on !== (view !== 'iso')) { Combat.on = view !== 'iso'; localStorage.setItem('emberhollow-combat2', Combat.on ? 'action' : 'classic'); for (const m of G.mobs) syncHp(m); }

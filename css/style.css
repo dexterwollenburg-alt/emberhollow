@@ -410,3 +410,6 @@ body:not(.closed) #dialog { left: calc((100% - var(--sidew)) / 2); width: min(48
 body.view-close #wallsbtn { display: none; }
 #xhair { display: none; position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff8; box-shadow: 0 0 0 1px #0008; pointer-events: none; z-index: 5; }
 body.view-first #xhair { display: block; }
+
+/* on a computer (a mouse and a keyboard) the view is changed with V; the button is for phones and tablets */
+@media (hover: hover) and (pointer: fine) { #viewbtn { display: none !important; } }

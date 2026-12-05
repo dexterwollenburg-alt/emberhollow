@@ -533,7 +533,7 @@ function combatDrop(m) {
   if (!World.blocked(x, y)) { m.x = x; m.y = y; }
   m.trail = [[m.x, m.y]];
 }
-// keys: F (held) swings, Tab locks on to the next monster, Space rolls, 1 and 2 are your abilities, X eats, V switches Auto-fight
+// keys: F (held) swings, Tab locks on to the next monster, Space rolls, 1 and 2 are your abilities, X eats, G switches Auto-fight
 const typing = () => /INPUT|TEXTAREA/.test(document.activeElement.tagName);
 document.addEventListener('keydown', e => {
   if (!Combat.on || e.ctrlKey || e.altKey || e.metaKey || typing()) return;
@@ -543,7 +543,7 @@ document.addEventListener('keydown', e => {
   else if (e.code === 'Space' && !UI.dlg && !e.repeat) { e.preventDefault(); combatRoll(); }
   else if ((k === '1' || k === '2') && !e.repeat) useAbility(+k - 1);
   else if (k === 'x' && !e.repeat) quickEat();
-  else if (k === 'v' && !e.repeat) Combat.setAuto(!Combat.auto);
+  else if (k === 'g' && !e.repeat) Combat.setAuto(!Combat.auto);
 });
 document.addEventListener('keyup', e => { if (e.key.toLowerCase() === 'f') Combat.hold = false; });
 window.addEventListener('blur', () => { Combat.hold = false; });
