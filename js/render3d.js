@@ -2512,9 +2512,10 @@ const Render = (() => {
     if (L.ribs) body.box('#2a2622', 0, .26, .1, .24, .025, .01).box('#2a2622', 0, .19, .1, .22, .025, .01).box('#cfcbbf', 0, .22, .101, .05, .2, .01);
     // the Islander's sash: a band from the left shoulder to the right hip, front and back, with a gold knot
     // (it runs over the left shoulder: down the chest and down the back to the right hip, joined by a strap over the top)
-    if (L.sash) body.box(L.sash, -.005, .2, .103, .08, .3, .014, 0, 0, .72).box(L.sash, -.005, .2, -.099, .08, .3, .014, 0, 0, .72)
-      .box(L.sash, -.115, .322, .002, .085, .022, .215).box(d(L.sash, -.12), -.115, .3, .002, .088, .03, .2)
-      .box('#2f8fd0', .1, .1, .106, .05, .05, .012).box(L.sash, .115, .075, .106, .03, .06, .01, 0, 0, -.3);
+    // (kept inside the body's outline: it ends just above the belt, with a small knot, so nothing pokes out at the hip)
+    if (L.sash) body.box(L.sash, -.02, .222, .103, .075, .27, .014, 0, 0, .72).box(L.sash, -.02, .222, -.099, .075, .27, .014, 0, 0, .72)
+      .box(L.sash, -.115, .322, .002, .08, .022, .215).box(d(L.sash, -.12), -.115, .3, .002, .082, .03, .2)
+      .box('#2f8fd0', .065, .122, .108, .04, .04, .012);
     if (L.cape) body.box(L.cape, 0, .14, -.11, .3, .4, .03).box(d(L.cape, .15), 0, .32, -.1, .3, .04, .05);
     const bm = new THREE.Mesh(body.geometry(), mat);
     // each arm is an upper arm hanging from the shoulder and a forearm hanging from the elbow, so it can bend
