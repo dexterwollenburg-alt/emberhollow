@@ -152,6 +152,7 @@ def('fishing_rod', 'Fishing rod', ['rod'], 25);
 def('lobster_cage', 'Lobster cage', ['cage'], 60);
 def('harpoon', 'Harpoon', ['harpoon'], 120);
 def('needle', 'Needle and thread', ['needle'], 5);
+def('islander_sash', "Islander's sash", ['amulet', '#e0a83a'], 0, { equip: { slot: 'neck', atk: 1, str: 1, def: 1 }, sash: '#e0a83a', desc: "Sunset gold, with a little sea-blue anchor. Proof you passed the Islander's trial." });
 def('amulet_vigor', 'Amulet of vigor', ['amulet', '#e04848'], 300, { equip: { slot: 'neck', atk: 3, str: 3, def: 1 }, desc: 'It hums with a warm energy.' });
 def('hollow_crown', 'Hollow crown', ['crown'], 2500, { equip: { slot: 'head', atk: 4, str: 4, def: 14, req: { defence: 30 } }, col: '#e8b923', desc: 'The crown of a king who would not rest.' });
 

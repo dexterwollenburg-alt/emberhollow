@@ -161,6 +161,7 @@ function playerLook() {
   if (c('head')) { if (ITEMS[P.equip.head].hat) L.hat = c('head'); else L.helm = c('head'); } if (c('feet')) L.boots = Art.shade(c('feet'), -.3);
   if (weaponBow()) { L.bow = c('weapon'); L.bowLong = weaponBow().long; } else if (P.equip.weapon && ITEMS[P.equip.weapon].staff) L.staff = c('weapon'); else if (P.equip.weapon) L.weapon = c('weapon') || '#cfd5dd';
   if (c('shield')) L.shield = c('shield');
+  if (P.equip.neck && ITEMS[P.equip.neck].sash) L.sash = ITEMS[P.equip.neck].sash;
   return L;
 }
 
@@ -813,12 +814,27 @@ function readTasks() {
   UI.talk('Island task board', [t.map(([w, d]) => `${d ? '✔' : '○'} ${w}`).join('\n'),
     left ? `${left} still to do. When the list is done, Harbourmaster Quint on the east dock will sign you off.` : 'All done! Harbourmaster Quint on the east dock will sign you off.']);
 }
+// the Islander's trial: when the task board is done, Quint sets one last test before he signs you off. Beat a goblin,
+// then bring him food, metal and wood for the voyage. Passing it earns the Islander's sash.
+// states: 0 not started, 1 beat a goblin, 2 bring the supplies, 3 done
+const GRAD_NEED = [[id => /^cooked_/.test(id), 'something cooked to eat'], [id => id === 'bronze_bar', 'a bronze bar'], [id => id === 'logs', 'some logs']];
 function harbourTalk() {
-  const N = 'Harbourmaster Quint', left = islandTasks().filter(x => !x[1]);
-  if (P.flags.signedOff) UI.talk(N, ['You are on my list for the first ship to the mainland. She is still being fitted out.', 'When she sails, you will be aboard. Until then the island is yours to wander.']);
-  else if (left.length) UI.talk(N, ['Off the island? Not yet, friend. Everyone finishes the task board in the square first.', 'You still have to do: ' + left.map(x => x[0].replace(/ \(.*\)/, '')).join('; ') + '.']);
-  else UI.talk(N, ['Let me see your list... every box ticked. Well done.', 'I am signing you off. When the ship to the mainland sails, you will be on it, with the starter kit your teachers gave you. Everything else stays here.'],
-    () => { P.flags.signedOff = 1; questMsg('Harbourmaster Quint signs you off Tutorial Island!'); if (!G.fast) Sfx.play('level'); });
+  const N = 'Harbourmaster Quint', left = islandTasks().filter(x => !x[1]), g = P.quests.grad || 0;
+  if (g === 3) UI.talk(N, ['You are on my list for the first ship to the mainland. She is still being fitted out.', 'When she sails, you will be aboard, sash and all. Until then the island is yours to wander.']);
+  else if (left.length && !P.flags.signedOff) UI.talk(N, ['Off the island? Not yet, friend. Everyone finishes the task board in the square first.', 'You still have to do: ' + left.map(x => x[0].replace(/ \(.*\)/, '')).join('; ') + '.']);
+  else if (g === 0) UI.talk(N, ['Let me see your list... every box ticked. Well done.', "One last thing before I sign you off: the Islander's trial. The mainland is not as kind as this place.",
+    'First, beat a goblin in a fair fight. They camp in the hills to the north-east. Then bring me supplies for the voyage: something cooked to eat, a bronze bar, and some logs.', "Do that, and you will wear the Islander's sash."],
+    () => { P.quests.grad = 1; questMsg("Quest started: The Islander's trial. Beat a goblin."); });
+  else if (g === 1) UI.talk(N, ['Have you beaten a goblin yet? They camp in the hills to the north-east.', 'Eat when you are hurt, and keep your combat style in mind.']);
+  else {
+    const miss = GRAD_NEED.filter(([f]) => !P.inv.some(s => s && f(s.id)));
+    if (miss.length) { UI.talk(N, ['A goblin, eh? Good. Now the supplies.', 'You still need to bring me ' + miss.map(m => m[1]).join(', ') + '.']); return; }
+    UI.talk(N, ["Food, metal and wood: everything a traveller needs. You have passed the Islander's trial.", 'Here is your sash. Wear it with pride. I am signing you off: when the ship to the mainland sails, you will be on it.'], () => {
+      for (const [f] of GRAD_NEED) { const s = P.inv.find(s => s && f(s.id)); removeItem(s.id, 1); }
+      giveItem('islander_sash'); P.quests.grad = 3; P.flags.signedOff = 1; UI.dirty = true;
+      questMsg("Quest complete: The Islander's trial! Harbourmaster Quint signs you off Tutorial Island."); if (!G.fast) Sfx.play('level'); fx(P.x, P.y, 'level', 30, '#2f8fd0');
+    });
+  }
 }
 // the practice pit, west of the Practice Yard: rats that bite first, somewhere safe to learn what danger feels like
 const PIT = { x0: 22, y0: 53, x1: 24, y1: 57, gate: [23, 51] };
