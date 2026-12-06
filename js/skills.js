@@ -137,7 +137,7 @@ const COURSES = {
   pond: { name: 'Pondside Course', lvl: 1, lap: 30, obs: [
     { at: [30, 24], t: 'agilog', k: 'e5', name: 'Balance log', verb: 'Walk-across', xp: 7, from: [29, 24], path: [[30, 24, .32], [31, 24, .32], [32, 24, .32], [33, 24, .32], [34, 24, .32], [35, 24, 0]], say: 'You walk carefully along the log...' },
     { at: [36, 26], t: 'agilnet', name: 'Climbing net', verb: 'Climb-over', xp: 8, from: [36, 25], path: [[36, 25, .5], [36, 26, 1.35], [36, 26, 1.1], [36, 27, 0]], say: 'You climb up and over the net...' },
-    { at: [35, 31], t: 'agilrope', name: 'Rope swing', verb: 'Swing-on', xp: 9, from: [36, 31], path: [[35, 31, .35], [34, 31, .75], [33, 31, .9], [32, 31, .75], [31, 31, 0]], say: 'You grab the rope and swing out over the pond...' },
+    { at: [35, 31], t: 'agilrope', name: 'Rope swing', verb: 'Swing-on', xp: 9, from: [36, 31], path: [[35, 31, .15], [34, 31, .3], [33, 31, .35], [32, 31, .3], [31, 31, 0]], say: 'You grab the rope and swing out over the pond...' },
     { at: [30, 33], t: 'agilwall', name: 'Low wall', verb: 'Climb-over', xp: 6, from: [31, 33], path: [[31, 33, .25], [30, 33, .78], [29, 33, 0]], say: 'You scramble over the wall...' },
     { at: [29, 32], t: 'agilog', k: 'n5', name: 'Balance log', verb: 'Walk-across', xp: 7, from: [29, 33], path: [[29, 32, .32], [29, 31, .32], [29, 30, .32], [29, 29, .32], [29, 28, .32], [29, 27, 0]], say: 'You walk carefully along the log...' },
   ] },

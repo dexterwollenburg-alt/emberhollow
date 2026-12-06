@@ -10,7 +10,7 @@ THREE.ShaderChunk.begin_vertex += '\nvDetP = position;';
 THREE.ShaderChunk.color_fragment += '\n{ vec3 q = floor(vDetP * 16.0 + .001); float n = ehHash(q) - .5, n2 = ehHash(floor(vDetP * 4.0 + .001)) - .5; float d = mod(q.x + q.y + q.z, 2.0) - .5; diffuseColor.rgb *= 1.0 + n * .11 + n2 * .06 + d * .03; }';
 
 const Render = (() => {
-  const T = World.T, V3 = THREE.Vector3;
+  const T = World.T, V3 = THREE.Vector3; const _rv = new THREE.Vector3(), _down = new THREE.Vector3(0, -1, 0);
   const cv = $('#world'), fxc = $('#fx'), fx2 = fxc.getContext('2d'), mm = $('#minimap'), mctx = mm.getContext('2d');
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, stencil: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1366,7 +1366,7 @@ const Render = (() => {
   // ---------- everything else that stands still ----------
   const fruitMat = VC(), emberMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x7a2a08 }), fruits = [];
   function fruit(o, mat, show) { const F = new Builder(); fruits.push({ o, F, mat: mat || fruitMat, show }); return F; }
-  const anim = { fires: [], spots: [], glows: [], sails: [], boats: null, fountains: [], spin: [] }, LIGHT_SRC = [];
+  const anim = { fires: [], spots: [], glows: [], sails: [], boats: null, fountains: [], spin: [], ropes: [] }, LIGHT_SRC = [];
   // lamp glass and lit windows of the lighthouse: plain by day, glowing after dark
   const glowMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0xffb050, emissiveIntensity: 0 });
   const crystalMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a8090 });
@@ -2090,21 +2090,28 @@ const Render = (() => {
           break;
         }
         case 'agilnet': {
-          // an A-frame of posts with a rope net down each side
-          for (const a of [-.5, .5]) B.box('#6b4423', x + a, y + .78, z, .08, 1.56, .08);
-          B.box('#5a3a1e', x, y + 1.5, z, 1.1, .07, .07);
+          // an A-frame: two pairs of posts leaning in to a ridge pole, and a rope net down both faces, so you climb up
+          // the near side (north), over the top and down the far side
+          const H = 1.55, D = .62, L = Math.hypot(D, H), tilt = Math.atan2(D, H);
+          B.box('#5a3a1e', x, y + H, z, 1.2, .08, .08);
           for (const sd of [-1, 1]) {
-            const tilt = sd * Math.atan2(.46, 1.42), len = Math.hypot(.46, 1.42);
-            for (let i = 0; i < 6; i++) B.box('#c9b98a', x - .38 + i * .152, y + .76, z + sd * .23, .022, len, .022, 0, -tilt);
-            for (let k = 1; k < 6; k++) { const t = k / 6; B.box('#b8a878', x, y + 1.47 - t * 1.42, z + sd * t * .46, .82, .022, .022); }
-            B.box('#6b4423', x, y + .04, z + sd * .48, 1, .06, .06);
+            for (const a of [-.52, .52]) B.box('#6b4423', x + a, y + H / 2, z + sd * D / 2, .08, L, .08, 0, -sd * tilt);
+            for (let i = 0; i < 7; i++) B.box('#c9b98a', x - .42 + i * .14, y + H / 2, z + sd * D / 2, .024, L, .024, 0, -sd * tilt);
+            for (let k = 1; k < 7; k++) { const t = k / 7; B.box('#b8a878', x, y + H - t * H, z + sd * t * D, .9, .024, .024); }
+            B.box('#6b4423', x, y + .04, z + sd * D, 1.12, .07, .07);
           }
           break;
         }
         case 'agilrope': {
           // a post and a long beam over the pond, with a knotted rope hanging from its end
           B.box('#6b4423', x, y + 1.35, z, .14, 2.7, .14).box('#5a3a1e', x - 1.2, y + 2.64, z, 2.6, .12, .12).box('#6b4423', x - .45, y + 2.2, z, .08, 1.05, .08, 0, 0, -.75)
-            .box('#5a3a1e', x + .3, y + .05, z, .5, .1, .3).add(CYL12, '#c9b98a', M(x - 2.3, y + 2.05, z, .04, 1.18, .04)).add(ICO, '#b8a878', M(x - 2.3, y + 1.45, z, .12, .12, .12));
+            .box('#5a3a1e', x + .3, y + .05, z, .5, .1, .3);
+          { // the rope hangs from the end of the beam and swings (see the rope update in draw)
+            const g = new THREE.Group(), rope = new THREE.Mesh(CYL12, new THREE.MeshLambertMaterial({ color: 0xc9b98a }));
+            rope.scale.set(.04, 1, .04); rope.position.y = -.5; rope.castShadow = true; g.add(rope); g.position.set(x - 2.3, y + 2.64, z);
+            const knot = new THREE.Mesh(ICO, new THREE.MeshLambertMaterial({ color: 0xb8a878, flatShading: true })); knot.scale.setScalar(.12); knot.castShadow = true;
+            scene.add(g, knot); anim.ropes.push({ g, knot, px: x - 2.3, py: y + 2.64, pz: z, len: 1.18 });
+          }
           break;
         }
         case 'agilwall':
@@ -3507,7 +3514,7 @@ const Render = (() => {
     if (a.kind === 'make') { const st = a.r.station, M = MAKE_POSE[st] || [st === 'anvil' ? 'smith' : st === 'furnace' ? 'smelt' : st === 'range' ? 'stir' : 'craft', st === 'anvil' ? 'hammer' : null];
       return { kind: M[0], tool: M[1], face: a.obj.x != null ? [a.obj.x, a.obj.y] : null }; }
     if (a.kind === 'fire' || a.kind === 'plant' || a.kind === 'harvest') return { kind: 'kneel', face: a.obj ? [a.obj.x, a.obj.y] : null };
-    if (a.kind === 'agil') return a.ob.t === 'agilnet' || a.ob.t === 'agilwall' ? { kind: 'reach' } : null;
+    if (a.kind === 'agil') { const t = a.ob.t; return { kind: t === 'agilog' ? 'balance' : t === 'agilnet' ? 'climb' : t === 'agilrope' ? (a.i > 0 && a.i < a.ob.path.length ? 'swing' : 'reach') : 'vault', agil: true }; }
     if (a.kind === 'tele') return { kind: 'reach' };
     if (a.kind === 'offer') return { kind: 'kneel', face: [a.obj.x, a.obj.y] };
     if (a.kind === 'steal') return { kind: 'reach', face: [a.obj.x, a.obj.y] };
@@ -3702,7 +3709,7 @@ const Render = (() => {
     p.side = 0; p.ahead = 1;
     const locked = e === P && moving && G.stick && Combat.on && Combat.lockOn && lockOk(Combat.lock);
     if (locked) { const rel = Math.atan2(G.stick[0], G.stick[1]) - (P.yaw || 0); p.side = Math.sin(rel); p.ahead = Math.cos(rel); p.lx *= .4; p.rx *= .4; }
-    if (work && !moving) {
+    if (work && (!moving || work.agil)) {
       const k = work.kind;
       if (k === 'chop') { const [a, hit] = swingCurve((now % 1000) / 1000, -2.4, -.55, -.8); p.rx = a; p.re = -1.15 * (1 - hit) - .12; p.rz = -.42; p.ty = -.4 + hit * .65; p.tx = hit * .18; p.legs = .15; p.two = true; }
       else if (k === 'mine') { const [a, hit] = swingCurve((now % 1150) / 1150, -2.9, -.85, -1); p.rx = a; p.re = -1.1 * (1 - hit) - .15; p.rz = -.3; p.tx = -.12 + hit * .42; p.bob = -hit * .04; p.legs = .2; p.two = true; }
@@ -3768,8 +3775,14 @@ const Render = (() => {
       else if (k === 'dip') { const u = (now % 2200) / 2200, q = u < .3 ? ease(u / .3) : u < .5 ? 1 : 1 - ease((u - .5) / .5); p.rx = p.lx = mix(-1.5, -.7, q); p.re = p.le = mix(-1.2, -.5, q); p.rz = -.25; p.lz = .25; p.tx = .15 + q * .2; }
       // crawling through a squeeze, flat on the belly (the body is laid down elsewhere)
       else if (k === 'crawl') { const t = now / 180; p.crawl = true; p.rx = -2.6 + Math.sin(t) * .5; p.lx = -2.6 - Math.sin(t) * .5; p.re = p.le = -.3; p.legs = Math.sin(t) * .4; p.hx = -.9; }
+      // on a balance log: arms out wide, the body wobbling a little from side to side as you step
+      else if (k === 'balance') { const t = now / 330 + seed, w = Math.sin(t) * .22; p.lx = -.15; p.rx = -.15; p.lz = 1.35 + w; p.rz = -1.35 + w; p.le = p.re = -.12; p.hx = -.12; p.tx = .06; p.ty = w * .5; }
+      // on the rope swing: both hands high on the rope, knees drawn up as you fly out over the water
+      else if (k === 'swing') { const t = now / 260; p.rx = p.lx = -2.95; p.re = p.le = -.15; p.rz = -.08; p.lz = .08; p.legs = .75 + Math.sin(t) * .1; p.tx = -.08 + Math.sin(t) * .05; p.hx = .12; }
+      // over the low wall: hands down on the top, a hop over
+      else if (k === 'vault') { const t = now / 200; p.rx = p.lx = -.9; p.re = p.le = -.4; p.rz = -.15; p.lz = .15; p.tx = .3; p.legs = .5 + Math.sin(t) * .2; }
       // climbing: hands reaching up one over the other
-      else if (k === 'climb') { const t = now / 220; p.rx = -2.7 + Math.sin(t) * .35; p.lx = -2.7 - Math.sin(t) * .35; p.re = -.4 - Math.max(0, Math.sin(t)) * .5; p.le = -.4 - Math.max(0, -Math.sin(t)) * .5; p.rz = -.2; p.lz = .2; p.legs = Math.sin(t) * .5; p.hx = -.3; }
+      else if (k === 'climb') { const t = now / 200; p.rx = -2.7 + Math.sin(t) * .35; p.lx = -2.7 - Math.sin(t) * .35; p.re = -.4 - Math.max(0, Math.sin(t)) * .5; p.le = -.4 - Math.max(0, -Math.sin(t)) * .5; p.rz = -.2; p.lz = .2; p.legs = Math.sin(t) * .5; p.hx = -.3; }
       // edging along a ledge, back to the wall, arms spread against the rock
       else if (k === 'ledge') { const t = now / 300; p.lx = -.2; p.rx = -.2; p.lz = 1.2 + Math.sin(t) * .1; p.rz = -1.2 + Math.sin(t) * .1; p.le = p.re = -.2; p.tx = -.12; p.legs = Math.abs(Math.sin(t)) * .3; }
       // pulling a plant: a firm two-handed tug
@@ -4012,6 +4025,17 @@ const Render = (() => {
     if (anim.boats) anim.boats.position.y = Math.sin(now / 900) * .025;
     for (const g of anim.glows) g.material.color.setHSL(.07, 1, .5 + Math.sin(now / 120) * .05);
     for (const g of anim.spin) { g.m.rotation.y = now / 900 + g.s; g.m.position.y = g.y + Math.sin(now / 600 + g.s) * .06; }
+    // the rope swing: held, it runs from the beam to your hands; let go, it swings back and forth and settles
+    for (const r of anim.ropes) {
+      const pm = models.get(P), held = pm && P.action && P.action.kind === 'agil' && P.action.ob.t === 'agilrope' && P.action.i > 0;
+      let tx, ty, tz;
+      if (held) { const q = pm.root.position; tx = q.x + Math.sin(pm.yaw) * .1; tz = q.z + Math.cos(pm.yaw) * .1; ty = q.y + pm.height + .3; r.let = now; }
+      else { const k = Math.max(0, 1 - (now - (r.let || -1e9)) / 4000), sw = Math.sin((now - (r.let || 0)) / 380) * .55 * k + Math.sin(now / 1700 + r.px) * .03;
+        tx = r.px + Math.sin(sw) * r.len; tz = r.pz; ty = r.py - Math.cos(sw) * r.len; }
+      _rv.set(tx - r.px, ty - r.py, tz - r.pz); const len = _rv.length() || 1;
+      r.g.quaternion.setFromUnitVectors(_down, _rv.multiplyScalar(1 / len)); r.g.scale.set(1, len, 1);
+      r.knot.position.set(tx, ty - (held ? .05 : 0), tz); r.knot.visible = !held;
+    }
     for (const f of fruits) if (f.m) f.m.visible = f.show ? f.show(f) : !f.o.dead;
     for (const s of anim.spots) {
       const u = ((now / 1400 + s.seed / 100) % 1); s.ring.scale.setScalar(.6 + u * 1.4); s.ring.material.opacity = .75 * (1 - u); s.ring.position.x = s.o.x; s.ring.position.z = s.o.y;
