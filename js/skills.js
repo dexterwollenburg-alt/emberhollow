@@ -142,7 +142,7 @@ const COURSES = {
   pond: { name: 'Pondside Course', lvl: 1, lap: 30, obs: [
     { at: [30, 24], t: 'agilog', k: 'e5', name: 'Balance log', verb: 'Walk-across', xp: 7, from: [29, 24], path: [[30, 24, .32], [31, 24, .32], [32, 24, .32], [33, 24, .32], [34, 24, .32], [35, 24, 0]], say: 'You walk carefully along the log...' },
     { at: [36, 26], t: 'agilnet', name: 'Climbing net', verb: 'Climb-over', xp: 8, from: [36, 25], path: [[36, 25, .5], [36, 26, 1.35], [36, 26, 1.1], [36, 27, 0]], say: 'You climb up and over the net...' },
-    { at: [35, 31], t: 'agilrope', name: 'Rope swing', verb: 'Swing-on', xp: 9, from: [36, 31], path: [[35, 31, .15], [34, 31, .3], [33, 31, .35], [32, 31, .3], [31, 31, 0]], say: 'You grab the rope and swing out over the pond...' },
+    { at: [35, 31], t: 'agilrope', name: 'Rope swing', verb: 'Swing-on', xp: 9, from: [33, 29], path: [[33, 30, 0], [33, 30, 0], [33, 31, 0], [33, 32, 0], [33, 33, 0], [33, 33, 0]], say: 'You grab the rope and swing out over the pond...' },
     { at: [30, 33], t: 'agilwall', name: 'Low wall', verb: 'Climb-over', xp: 6, from: [31, 33], path: [[31, 33, .25], [30, 33, .78], [29, 33, 0]], say: 'You scramble over the wall...' },
     { at: [29, 32], t: 'agilog', k: 'n5', name: 'Balance log', verb: 'Walk-across', xp: 7, from: [29, 33], path: [[29, 32, .32], [29, 31, .32], [29, 30, .32], [29, 29, .32], [29, 28, .32], [29, 27, 0]], say: 'You walk carefully along the log...' },
   ] },
@@ -151,10 +151,9 @@ for (const id in COURSES) COURSES[id].obs.forEach((ob, i) => { ob.c = COURSES[id
 Object.assign(OBJ_DESC, { agilog: 'A log laid across the course. Mind your footing.', agilnet: 'A climbing net, strung tight between two posts.', agilrope: 'A rope hanging over the pond. Hold on tight.', agilwall: 'A low stone wall. Nothing a nimble person cannot get over.' });
 const agilBusy = () => !!(P && P.action && P.action.kind === 'agil');
 // the wall, the logs and the net can be crossed from either end: the same steps mirrored about the middle, starting
-// from the far end. The rope swing only goes one way, out over the pond.
+// from the far end. The rope swing too: from either bank across the pond.
 function agilBack(ob) {
   if (ob.back !== undefined) return ob.back;
-  if (ob.t === 'agilrope') return ob.back = null;
   const end = ob.path[ob.path.length - 1], cx = ob.from[0] + end[0], cy = ob.from[1] + end[1];
   return ob.back = Object.assign(Object.create(ob), { from: [end[0], end[1]], path: ob.path.map(([x, y, l]) => [cx - x, cy - y, l]), back: null });
 }
@@ -168,14 +167,15 @@ function startAgility(o) {
   const ob = o.agil && agilSide(o.agil); if (!ob) return;
   if (lvl('agility') < ob.c.lvl) { msg(`You need an Agility level of ${ob.c.lvl} to use the ${ob.c.name}.`); return; }
   if (P.x !== ob.from[0] || P.y !== ob.from[1]) { P.goal = { kind: 'obj', obj: o, at: ob.from }; return; }
-  P.action = { kind: 'agil', ob, i: 0 }; P.agilBase = ob.from;
+  P.action = { kind: 'agil', ob, i: 0 }; P.agilBase = ob.from; P.anim = G.tick;
   msg(ob.say, 'dim');
 }
 function agilTick(a) {
   const ob = a.ob;
   if (a.i < ob.path.length) {
     const [x, y, l] = ob.path[a.i++];
-    if (x !== P.x || y !== P.y) { face(P, x, y); P.x = x; P.y = y; P.trail.push([x, y]); }
+    // the rope swing is drawn as one leap and swing (render3d.js), so the tile moves on without a walk to it
+    if (x !== P.x || y !== P.y) { face(P, x, y); P.x = x; P.y = y; if (ob.t === 'agilrope') P.trail = [[x, y]]; else P.trail.push([x, y]); }
     P.lift = l; P.anim = G.tick; return;
   }
   P.action = null; P.lift = null;

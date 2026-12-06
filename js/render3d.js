@@ -2164,14 +2164,14 @@ const Render = (() => {
           break;
         }
         case 'agilrope': {
-          // a post and a long beam over the pond, with a knotted rope hanging from its end
+          // a post and a long beam over the pond, with a knotted rope hanging from it over the middle of the water
           B.box('#6b4423', x, y + 1.35, z, .14, 2.7, .14).box('#5a3a1e', x - 1.2, y + 2.64, z, 2.6, .12, .12).box('#6b4423', x - .45, y + 2.2, z, .08, 1.05, .08, 0, 0, -.75)
             .box('#5a3a1e', x + .3, y + .05, z, .5, .1, .3);
           { // the rope hangs from the end of the beam and swings (see the rope update in draw)
             const g = new THREE.Group(), rope = new THREE.Mesh(CYL12, new THREE.MeshLambertMaterial({ color: 0xc9b98a }));
-            rope.scale.set(.04, 1, .04); rope.position.y = -.5; rope.castShadow = true; g.add(rope); g.position.set(x - 2.3, y + 2.64, z);
+            rope.scale.set(.04, 1, .04); rope.position.y = -.5; rope.castShadow = true; g.add(rope); g.position.set(x - 2, y + 2.64, z);
             const knot = new THREE.Mesh(ICO, new THREE.MeshLambertMaterial({ color: 0xb8a878, flatShading: true })); knot.scale.setScalar(.12); knot.castShadow = true;
-            scene.add(g, knot); anim.ropes.push({ g, knot, px: x - 2.3, py: y + 2.64, pz: z, len: 1.18 });
+            scene.add(g, knot); anim.ropes.push({ g, knot, px: x - 2, py: y + 2.64, pz: z, len: 1.18 });
           }
           break;
         }
@@ -3578,7 +3578,7 @@ const Render = (() => {
     // on the net you face it all the way: up the near side, then over the top and back down the far side facing it still
     if (a.kind === 'agil' && a.ob.t === 'agilnet') { const [ax, ay] = a.ob.at, [fx, fy] = a.ob.from, dx = Math.sign(ax - fx), dy = Math.sign(ay - fy), up = a.i < 3 ? 1 : -1;
       return { kind: 'netclimb', down: up < 0, face: [ax + dx * up * 60, ay + dy * up * 60], agil: true }; }
-    if (a.kind === 'agil') { const t = a.ob.t; return { kind: t === 'agilog' ? 'balance' : t === 'agilnet' ? 'climb' : t === 'agilrope' ? (a.i > 0 && a.i < a.ob.path.length ? 'swing' : 'reach') : 'vault', agil: true }; }
+    if (a.kind === 'agil') { const t = a.ob.t; return { kind: t === 'agilog' ? 'balance' : t === 'agilnet' ? 'climb' : t === 'agilrope' ? 'ropeswing' : 'vault', agil: true }; }
     if (a.kind === 'tele') return { kind: 'reach' };
     if (a.kind === 'offer') return { kind: 'kneel', face: [a.obj.x, a.obj.y] };
     if (a.kind === 'steal') return { kind: 'reach', face: [a.obj.x, a.obj.y] };
@@ -3846,6 +3846,15 @@ const Render = (() => {
       else if (k === 'netclimb') { const t = (work.down ? -now : now) / 200, s = Math.sin(t); p.rx = -1.85 + s * .3; p.lx = -1.85 - s * .3; p.re = -.55 - Math.max(0, s) * .45; p.le = -.55 - Math.max(0, -s) * .45; p.rz = -.12; p.lz = .12; p.legs = .35 + s * .35; p.tx = .28; p.hx = work.down ? .15 : -.15; }
       // on the rope swing: both hands high on the rope, knees drawn up as you fly out over the water
       else if (k === 'swing') { const t = now / 260; p.rx = p.lx = -2.95; p.re = p.le = -.15; p.rz = -.08; p.lz = .08; p.legs = .75 + Math.sin(t) * .1; p.tx = -.08 + Math.sin(t) * .05; p.hx = .12; }
+      // the rope swing (phases set by the rope positioning in draw): a sprint to the bank, a leap with both arms out for
+      // the rope, a pendulum swing with the legs kicking forward, letting go and flying on, then landing with bent knees
+      else if (k === 'ropeswing') { const q = work.q || 0; p.rz = -.1; p.lz = .1;
+        if (!work.ph) { const t = now / 68, w = Math.sin(t), c = Math.cos(t); p.legs = w * .9; p.kl = .2 + Math.max(0, -c) * 1.45; p.kr = .2 + Math.max(0, c) * 1.45; p.both = true;
+          p.lx = -w * 1.05 - .15; p.rx = w * 1.05 - .15; p.le = p.re = -1.35; p.lz = -.12; p.rz = .12; p.tx = .24; }
+        else if (work.ph === 1) { p.rx = p.lx = mix(-1.3, -2.85, q); p.re = p.le = -.1; p.pair = true; p.legs = -.35 - Math.sin(q * Math.PI) * .45; p.kl = p.kr = .5 + Math.sin(q * Math.PI) * .6; p.tx = .25 - q * .2; }
+        else if (work.ph === 2) { p.rx = p.lx = -2.95; p.re = p.le = -.12; p.rz = -.06; p.lz = .06; p.pair = true; p.legs = mix(.25, -1.0, q); p.kl = p.kr = mix(.9, .25, q); p.tx = mix(.12, -.22, q); p.hx = .1; }
+        else if (work.ph === 3) { p.rx = p.lx = mix(-2.7, -1.2, q); p.re = p.le = -.2; p.lz = -.35 * q; p.rz = .35 * q; p.pair = true; p.legs = mix(-.9, -.3, q); p.kl = p.kr = mix(.3, .7, q); p.tx = mix(-.2, .15, q); }
+        else { p.rx = p.lx = mix(-1.1, -.2, q); p.re = p.le = -.3; p.lz = -.3 * (1 - q); p.rz = .3 * (1 - q); p.crouch = .6 * (1 - q); p.tx = .2 * (1 - q); } }
       // over the low wall: hands down on the top, a hop over
       // reach for the top, plant both hands and swing the knees up and over, then drop down and land with bent legs
       else if (k === 'vault') { const sv = work.s != null ? work.s : 0; p.rz = -.12; p.lz = .12; p.legs = 0; p.kl = p.kr = .1;
@@ -3917,7 +3926,7 @@ const Render = (() => {
     const pp = m.pp || (m.pp = {}); for (const f of POSE_F) pp[f] = p[f];
     // crouched (a fighting stance): both thighs forward, knees bent twice as far, the hips lowered to keep the feet down
     const cr = p.crouch;
-    m.legs[0].rotation.set(p.legs * p.ahead - cr, 0, Math.max(0, p.legs) * p.side * .7); m.legs[1].rotation.set((moving ? -p.legs : -p.legs * .3) * p.ahead - cr, 0, Math.max(0, -p.legs) * p.side * .7);
+    m.legs[0].rotation.set(p.legs * p.ahead - cr, 0, Math.max(0, p.legs) * p.side * .7); m.legs[1].rotation.set((p.pair ? p.legs : moving || p.both ? -p.legs : -p.legs * .3) * p.ahead - cr, 0, Math.max(0, -p.legs) * p.side * .7);
     if (m.knees) {
       m.knees[0].rotation.x = p.kl + cr * 2; m.knees[1].rotation.x = p.kr + cr * 2; p.bob -= HIP * (1 - Math.cos(cr)) * sc;
       // kneeling at work: one foot planted in front, the other knee on the ground
@@ -4100,11 +4109,11 @@ const Render = (() => {
     for (const g of anim.spin) { g.m.rotation.y = now / 900 + g.s; g.m.position.y = g.y + Math.sin(now / 600 + g.s) * .06; }
     // the rope swing: held, it runs from the beam to your hands; let go, it swings back and forth and settles
     for (const r of anim.ropes) {
-      const pm = models.get(P), held = pm && P.action && P.action.kind === 'agil' && P.action.ob.t === 'agilrope' && P.action.i > 0;
+      const pm = models.get(P), held = pm && P._onRope === r;
       let tx, ty, tz;
       if (held) { const q = pm.root.position; tx = q.x + Math.sin(pm.yaw) * .1; tz = q.z + Math.cos(pm.yaw) * .1; ty = q.y + pm.height + .3; r.let = now; }
       else { const k = Math.max(0, 1 - (now - (r.let || -1e9)) / 4000), sw = Math.sin((now - (r.let || 0)) / 380) * .55 * k + Math.sin(now / 1700 + r.px) * .03;
-        tx = r.px + Math.sin(sw) * r.len; tz = r.pz; ty = r.py - Math.cos(sw) * r.len; }
+        tx = r.px; tz = r.pz + Math.sin(sw) * r.len; ty = r.py - Math.cos(sw) * r.len; }
       _rv.set(tx - r.px, ty - r.py, tz - r.pz); const len = _rv.length() || 1;
       r.g.quaternion.setFromUnitVectors(_down, _rv.multiplyScalar(1 / len)); r.g.scale.set(1, len, 1);
       r.knot.position.set(tx, ty - (held ? .05 : 0), tz); r.knot.visible = !held;
@@ -4147,6 +4156,23 @@ const Render = (() => {
       if (work && work.kind === 'vault' && P.action && P.action.ob) { const [ax, az] = P.action.ob.at, [fx, fz] = P.action.ob.from, dx = Math.sign(ax - fx), dz = Math.sign(az - fz);
         const sv = Math.max(-1, Math.min(1, (x - ax) * dx + (z - az) * dz)); work.s = sv;
         y = heightAt(ax, az) + 1.05 * Math.max(0, 1 - (sv / .8) ** 2); P._ly = y; }
+      // the rope swing, run by the clock rather than the steps: sprint to the bank, leap and catch the rope, swing out on it
+      // like a pendulum from the end of the beam, let go at the top of the swing and fly on to land on the far bank
+      if (e === P) P._onRope = null;
+      if (work && work.kind === 'ropeswing' && P.action && P.action.ob && anim.ropes.length) {
+        const a = P.action, ob = a.ob; if (a.t0 == null) a.t0 = now;
+        const r = anim.ropes.reduce((b, q) => Math.hypot(q.px - ob.at[0], q.pz - ob.at[1]) < Math.hypot(b.px - ob.at[0], b.pz - ob.at[1]) ? q : b);
+        const [fx, fz] = ob.from, end = ob.path[ob.path.length - 1], L = Math.hypot(end[0] - fx, end[1] - fz), ux = (end[0] - fx) / L, uz = (end[1] - fz) / L;
+        const g0 = heightAt(fx, fz), g1 = heightAt(end[0], end[1]), hand = m.height + .3, s0 = (r.px - fx) * ux + (r.pz - fz) * uz;
+        const R = Math.max(.6, r.py - hand - Math.min(g0, g1) - .22), th = 1.05, gy = r.py - R * Math.cos(th) - hand, sg = s0 - R * Math.sin(th), sr = s0 + R * Math.sin(th);
+        const T = now - a.t0, run = .3, side = 0; let sa, off = 0, ph, q;
+        if (T < 380) { ph = 0; q = T / 380; sa = run * q; y = g0; off = side; }
+        else if (T < 820) { ph = 1; q = (T - 380) / 440; sa = mix(run, sg, q); y = mix(g0, gy, q) + Math.sin(q * Math.PI) * .45; off = side * (1 - q); }
+        else if (T < 2300) { ph = 2; q = (T - 820) / 1480; const phi = -th * Math.cos(Math.PI * q); sa = s0 + R * Math.sin(phi); y = r.py - R * Math.cos(phi) - hand; P._onRope = r; }
+        else if (T < 2850) { ph = 3; q = (T - 2300) / 550; sa = mix(sr, L, q); y = mix(gy, g1, q * q) + Math.sin(q * Math.PI) * .25; }
+        else { ph = 4; q = Math.min(1, (T - 2850) / 450); sa = L; y = g1; }
+        x = fx + ux * sa - uz * off; z = fz + uz * sa + ux * off; work.ph = ph; work.q = q; work.face = [x + ux * 60, z + uz * 60]; P._ly = y; P._lyOn = true;
+      }
       let yawTo = e.free && !e.blendAt && e.yaw != null ? e.yaw : dirYaw(e.dir);
       if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
       if (e !== P && UI.dlg && UI.dlg.npc === e) { const qx = P.fx != null ? P.fx : P.x, qz = P.fy != null ? P.fy : P.y; if (Math.hypot(qx - x, qz - z) > .2) yawTo = Math.atan2(qx - x, qz - z); }
