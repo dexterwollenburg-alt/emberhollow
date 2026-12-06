@@ -265,18 +265,25 @@ function objVerb(o) {
   return null;
 }
 // the level a thing needs before you can use it, if it needs more than level 1: [skill, level], or null
-function levelNeed(o) {
+function levelNeed(o, any) {
   if (!o) return null;
   const r = o.t === 'tree' ? ['woodcutting', TREES[o.k] && TREES[o.k].lvl] : o.t === 'rock' ? ['mining', ROCKS[o.k] && ROCKS[o.k].lvl]
     : o.t === 'fish' && FISHING[o.k] ? ['fishing', FISHING[o.k].fish[0][1]] : FORAGE[o.t] ? ['foraging', FORAGE[o.t].lvl]
     : o.t === 'stall' && STALLS[o.k] ? ['thieving', STALLS[o.k].lvl] : o.t === 'gob_chest' ? ['thieving', CHEST_LVL]
     : o.agil ? ['agility', o.agil.c.lvl] : o.cave ? ['spelunking', o.cave.lvl || o.cave.c.lvl]
-    : o.t === 'runealtar' && RC[o.k] ? ['runecrafting', RC[o.k].lvl] : o.t === 'digspot' && DIGS[o.k] ? ['archaeology', DIGS[o.k].lvl]
+    : o.t === 'runealtar' && RC[o.k] ? ['runecraft', RC[o.k].lvl] : o.t === 'digspot' && DIGS[o.k] ? ['archaeology', DIGS[o.k].lvl]
     : o.t === 'wreck' && WRECKS[o.k] ? ['sailing', WRECKS[o.k].lvl] : o.t === 'seamark' && CHARTS[o.k] ? ['sailing', CHARTS[o.k].lvl]
     : (o.t === 'cargodrop' || o.t === 'berth') && ISLES[o.k] ? ['sailing', ZONES[ISLES[o.k].zone].lvl]
     : o.t === 'wisp' && WISPS[o.k] ? ['warding', WISPS[o.k][0]]
     : NODES[o.t] && NODES[o.t].kinds && NODES[o.t].kinds[o.k] ? [NODES[o.t].skill, NODES[o.t].kinds[o.k].lvl] : null;
-  return r && r[1] > 1 && SKILL_NAME[r[0]] ? r : null;
+  return r && r[1] && (any || r[1] > 1) && SKILL_NAME[r[0]] ? r : null;
+}
+// what Examine says: the description, with the level needed coloured by how far it is out of reach (level 1 included)
+function examineText(o) {
+  const d = objDesc(o), r = levelNeed(o, true); if (!r) return d;
+  const sk = SKILL_NAME[r[0]], span = `<span style="color:${reachCol(lvl(r[0]), r[1])}">level ${r[1]}</span>`;
+  const re = new RegExp(`Needs ${sk} level ${r[1]}`);
+  return re.test(d) ? d.replace(re, `Needs ${sk} ${span}`) : `${d} Needs ${sk} ${span}.`;
 }
 // how far a level is out of reach, as a colour: green when you have it (or, for a foe, are at least its level),
 // yellow a few levels short, orange a good way short, red far beyond you
@@ -345,7 +352,7 @@ function optionsAt(tx, ty) {
     if (XOBJ[o.t] && XOBJ[o.t].more) XOBJ[o.t].more(o, out, name);
     if (o.t === 'fire' && bestFireLog()) out.push({ label: 'Add-logs', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'feed' }) });
     if (o.t === 'altar' && (invCount('bones') || invCount('big_bones'))) out.push({ label: 'Offer-bones', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'offer' }) });
-    ex.push({ label: 'Examine', name, col: '#6fe0e8', fn: () => msg(objDesc(o)) });
+    ex.push({ label: 'Examine', name, col: '#6fe0e8', fn: () => msg(examineText(o)) });
   }
   // the building yard's paving: set down furniture you are carrying (skills2.js)
   if (!o && typeof yardOptions === 'function') yardOptions(tx, ty, out);
