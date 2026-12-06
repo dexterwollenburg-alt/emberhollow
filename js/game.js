@@ -1133,7 +1133,7 @@ function stallFront(o) { if (o.y >= 96) return [o.x, o.y + 1]; const ax = 56.5 -
 const TOWNS = { larkford: { x: 60, y: 103, r: 7, homes: [[52, 95], [66, 94], [48, 108], [72, 108], [59, 114]], ok: (x, y) => World.get(x, y) !== World.T.WATER } };
 // The inn's beds are bunks in the bunk room upstairs (a place of its own, see World.INN_UP): two to a bunk, the
 // second up the ladder. Guests walk to the foot of the stairs and arrive at the top, as you do.
-const INN_FOOT = [44, 54], INN_TOP = [156, 4], upstairs = n => n.x >= 140 && n.y < 20;
+const INN_FOOT = [47, 54], INN_TOP = [151, 4], upstairs = n => n.x >= 140 && n.y < 20;
 function bunkFor(n) {
   const up = World.buildings.find(q => q.upper); if (!up) return null;
   G.bunks = G.bunks || new Map();
