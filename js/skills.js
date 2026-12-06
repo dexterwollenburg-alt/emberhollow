@@ -285,7 +285,8 @@ function castOnItem(i) {
 
 // ============================== shops, teachers and the hooks ==============================
 SHOPS.magic = { name: "Ilse's Rune Shop", stock: ['gale_rune', 'tide_rune', 'stone_rune', 'ember_rune', 'spirit_rune', 'storm_rune', 'weave_rune', 'oak_staff', 'gale_staff', 'ember_staff', 'mage_hat', 'mage_robe', 'mage_skirt'] };
-SHOPS.apothecary = { name: "Sorrel's Apothecary", stock: ['vial', 'pestle', 'wild_herb', 'moonleaf', 'bloodthistle', 'mend_draught'] };
+// practice goods only: vials, a pestle and the herbs. No ready-made potions; you mix your own
+SHOPS.apothecary = { name: "Sorrel's Apothecary", stock: ['vial', 'pestle', 'wild_herb', 'moonleaf', 'bloodthistle'] };
 SHOPS.seeds = { name: "Tamsin's Seeds", stock: ['trowel', 'berry_seed', 'spore_cap', 'herb_seed', 'hazel_seed', 'flower_seed', 'moonleaf_seed', 'thistle_seed'] };
 SHOPS.general.stock.push('vial', 'trowel');
 
@@ -297,7 +298,10 @@ LESSONS.push(
 );
 TEACH.magic = [['Magic is a third way to fight, and a handful of useful tricks besides. Every spell burns runes: each Gale Spark costs one gale rune and one spirit rune.', 'Open the Magic tab and pick Gale Spark. From then on, attacking casts it instead of swinging your weapon. Pick it again to go back to your weapon.', 'Try it on the warding posts here. They swallow spells harmlessly.', 'A staff helps your aim, and an elemental staff gives you its rune for free. I sell both, and runes besides. Later on you will learn spells that weaken a foe, and handy ones too, like a little light to follow you about. Magic never carries you anywhere, though: prayers that take you home belong to Brother Oswin and his chapel.'], [['gale_rune', 30], ['spirit_rune', 30]]];
 TEACH.agility = [['This is the Pondside Course. Walk the log, climb the net, swing over the pond, hop the wall, walk the last log, and you are back where you started.', 'Start at the balance log just north of here: tap it and pick Walk-across. Then the next obstacle, and the next, in order.', 'Run me one whole lap and you have the way of it. Out in the world every obstacle gives you xp, and a lap done in order gives a bonus on top.', 'Better Agility makes you quicker on your feet, and opens harder courses with better rewards.'], []];
-TEACH.herblore = [['A potion needs three things: a vial of water, a herb, and something to give it its strength. And a pestle and mortar to grind them.', 'Use the bench here, or mix anywhere from your pack: right-click a herb or a vial and choose Mix.', 'Mending draughts heal. Tonics raise your fighting for a while. Better potions need moonleaf and bloodthistle, which I sell, or which you can grow yourself.'], [['pestle', 1], ['vial', 1], ['wild_herb', 1], ['berries', 1]]];
+TEACH.herblore = [['A potion needs three things: a vial of water, a herb, and one more ingredient to give it its strength. And a pestle and mortar to grind them. Here is all you need for a mending draught.',
+  'Tap my mixing bench and pick Mix, or mix anywhere you like: tap a herb or a vial in your pack and choose Mix. A wild herb and a handful of berries make a mending draught. Bring it to me when it is done.',
+  'To use a potion, tap it in your pack and pick Drink. Mending draughts heal. Tonics lift a skill for a while and then wear off: some your fighting, some your trades, like a steady hand for cutting gems.',
+  'Wild herbs grow out on the mainland, and you can grow your own from herb seeds: Gardener Tamsin at the allotments will show you how. Moonleaf and bloodthistle make the stronger potions.'], [['pestle', 1], ['vial', 1], ['wild_herb', 1], ['berries', 1]]];
 TEACH.farming = [['Every seed you forage can be planted. Dig it into one of these patches with a trowel, and it grows on its own, even while you are away.', 'Come back when it is ripe and harvest a good handful. Herbs for the apothecary, berries, nuts, flowers, all sorts.', 'Better seeds need more skill. Moonleaf and bloodthistle make the strongest potions, and emberroot is the finest crop of all.'], [['trowel', 1], ['berry_seed', 3]]];
 Object.assign(NPCS, {
   mage: { name: 'Magus Ilse', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Her robes crackle faintly when she moves.',
@@ -305,7 +309,7 @@ Object.assign(NPCS, {
   runner: { name: 'Coach Pell', opts: ['Learn', 'Talk-to'], desc: 'She has never once been seen sitting down.',
     act: [() => teach('runner'), () => UI.talk('Coach Pell', ['Again! From the top! The log, the net, the rope, the wall, the log.', `You have run ${P.flags.laps || 0} lap${P.flags.laps === 1 ? '' : 's'} so far. Keep at it!`])] },
   apothecary: { name: 'Apothecary Sorrel', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Smells of mint, and of something stronger underneath.',
-    act: [() => teach('apothecary'), () => UI.openShop('apothecary'), () => UI.talk('Apothecary Sorrel', ['Vials, pestles, and the rarer herbs. Bring me a steady hand and I will make an apothecary of you yet.'])] },
+    act: [() => teach('apothecary'), () => UI.openShop('apothecary'), () => UI.talk('Apothecary Sorrel', ['Vials, pestles, and the rarer herbs. Bring me a steady hand and I will make an apothecary of you yet.', 'The herbs in my garden here are for my own brews. Buy what you need from me, or grow your own: Tamsin at the allotments sells herb seeds.', 'Every potion is the same three things: water, a herb, and something to wake it up. Berries for mending, a mushroom for a keen eye, hazelnuts for strength.', 'A tonic will not last. Your skill creeps back down, a level a minute, so drink it just before you need it.'])] },
   gardener: { name: 'Gardener Tamsin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'There is soil under every one of her fingernails.',
     act: [() => teach('gardener'), () => UI.openShop('seeds'), () => UI.talk('Gardener Tamsin', ['These patches are free for anyone who will tend them. Plant, wait, harvest. That is all there is to it.', 'Seeds turn up when you forage. I sell the commoner ones, and a trowel if you need one.'])] },
 });

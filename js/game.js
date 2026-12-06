@@ -1428,7 +1428,7 @@ function teach(type) {
   UI.talk(N, lines, () => {
     const got = [];
     for (const [id, n] of kit) if (!invCount(id) && !P.bank.some(b => b.id === id) && !(P.equip.weapon === id || P.equip.ammo === id)) { giveItem(id, n); const nm = ITEMS[id].name.toLowerCase(); got.push(n > 1 ? n + ' ' + (/(rune|ward|candle|seed|shaft|arrow|feather|bar)$/.test(nm) ? nm + 's' : nm) : /s$/.test(nm) ? 'some ' + nm : an(nm)); }
-    if (got.length) msg(`${N} gives you ${got.join(' and ')}.`, 'quest');
+    if (got.length) msg(`${N} gives you ${got.length > 1 ? got.slice(0, -1).join(', ') + ' and ' + got[got.length - 1] : got[0]}.`, 'quest');
     for (const [sk] of ls) if (!P.lessons[sk]) { P.lessons[sk] = 1; questMsg(`Lesson started: ${SKILL_NAME[sk]}. ${LESSONS.find(l => l[0] === sk)[3]}`); }
   });
 }
