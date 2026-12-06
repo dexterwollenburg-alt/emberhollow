@@ -462,6 +462,12 @@ XOBJ.bandstand = { name: () => 'Bandstand', verb: () => 'Perform', desc: () => '
   use: o => startPerform(o) };
 // you can play anywhere, but coins only come from people who hear you: they walk up and drop them in your hat
 XINV.push((s, i, out, nm) => { const ins = INSTR.find(x => x[0] === s.id); if (ins) out.push({ label: 'Play', ...nm, fn: () => { if (agilBusy()) return; clearActivity(); P.path = []; startPerform(null, ins); } }); });
+// press and hold on yourself: Play, for each instrument you carry (js/render3d.js asks for these)
+function selfOptions() {
+  const out = [];
+  for (const ins of INSTR) if (invCount(ins[0])) out.push({ label: 'Play', name: ins[1], col: '#ffe080', fn: () => { if (agilBusy()) return; clearActivity(); P.path = []; startPerform(null, ins); } });
+  return out;
+}
 function startPerform(o, pick) {
   const ins = pick && lvl('performance') >= pick[2] ? pick : bestInstr();
   if (!ins) { msg(pick ? `You need Performance level ${pick[2]} to play the ${pick[1].toLowerCase()} well.` : 'You need an instrument you can play. Bard Lirra sells them, or build one: strings, pegs and a body.'); return; }

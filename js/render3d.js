@@ -3094,6 +3094,47 @@ const Render = (() => {
     if (k && TOOL_MESH[k]) return TOOL_MESH[k]();
     return it.tool ? toolMesh(it) : ROD();
   }
+  // instruments played: carried on the body (not the hand), in the torso's own space, with the playing pose putting
+  // the hands on them. (x to your right, y up from the hips, z forward)
+  function instMesh(id) {
+    const g = new THREE.Group(), B = new Builder(), wood = '#a8733a', dark = '#5a3a1e', gut = '#efe6cf';
+    if (id === 'reed_pipe') {
+      // seven reeds of falling length side by side, bound across with two bands, held to the lips
+      for (let i = 0; i < 7; i++) { const L = .2 - i * .019, x = -.084 + i * .028; B.box(i % 2 ? '#c8a860' : '#d8bc74', x, .43 - L / 2, .16, .026, L, .026).box('#3a2a18', x, .429, .16, .016, .004, .016); }
+      for (const y of [.38, .33]) B.box(dark, 0, y, .16, .2, .018, .034);
+    } else if (id === 'fiddle') {
+      // tucked under the chin on the left shoulder, the neck out to the left hand
+      const f = new THREE.Group(), F = new Builder(); f.position.set(-.13, .335, .13); f.rotation.order = 'YXZ'; f.rotation.set(-.12, -.5, .45);
+      F.box('#8a4a2a', 0, 0, -.02, .13, .045, .1).box('#8a4a2a', 0, 0, .08, .11, .045, .1).box('#7a3e22', 0, 0, .03, .08, .045, .04); // the waisted body
+      F.box('#2a1a10', -.025, .024, .03, .012, .002, .04).box('#2a1a10', .025, .024, .03, .012, .002, .04);                   // f-holes
+      F.box('#1e1a18', 0, .03, .17, .03, .016, .16).box('#2a1a10', 0, .015, .26, .03, .03, .04).box('#2a1a10', 0, .02, .29, .035, .035, .02); // neck, pegbox, scroll
+      F.box('#c9a87a', 0, .03, .06, .07, .02, .008).box('#1e1a18', 0, .03, -.06, .06, .02, .03);                               // bridge, chinrest
+      for (const sx of [-.012, -.004, .004, .012]) F.box(gut, sx, .031, .1, .002, .002, .34);
+      f.add(new THREE.Mesh(F.geometry(), VC())); g.add(f);
+      // the bow: a long stick with a ribbon of hair, drawn across the strings by the right hand (moved each frame)
+      const bow = new THREE.Group(), BB = new Builder(); BB.box(dark, 0, 0, 0, .6, .012, .012).box('#f4efe0', 0, -.018, 0, .56, .004, .01).box('#2a1a10', .27, -.012, 0, .04, .03, .016);
+      bow.add(new THREE.Mesh(BB.geometry(), VC())); g.add(bow); g.userData.bow = bow;
+    } else if (id === 'harp') {
+      // a small harp held upright against the chest: the sound box down the back, the pillar at the front, the curved neck
+      const H = new Builder();
+      H.box(wood, 0, .24, .14, .07, .42, .07, 0, -.12).box(Art.shade(wood, -.15), 0, .24, .175, .072, .4, .01, 0, -.12);   // sound box
+      H.box('#c9a23a', 0, .23, .37, .04, .46, .04);                                                                             // pillar
+      for (let i = 0; i < 6; i++) { const u = i / 5; H.box(dark, 0, .46 + Math.sin(u * Math.PI) * .03, .15 + u * .22, .045, .045, .06, 0, -.3 + u * .5); } // neck
+      H.box(dark, 0, .02, .26, .06, .04, .26);
+      for (let i = 0; i < 7; i++) { const z = .19 + i * .025, top = .45 + Math.sin(((z - .15) / .22) * Math.PI) * .03, bot = .07 + (z - .14) * .5; H.box(i % 3 ? gut : '#c84a3a', 0, (top + bot) / 2, z, .003, top - bot, .003); }
+      g.add(new THREE.Mesh(H.geometry(), VC()));
+    } else {
+      // the lute: a round-backed body low on the right, the neck slanting up to the left hand, the pegbox bent back
+      const l = new THREE.Group(), Lb = new Builder(); l.position.set(.04, .15, .15); l.rotation.z = 1.04;
+      Lb.add(ICO, wood, M(0, 0, -.02, .26, .3, .14)).box('#d8b880', 0, 0, .045, .22, .25, .01).add(CYL12, '#2a1a10', M(0, .04, .051, .06, .004, .06, 0, Math.PI / 2));
+      Lb.box('#3a2a18', 0, .26, .03, .05, .26, .03).box('#3a2a18', 0, .42, .0, .055, .1, .025, 0, .5).box('#5a3a1e', 0, -.09, .052, .07, .015, .01);
+      for (const sx of [-.015, -.005, .005, .015]) Lb.box(gut, sx, .17, .053, .002, .52, .002);
+      l.add(new THREE.Mesh(Lb.geometry(), VC())); g.add(l);
+    }
+    if (B.p.length) g.add(new THREE.Mesh(B.geometry(), VC()));
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
   // screen direction (0 right .. 7 up-right) to a turn around the vertical axis
   function dirYaw(d) { const a = d * Math.PI / 4, sx = Math.cos(a), sy = Math.sin(a); return Math.atan2((sx + sy), (sy - sx)); }
   function turn(cur, to, k) { let d = to - cur; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return cur + d * k; }
@@ -3685,7 +3726,7 @@ const Render = (() => {
       if (t === 'flax' || t === 'reedbed') return { kind: 'pull', face: f };
       return { kind: 'kneel', face: f }; }
     if (a.kind === 'observe') return { kind: 'observe', face: [a.obj.x, a.obj.y] };
-    if (a.kind === 'perform') return { kind: 'play', tool: 'lute', face: a.obj ? [a.obj.x, a.obj.y] : null };
+    if (a.kind === 'perform') return { kind: 'play', inst: a.ins[0], face: a.obj ? [a.obj.x, a.obj.y] : null };
     if (a.kind === 'banish') return { kind: 'banish', tool: 'ward', face: [a.obj.x, a.obj.y] };
     if (a.kind === 'cave') { const t = a.ob.t; return { kind: t === 'squeeze' || t === 'sump' ? 'crawl' : t === 'ledge' ? 'ledge' : 'climb' }; }
     if (a.kind === 'gather' && FORAGE[a.obj.t]) return { kind: FORAGE[a.obj.t].pose, face: [a.obj.x, a.obj.y] };
@@ -3947,7 +3988,15 @@ const Render = (() => {
       // a telescope: bent to the eyepiece, both hands steadying it
       else if (k === 'observe') { const t = now / 1400 + seed; p.tx = .32; p.rx = p.lx = -1.75; p.re = p.le = -1.9; p.rz = -.35; p.lz = .35; p.hx = .25; p.ty = Math.sin(t) * .1; p.legs = .15; }
       // playing an instrument: the left hand on the neck, the right strumming, swaying to the tune
-      else if (k === 'play') { const t = now / 140 + seed; p.lx = -1.2; p.lz = .55; p.le = -.5; p.rx = -.55 + Math.sin(t) * .14; p.re = -1.35; p.rz = -.05; p.ty = Math.sin(now / 600) * .12; p.tx = .04; p.hx = Math.sin(now / 300) * .08; }
+      else if (k === 'play') { const t = now / 140 + seed, sw = Math.sin(now / 600 + seed), ins = work.inst;
+        // the reed pipes: both hands hold them to the lips, sliding them along from note to note
+        if (ins === 'reed_pipe') { const sl = Math.sin(now / 260 + seed) * .12; p.rx = p.lx = -.9; p.re = p.le = -2.05; p.rz = -1 + sl; p.lz = 1 + sl; p.hx = .08 + Math.sin(t * .7) * .04; p.ty = sw * .06; p.tx = .03; }
+        // the fiddle: tucked under the chin on the left, the left hand out along the neck, the right sawing the bow
+        else if (ins === 'fiddle') { const b = Math.sin(now / 330 + seed); p.lx = -1.5; p.lz = -.14; p.le = -.4; p.rx = -1.05 + b * .12; p.re = -1.45 - b * .35; p.rz = -.55 + b * .3; p.hy = .38; p.hx = .22; p.ty = sw * .08; p.tz = .06; }
+        // the harp: held upright against the chest, both hands plucking at the strings from either side
+        else if (ins === 'harp') { const a = Math.sin(t * 1.3), c = Math.sin(t * 1.3 + 2); p.rx = -.5 + a * .06; p.re = -1.6 + a * .12; p.rz = -.76; p.lx = -.5 + c * .06; p.le = -1.6 + c * .12; p.lz = .76; p.hx = .25; p.ty = sw * .08; p.tx = .06; }
+        // the lute: the left hand up on the neck, the right strumming over the body
+        else { const st = Math.sin(t * 1.6); p.lx = -.9; p.lz = -.5; p.le = -2.05; p.rx = 0; p.re = -1.5 + st * .16; p.rz = -.81; p.ty = sw * .12; p.tx = .04; p.hx = .12 + Math.sin(now / 300) * .06; } }
       // banishing: the ward held high, the other hand out, a tremble as the words are spoken
       else if (k === 'banish') { const t = now / 60; p.rx = -2.9 + Math.sin(t) * .03; p.re = -.1; p.rz = -.15; p.lx = -1.4; p.lz = .65; p.le = -.2; p.tx = -.14; p.hx = -.2; }
       // chisel and hammer: left hand holds the chisel to the stone, right hand taps
@@ -4416,6 +4465,11 @@ const Render = (() => {
         // at work on a skill (or crossing an obstacle, diving, rowing) your weapon, shield and bow are put away: still
         // equipped, only out of sight until you are done
         const busy = !!work || !!P.action; m.weapon.visible = !busy; if (m.shieldG) m.shieldG.visible = !busy; if (m.bowG) m.bowG.visible = !busy;
+        // an instrument being played rides on the body; the fiddle's bow is drawn back and forth with the right arm
+        const ik = work && work.kind === 'play' ? work.inst : '';
+        if (ik !== (m.instK || '')) { if (m.instG) { m.torso.remove(m.instG); m.instG = null; } if (ik) { m.instG = instMesh(ik); m.torso.add(m.instG); markSeen(m.instG); } m.instK = ik; }
+        if (m.instG && m.instG.userData.bow) { const b = Math.sin(now / 330 + (m.seed || 0)), bw = m.instG.userData.bow;
+          bw.position.set(-.1 + .86 * (.06 + b * .1), .375, .15 + .5 * (.06 + b * .1)); bw.rotation.set(0, -.5 - Math.PI / 2 + .1, .05); }
       } else if (m.kind === 'human' && work && work.tool && !m.toolKey) { m.tool.add(heldMesh(work.tool)); m.toolKey = work.tool; }
       fishLine(m, work, p, now, x, z);
       if (work && work.kind === 'harpoon' && work.face) { if (p.u >= .55 && (m._hu || 0) < .55) burstAt(work.face[0], -.1, work.face[1], 'water', 10); m._hu = p.u; }
@@ -4966,11 +5020,23 @@ const Render = (() => {
     document.addEventListener('keyup', e => { if (e.key === 'Shift') G.sprint = false; });
     window.addEventListener('blur', () => { G.sprint = false; });
     const menuOpts = (tx, ty) => optionsAt(tx, ty).filter(o => !(UI.controls === 'stick' && o.label === 'Walk here'));
-    cv.addEventListener('contextmenu', e => { e.preventDefault(); if (view === 'first' || performance.now() - pressed < 700) return; const [tx, ty] = tileAt(e.clientX, e.clientY); const o = menuOpts(tx, ty); if (o.length) UI.menu(e.clientX, e.clientY, o); });
+    // pressing and holding (or right-clicking) on yourself: things you can do on the spot (play an instrument...),
+    // then whatever is on the tile you stand on
+    const onSelf = (cx, cy) => {
+      const m = [...models.values()].find(m => m.ent === P); if (!m) return false;
+      const r = cv.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, cam);
+      return ray.intersectObject(m.root, true).length > 0;
+    };
+    const menuAt = (cx, cy) => {
+      const self = onSelf(cx, cy), [tx, ty] = self ? [P.x, P.y] : tileAt(cx, cy);
+      const mine = (self || (tx === P.x && ty === P.y)) && typeof selfOptions === 'function' ? selfOptions() : [];
+      return mine.concat(menuOpts(tx, ty));
+    };
+    cv.addEventListener('contextmenu', e => { e.preventDefault(); if (view === 'first' || performance.now() - pressed < 700) return; const o = menuAt(e.clientX, e.clientY); if (o.length) UI.menu(e.clientX, e.clientY, o); });
     cv.addEventListener('touchstart', e => {
       hover = null; const p = e.touches[0], x = p.clientX, y = p.clientY;
       if (inStickZone(x)) return;
-      timer = setTimeout(() => { eat(); const [tx, ty] = tileAt(x, y), o = menuOpts(tx, ty); if (o.length) UI.menu(x, y, o); }, 450);
+      timer = setTimeout(() => { eat(); const o = menuAt(x, y); if (o.length) UI.menu(x, y, o); }, 450);
     }, { passive: true });
     ['touchend', 'touchmove', 'touchcancel'].forEach(n => cv.addEventListener(n, () => clearTimeout(timer), { passive: true }));
     // turning the camera: drag one finger on the ground (or the middle mouse button), pinch to zoom, Q/E to spin,
