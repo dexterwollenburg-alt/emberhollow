@@ -368,6 +368,9 @@ We have the first runes ✅. Add altars by region: 1–20 EH ✅, then **Bind** 
 99 cloak.
 
 ### Beastcraft ✅ (to 52) → 60 ember salamander, 68 snow fox, 76 glass beetle, 85 star moth, 92 deep eel companions. Each helps one skill. 99 cloak.
+Beastcraft is your own pets and creatures that fight or work for you. Farm animals are Animal Husbandry's.
+
+### Animal Husbandry ✅ (lesson) → farm animals kept for what they give: eggs from hen houses, milk from cows (milk pail), wool from sheep (shears). Taught by Stockwoman Hester at the farm. Later: raising chicks and calves into your own stock, feed (grain, hay) for better yields, goats, pigs and geese on the mainland, a farmstead of your own with Construction. 99 cloak.
 
 ---
 

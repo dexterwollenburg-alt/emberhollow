@@ -168,7 +168,7 @@ XATK.push(m => {
   if (!(P.goal && P.goal.shear) || m.type !== 'sheep') return true;
   P.goal = null; face(P, m.x, m.y); P.anim = G.tick;
   if (m.shorn && G.tick < m.shorn) { msg('This sheep has been shorn already.'); return false; }
-  m.shorn = G.tick + 150; giveItem('wool'); addXp('weaving', 4); Sfx.play('get'); fx(m.x, m.y, 'puff', 10, '#f4f0e6'); msg('You shear the sheep. Baa!', 'dim');
+  m.shorn = G.tick + 150; giveItem('wool'); addXp('husbandry', 4); Sfx.play('get'); fx(m.x, m.y, 'puff', 10, '#f4f0e6'); msg('You shear the sheep. Baa!', 'dim');
   return false;
 });
 

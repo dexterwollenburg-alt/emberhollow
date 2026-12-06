@@ -1,5 +1,5 @@
 'use strict';
-// Emberhollow - four more skills: Sailing, Archaeology, Brewing and Beastcraft.
+// Emberhollow - five more skills: Sailing, Archaeology, Brewing, Beastcraft and Animal Husbandry.
 // Their data, their rules, and their teachers. Like skills2.js, they call in through the hook tables in game.js.
 
 {
@@ -8,6 +8,7 @@
   add('archaeology', 'Archaeology', ['spade']);
   add('brewing', 'Brewing', ['tankard', '#d8a040']);
   add('beastcraft', 'Beastcraft', ['egg', '#e8dcc0']);
+  add('husbandry', 'Animal Husbandry', ['pail', '#f4f0e6']);
 }
 const owns = id => invCount(id) > 0;
 
@@ -540,10 +541,65 @@ XOBJ.gullnest = {
   },
 };
 
+// ============================== ANIMAL HUSBANDRY ==============================
+// The farm's animals, kept for what they give: eggs from the hen house, milk from the cows, and wool from the sheep
+// (js/skills4.js). Stockwoman Hester at the farm teaches it. Beastcraft, above, is the other side of it: your own companions.
+def('pail', 'Milk pail', ['pail', null], 5, { desc: 'An empty wooden pail. Take it to a cow and milk her.' });
+def('milk_pail', 'Pail of milk', ['pail', '#f4f0e6'], 8, { drink: { heal: 3 }, desc: 'Fresh, warm milk. Heals 3, and you keep the pail.' });
+def('egg', 'Egg', ['egg', '#e8d8b8'], 4, { desc: 'A brown hen egg. Fry it on a range.' });
+def('fried_egg', 'Fried egg', ['egg', '#f8e060'], 10, { heal: 3, desc: 'Sunny side up. Heals 3.' });
+RECIPES.push({ id: 'cook_egg', station: 'range', skill: 'cooking', lvl: 1, xp: 12, in: [['egg', 1]], out: ['fried_egg', 1], ticks: 3, stop: 20, verb: 'cook' });
+// the lesson: an egg, a pail of milk, and a pup raised in the nest box
+const HUSB_STEPS = [['husbEgg', 'collect an egg from the hen house'], ['husbMilk', 'milk a cow']];
+LESSON_GATE.husbandry = () => HUSB_STEPS.every(([f]) => P.flags[f]);
+function husbStep(flag) {
+  const first = !P.flags[flag]; P.flags[flag] = 1;
+  if (!first || P.lessons.husbandry !== 1) return;
+  const left = HUSB_STEPS.filter(([f]) => !P.flags[f]).map(s => s[1]);
+  if (left.length) setTimeout(() => questMsg(`Animal Husbandry lesson: still to do, ${left.join(', and ')}.`), 0);
+}
+// the drink keeps its pail
+{ const d0 = drink; drink = function (i) { const id = P.inv[i] && P.inv[i].id; d0(i); if (id === 'milk_pail' && !P.inv[i]) { P.inv[i] = { id: 'pail', n: 1 }; UI.dirty = true; } }; }
+XOBJ.coop = {
+  name: () => 'Hen house', verb: o => o.dead ? null : 'Collect-eggs',
+  desc: o => o.dead ? 'The hens are sitting tight. No more eggs yet.' : 'A hen house. There may be eggs in the nesting boxes.',
+  use: o => {
+    if (o.dead) { msg('There are no eggs in the hen house yet. The hens will lay again soon.'); return; }
+    if (!canHold('egg')) { msg('Your inventory is too full.'); return; }
+    face(P, o.x, o.y); P.anim = G.tick; o.dead = G.tick + 50; G.depleted.push(o);
+    const n = 1 + (Math.random() < Math.min(.5, lvl('husbandry') / 100) ? 1 : 0); giveItem('egg', n); husbStep('husbEgg'); addXp('husbandry', 6 * n); Sfx.play('get'); fx(o.x, o.y, 'puff', 5, '#e8d8b8');
+    msg(n > 1 ? 'You reach under the hens and find two eggs.' : 'You reach under a hen and find an egg. She grumbles at you.', 'dim'); UI.dirty = true;
+  },
+};
+function milkCow(m) {
+  if (!owns('pail')) { msg(owns('milk_pail') ? 'Your pail is full. Drink it or empty it, or bring another.' : 'You need an empty milk pail. Stockwoman Hester at the farm sells them.'); return; }
+  if (m.milked && G.tick < m.milked) { msg('This cow has been milked already. Let her be for a while.'); return; }
+  setGoal({ kind: 'mob', mob: m, milk: true });
+}
+{
+  const oa = optionsAt;
+  optionsAt = (tx, ty) => {
+    const out = oa(tx, ty);
+    for (const m of G.mobs) if (!m.dead && m.type === 'cow' && m.x === tx && m.y === ty) out.unshift({ label: 'Milk', name: 'Cow', col: '#ffe14a', fn: () => milkCow(m) });
+    return out;
+  };
+}
+// milking goes through the ordinary walk-to-a-mob, then stops short of a fight
+XATK.push(m => {
+  if (!(P.goal && P.goal.milk) || m.type !== 'cow') return true;
+  P.goal = null; face(P, m.x, m.y); P.anim = G.tick;
+  if (m.milked && G.tick < m.milked) { msg('This cow has been milked already.'); return false; }
+  const i = P.inv.findIndex(s => s && s.id === 'pail'); if (i < 0) { msg('You need an empty milk pail.'); return false; }
+  P.inv[i] = { id: 'milk_pail', n: 1 }; m.milked = G.tick + 120; husbStep('husbMilk'); addXp('husbandry', 8); Sfx.play('get'); fx(m.x, m.y, 'puff', 8, '#f4f0e6');
+  msg('You milk the cow. She chews on, quite unbothered.', 'dim'); UI.dirty = true;
+  return false;
+});
+
 // ============================== shops, teachers and the hooks ==============================
 SHOPS.ships = { name: "Odell's Chandlery", stock: ['nails', 'plank', 'oak_plank', 'lobster_cage', 'harpoon', 'cooked_trout'] };
 SHOPS.digs = { name: "Fenn's Field Supplies", stock: ['spade'] };
 SHOPS.brews = { name: "Hollis's Brewhouse", stock: ['barley', 'hops', 'barley_seed', 'hop_seed'] };
+SHOPS.stock = { name: "Hester's Dairy", stock: ['pail', 'shears'] };
 SHOPS.beasts = { name: "Wren's Menagerie", stock: ['hound_pup', 'magpie_egg', 'otter_kit', 'mole_kit', 'raw_beef', 'raw_chicken'] };
 SHOPS.general.stock.push('spade');
 LESSONS.push(
@@ -551,6 +607,7 @@ LESSONS.push(
   ['archaeology', 'antiquarian', 'The Barrow Field, south of the West Woods', 'Dig up a find at an old midden, clean it at the finds bench, and give what it turns out to be to Fenn.'],
   ['brewing', 'brewer', 'The brewhouse, north of the chapel', 'Brew a vat of barley ale, wait a minute for it to work, then fill your tankards from it.'],
   ['beastcraft', 'beastkeeper', 'The beast pens, on the eastern meadows', 'Raise your hound pup in the nest box.'],
+  ['husbandry', 'stockwoman', 'The farm, by the gate into the cow field', 'Collect an egg from the hen house and milk a cow with your pail.'],
 );
 TEACH.sailing = [['Every islander should know how to handle a boat. I will lend you my old skiff. Tap the mooring post at the end of the dock and pick Board.',
   'Tap the water to sail there. There is a tangle of driftwood a little way north: tap it and pick Salvage, and haul up whatever is caught in it. Tap the crate in your pack and pick Sort to see what you got.',
@@ -567,7 +624,16 @@ TEACH.brewing = [['Brewing is patience. Put the makings in a vat, seal it, and c
   'Then leave it be. When it has worked, tap the vat again and pick Fill-tankards. One vat fills four tankards, so keep four spaces free.',
   'Bring one tankard back to me, so I can taste it. The rest are yours: tap a tankard in your pack and pick Drink. It heals a little and lifts a skill or two for a while, but the lift wears off a level a minute.',
   "Hops, berries, crab-apples and the farm's honeycomb make stronger brews. Grow barley and hops in any garden patch, pick hops off my vines, or buy them from me. Here, two sheaves of barley for your first vat."], [['barley', 2]]];
-TEACH.beastcraft = [['Every creature in these pens was raised from an egg or a scrap of a thing. Raise one yourself and it will stay by you.', 'Put an egg or a young animal in the nest box, wait, and it is yours. Only one comes out with you at a time; the rest wait in the kennel.', 'Feed your companion raw meat or fish to train it. Each one helps its own way: hounds fight, magpies find shiny things, otters fish.', 'Here is a pup. Put it in the nest box and it will be ready in a minute.'], [['hound_pup', 1]]];
+TEACH.beastcraft = [['Every creature in these pens was raised from an egg or a scrap of a thing. Raise one yourself and it will stay by you.',
+  'Tap my nest box and pick Raise to settle an egg or a young animal in it. Wait, then tap it again and pick Collect, and it is yours.',
+  'Only one comes out with you at a time; the rest wait in the kennel. Tap the kennel to call another.',
+  'Feed your companion raw meat or fish to train it: tap it and pick Feed. Each one helps its own way: hounds fight, magpies find shiny things, otters fish.',
+  'Here is a pup. Put it in the nest box and it will be ready in a minute.'], [['hound_pup', 1]]];
+TEACH.husbandry = [['Animal husbandry is keeping the farm animals well, so they keep you: eggs, milk and wool.',
+  'The hens are in the pen at the top of the farm. Tap the hen house and pick Collect-eggs. Fry an egg on a range and it makes a fine breakfast.',
+  'Then take this pail into the cow field, tap a cow and pick Milk. A pail of milk heals you, and you keep the pail to fill again.',
+  'A hen lays when she is ready, and a cow needs a while before she gives more, so let them rest between visits.',
+  "Sheep you shear for wool with shears; I sell those too. There are no sheep on the island, but you will find them in the mainland's pastures. Here is your pail."], [['pail', 1]]];
 Object.assign(NPCS, {
   shipwright: { name: 'Shipwright Odell', opts: ['Learn', 'Boats', 'Cargo-run', 'Talk-to'], desc: 'Tar on his hands and a pencil behind each ear.',
     act: [() => { if (!P.flags.boat) P.flags.boat = 1; teach('shipwright'); }, () => { if (!boatTier()) { UI.talk('Shipwright Odell', ['Learn the ropes from me first.']); return; } UI.openMake({ t: 'shipyard', title: `Boats - you sail ${an(BOATS[boatTier()].name.toLowerCase())}` }); }, () => cargoRun(),
@@ -576,6 +642,8 @@ Object.assign(NPCS, {
     act: [() => teach('antiquarian'), () => donate(), () => UI.openShop('digs'), () => UI.talk('Antiquarian Fenn', [`My collection has ${Object.keys(museum()).length} of ${Object.keys(RELIC).length} pieces.`, 'A midden is only a rubbish heap, but rubbish is the most honest thing anyone leaves behind.', 'Finish a whole display, all four pieces from one kind of dig, and I pay a bonus.', 'The old islanders buried their chiefs in barrows on the mainland. Mind your manners if you ever dig one.'])] },
   brewer: { name: 'Brewmaster Hollis', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Round, red-cheeked and smelling faintly of malt.',
     act: [() => teach('brewer'), () => UI.openShop('brews'), () => UI.talk('Brewmaster Hollis', ['Three vats, and they are all yours to use. Come back when your brew has worked.', 'Tap a vat to see how long it has to go. If a brew goes wrong, pick Empty and tip it out.', 'The stronger brews take longer, but they are worth the wait.', 'The bees on the farm guard their honeycomb. The better a brewer you are, the less they sting you.', 'I do not sell ale here. Anyone can buy a drink: I would rather you brewed one.'])] },
+  stockwoman: { name: 'Stockwoman Hester', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Straw in her hair and a milk pail on her arm.',
+    act: [() => teach('stockwoman'), () => UI.openShop('stock'), () => UI.talk('Stockwoman Hester', ['Be gentle with the cows. A cow that knows you gives her milk easily.', 'The better you know your animals, the more they give you: a second egg, now and then.', 'Fried eggs and a pail of milk. There is no better start to a day of work.', 'Wren down at the beast pens raises companions. I raise animals for the farm. Different trades, both worth learning.'])] },
   beastkeeper: { name: 'Beastkeeper Wren', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A magpie sits on her shoulder, eyeing your buttons.',
     act: [() => teach('beastkeeper'), () => UI.openShop('beasts'), () => UI.talk('Beastkeeper Wren', ['Sea eagles nest out on Gull Isle, if you can get there. And they say there are drake eggs in the oldest wrecks and vaults.', 'A companion you feed well grows up, and works the harder for it.'])] },
 });
@@ -597,6 +665,7 @@ Object.assign(OBJ_DESC, { hopbasket: 'A wicker basket heaped with fresh-picked h
       case 'sailing': return `Board your boat at the east dock. Salvage wrecks, chart buoys and cairns, and run cargo for Shipwright Odell. You sail ${boatTier() ? an(BOATS[boatTier()].name.toLowerCase()) : 'nothing yet'}. ` + nx([...Object.values(WRECKS).map(w => [w.lvl, w.name.toLowerCase()]), [20, 'the cutter, and the outer waters'], [40, 'the sloop, and the far reaches']]);
       case 'archaeology': return 'Excavate the Barrow Field with a spade, clean your finds at the finds bench, and give them to Antiquarian Fenn. ' + nx(Object.values(DIGS).map(d => [d.lvl, d.name.toLowerCase()]));
       case 'brewing': return 'Brew in the vats at the brewhouse north of the chapel. A brew takes a few minutes to work. ' + nx(BREWS.map(b => [b[2], b[1].toLowerCase()]));
+      case 'husbandry': return 'Collect eggs from hen houses, milk cows with a milk pail and shear sheep with shears. Each hen house and cow needs a rest between visits.';
       case 'beastcraft': return 'Raise companions in the nest box at the beast pens, and feed them raw meat and fish. ' + nx(Object.values(BEASTS).map(b => [b.lvl, b.name.toLowerCase() + 's']));
     }
     return tips.call(this, s);

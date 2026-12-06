@@ -466,9 +466,12 @@ const World = (() => {
     building({ parts: [{ x: 41, y: 19, w: 7, h: 5 }], floor: T.WOOD, door: [44, 23], roof: '#8a3a2a', sign: ['tankard', '#d8a040'], chimney: [46, 19] });
     put(42, 20, 'vat', 0); put(44, 20, 'vat', 1); put(46, 20, 'vat', 2); furn(46, 22, 'barrel'); spawn(['brewer', 42, 22]);
     // two rows of hop plants, each row strung on one wire
-    for (const y of [19, 22]) for (let x = 35; x <= 39; x++) put(x, y, 'hopvine');
-    deco(40, 21, 'hopbasket');
+    // (kept clear of the cottage to the north and the brewhouse's overhanging roof, which would hang over the poles)
+    for (const y of [20, 22]) for (let x = 34; x <= 37; x++) put(x, y, 'hopvine');
+    deco(39, 21, 'hopbasket');
     deco(40, 24, 'sign', 'The brewhouse. Brewing lessons from Brewmaster Hollis.');
+    // Animal Husbandry: Stockwoman Hester waits by the cow field's gate
+    wipe(86, 44); wipe(87, 44); spawn(['stockwoman', 86, 44]); deco(87, 44, 'sign', 'The farm. Animal Husbandry lessons from Stockwoman Hester.');
     // Beastcraft: Beastkeeper Wren's pens on the eastern meadows, below the dock
     for (let y = 51; y <= 57; y++) for (let x = 90; x <= 98; x++) { wipe(x, y); if (get(x, y) === T.FLOWER) set(x, y, T.GRASS); }
     for (let x = 91; x <= 97; x++) { if (x !== 94) put(x, 51, 'fence'); put(x, 57, 'fence'); }

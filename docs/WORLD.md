@@ -91,7 +91,7 @@ deeper digs, dives, caves, wisps and sea zones are all out of reach until then.
 | The mine ✅ / Rune Circle ✅ | Site | 1 | Copper, tin, rune essence, the gale altar |
 | Practice Yard ✅ | Camp | 1–10 | Dummies, targets, Slayer Master Vey |
 | Pondside Course ✅ | Course | 1–20 | Agility |
-| Barrow Field ✅, beast pens ✅, brewhouse ✅, east dock ✅ | Sites | 1–30 | Archaeology, Beastcraft, Brewing, Sailing |
+| Barrow Field ✅, beast pens ✅, brewhouse ✅, east dock ✅ | Sites | 1–30 | Archaeology, Beastcraft, Brewing, Sailing (Animal Husbandry at the farm) |
 | Hermit's Point | POI | 10 | A hermit with a fishing lesson and a riddle |
 | Smugglers' Cove | POI | 15 | A beached boat and a cave mouth |
 
