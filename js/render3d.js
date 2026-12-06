@@ -251,6 +251,9 @@ const Render = (() => {
   // is grass: the share of the four tiles around it. Inside a tile that is blended between its corners and
   // wobbled a little, so the edge runs smoothly across the tiles (diagonally, round corners) instead of in steps.
   const BARE = new Set([T.PATH, T.SAND, T.ROCKY, T.WATER]);
+  // kinds of open ground for blending one into the next, highest first: grass over cobbles over dirt over rock over sand
+  const BC = { sand: 0, rocky: 1, path: 2, cobble: 3, grass: 4 }, BNAME = ['sand', 'rocky', 'path', 'cobble', 'grass'];
+  const bclass = t => GRASSY(t) ? 4 : t === T.COBBLE ? 3 : t === T.PATH ? 2 : t === T.ROCKY ? 1 : t === T.SAND || t === T.WATER ? 0 : -1;
   const blendT = t => GRASSY(t) ? 1 : BARE.has(t) ? 0 : -1;
   let gc = null;
   function grassCorners() {
@@ -288,17 +291,22 @@ const Render = (() => {
       const wf = (w[o] + w[o2]) / 2, wu = (w[o + 1] + w[o2 + 1]) / 2, wh = (w[o + 2] + w[o2 + 2]) / 2;
       name = r < wf ? 'forestd' : r < wf + wu ? 'uplandd' : r < wf + wu + wh ? 'heathd' : 'grass';
     }
-    let mask = 0;
-    if (t === T.COBBLE) for (let d = 0; d < 4; d++) if (GRASSY(World.get(x + DX[d], y + DY[d]))) mask |= 1 << d;
+    const mask = 0; // (cobble edges used to get grass fringes; they blend like the rest now)
     const deco = GRASSY(t) && !World.obj(x, y) && hash(x, y) % 61 === 3 ? 'p' : '';
-    // the blend: corner grassiness, and the picture on the other side of the edge
-    const own = blendT(t); let bl = '';
+    // the blend: every kind of open ground fades into the next (grass, cobbles, dirt, the mine's rock, sand). The two
+    // kinds meeting here are ranked; each tile corner gets the share of the higher kind among the tiles round it, and
+    // both tiles work out the same edge from it, so it runs on across them
+    const own = bclass(t); let bl = '';
     if (own >= 0) {
-      const c = grassCorners(), W = World.W + 1, q = [c[y * W + x], c[y * W + x + 1], c[(y + 1) * W + x], c[(y + 1) * W + x + 1]].map(a => a < 0 ? own : a);
-      if (q.some(a => a !== own)) {
-        let other = own ? null : 'grass';
-        if (own) { const cnt = {}; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const n = World.get(x + a, y + b); if (BARE.has(n)) cnt[TER[n]] = (cnt[TER[n]] || 0) + 1; } other = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; }
-        if (other) bl = q.map(a => Math.round(a * 4)).join('') + other + ((hash(x, y) >>> 7) % 3) + '@' + x + ',' + y;
+      const cnt = {}; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const k = bclass(World.get(x + a, y + b)); if (k >= 0 && k !== own) cnt[k] = (cnt[k] || 0) + 1; }
+      const ks = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || b - a);
+      if (ks.length) {
+        const oth = ks[0], hi = Math.max(own, oth), lo = Math.min(own, oth), q = [];
+        for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) {
+          let nh = 0, nl = 0; for (const [a, b] of [[cx - 1, cy - 1], [cx, cy - 1], [cx - 1, cy], [cx, cy]]) { const k = bclass(World.get(a, b)); if (k === hi) nh++; else if (k === lo) nl++; }
+          q.push(nh + nl ? nh / (nh + nl) : own === hi ? 1 : 0);
+        }
+        if (q.some(a => a !== (own === hi ? 1 : 0))) bl = q.map(a => Math.round(a * 6)).join('') + '|' + hi + '|' + lo + '|' + BNAME[oth] + ((hash(x, y) >>> 7) % 4) + '@' + x + ',' + y;
       }
     }
     return slot(name + v + 'm' + mask + deco + bl, (g, px, py) => {
@@ -306,18 +314,19 @@ const Render = (() => {
       for (let d = 0; d < 4; d++) if (mask & (1 << d)) g.drawImage(Art.fringe(d, (hash(x, y) >>> 4) % 3), px, py);
       if (deco) g.drawImage(Art.decal('pebbles'), px, py);
       if (bl) {
-        const b0 = bl.slice(0, bl.indexOf('@')), q = b0.slice(0, 4).split('').map(Number).map(a => a / 4), other = b0.slice(4, -1), ov = +b0.slice(-1), src = pixels(other, ov % 4);
+        const [qs, hiS, loS, oname] = bl.slice(0, bl.indexOf('@')).split('|'), q = qs.split('').map(Number).map(a => a / 6), hi = +hiS, ownHi = own === hi;
+        const src = pixels(oname.slice(0, -1), +oname.slice(-1)), soft = hi === BC.grass ? 1 : .8;
         const img = g.getImageData(px, py, 16, 16), d = img.data;
-        // a corner-to-corner blend of how grassy it is, pushed about by the world noise; near the line the pixels are
-        // picked by a random threshold, so grass breaks up into tufts and bare patches instead of a clean edge
+        // a corner-to-corner blend of how much of the higher kind is here, pushed about by the world noise; near the
+        // line the pixels are picked by a random threshold, so it breaks up into tufts, loose stones and bare patches
         for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
           const u = (i + .5) / 16, w = (j + .5) / 16, wx = x - .5 + u, wz = y - .5 + w;
           const base = (q[0] * (1 - u) + q[1] * u) * (1 - w) + (q[2] * (1 - u) + q[3] * u) * w, edge = Math.min(base, 1 - base) * 2;
-          const sp = (hash(Math.floor(wx * 16) + 5003, Math.floor(wz * 16) - 7001) % 1000) / 1000 - .5;
-          const gr = base - .5 + edgeNoise(wx, wz) * (.35 + edge * .65) + sp * .2 * Math.min(1, edge * 2.5);
+          const sp = (hash(Math.floor(wx * 16) + 5003 + hi * 131, Math.floor(wz * 16) - 7001) % 1000) / 1000 - .5;
+          const gr = base - .5 + edgeNoise(wx + hi * 17.3, wz - hi * 9.1) * (.35 + edge * .65) * soft + sp * .2 * Math.min(1, edge * 2.5);
           const k = (j * 16 + i) * 4;
-          if (own ? gr < 0 : gr > 0) { d[k] = src[k]; d[k + 1] = src[k + 1]; d[k + 2] = src[k + 2]; }
-          else if (own && gr >= 0 && gr < .05) { d[k] *= .8; d[k + 1] *= .84; d[k + 2] *= .8; } // a thin dark lip where the grass ends
+          if (ownHi ? gr < 0 : gr > 0) { d[k] = src[k]; d[k + 1] = src[k + 1]; d[k + 2] = src[k + 2]; }
+          else if (ownHi && hi === BC.grass && gr >= 0 && gr < .05) { d[k] *= .8; d[k + 1] *= .84; d[k + 2] *= .8; } // a thin dark lip where the grass ends
         }
         g.putImageData(img, px, py);
       }
