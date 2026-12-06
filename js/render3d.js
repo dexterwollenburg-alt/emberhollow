@@ -3786,7 +3786,11 @@ const Render = (() => {
       // on the rope swing: both hands high on the rope, knees drawn up as you fly out over the water
       else if (k === 'swing') { const t = now / 260; p.rx = p.lx = -2.95; p.re = p.le = -.15; p.rz = -.08; p.lz = .08; p.legs = .75 + Math.sin(t) * .1; p.tx = -.08 + Math.sin(t) * .05; p.hx = .12; }
       // over the low wall: hands down on the top, a hop over
-      else if (k === 'vault') { const t = now / 200; p.rx = p.lx = -.9; p.re = p.le = -.4; p.rz = -.15; p.lz = .15; p.tx = .3; p.legs = .5 + Math.sin(t) * .2; }
+      // reach for the top, plant both hands and swing the knees up and over, then drop down and land with bent legs
+      else if (k === 'vault') { const sv = work.s != null ? work.s : 0; p.rz = -.12; p.lz = .12; p.legs = 0; p.kl = p.kr = .1;
+        if (sv < -.3) { const q = ease((sv + .95) / .65); p.rx = p.lx = mix(-.5, -1.05, q); p.re = p.le = -.35; p.tx = .1 + q * .25; p.crouch = .35 * q; }
+        else if (sv < .3) { const q = ease((sv + .3) / .6); p.rx = p.lx = mix(-1.05, -.25, q); p.re = p.le = -.1; p.tx = .32 - q * .1; p.crouch = .9; p.hx = .1; }
+        else { const q = ease((sv - .3) / .55), land = Math.max(0, (sv - .7) / .3); p.rx = p.lx = mix(-.25, -1.15, q); p.re = p.le = -.25; p.lz = .12 - q * .5; p.rz = -.12 + q * .5; p.tx = .22 - q * .05; p.crouch = .9 - q * .55 + Math.sin(Math.min(1, land) * Math.PI) * .2; } }
       // climbing: hands reaching up one over the other
       else if (k === 'climb') { const t = now / 200; p.rx = -2.7 + Math.sin(t) * .35; p.lx = -2.7 - Math.sin(t) * .35; p.re = -.4 - Math.max(0, Math.sin(t)) * .5; p.le = -.4 - Math.max(0, -Math.sin(t)) * .5; p.rz = -.2; p.lz = .2; p.legs = Math.sin(t) * .5; p.hx = -.3; }
       // edging along a ledge, back to the wall, arms spread against the rock
@@ -4075,6 +4079,11 @@ const Render = (() => {
         r = .62 * Math.max(0, 1 - L / 1.55) * .9 + .14;
         if (Math.abs(x - ax) > r && Math.abs(x - ax) < 1.2 && Math.abs(z - az) < .3) x = ax + Math.sign(x - ax) * r;
         if (Math.abs(z - az) > r && Math.abs(z - az) < 1.2 && Math.abs(x - ax) < .3) z = az + Math.sign(z - az) * r; }
+      // over the low wall: how far through the jump you are (-1 at the start tile, 0 over the top, 1 landed), and a hop
+      // that lifts you clear of the stones instead of the steps up and down
+      if (work && work.kind === 'vault' && P.action && P.action.ob) { const [ax, az] = P.action.ob.at, [fx, fz] = P.action.ob.from, dx = Math.sign(ax - fx), dz = Math.sign(az - fz);
+        const sv = Math.max(-1, Math.min(1, (x - ax) * dx + (z - az) * dz)); work.s = sv;
+        y = heightAt(ax, az) + 1.05 * Math.max(0, 1 - (sv / .8) ** 2); P._ly = y; }
       let yawTo = e.free && !e.blendAt && e.yaw != null ? e.yaw : dirYaw(e.dir);
       if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
       if (e !== P && UI.dlg && UI.dlg.npc === e) { const qx = P.fx != null ? P.fx : P.x, qz = P.fy != null ? P.fy : P.y; if (Math.hypot(qx - x, qz - z) > .2) yawTo = Math.atan2(qx - x, qz - z); }

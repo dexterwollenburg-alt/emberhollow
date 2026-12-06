@@ -1,5 +1,5 @@
 {
-  "build": 178,
-  "date": "2026-12-06 05:53",
-  "note": "Fix: opening the map froze the game (the woodworking teacher's map icon had no colour)"
+  "build": 179,
+  "date": "2026-12-06 05:57",
+  "note": "Agility: a proper vault over the low wall"
 }
