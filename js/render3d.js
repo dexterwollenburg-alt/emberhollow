@@ -1596,18 +1596,20 @@ const Render = (() => {
             for (const a of [-.26, .26]) B.box('#4a4a52', x, y + .075, z + a, .78, .015, .07);
             B.add(CYL12, '#8a8a94', M(x + .2, y + .085, z, .1, .015, .1)).add(CYL12, '#5e3e22', M(x + .2, y + .09, z, .06, .016, .06));
           } else if (L === 'stairs') {
-            // a staircase climbing west from this tile over the two beside it, up to the ceiling, with a handrail on its open side
+            // a staircase climbing east, away from the wall: its foot two tiles west of this one, its top here, up into
+            // the stairwell (upstairs you step off it onto the boards just east), with a handrail on its open side
             const N = 8, run = 3 / N, top = 1.9;
-            for (let i = 0; i < N; i++) { const hh = (i + 1) * top / N, cx = x + .5 - run * (i + .5);
+            for (let i = 0; i < N; i++) { const hh = (i + 1) * top / N, cx = x - 2.5 + run * (i + .5);
               B.box('#6b4423', cx, y + hh / 2, z, run, hh, .8).box('#a8733a', cx, y + hh - .02, z, run + .02, .04, .84); }
-            for (const i of [0, 3, 6]) { const hh = (i + 1) * top / N; B.box('#5a3a1e', x + .5 - run * (i + .5), y + hh + .3, z + .44, .05, .6, .05); }
-            B.box('#7d5230', x - 1, y + top / 2 + .62, z + .44, Math.hypot(3, top), .05, .06, 0, 0, -Math.atan2(top, 3));
+            for (const i of [0, 3, 6]) { const hh = (i + 1) * top / N; B.box('#5a3a1e', x - 2.5 + run * (i + .5), y + hh + .3, z + .44, .05, .6, .05); }
+            B.box('#7d5230', x - 1, y + top / 2 + .62, z + .44, Math.hypot(3, top), .05, .06, 0, 0, Math.atan2(top, 3));
           } else if (L === 'stairsdown') {
-            // the stairwell: an opening in the boards over the stairs, the top steps showing as they drop away east, and a rail round it
+            // the stairwell: an opening in the boards over the stairs, the top steps at its east end where you step on,
+            // dropping away west, and a rail along its sides and across the far (west) end
             B.box('#140c06', x - 1, y + .012, z, 3, .02, .9);
-            for (let i = 0; i < 6; i++) B.box(Art.shade('#8a5a32', -i * .12), x - 2.3 + i * .36, y + .02, z, .3, .01, .82);
+            for (let i = 0; i < 6; i++) B.box(Art.shade('#8a5a32', -i * .12), x + .3 - i * .36, y + .02, z, .3, .01, .82);
             for (const sz of [-.48, .48]) { for (const a of [-2.45, -1, .45]) B.box('#5a3a1e', x + a, y + .35, z + sz, .05, .7, .05); B.box('#7d5230', x - 1, y + .7, z + sz, 3, .05, .06); }
-            B.box('#5a3a1e', x + .45, y + .35, z, .05, .7, .05).box('#7d5230', x + .45, y + .7, z, .06, .05, 1);
+            B.box('#5a3a1e', x - 2.45, y + .35, z, .05, .7, .05).box('#7d5230', x - 2.45, y + .7, z, .06, .05, 1);
           } else buildObj(Object.assign({}, o, { t: { up: 'ladder', cavemouth: 'cavemouth', rope: 'caverope' }[L], k: 'up' }), x, y, z);
           break;
         }
