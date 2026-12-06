@@ -6,13 +6,13 @@ const XP_RATE = 1;   // every xp reward is multiplied by this. 1 = slow and clas
 const SKILLS = [
   ['attack', 'Attack'], ['strength', 'Strength'], ['defence', 'Defence'], ['ranged', 'Ranged'], ['prayer', 'Prayer'], ['hitpoints', 'Hitpoints'],
   ['woodcutting', 'Woodcutting'], ['mining', 'Mining'], ['fishing', 'Fishing'], ['cooking', 'Cooking'],
-  ['smithing', 'Smithing'], ['crafting', 'Crafting'], ['firemaking', 'Firemaking'], ['fletching', 'Fletching'], ['thieving', 'Thieving'],
+  ['smithing', 'Smithing'], ['leatherworking', 'Leatherworking'], ['firemaking', 'Firemaking'], ['fletching', 'Fletching'], ['thieving', 'Thieving'],
 ].map(([id, name]) => ({ id, name }));
 const SKILL_NAME = {}; SKILLS.forEach(s => SKILL_NAME[s.id] = s.name);
 const SKILL_ICON = {
   attack: ['sword', '#cfd5dd'], strength: ['fist'], defence: ['shield', '#8b8f99'], hitpoints: ['heart'],
   woodcutting: ['axe', '#b87a3d'], mining: ['pickaxe', '#8b8f99'], fishing: ['fish', '#8fa7b8'],
-  cooking: ['meat', '#a5602f'], smithing: ['bar', '#b87a3d'], crafting: ['needle'],
+  cooking: ['meat', '#a5602f'], smithing: ['bar', '#b87a3d'], leatherworking: ['needle'],
   ranged: ['bow', '#a06a34'], prayer: ['prayer'], firemaking: ['flame'], fletching: ['arrow', '#b87a3d'], thieving: ['mask'],
 };
 
@@ -97,7 +97,7 @@ const LEATHER = '#a8703c';
  ['leather_body', 'Leather body', 'body', 'body', 5, 18, 35]]
   .forEach(([id, n, tpl, slot, d, lvl, xp]) => {
     def(id, n, [tpl, LEATHER], 20 + d * 8, { equip: { slot, def: d }, col: LEATHER });
-    RECIPES.push({ id: 'craft_' + id, station: 'workbench', skill: 'crafting', lvl, xp, in: [['leather', 1]], out: [id, 1], ticks: 4, tool: 'needle', verb: 'craft' });
+    RECIPES.push({ id: 'craft_' + id, station: 'leatherbench', skill: 'leatherworking', lvl, xp, in: [['leather', 1]], out: [id, 1], ticks: 4, tool: 'needle', verb: 'stitch' });
   });
 
 // Fletching: carve logs with a knife into arrow shafts and bows. Bows need Ranged to wield.
@@ -247,7 +247,7 @@ const QUESTS = [
 
 const OBJ_DESC = {
   furnace: 'A hot furnace for smelting ore into bars.', anvil: 'For hammering bars into shape.', range: 'A cooking range. Much better than an open fire.',
-  bank: 'A sturdy bank chest. Your things are safe inside.', workbench: 'A workbench for leatherwork.', ladder: 'A ladder.',
+  bank: 'A sturdy bank chest. Your things are safe inside.', workbench: 'A sturdy workbench for sawing and joining: parts for houses, traps and instruments.', leatherbench: 'A leatherworker\'s bench: a stitching clamp, an awl and a spool of waxed thread.', ladder: 'A ladder.',
   fence: 'A wooden fence.', crate: 'A wooden crate.', barrel: 'A barrel. Smells of apples.', well: 'The village well.', bush: 'A leafy bush.',
   fire: 'A crackling campfire.', bed: 'It looks comfy.', fish: 'I can see fish swimming in the water.',
   lamp: 'A lamp post. Someone lights it every evening.', sign: 'A signpost. All roads lead somewhere.', statue: 'A statue of the first settler of Emberhollow.',
@@ -262,10 +262,10 @@ const OBJ_DESC = {
   pew: 'A wooden pew.', ruin: 'What is left of an old watchtower.', fountain: 'The village fountain. Coins glint at the bottom.',
   menhir: 'An ancient standing stone, carved with worn spirals.', boulder: 'A big mossy boulder.', log: 'A fallen tree, slowly turning back into earth.',
 };
-const OBJ_NAME = { hiderack: 'Drying rack', ruin: 'Ruined wall', grave: 'Gravestone', bank: 'Bank chest', fish: 'Fishing spot', lamp: 'Lamp post', sign: 'Signpost', woodpile: 'Log pile', stall: 'Market stall', dummy: 'Training dummy', target: 'Archery target', rack: 'Weapon rack', crop: 'Vegetable patch', haybale: 'Hay bale', coop: 'Hen house', hive: 'Beehive', netrack: 'Drying nets', menhir: 'Standing stone', log: 'Fallen log' };
+const OBJ_NAME = { hiderack: 'Drying rack', leatherbench: 'Leatherworking bench', ruin: 'Ruined wall', grave: 'Gravestone', bank: 'Bank chest', fish: 'Fishing spot', lamp: 'Lamp post', sign: 'Signpost', woodpile: 'Log pile', stall: 'Market stall', dummy: 'Training dummy', target: 'Archery target', rack: 'Weapon rack', crop: 'Vegetable patch', haybale: 'Hay bale', coop: 'Hen house', hive: 'Beehive', netrack: 'Drying nets', menhir: 'Standing stone', log: 'Fallen log' };
 
 // ---------- extra depth for the skills ----------
-// Gems turn up now and then while mining. Cut them with a chisel at a workbench (Crafting).
+// Gems turn up now and then while mining. Cut them with a chisel at a gem bench (Gemcutting, js/skills4.js).
 // key, name, colour, crafting level, xp, uncut value, cut value, weight when found
 const GEMS = [['sapphire', 'Sapphire', '#3b5fe0', 20, 50, 25, 50, 50], ['emerald', 'Emerald', '#2fb060', 27, 67.5, 50, 100, 30],
               ['ruby', 'Ruby', '#d8304a', 34, 85, 100, 200, 15], ['diamond', 'Diamond', '#e8f4ff', 43, 107.5, 200, 400, 5]];
@@ -273,7 +273,7 @@ def('chisel', 'Chisel', ['chisel'], 3, { desc: 'For cutting gems.' });
 GEMS.forEach(([k, n, c, lvl, xp, uv, cv]) => {
   def('uncut_' + k, 'Uncut ' + n.toLowerCase(), ['gem', c], uv, { desc: 'A rough gem. Cut it with a chisel at a workbench.' });
   def(k, n, ['gem', c, 'cut'], cv, { desc: 'A beautifully cut gem. Traders love these.' });
-  RECIPES.push({ id: 'cut_' + k, station: 'workbench', skill: 'crafting', lvl, xp, in: [['uncut_' + k, 1]], out: [k, 1], ticks: 3, tool: 'chisel', verb: 'cut' });
+  RECIPES.push({ id: 'cut_' + k, station: 'gembench', skill: 'gemcutting', lvl, xp, in: [['uncut_' + k, 1]], out: [k, 1], ticks: 3, tool: 'chisel', verb: 'cut' });
 });
 function rollGem() { let t = 0; for (const g of GEMS) t += g[7]; let r = Math.random() * t; for (const g of GEMS) { r -= g[7]; if (r < 0) return 'uncut_' + g[0]; } return 'uncut_sapphire'; }
 // birds nest in the trees, and now and then a nest falls while you chop; a casket can come up in a net or on a line

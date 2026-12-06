@@ -21,9 +21,12 @@ const Save = {
     P.bank = (d.bank || []).filter(b => ok(b.id));
     P.equip = {}; for (const k in d.equip) if (ok(d.equip[k])) P.equip[k] = d.equip[k];
     P.style = d.style || 'accurate'; P.quests = d.quests || {}; P.flags = d.flags || {};
+    // Crafting became Leatherworking in build 165: its xp, lesson and lesson hand-in carry over
+    if (d.xp && d.xp.crafting != null) { P.xp.leatherworking = Math.max(P.xp.leatherworking || 0, d.xp.crafting); delete P.xp.crafting; }
+    if (P.flags.made_crafting) { P.flags.made_leatherworking = 1; delete P.flags.made_crafting; }
     // First Steps was rewritten in build 131: finished saves stay finished, part-way ones start the new one from its first step
     if (P.quests.first && !P.flags.fs2) { P.quests.first = P.quests.first >= 4 ? 8 : 1; P.flags.fs2 = 1; }
-    P.ammo = d.ammo || 0; if (!P.ammo) delete P.equip.ammo; P.lessons = d.lessons || {}; P.farm = d.farm || {}; P.spell = d.spell && SPELL_BY[d.spell] ? d.spell : null;
+    P.ammo = d.ammo || 0; if (!P.ammo) delete P.equip.ammo; P.lessons = d.lessons || {}; if (P.lessons.crafting != null) { P.lessons.leatherworking = Math.max(P.lessons.leatherworking || 0, P.lessons.crafting); delete P.lessons.crafting; } P.farm = d.farm || {}; P.spell = d.spell && SPELL_BY[d.spell] ? d.spell : null;
     P.pp = d.pp != null ? Math.min(d.pp, lvl('prayer')) : lvl('prayer'); P.prayers = (d.prayers || []).filter(id => PRAYERS.some(p => p.id === id));
     if (!World.blocked(d.x, d.y)) { P.x = d.x; P.y = d.y; P.trail = [[d.x, d.y]]; }
     P.hp = Math.max(1, Math.min(d.hp, maxHp())); Sfx.on = d.sound !== false; Music.on = d.music !== false;

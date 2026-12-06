@@ -8,7 +8,7 @@
 const HANDIN = {
   fletching: 'arrow_shaft', smithing: 'bronze_bar',
   cooking: id => RECIPES.some(r => r.skill === 'cooking' && r.out[0] === id),
-  crafting: id => RECIPES.some(r => r.skill === 'crafting' && r.out[0] === id),
+  leatherworking: id => RECIPES.some(r => r.skill === 'leatherworking' && r.out[0] === id),
   herblore: 'mend_draught', runecraft: 'gale_rune', brewing: 'barley_ale', glassblowing: 'molten_glass',
   weaving: 'yarn', gemcutting: 'opal', tinkering: 'cog', scribing: 'field_notes', candlemaking: 'tallow_candle',
 };

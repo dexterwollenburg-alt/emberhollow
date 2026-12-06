@@ -130,7 +130,7 @@ const World = (() => {
     put(43, 52, 'range'); furn(50, 52, 'barrel'); furn(50, 53, 'barrel'); furn(44, 52, 'counter'); furn(48, 55, 'table', 'food'); furn(47, 55, 'chair', 'e'); furn(49, 55, 'chair', 'w');
     furn(44, 58, 'table', 'candle'); furn(45, 58, 'chair', 'w'); furn(43, 60, 'fireplace'); furn(45, 60, 'pots'); furn(50, 56, 'shelf', 'jars');
     rugs.push([44, 55, 2, 3, '#4a5a2a']);
-    put(72, 55, 'workbench'); furn(75, 52, 'crate'); furn(72, 52, 'hiderack'); deco_later.push([77, 53, 'hiderack'], [77, 55, 'hiderack']);
+    put(72, 55, 'leatherbench'); furn(75, 52, 'crate'); furn(72, 52, 'hiderack'); deco_later.push([77, 53, 'hiderack'], [77, 55, 'hiderack']);
     furn(32, 41, 'bed'); furn(33, 43, 'shelf', 'books'); furn(39, 40, 'table', 'map'); furn(38, 40, 'chair', 'e'); furn(35, 43, 'fireplace'); furn(39, 43, 'plant'); furn(36, 40, 'chest');
     rugs.push([36, 41, 3, 2, '#3a4a7a']);
     furn(48, 28, 'altar'); [[47, 30], [47, 32], [50, 30], [50, 32]].forEach(([x, y]) => furn(x, y, 'pew'));

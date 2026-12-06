@@ -314,7 +314,7 @@ const Render = (() => {
     });
   }
   // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
-  const SOLID = new Set(['table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'taskboard', 'toolboard', 'shrine', 'berrybush', 'nutbush', 'crabtree']);
+  const SOLID = new Set(['leatherbench', 'table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'taskboard', 'toolboard', 'shrine', 'berrybush', 'nutbush', 'crabtree']);
   function ao(i, j) {
     let n = 0;
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
@@ -1597,6 +1597,20 @@ const Render = (() => {
         case 'workbench':
           B.box('#b58445', x, y + .5, z, .95, .1, .6); for (const [a, b] of [[-.4, -.24], [.4, -.24], [-.4, .24], [.4, .24]]) B.box(woodD, x + a, y + .23, z + b, .08, .46, .08);
           B.box('#a8703c', x + .15, y + .57, z, .3, .03, .25).box('#d5d5e0', x - .25, y + .56, z + .05, .2, .02, .03); break;
+        // the leatherworker's bench (Leatherworking): a low heavy table with a hide spread on it, a stitching clamp
+        // standing at one end holding a half-sewn piece, an awl, a round knife and a spool of waxed thread
+        case 'leatherbench': {
+          const R = turned(B, x, y, z, frontA(x, z)), dk = '#5e3d22';
+          R.box('#8a5c34', 0, .44, 0, .96, .09, .62); for (const [a, b] of [[-.42, -.24], [.42, -.24], [-.42, .24], [.42, .24]]) R.box(dk, a, .2, b, .09, .4, .09);
+          R.box(dk, 0, .12, 0, .8, .04, .04);
+          R.box('#b8864e', -.08, .495, .02, .56, .015, .44).box('#9a6a3a', -.08, .497, .02, .5, .012, .38).box('#c9965a', -.2, .5, -.05, .16, .01, .12);
+          for (const a of [-.32, .16]) for (const b of [-.17, .21]) R.box('#d5d5e0', a, .505, b, .025, .012, .025);
+          R.box(dk, .38, .62, -.08, .07, .26, .08).box(dk, .38, .62, .04, .07, .26, .08).box('#c9965a', .38, .74, -.02, .03, .14, .16).box('#e8dcc0', .38, .72, -.02, .035, .015, .12);
+          R.add(CYL12, '#e8dcc0', .2, .53, .2, .08, .07, .08).add(CYL12, '#6a4a2a', .2, .53, .2, .03, .09, .03);
+          R.box('#c9cdd6', .05, .51, -.22, .02, .015, .14).box(dk, .05, .51, -.13, .035, .03, .07);
+          R.box('#c9cdd6', -.3, .51, .22, .1, .012, .06).box(dk, -.3, .51, .27, .03, .03, .06);
+          break;
+        }
         case 'crate': {
           // one crate, or (k) a stack of them, each turned a little so they look set down by hand rather than placed on a grid
           const crate = (cx, cy, cz, sz, a, col = '#a8733a') => { const R = turned(B, cx, cy, cz, a), hs = sz / 2;
@@ -4456,7 +4470,7 @@ const Render = (() => {
   // a teacher you still have a lesson with: the skill of the first one not done, else null
   function teachLeft(n) { if (typeof LESSONS === 'undefined') return null; const l = LESSONS.find(([sk, who]) => who === n.type && P.lessons[sk] !== 2); return l ? l[0] : null; }
   const bm = $('#bigmap canvas'), bctx = bm.getContext('2d');
-  const MAPICON = { bank: ['coins'], furnace: ['bar', '#b87a3d'], anvil: ['sword', '#cfd5dd'], range: ['meat', '#a5602f'], workbench: ['needle'], ladder: ['map'], way: ['map'] };
+  const MAPICON = { bank: ['coins'], furnace: ['bar', '#b87a3d'], anvil: ['sword', '#cfd5dd'], range: ['meat', '#a5602f'], workbench: ['saw'], leatherbench: ['needle'], ladder: ['map'], way: ['map'] };
   const NPCICON = { shopkeeper: ['bag'], fisher: ['fish', '#8fa7b8'], elder: ['scroll'], captain: ['scroll'] };
   let mapView = null;
   function drawMap() {

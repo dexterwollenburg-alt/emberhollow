@@ -32,10 +32,10 @@ item('star_atlas', 'Star atlas', ['book', '#2a3a7a'], 420, 'Every chart of the n
 link({ id: 'scribe_dig_journal', station: 'scribedesk', skill: 'scribing', lvl: 22, xp: 55, in: [['paper', 2], ['ink', 1], ['painted_sherd', 1]], out: ['dig_journal', 1], verb: 'write up' });
 link({ id: 'scribe_star_atlas', station: 'scribedesk', skill: 'scribing', lvl: 50, xp: 140, in: [['star_chart', 3], ['paper', 2], ['ink', 2], ['leather', 1]], out: ['star_atlas', 1], ticks: 5, verb: 'bind' });
 
-// ---------- Scribing's reeds, Construction's planks, Weaving's thread and Smithing's steel make instruments (Crafting) for Performance ----------
-link({ id: 'craft_reed_pipe', station: 'workbench', skill: 'crafting', lvl: 3, xp: 12, in: [['reeds', 3]], out: ['reed_pipe', 1], tool: 'knife', verb: 'carve' });
+// ---------- Scribing's reeds, Construction's planks, Weaving's thread and Smithing's steel make instruments (Construction) for Performance ----------
+link({ id: 'craft_reed_pipe', station: 'fletch', skill: 'fletching', lvl: 3, xp: 12, in: [['reeds', 3]], out: ['reed_pipe', 1], tool: 'knife', verb: 'carve' });
 // an instrument is built from parts: strings spun on the wheel (Weaving), tuning pegs whittled from logs (Fletching),
-// a body sawn from planks (Construction), then strung and tuned at the workbench (Crafting)
+// a body sawn from planks, then strung and tuned at the workbench (both Construction)
 item('instrument_strings', 'Instrument strings', ['strings', '#e8e0c8'], 12, 'Fine, tightly spun strings for a lute, fiddle or harp.');
 item('silk_strings', 'Silk strings', ['strings', '#f4f0ff'], 40, 'Silk strings. They ring like bells.');
 item('tuning_pegs', 'Tuning pegs', ['pegs'], 2, 'Little wooden pegs that hold an instrument in tune.');
@@ -48,13 +48,13 @@ link({ id: 'fletch_pegs', station: 'fletch', skill: 'fletching', lvl: 8, xp: 8, 
 link({ id: 'saw_lute_body', station: 'workbench', skill: 'construction', lvl: 14, xp: 50, in: [['oak_plank', 2]], out: ['lute_body', 1], tool: 'saw', verb: 'saw and shape', ticks: 4 });
 link({ id: 'saw_fiddle_body', station: 'workbench', skill: 'construction', lvl: 28, xp: 90, in: [['maple_plank', 2]], out: ['fiddle_body', 1], tool: 'saw', verb: 'saw and shape', ticks: 4 });
 link({ id: 'saw_harp_frame', station: 'workbench', skill: 'construction', lvl: 42, xp: 140, in: [['maple_plank', 4]], out: ['harp_frame', 1], tool: 'saw', verb: 'saw and shape', ticks: 5 });
-link({ id: 'craft_lute', station: 'workbench', skill: 'crafting', lvl: 18, xp: 60, in: [['lute_body', 1], ['instrument_strings', 4], ['tuning_pegs', 4]], out: ['lute', 1], tool: 'knife', verb: 'string', ticks: 4 });
-link({ id: 'craft_fiddle', station: 'workbench', skill: 'crafting', lvl: 32, xp: 95, in: [['fiddle_body', 1], ['instrument_strings', 4], ['tuning_pegs', 4], ['plank', 1]], out: ['fiddle', 1], tool: 'knife', verb: 'string', ticks: 4 });
-link({ id: 'craft_harp', station: 'workbench', skill: 'crafting', lvl: 48, xp: 150, in: [['harp_frame', 1], ['silk_strings', 8], ['tuning_pegs', 8], ['steel_bar', 1]], out: ['harp', 1], tool: 'knife', verb: 'string', ticks: 5 });
+link({ id: 'craft_lute', station: 'workbench', skill: 'construction', lvl: 18, xp: 60, in: [['lute_body', 1], ['instrument_strings', 4], ['tuning_pegs', 4]], out: ['lute', 1], tool: 'knife', verb: 'string', ticks: 4 });
+link({ id: 'craft_fiddle', station: 'workbench', skill: 'construction', lvl: 32, xp: 95, in: [['fiddle_body', 1], ['instrument_strings', 4], ['tuning_pegs', 4], ['plank', 1]], out: ['fiddle', 1], tool: 'knife', verb: 'string', ticks: 4 });
+link({ id: 'craft_harp', station: 'workbench', skill: 'construction', lvl: 48, xp: 150, in: [['harp_frame', 1], ['silk_strings', 8], ['tuning_pegs', 8], ['steel_bar', 1]], out: ['harp', 1], tool: 'knife', verb: 'string', ticks: 5 });
 
 // ---------- every tool a skill needs can be made by another skill ----------
 // Smithing makes the metal tools, Masonry the mortar, Fletching rods, quills, snares and staves,
-// Weaving nets and robes, Crafting pots, traps, hats and charged staves.
+// Weaving nets and robes; Construction pots and traps; Leatherworking hats; Runecrafting charged staves.
 [['knife', 2, [['bronze_bar', 1]]], ['needle', 1, [['bronze_bar', 1]]], ['chisel', 3, [['bronze_bar', 1]]], ['tinderbox', 4, [['bronze_bar', 1]]],
  ['trowel', 5, [['bronze_bar', 1]]], ['spade', 6, [['bronze_bar', 1], ['plank', 1]]], ['saw', 8, [['bronze_bar', 1], ['plank', 1]]],
  ['tinker_tools', 15, [['iron_bar', 1], ['bronze_bar', 1]]], ['shears', 16, [['iron_bar', 1]]], ['blowpipe', 17, [['iron_bar', 1]]],
@@ -70,18 +70,18 @@ link({ id: 'weave_mage_hat', station: 'loom', skill: 'weaving', lvl: 15, xp: 30,
 link({ id: 'weave_mage_skirt', station: 'loom', skill: 'weaving', lvl: 19, xp: 42, in: [['wool_cloth', 3]], out: ['mage_skirt', 1], verb: 'sew' });
 link({ id: 'weave_mage_robe', station: 'loom', skill: 'weaving', lvl: 22, xp: 55, in: [['wool_cloth', 4]], out: ['mage_robe', 1], verb: 'sew' });
 link({ id: 'weave_stargazer_hat', station: 'loom', skill: 'weaving', lvl: 45, xp: 90, in: [['silk_cloth', 1], ['wool_cloth', 1], ['star_notes', 2]], out: ['stargazer_hat', 1], verb: 'sew' });
-link({ id: 'craft_lobster_cage', station: 'workbench', skill: 'crafting', lvl: 20, xp: 40, in: [['willow_logs', 2], ['linen_thread', 2]], out: ['lobster_cage', 1], tool: 'knife', verb: 'weave', ticks: 4 });
-link({ id: 'craft_box_trap', station: 'workbench', skill: 'crafting', lvl: 24, xp: 45, in: [['plank', 2], ['nails', 4]], out: ['box_trap', 1], tool: 'saw', verb: 'make', ticks: 4 });
-link({ id: 'craft_navigator_hat', station: 'workbench', skill: 'crafting', lvl: 35, xp: 70, in: [['leather', 2], ['sailcloth', 1]], out: ['navigator_hat', 1], tool: 'needle', verb: 'sew', ticks: 4 });
-link({ id: 'craft_explorer_hat', station: 'workbench', skill: 'crafting', lvl: 40, xp: 80, in: [['leather', 3], ['painted_sherd', 1]], out: ['explorer_hat', 1], tool: 'needle', verb: 'sew', ticks: 4 });
-link({ id: 'craft_gale_staff', station: 'workbench', skill: 'crafting', lvl: 30, xp: 75, in: [['oak_staff', 1], ['gale_rune', 30], ['sapphire', 1]], out: ['gale_staff', 1], verb: 'charge', ticks: 4 });
-link({ id: 'craft_ember_staff', station: 'workbench', skill: 'crafting', lvl: 40, xp: 100, in: [['oak_staff', 1], ['ember_rune', 30], ['ruby', 1]], out: ['ember_staff', 1], verb: 'charge', ticks: 4 });
+link({ id: 'craft_lobster_cage', station: 'workbench', skill: 'construction', lvl: 20, xp: 40, in: [['willow_logs', 2], ['linen_thread', 2]], out: ['lobster_cage', 1], tool: 'knife', verb: 'weave', ticks: 4 });
+link({ id: 'craft_box_trap', station: 'workbench', skill: 'construction', lvl: 24, xp: 45, in: [['plank', 2], ['nails', 4]], out: ['box_trap', 1], tool: 'saw', verb: 'make', ticks: 4 });
+link({ id: 'craft_navigator_hat', station: 'leatherbench', skill: 'leatherworking', lvl: 35, xp: 70, in: [['leather', 2], ['sailcloth', 1]], out: ['navigator_hat', 1], tool: 'needle', verb: 'sew', ticks: 4 });
+link({ id: 'craft_explorer_hat', station: 'leatherbench', skill: 'leatherworking', lvl: 40, xp: 80, in: [['leather', 3], ['painted_sherd', 1]], out: ['explorer_hat', 1], tool: 'needle', verb: 'sew', ticks: 4 });
+link({ id: 'craft_gale_staff', station: 'workbench', skill: 'runecraft', lvl: 30, xp: 75, in: [['oak_staff', 1], ['gale_rune', 30], ['sapphire', 1]], out: ['gale_staff', 1], verb: 'charge', ticks: 4 });
+link({ id: 'craft_ember_staff', station: 'workbench', skill: 'runecraft', lvl: 40, xp: 100, in: [['oak_staff', 1], ['ember_rune', 30], ['ruby', 1]], out: ['ember_staff', 1], verb: 'charge', ticks: 4 });
 
-// ---------- Diving and Weaving feed Crafting ----------
+// ---------- Diving and Weaving feed Weaving and Gemcutting ----------
 item('pearl_necklace', 'Pearl necklace', ['amulet', '#f4f0f0'], 260, 'Three pearls on linen thread.', { equip: { slot: 'neck', def: 2, mag: 3 } });
 item('wool_gloves', 'Wool gloves', ['gloves', '#e8e0d0'], 20, 'Warm, if not very tough.', { equip: { slot: 'hands', def: 1 } });
-link({ id: 'craft_wool_gloves', station: 'workbench', skill: 'crafting', lvl: 6, xp: 22, in: [['wool_cloth', 1]], out: ['wool_gloves', 1], tool: 'needle', verb: 'sew' });
-link({ id: 'craft_pearl_necklace', station: 'workbench', skill: 'crafting', lvl: 28, xp: 70, in: [['pearl', 3], ['linen_thread', 1]], out: ['pearl_necklace', 1], tool: 'needle', verb: 'string' });
+link({ id: 'craft_wool_gloves', station: 'loom', skill: 'weaving', lvl: 6, xp: 22, in: [['wool_cloth', 1]], out: ['wool_gloves', 1], tool: 'needle', verb: 'sew' });
+link({ id: 'craft_pearl_necklace', station: 'gembench', skill: 'gemcutting', lvl: 28, xp: 70, in: [['pearl', 3], ['linen_thread', 1]], out: ['pearl_necklace', 1], tool: 'needle', verb: 'string' });
 
 // ---------- Masonry feeds Construction: stone furniture needs real stone ----------
 [['build_stone_hearth', 'stone_brick', 4], ['build_oak_altar', 'sandstone_block', 2], ['build_iron_range', 'granite_slab', 2],
@@ -169,16 +169,16 @@ function sellWares(o, id) {
 const LINKS = {
   glassblowing: 'Vials for Herblore, lenses for Tinkering and Astronomy. Soda ash can be burnt from seaweed on any fire (Firemaking).',
   masonry: 'Bricks, blocks and slabs for Construction; chalk for Warding.',
-  weaving: 'Strings for instruments, nets and mage robes. Thread for instruments and jewellery (Crafting), sailcloth for bigger boats (Sailing), wicks for Candlemaking. Grow flax with Farming.',
-  gemcutting: 'Gems from Mining, Spelunking and Archaeology; cut gems for Construction, Crafting and the Larkford trading post.',
+  weaving: 'Strings for instruments, nets and mage robes. Thread for instruments (Construction) and jewellery (Gemcutting), sailcloth for bigger boats (Sailing), wicks for Candlemaking. Grow flax with Farming.',
+  gemcutting: 'Gems from Mining, Spelunking and Archaeology; cut gems for Construction, Runecrafting staves, pearl necklaces and the Larkford trading post.',
   tinkering: 'Takes bars from Smithing, lenses from Glassblowing and candles. Makes the diving helmet, lantern and spyglass.',
   scribing: 'Reeds from the fen or logs from Woodcutting make paper; ink from Mycology. Write up finds (Archaeology) and star charts (Astronomy).',
   candlemaking: 'Light for Spelunking; light candles at an altar for Prayer.',
-  diving: 'Oysters for Cooking and young animals, pearls for Crafting, seaweed for Glassblowing, coral for Herblore. Agility lets you stay down longer.',
+  diving: 'Oysters for Cooking and young animals, pearls for Gemcutting, seaweed for Glassblowing, coral for Herblore. Agility lets you stay down longer.',
   spelunking: 'Crystal for Glassblowing and Gemcutting; trains Agility too. Needs light from Candlemaking or Tinkering.',
   mycology: 'Mushrooms for Cooking, Herblore and Scribing ink; glowcaps for candles; ghostcaps for wards.',
   astronomy: 'Each new constellation lifts a skill for a while. Star charts go to Scribing for a star atlas.',
-  performance: 'Instruments are built from strings (Weaving), pegs (Fletching) and a sawn body (Construction), then strung with Crafting. Townsfolk walk up and tip you, so play where people are. A good performer gets better prices from traders (Merchanting).',
+  performance: 'Instruments are built from strings (Weaving), pegs (Fletching) and a sawn body (Construction), then strung at a workbench (Construction). Townsfolk walk up and tip you, so play where people are. A good performer gets better prices from traders (Merchanting).',
   warding: 'Banishing lights also trains Prayer.',
   merchanting: "Each trading post also buys the other land's crafts: long-press the post to sell them.",
 };

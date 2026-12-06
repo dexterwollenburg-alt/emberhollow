@@ -254,7 +254,7 @@ function objVerb(o) {
   switch (o.t) {
     case 'patch': return patchVerb(o); case 'herbtable': case 'mix': return 'Mix';
     case 'tree': return 'Chop down'; case 'rock': return 'Mine'; case 'fish': return FISHING[o.k].act;
-    case 'furnace': return 'Smelt'; case 'anvil': return 'Smith'; case 'range': return 'Cook'; case 'workbench': return 'Craft';
+    case 'furnace': return 'Smelt'; case 'anvil': return 'Smith'; case 'range': return 'Cook'; case 'workbench': return 'Build'; case 'leatherbench': return 'Stitch';
     case 'bank': return 'Open'; case 'ladder': return 'Climb-' + o.k;
     case 'fire': return 'Cook'; case 'altar': return 'Pray'; case 'fletch': return 'Fletch';
     case 'stall': return STALLS[o.k] ? 'Steal-from' : null;
@@ -915,7 +915,7 @@ const NPC_WORK = { smith: [66, 54, 'smith'], cook: [43, 52, 'stir'], fisher: [59
 // stoke the furnace or check a barrel. Townsfolk outside go about their day: shopping, popping home, strolling,
 // stopping to chat with each other. Guards walk their rounds. Teachers and quest givers stay near their spot.
 const TRADERS = new Set(['banker', 'shopkeeper', 'smith', 'cook', 'tanner']);
-const CHORE = { anvil: 'smith', furnace: 'smelt', range: 'stir', fireplace: 'stir', pots: 'stir', workbench: 'craft', hiderack: 'craft', grindstone: 'craft', rack: 'reach', shelf: 'reach', cupboard: 'reach', chest: 'kneel', barrel: 'reach', crate: 'kneel', counter: 'reach', bank: 'reach', bed: 'reach', table: 'reach' };
+const CHORE = { anvil: 'smith', furnace: 'smelt', range: 'stir', fireplace: 'stir', pots: 'stir', workbench: 'craft', leatherbench: 'craft', hiderack: 'craft', grindstone: 'craft', rack: 'reach', shelf: 'reach', cupboard: 'reach', chest: 'kneel', barrel: 'reach', crate: 'kneel', counter: 'reach', bank: 'reach', bed: 'reach', table: 'reach' };
 const PATROL = [[49, 45], [56, 49], [60, 47], [66, 47], [70, 48], [66, 58], [58, 60], [52, 58], [48, 48], [52, 44]];
 const CHATTER = ['Morning!', 'Have you heard?', 'Bread was dear today.', 'Fine weather.', 'Goblins again, they say.', 'Ha! No!', 'Really?', 'Off to the market.', 'How is the family?', 'Mind the guards.', 'Fish are biting, Gil says.', 'My roof leaks.', 'See you at the inn.', 'True enough.', 'Well, I never.'];
 const floorAt = (x, y) => { const t = World.get(x, y); return t === World.T.WOOD || t === World.T.STONE; };
@@ -1214,7 +1214,7 @@ function arrive(g) {
     case 'tree': case 'rock': case 'fish': startGather(o); break;
     case 'berrybush': case 'mushrooms': case 'herbpatch': case 'nutbush': case 'flowerpatch': case 'crabtree': case 'emberroot': startGather(o); break;
     case 'fire': if (g.opt === 'feed') startFeed(o); else UI.openMake(o); break;
-    case 'furnace': case 'anvil': case 'range': case 'workbench': UI.openMake(o); break;
+    case 'furnace': case 'anvil': case 'range': case 'workbench': case 'leatherbench': UI.openMake(o); break;
     case 'altar': case 'shrine': prayAt(o, g.opt); break;
     case 'gob_chest': startPicklock(o); break;
     case 'taskboard': readTasks(); break;
@@ -1360,7 +1360,7 @@ const LESSONS = [
   ['smithing', 'smith', 'The Smithy, south-east of the square', 'Smelt a bronze bar at the furnace.'],
   ['fishing', 'fisher', 'Mirror Lake, south of the village', 'Net some shrimp.'],
   ['cooking', 'cook', 'The Inn kitchen, south-west of the square', 'Cook something on the range or a fire.'],
-  ['crafting', 'tanner', 'The Tannery, east of the smithy', 'Stitch something from leather at the workbench.'],
+  ['leatherworking', 'tanner', 'The Tannery, east of the smithy', 'Stitch something from leather at the leatherworking bench.'],
   ['prayer', 'priest', 'The Chapel, north of the bank', 'Bury some bones, or offer them at the altar.'],
   ['thieving', 'thief', 'The village square', 'Steal from a market stall.'],
   ['foraging', 'forager', "Forager's Glade, south-west woods", 'Pick some berries from a bramble.'],
@@ -1392,7 +1392,7 @@ const TEACH = {
   }, [['copper_ore', 1], ['tin_ore', 1]]],
   fishing: [['Shrimp bite right here on the north shore. Tap the ripples and pick Net.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
   cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'Tap the range, pick Cooked shrimp and cook it. Then bring it to me and I will see how you did.', 'The better you get, the less you burn. Cooked food heals you: tap it in your bag and pick Eat.'], [['raw_shrimp', 1]]],
-  crafting: [['Leather comes from cowhides. Bring me hides and I tan them for two coins each.', 'With a needle and thread and a piece of leather you can stitch gloves, boots and more at my workbench.', 'Tap the workbench beside me and pick Leather gloves. Then bring them to me and I will look them over.', 'Gems can be cut at a workbench too, with a chisel. Odd and Della both sell chisels.'], [['needle', 1], ['leather', 1]]],
+  leatherworking: [['Leather comes from cowhides. Bring me hides and I tan them for two coins each.', 'With a needle and thread and a piece of leather you can stitch gloves, boots and more at my leatherworking bench.', 'Tap the bench beside me, pick Stitch, then Leather gloves. Then bring them to me and I will look them over.', 'Fox and badger fur make warm hats and vests, once you have the skill. Hunters bring me the pelts.'], [['needle', 1], ['leather', 1]]],
   prayer: [['Bones of the fallen should be laid to rest. Bury them for prayer xp, or offer them at this altar for twice as much.', 'Your prayers are on the Prayer tab. They lend you strength, but use up prayer points. Kneel at the altar to recharge.'], [['bones', 2]]],
   thieving: [['Psst. Those stallholders turn their backs, and a quick hand can take a little something. Try the fruit stall first.', 'Villagers have a few coins in their pockets too. Get caught and you will be stunned and slapped, so mind your health.', 'Farmers and guards carry more. Guards also hit harder.', 'And watch the guards! If one is standing near a stall, wait for him to wander off before you reach for it.', 'When you are good enough, the goblin camps have loot chests. Cheap locks. Very angry goblins.'], []],
 };

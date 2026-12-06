@@ -303,7 +303,7 @@ const BREWS = [
   ['bramble_wine', 'Bramble wine', 8, [['berries', 4]], 1.5, 17, '#8a2a5a', { heal: 3, boost: ['foraging', 'farming'], b: 2, p: .04 }],
   ['hop_bitter', 'Hop bitter', 16, [['barley', 2], ['hops', 2]], 2, 25, '#c8a030', { heal: 3, boost: ['mining', 'smithing'], b: 2, p: .05 }],
   ['apple_cider', 'Crab-apple cider', 24, [['crab_apple', 3]], 2, 33, '#e8c060', { heal: 4, boost: ['woodcutting', 'fletching'], b: 2, p: .06 }],
-  ['honey_mead', 'Honey mead', 32, [['honeycomb', 2], ['barley', 1]], 3, 43, '#e8b030', { heal: 5, boost: ['crafting', 'construction'], b: 2, p: .06 }],
+  ['honey_mead', 'Honey mead', 32, [['honeycomb', 2], ['barley', 1]], 3, 43, '#e8b030', { heal: 5, boost: ['leatherworking', 'construction'], b: 2, p: .06 }],
   ['dark_stout', 'Dark stout', 40, [['barley', 3], ['hops', 2]], 3, 54, '#4a2a18', { heal: 6, boost: ['strength'], b: 3, p: .08 }],
   ['moon_brandy', 'Moonleaf brandy', 48, [['moonleaf', 2], ['crab_apple', 2]], 4, 66, '#9ab0e0', { heal: 4, boost: ['magic', 'runecraft'], b: 3, p: .08 }],
   ['ember_porter', 'Ember porter', 56, [['ember_root', 1], ['barley', 3], ['hops', 2]], 5, 82, '#a8401a', { heal: 8, boost: ['attack', 'strength', 'smithing'], b: 4, p: .08 }],

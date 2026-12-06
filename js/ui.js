@@ -283,7 +283,7 @@ const UI = {
       case 'fishing': return 'Catch fish at fishing spots with the right tool. ' + nx(Object.values(FISHING).flatMap(f => f.fish.map(x => [x[1], ITEMS[x[0]].name.replace('Raw ', '')])));
       case 'cooking': return 'Cook raw food on a range. Higher levels burn less. ' + nx(rec('range'));
       case 'smithing': return 'Smelt ore at a furnace, then smith bars at an anvil. ' + nx(rec(['furnace', 'anvil']));
-      case 'crafting': return 'Stitch leather into armour at a workbench. ' + nx(rec('workbench'));
+      case 'leatherworking': return 'Stitch leather and fur into armour and hats at a leatherworking bench. ' + nx(rec('leatherbench'));
       case 'attack': return 'Makes your hits land more often and lets you wield better weapons. ' + nx(TIERS.map(t => [t.lvl, t.name + ' weapons']));
       case 'strength': return 'Raises the most damage you can deal in one hit.';
       case 'defence': return 'Makes enemies miss more often and lets you wear better armour. ' + nx(TIERS.map(t => [t.lvl, t.name + ' armour']));

@@ -65,8 +65,8 @@ def('cinder_scale', 'Cinder scale', ['gem', '#ff7a30', 1], 160, { desc: 'A glowi
 });
 def('fur_hat', 'Fox-fur hat', ['helm', '#c8602a'], 180, { equip: { slot: 'head', def: 3 }, col: '#c8602a' });
 def('badger_vest', 'Badger-fur vest', ['body', '#6a6a6a'], 340, { equip: { slot: 'body', def: 9, req: { defence: 20 } }, col: '#6a6a6a' });
-RECIPES.push({ id: 'craft_fur_hat', station: 'workbench', skill: 'crafting', lvl: 22, xp: 70, in: [['fox_fur', 2]], out: ['fur_hat', 1], ticks: 4, tool: 'needle', verb: 'stitch' },
-  { id: 'craft_badger_vest', station: 'workbench', skill: 'crafting', lvl: 36, xp: 130, in: [['badger_fur', 3]], out: ['badger_vest', 1], ticks: 4, tool: 'needle', verb: 'stitch' });
+RECIPES.push({ id: 'craft_fur_hat', station: 'leatherbench', skill: 'leatherworking', lvl: 22, xp: 70, in: [['fox_fur', 2]], out: ['fur_hat', 1], ticks: 4, tool: 'needle', verb: 'stitch' },
+  { id: 'craft_badger_vest', station: 'leatherbench', skill: 'leatherworking', lvl: 36, xp: 130, in: [['badger_fur', 3]], out: ['badger_vest', 1], ticks: 4, tool: 'needle', verb: 'stitch' });
 const TRAPS = { snare: { item: 'snare', lvl: 1, name: 'snare' }, box: { item: 'box_trap', lvl: 20, name: 'box trap' } };
 const PREY = {
   rabbit: { name: 'Rabbit', trap: 'snare', lvl: 1, xp: 26, loot: [['raw_rabbit', 1, 1], ['bones', 1, 1]], col: '#a8907a' },
