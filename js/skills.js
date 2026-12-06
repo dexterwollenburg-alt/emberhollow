@@ -190,12 +190,10 @@ const SPELLS = [
   { id: 'tide_spark', name: 'Tide Spark', lvl: 5, xp: 7.5, max: 4, runes: [['spirit_rune', 1], ['tide_rune', 1], ['gale_rune', 1]], col: '#4a9af0' },
   { id: 'stone_spark', name: 'Stone Spark', lvl: 9, xp: 9.5, max: 6, runes: [['spirit_rune', 1], ['stone_rune', 2], ['gale_rune', 1]], col: '#b8905a' },
   { id: 'ember_spark', name: 'Ember Spark', lvl: 13, xp: 11.5, max: 8, runes: [['spirit_rune', 1], ['ember_rune', 3], ['gale_rune', 2]], col: '#ff7a30' },
-  { id: 'lesser_transmute', name: 'Lesser Transmute', lvl: 21, xp: 31, kind: 'alch', mult: .6, runes: [['ember_rune', 3], ['weave_rune', 1]], desc: 'Turns an item into coins, worth over half its value.' },
   { id: 'gale_bolt', name: 'Gale Bolt', lvl: 23, xp: 13.5, max: 9, runes: [['storm_rune', 1], ['gale_rune', 2]], col: '#e8f6ff' },
   { id: 'tide_bolt', name: 'Tide Bolt', lvl: 29, xp: 16.5, max: 10, runes: [['storm_rune', 1], ['tide_rune', 2], ['gale_rune', 2]], col: '#4a9af0' },
   { id: 'stone_bolt', name: 'Stone Bolt', lvl: 35, xp: 19.5, max: 11, runes: [['storm_rune', 1], ['stone_rune', 3], ['gale_rune', 2]], col: '#b8905a' },
   { id: 'ember_bolt', name: 'Ember Bolt', lvl: 41, xp: 22.5, max: 12, runes: [['storm_rune', 1], ['ember_rune', 4], ['gale_rune', 3]], col: '#ff7a30' },
-  { id: 'greater_transmute', name: 'Greater Transmute', lvl: 55, xp: 65, kind: 'alch', mult: 1, runes: [['ember_rune', 5], ['weave_rune', 1]], desc: 'Turns an item into coins, worth its full value.' },
 ];
 const SPELL_BY = {}; SPELLS.forEach(s => SPELL_BY[s.id] = s);
 MOBS.spellpost = { name: 'Warding post', lvl: 0, hp: 30, att: 0, def: 1, max: 0, speed: 99, wander: 0, respawn: 2, still: true, train: 'magic', cap: 10, drops: [], desc: 'A stone post carved with wards. It drinks up spells harmlessly.' };
@@ -231,8 +229,8 @@ function castAt(m, sp, o = {}) {
   if (m.hp <= 0) { killMob(m); m.diedAt += delay; }
 }
 // the spellbook. Magic is for fighting (attack spells, and in time spells that weaken a foe) and for handy everyday
-// spells (transmutes now; a light that follows you, and the like, later). It never carries you anywhere: going home
-// and travel belong to Prayer. Combat spells switch autocast on and off; transmutes wait for an item.
+// spells (a light that follows you, and the like, later). It never carries you anywhere, and it never makes money:
+// travel and transmutes belong to Prayer. Combat spells switch autocast on and off.
 function clickSpell(sp) {
   if (lvl('magic') < sp.lvl) { msg(`You need a Magic level of ${sp.lvl} to cast ${sp.name}.`); return; }
   if (sp.max != null) {
@@ -240,20 +238,30 @@ function clickSpell(sp) {
     msg(P.spell ? `${sp.name} is now your attack. Attack anything to cast it. Pick it again to go back to your weapon.` : 'You go back to fighting with your weapon.');
     UI.dirty = true; Sfx.play('blip'); return;
   }
-  if (sp.kind === 'alch') { UI.castItem = UI.castItem === sp.id ? null : sp.id; UI.tab = UI.castItem ? 'inv' : 'magic'; if (UI.castItem) msg(`Click an item in your inventory to transmute it.`); UI.dirty = true; return; }
+}
+// Transmutes are prayers, not spells: you pray over a thing and it turns to coins. They cost prayer points (no runes),
+// train Prayer, and live on the Prayer tab. Pick one there, then click an item in your bag.
+const TRANSMUTES = [
+  { id: 'lesser_transmute', name: 'Lesser Transmute', lvl: 21, xp: 31, pp: 2, mult: .6, desc: 'Turns an item into coins, worth over half its value.' },
+  { id: 'greater_transmute', name: 'Greater Transmute', lvl: 55, xp: 65, pp: 3, mult: 1, desc: 'Turns an item into coins, worth its full value.' },
+];
+const TRANS_BY = {}; TRANSMUTES.forEach(t => TRANS_BY[t.id] = t);
+function pickTransmute(t) {
+  if (lvl('prayer') < t.lvl) { msg(`You need a Prayer level of ${t.lvl} to use ${t.name}.`); return; }
+  UI.castItem = UI.castItem === t.id ? null : t.id; UI.tab = UI.castItem ? 'inv' : 'pray';
+  if (UI.castItem) msg('Click an item in your inventory to transmute it.'); UI.dirty = true;
 }
 function castOnItem(i) {
-  const sp = SPELL_BY[UI.castItem], s = P.inv[i]; if (!sp || !s) return;
+  const sp = TRANS_BY[UI.castItem], s = P.inv[i]; if (!sp || !s) return;
   if (G.tick < (P.castCd || 0)) return;
   if (s.id === 'coins' || !ITEMS[s.id].value) { msg('You cannot transmute that.'); return; }
-  if (!hasRunes(sp)) { msg(`You do not have the runes to cast ${sp.name}.`); UI.castItem = null; UI.dirty = true; return; }
-  // runes used up as the cost are kept back from the count, so you never melt down the runes you are casting with
-  const it = ITEMS[s.id]; useRunes(sp);
+  if (P.pp < sp.pp) { msg('You do not have enough prayer points. Pray at an altar to recharge them.'); UI.castItem = null; UI.dirty = true; return; }
+  const it = ITEMS[s.id]; P.pp -= sp.pp;
   if (P.inv[i] && P.inv[i].id === s.id) { if (it.stack) removeItem(s.id, 1); else P.inv[i] = null; } else removeItem(s.id, 1);
   const coins = Math.max(1, Math.floor(it.value * sp.mult)); giveItem('coins', coins);
-  addXp('magic', sp.xp); P.castCd = G.tick + 4; P.swing = performance.now();
-  Sfx.play('coin'); fx(P.x, P.y, 'level', 12, '#e8b923'); msg(`The ${it.name.toLowerCase()} melts into ${coins} coins.`, 'dim');
-  UI.castItem = hasRunes(sp) ? sp.id : null; UI.dirty = true;
+  addXp('prayer', sp.xp); P.castCd = G.tick + 4; P.kneel = performance.now();
+  Sfx.play('coin'); fx(P.x, P.y, 'level', 12, '#e8b923'); msg(`You pray over the ${it.name.toLowerCase()}, and it melts into ${coins} coins.`, 'dim');
+  UI.castItem = P.pp >= sp.pp ? sp.id : null; UI.dirty = true;
 }
 
 // ============================== shops, teachers and the hooks ==============================
@@ -268,7 +276,7 @@ LESSONS.push(
   ['herblore', 'apothecary', 'Herb garden, beside the chapel', 'Mix a mending draught.'],
   ['farming', 'gardener', 'The allotments, east of the farm', 'Plant a seed in a garden patch.'],
 );
-TEACH.magic = [['Magic is a third way to fight, and a handful of useful tricks besides. Every spell burns runes: each Gale Spark costs one gale rune and one spirit rune.', 'Open the Magic tab and pick Gale Spark. From then on, attacking casts it instead of swinging your weapon. Pick it again to go back to your weapon.', 'Try it on the warding posts here. They swallow spells harmlessly.', 'A staff helps your aim, and an elemental staff gives you its rune for free. I sell both, and runes besides. Later on you will learn spells that weaken a foe, and handy ones too, like turning spare things into coins. Magic never carries you anywhere, though: prayers that take you home belong to Brother Oswin and his chapel.'], [['gale_rune', 30], ['spirit_rune', 30]]];
+TEACH.magic = [['Magic is a third way to fight, and a handful of useful tricks besides. Every spell burns runes: each Gale Spark costs one gale rune and one spirit rune.', 'Open the Magic tab and pick Gale Spark. From then on, attacking casts it instead of swinging your weapon. Pick it again to go back to your weapon.', 'Try it on the warding posts here. They swallow spells harmlessly.', 'A staff helps your aim, and an elemental staff gives you its rune for free. I sell both, and runes besides. Later on you will learn spells that weaken a foe, and handy ones too, like a little light to follow you about. Magic never carries you anywhere, though: prayers that take you home belong to Brother Oswin and his chapel.'], [['gale_rune', 30], ['spirit_rune', 30]]];
 TEACH.agility = [['This is the Pondside Course. Walk the log, climb the net, swing over the pond, hop the wall, walk the last log, and you are back where you started.', 'Every obstacle gives you xp, and a whole lap done in order gives a bonus on top.', 'The better your Agility, the quicker you get about the island on foot.'], []];
 TEACH.herblore = [['A potion needs three things: a vial of water, a herb, and something to give it its strength. And a pestle and mortar to grind them.', 'Use the bench here, or mix anywhere from your pack: right-click a herb or a vial and choose Mix.', 'Mending draughts heal. Tonics raise your fighting for a while. Better potions need moonleaf and bloodthistle, which I sell, or which you can grow yourself.'], [['pestle', 1], ['vial', 1], ['wild_herb', 1], ['berries', 1]]];
 TEACH.farming = [['Every seed you forage can be planted. Dig it into one of these patches with a trowel, and it grows on its own, even while you are away.', 'Come back when it is ripe and harvest a good handful. Herbs for the apothecary, berries, nuts, flowers, all sorts.', 'Better seeds need more skill. Moonleaf and bloodthistle make the strongest potions, and emberroot is the finest crop of all.'], [['trowel', 1], ['berry_seed', 3]]];

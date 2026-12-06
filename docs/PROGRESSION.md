@@ -226,10 +226,10 @@ Fletching 92).** Arrows by metal tip (bronze 1 → aetherite 80). Crossbows from
 Throwing knives (Smithing) 1 → 80. Leathers as above. 99 cloak.
 
 ### Magic
-Spells come in rune tiers ✅ (we have 10 spells to 55). Planned:
-Rule (user, 2026-12-06): Magic is attack spells, spells that weaken enemies (debuffs), and handy utility spells (light, transmute...). **No teleports or recalls**: travel home and to towns belongs to Prayer.
+Spells come in rune tiers ✅ (we have 8 spells to 41). Planned:
+Rule (user, 2026-12-06): Magic is attack spells, spells that weaken enemies (debuffs), and handy utility spells (light...). **No teleports, recalls or transmutes**: travel home and to towns, and turning items into coins, belong to Prayer.
 - 1–20: the four Spark spells ✅, a first weakening spell (lowers a foe's defence), Wisp-light (a light that floats after you in the dark)
-- 21–40: the Bolt spells ✅, Bind (snare), Alchemy (turn items to coins)
+- 21–40: the Bolt spells ✅, Bind (snare)
 - 41–60: the Burst spells, Enchant jewellery tiers (sapphire 7 → starstone 68), Superheat ore (43)
 - 60–80: the Storm spells; Charge orb
 - 80–99: the Tempest spells (needs the Star Lens staff), Deep Ward (90). 99 cloak.
@@ -245,7 +245,7 @@ We have 14 prayers to 44 ✅. Add the rest to 99 so it mirrors the classic shape
 - 70: Battle Hymn (melee +20% attack, +23% strength)
 - 74: Eagle Hymn (ranged), 77: Owl Hymn (magic)
 - 85: Soulsong (heals a little per hit)
-- Recall prayers (user, 2026-12-06): once the mainland has towns, Prayer also carries you home: a recall prayer per town, unlocked by level (first one early, ~10), using prayer points rather than runes. The town teleports once planned for Magic (Emberhollow, Larkford, Port Varrow 45, Cinderpeak 60, Frostmere 66, Starfall 72) and recall-to-bank come here instead. More out-of-combat blessings too (e.g. lighter pack, slower hunger, faster run recovery).
+- Recall prayers (user, 2026-12-06): once the mainland has towns, Prayer also carries you home: a recall prayer per town, unlocked by level (first one early, ~10), using prayer points rather than runes. Lesser Transmute (21) and Greater Transmute (55) are prayers too ✅ (moved from Magic; prayer points, no runes). The town teleports once planned for Magic (Emberhollow, Larkford, Port Varrow 45, Cinderpeak 60, Frostmere 66, Starfall 72) and recall-to-bank come here instead. More out-of-combat blessings too (e.g. lighter pack, slower hunger, faster run recovery).
 - Bones: normal ✅, big bones ✅, boar bones (30s), salamander bones (CP), frost-elk antlers (FM), wyrm bones (DD).
 - 99 cloak.
 

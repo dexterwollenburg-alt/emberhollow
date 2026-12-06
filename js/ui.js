@@ -269,7 +269,7 @@ const UI = {
       grid.appendChild(d);
     });
     p.appendChild(grid);
-    if (this.castItem && !this.mode) { const c = el('div', 'hint cast', `<b>${SPELL_BY[this.castItem].name}:</b> click an item to turn it into coins. <u>Cancel</u>`); c.onclick = () => { this.castItem = null; this.dirty = true; }; p.appendChild(c); }
+    if (this.castItem && !this.mode) { const c = el('div', 'hint cast', `<b>${TRANS_BY[this.castItem].name}:</b> click an item to turn it into coins. <u>Cancel</u>`); c.onclick = () => { this.castItem = null; this.dirty = true; }; p.appendChild(c); }
     p.appendChild(el('div', 'hint', this.mode === 'bank' ? 'Click an item to deposit it.' : this.mode === 'shop' ? 'Click an item to sell it.' : `${INV_SIZE - invFree()} / ${INV_SIZE} slots used. Right-click (or long-press) an item for more options.`));
   },
   tab_skills(p) {
@@ -300,7 +300,7 @@ const UI = {
       case 'defence': return 'Makes enemies miss more often and lets you wear better armour. ' + nx(TIERS.map(t => [t.lvl, t.name + ' armour']));
       case 'hitpoints': return 'Your maximum health. It rises as you deal damage in combat.';
       case 'ranged': return 'Fight from a distance with a bow and arrows. Wield a bow, then wield arrows into your ammo slot. Most arrows can be picked up again. ' + nx(BOWS.map(b => [b[5], b[2] + 'bows']).filter(b => b[0] > 1));
-      case 'prayer': return 'Bury bones for xp, or offer them at the chapel altar for double. Turn prayers on in the Prayer tab: they use prayer points, which you recharge by praying at an altar. ' + nx(PRAYERS.map(p => [p.lvl, p.name]));
+      case 'prayer': return 'Bury bones for xp, or offer them at the chapel altar for double. Turn prayers on in the Prayer tab: they use prayer points, which you recharge by praying at an altar. Transmutes on the Prayer tab turn items into coins for a few points. ' + nx([...PRAYERS, ...TRANSMUTES].map(p => [p.lvl, p.name]).sort((a, b) => a[0] - b[0]));
       case 'firemaking': return 'Use a tinderbox on logs to light a fire on open ground. You can cook on fires you light. ' + nx(Object.entries(FIRE_LOGS).map(([id, f]) => [f[0], ITEMS[id].name]));
       case 'fletching': return 'Use a knife on logs to carve arrow shafts and bows. Add feathers to shafts, then arrowtips smithed at an anvil. ' + nx(rec('fletch'));
       case 'foraging': return 'Pick what grows wild: berries, mushrooms, herbs, nuts and flowers. Plants are picked clean and grow back, and now and then a seed comes away for planting. ' + nx(Object.values(FORAGE).map(f => [f.lvl, f.name]));
@@ -357,20 +357,29 @@ const UI = {
       bt.onclick = () => togglePrayer(pr.id); pg.appendChild(bt);
     });
     p.appendChild(pg);
+    // one-off prayers: transmutes (pick one, then click an item in your bag)
+    p.appendChild(el('div', 'sub', 'Transmutes <small>prayer points, no runes</small>'));
+    const tg = el('div', 'prayers');
+    TRANSMUTES.forEach(t => {
+      const locked = lvl('prayer') < t.lvl, on = this.castItem === t.id;
+      const bt = el('button', 'prayer' + (on ? ' on' : '') + (locked ? ' off' : ''), `<b>${t.name}</b><small>${locked ? 'Level ' + t.lvl : t.desc + ' ' + t.pp + ' points.'}</small>`);
+      bt.onclick = () => pickTransmute(t); tg.appendChild(bt);
+    });
+    p.appendChild(tg);
     p.appendChild(el('div', 'hint', 'Click a prayer to turn it on or off. Prayers drain your points while they are on; pray at the chapel altar to recharge. Bury bones (or offer them at the altar) to raise your Prayer level.'));
   },
   tab_magic(p) {
     p.appendChild(el('div', 'sub', `Spellbook <small>Magic level ${lvl('magic')}</small>`));
     const list = el('div', 'spells');
     SPELLS.forEach(sp => {
-      const locked = lvl('magic') < sp.lvl, on = P.spell === sp.id || this.castItem === sp.id;
+      const locked = lvl('magic') < sp.lvl, on = P.spell === sp.id;
       const runes = sp.runes.map(([id, n]) => { const free = id === staffRune(), ok = free || invCount(id) >= n; return `<span class="rn${ok ? '' : ' no'}">${img(ITEMS[id].icon)}${free ? '∞' : n}</span>`; }).join('') || '<span class="rn">No runes</span>';
       const what = sp.max != null ? `Max hit ${sp.max}` : sp.desc;
       const bt = el('button', 'spell' + (on ? ' on' : '') + (locked ? ' off' : ''), `<b>${sp.name}</b><small>${locked ? 'Level ' + sp.lvl : what}</small><div class="runes">${locked ? '' : runes}</div>`);
       bt.onclick = () => clickSpell(sp); list.appendChild(bt);
     });
     p.appendChild(list);
-    p.appendChild(el('div', 'hint', 'Click a combat spell to fight with it (click again to stop). Transmutes then ask for an item. Runes are sold by Magus Ilse at the Practice Yard.'));
+    p.appendChild(el('div', 'hint', 'Click a combat spell to fight with it (click again to stop). Runes are sold by Magus Ilse at the Practice Yard.'));
   },
   tab_quests(p) {
     const done = LESSONS.filter(([sk]) => P.lessons[sk] === 2).length;
