@@ -3881,6 +3881,16 @@ const Render = (() => {
         else { const q = ease((u - .65) / .35); p.rx = -1.35 + q * .05; p.re = -.9 + q * .1; p.tx = .1; p.ty = .3 * (1 - q); }
         p.legs = .3; p.rz = -.2; p.two = true; }
       // swimming: arms sweeping, out at the dive spot (the body is moved out over the water elsewhere)
+      // diving off the pier (the body is placed and tipped flat in draw): kneeling at the edge, hanging off it, swimming,
+      // treading water, pulling yourself back up and standing
+      else if (k === 'dv') { const ph = work.ph, q = work.q, t = now / 300 + seed;
+        if (ph === 'sit') { p.sink = -.2 * q; p.legs = .9 * q; p.kl = p.kr = .04 + 1.4 * q; p.tx = .4 * q; p.rx = p.lx = -.9 * q; p.re = p.le = -.3; }
+        else if (ph === 'hang') { p.rx = p.lx = -2.35; p.re = p.le = -.55; p.rz = -.15; p.lz = .15; p.tx = -.08; p.legs = Math.sin(t * 1.3) * .22; p.kl = .3 + Math.max(0, Math.sin(t * 1.3)) * .4; p.kr = .3 + Math.max(0, -Math.sin(t * 1.3)) * .4; }
+        else if (ph === 'swim') { const s1 = Math.sin(t), c1 = Math.cos(t); p.rx = p.lx = -2.75 + s1 * .35; p.rz = -.35 - Math.max(0, c1) * .7; p.lz = .35 + Math.max(0, c1) * .7; p.re = p.le = -.25 - Math.max(0, -c1) * .9; p.kl = p.kr = .2 + Math.max(0, s1) * 1.3; p.legs = .1; p.hx = -.9; }
+        else if (ph === 'tread') { const s1 = Math.sin(t * 1.4); p.rx = p.lx = -1.1; p.rz = -.95 + s1 * .3; p.lz = .95 - s1 * .3; p.re = p.le = -.7; p.legs = s1 * .45; p.kl = .5 + Math.max(0, s1) * .5; p.kr = .5 + Math.max(0, -s1) * .5; p.hx = -.15; }
+        else if (ph === 'pull') { const b = Math.sin(q * Math.PI); p.rx = p.lx = -2.35 + q * 2.1; p.re = p.le = -.55 - b * 1.2; p.tx = .15 + b * .55; p.legs = .9 * q; p.kl = .3 + 1.1 * q; p.kr = .3; p.sink = -.2 * q; }
+        else { const w = 1 - q; p.sink = -.2 * w; p.legs = .9 * w; p.kl = .04 + 1.1 * w; p.tx = .4 * w; p.rx = p.lx = -.3 * w; }
+      }
       else if (k === 'dive') { const t = now / 300 + seed; p.rx = -2.6 + Math.sin(t) * .5; p.lx = -2.6 - Math.sin(t) * .5; p.re = p.le = -.3; p.rz = -.5 - Math.cos(t) * .3; p.lz = .5 + Math.cos(t) * .3; p.legs = Math.sin(t * 1.6) * .5; p.tx = .2; }
       // a telescope: bent to the eyepiece, both hands steadying it
       else if (k === 'observe') { const t = now / 1400 + seed; p.tx = .32; p.rx = p.lx = -1.75; p.re = p.le = -1.9; p.rz = -.35; p.lz = .35; p.hx = .25; p.ty = Math.sin(t) * .1; p.legs = .15; }
@@ -4224,6 +4234,38 @@ const Render = (() => {
       let work = e === P ? playerWork() : npcWork(e);
       // in your boat you sit on the thwart; in the skiff you row while you are under way (see the oars in draw)
       if (afl && (!work || work.kind === 'reach')) { const go = e.trail.length > 1 || (e.free && now - (e.movedAt || 0) < 90); work = { kind: 'row', go, oars: (P.flags.boat || 1) === 1 }; P._rowGo = go; }
+      // diving off the pier, run by the clock: kneel at the edge and climb down into the water facing the pier, let go and
+      // swim about under the dive spot (up to tread water for air now and then); when you stop, swim back, grab the edge,
+      // pull yourself up and stand. The body is placed (and laid flat to swim) after the pose, below
+      if (e === P) {
+        const dv = work && work.kind === 'dive';
+        if (dv && !m.dv) { const [fx, fz] = work.face, d = Math.hypot(fx - x, fz - z) || 1; m.dv = { t0: now, bx: x, bz: z, by: y, ux: (fx - x) / d, uz: (fz - z) / d, fx, fz, s: { x, y, z, p: 0, yaw: m.yaw || 0 } }; }
+        if (m.dv && !dv && m.dv.out == null) m.dv.out = now;
+        if (m.dv && m.dv.out != null && (moving || now - m.dv.out > 2200)) m.dv = null;
+        if (m.dv) {
+          const D = m.dv, S = D.s, SURF = -.1, t = now - D.t0, toDock = Math.atan2(-D.ux, -D.uz);
+          if (dv) { D.fx = work.face[0]; D.fz = work.face[1]; }
+          const ex = D.bx + D.ux * .66, ez = D.bz + D.uz * .66, lx = D.bx + D.ux * .3, lz = D.bz + D.uz * .3;
+          let T, ph, q = 0, rate = 6;
+          if (D.out == null) {
+            if (t < 450) { ph = 'sit'; q = t / 450; T = { x: lx, y: D.by, z: lz, p: 0, yaw: toDock }; rate = 8; }
+            else if (t < 1150) { ph = 'hang'; q = (t - 450) / 700; T = { x: ex, y: D.by + (SURF - .95 - D.by) * Math.min(1, q * 1.3), z: ez, p: 0, yaw: toDock }; rate = 10; }
+            else if (!work.under) { ph = 'tread'; T = { x: D.bx + D.ux * 1.6, y: SURF - .95, z: D.bz + D.uz * 1.6, p: 0, yaw: S.yaw }; rate = 3; }
+            else { ph = 'swim'; const a = (t - 1150) / 1400 + Math.atan2(D.uz, D.ux) + Math.PI, cx = D.bx + D.ux * 1.9, cz = D.bz + D.uz * 1.9; T = { x: cx + Math.cos(a) * .6, y: SURF - .24 + Math.sin(t / 300) * .05, z: cz + Math.sin(a) * .6, p: 1.4, yaw: Math.atan2(-Math.sin(a), Math.cos(a)) }; rate = 2.6; }
+          } else {
+            const u = now - D.out;
+            // swim in from a little way out, come upright, then reach up and grab the edge
+            if (u < 550) { ph = 'swim'; T = { x: D.bx + D.ux * 2.2, y: SURF - .24, z: D.bz + D.uz * 2.2, p: 1.3, yaw: toDock }; rate = 4; }
+            else if (u < 950) { ph = 'hang'; T = { x: ex, y: SURF - .95, z: ez, p: 0, yaw: toDock }; rate = 7; }
+            else if (u < 1650) { ph = 'pull'; q = (u - 950) / 700; const k = Math.sin(q * Math.PI / 2); T = { x: ex + (lx - ex) * q, y: SURF - .95 + (D.by - SURF + .95) * k, z: ez + (lz - ez) * q, p: 0, yaw: toDock }; rate = 14; }
+            else { ph = 'stand'; q = Math.min(1, (u - 1650) / 450); T = { x: lx + (D.bx - lx) * q, y: D.by, z: lz + (D.bz - lz) * q, p: 0, yaw: toDock }; rate = 14; }
+          }
+          const k = Math.min(1, dt * rate), dy = ((T.yaw - S.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          S.x += (T.x - S.x) * k; S.y += (T.y - S.y) * k; S.z += (T.z - S.z) * k; S.p += (T.p - S.p) * k; S.yaw += dy * k;
+          const wet = S.y < SURF - .15, under = S.y < SURF - .15 && S.p > .6; if (wet !== !!D.wet || under !== !!D.under) burstAt(S.x + Math.sin(S.yaw) * .3, -.1, S.z + Math.cos(S.yaw) * .3, 'water', wet !== !!D.wet ? 16 : 8); D.wet = wet; D.under = under;
+          work = { kind: 'dv', ph, q };
+        }
+      }
       // on the climbing net, kept up against it so the hands and feet are on the rope: the higher you are, the closer
       // in to the ridge, since the two faces lean together
       if (work && work.kind === 'netclimb' && P.action && P.action.ob) { const [ax, az] = P.action.ob.at, L = Math.max(0, (P._ly != null ? P._ly : y) - heightAt(ax, az)),
@@ -4290,12 +4332,6 @@ const Render = (() => {
           } else if (m.markS) m.markS.visible = false;
         }
       }
-      if (work && work.kind === 'dive') {
-        const [fx, fz] = work.face, ty = -.12 - (work.under ? 1.25 : .78);
-        if (m._dy == null) m._dy = y; const was = m._dy > -.95; m._dy += (ty - m._dy) * Math.min(1, dt * 4);
-        if (was !== m._dy > -.95) burstAt(fx, -.1, fz, 'water', 14);
-        m.root.position.set(x + (fx - x) * .8, m._dy + Math.sin(now / 400) * .03, z + (fz - z) * .8);
-      } else m._dy = null;
       // asleep: lying on their back, in bed (head on the pillow) or on a bedroll on the floor
       const asleep = work && work.kind === 'sleep';
       if (asleep) {
@@ -4312,6 +4348,7 @@ const Render = (() => {
         m.root.position.set(x - Math.sin(m.yaw) * c * Math.sin(a), y + c - c * Math.cos(a), z - Math.cos(m.yaw) * c * Math.sin(a));
       }
       if (p.crawl) { m.root.rotation.order = 'YXZ'; m.root.rotation.set(1.3, m.yaw, 0); m.root.position.y = y + .12 + p.bob; }
+      if (e === P && m.dv) { const S = m.dv.s, afloatY = S.y < -.6 ? Math.sin(now / 420) * .03 : 0; m.root.rotation.order = 'YXZ'; m.root.rotation.set(S.p, S.yaw, 0); m.root.position.set(S.x, S.y + afloatY + p.bob + p.sink, S.z); }
       if (e === P) {
         const it = work && work.tool, key = it ? (it.id || it) : '';
         if (key !== m.toolKey) { m.tool.clear(); if (it) m.tool.add(heldMesh(it)); markSeen(m.tool); m.toolKey = key; m.weapon.visible = !it; }
