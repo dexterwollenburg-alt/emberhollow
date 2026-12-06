@@ -1366,7 +1366,7 @@ const TEACH = {
     'Start with Accurate and hit a dummy. Then switch to Aggressive, then Defensive. Every hit trains Hitpoints, your health, as well.',
     'Here you can practise on chickens, cows, rats and goblins. Wolves, bandits and worse wait on the mainland.'], [['bronze_dagger', 1]]],
   ranged: [['A bow lets you fight from a distance. Here is a shortbow and a quiver of arrows.', 'Open your items with the bag button, tap the bow and pick Wield. Then tap the arrows and pick Wield too: they go in your ammo slot.', 'Tap one of the archery targets and pick Attack to shoot it. Most arrows can be picked up from the ground afterwards.', 'On the Combat tab, Rapid shoots faster and Longrange lets you stand further back. When you want to fight up close again, wield your dagger.'], [['shortbow', 1], ['bronze_arrow', 30]]],
-  mining: [['Rocks hold ore. Every rock in this mine is copper or tin, which is where every miner starts.', 'Your starter pickaxe will do: keep it in your bag. Tap a rock and pick Mine, and you keep at it until you get some ore. A mined-out rock grows back in a little while.', 'Mine one copper and one tin, then take them to Brenna at the smithy. She will show you how to melt them into a bronze bar.', 'Now and then you will find a gem in the rock. Della at the market buys them, and cut ones fetch double. Iron, coal and the rest are found on the mainland.'], [['bronze_pickaxe', 1]]],
+  mining: [['Rocks hold ore. Every rock in this mine is copper or tin, which is where every miner starts.', 'Tap a rock and pick Mine, and you keep at it until you get some ore. A mined-out rock grows back in a little while.', 'Mine one copper and one tin, then take them to Brenna at the smithy. She will show you how to melt them into a bronze bar.', 'Now and then you will find a gem in the rock. Della at the market buys them, and cut ones fetch double. Iron, coal and the rest are found on the mainland.'], [['bronze_pickaxe', 1]]],
   smithing: [['Smelt ore into bars at my furnace: one copper and one tin make bronze.', 'Then hammer bars into weapons, armour and arrowtips at the anvil. Better metals need more skill.'], []],
   fishing: [['Shrimp bite right here on the north shore. Click the ripples with a small net in your pack.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
   cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'At first you will burn plenty. The better you get, the less you burn. Cooked food heals you: click it in your pack to eat.'], [['raw_shrimp', 1]]],
@@ -1377,13 +1377,32 @@ const TEACH = {
 TEACH.foraging = [['The woods feed anyone who knows where to look. Brambles give berries, and toadstool rings give mushrooms to cook.', 'Higher up you will find wild herbs, hazel bushes, golden honeyblooms and crab apple trees. Every plant is picked clean in time, then grows back.', 'Keep the seeds that come away in your hand. Seeds are for planting, and the farmers are always glad of them.', 'And if you ever reach the Old Grove with real skill, look for emberroot glowing among the standing stones.'], []];
 TEACH.strength = TEACH.defence = TEACH.hitpoints = TEACH.attack;
 function teach(type) {
-  const ls = LESSONS.filter(l => l[1] === type), N = NPCS[type].name, [L, kit] = TEACH[ls[0][0]], lines = typeof L === 'function' ? L() : L; // (lines may depend on what you have)
+  const ls = LESSONS.filter(l => l[1] === type), N = NPCS[type].name, [L, kit] = TEACH[ls[0][0]];
+  // (lines may depend on what you have; a teacher who wrote their own does their own noticing, like Sergeant Bram)
+  const lines = typeof L === 'function' ? L() : [L[0], ...kitNotes(ls[0][0], kit), ...L.slice(1)];
   UI.talk(N, lines, () => {
     const got = [];
     for (const [id, n] of kit) if (!invCount(id) && !P.bank.some(b => b.id === id) && !(P.equip.weapon === id || P.equip.ammo === id)) { giveItem(id, n); const nm = ITEMS[id].name.toLowerCase(); got.push(n > 1 ? n + ' ' + nm : /s$/.test(nm) ? 'some ' + nm : an(nm)); }
     if (got.length) msg(`${N} gives you ${got.join(' and ')}.`, 'quest');
     for (const [sk] of ls) if (!P.lessons[sk]) { P.lessons[sk] = 1; questMsg(`Lesson started: ${SKILL_NAME[sk]}. ${LESSONS.find(l => l[0] === sk)[3]}`); }
   });
+}
+// what a teacher says about the tools you already carry (from the starter kit or another lesson): that you have it, and
+// how to use it: held things (weapons, ammo) are tapped and wielded, tools work from your bag
+const KIT_TOOLS = new Set(['bronze_pickaxe', 'bronze_axe', 'small_net', 'spade', 'trowel', 'snare', 'reed_pipe', 'tinderbox', 'knife', 'chisel', 'saw', 'needle', 'pestle', 'shears', 'quill', 'blowpipe', 'tinker_tools']);
+const HELD_SKILLS = new Set(['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic']);
+function kitNotes(skill, kit) {
+  const out = [];
+  for (const [id] of kit) {
+    const it = ITEMS[id]; if (!it || id === 'coins') continue;
+    const nm = it.name.toLowerCase(), pl = /s$/.test(nm), one = pl ? 'some ' + nm : an(nm), held = HELD_SKILLS.has(skill) && it.equip;
+    const tool = it.equip || KIT_TOOLS.has(id) || RECIPES.some(r => r.tool === id);
+    if (P.equip.weapon === id || P.equip.ammo === id) out.push(`Good, you already have ${one} ready to use.`);
+    else if (invCount(id)) out.push(held ? `I see you already have ${one} in your bag. Open your items with the bag button, tap it and pick Wield.`
+      : tool ? `I see you already have ${one} in your bag. That will do: ${pl ? 'they work' : 'it works'} straight from your bag, so you can get to work.` : `You already have ${one} with you, so use ${pl ? 'those' : 'that'}.`);
+    else if (P.bank.some(b => b.id === id)) out.push(`You have ${one} in the bank already. Fetch it before you start.`);
+  }
+  return out;
 }
 // after some lessons the teacher tells you what to try next
 const LESSON_NEXT = {
