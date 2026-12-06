@@ -458,7 +458,7 @@ const World = (() => {
     for (const [x, y, w, h] of [[27, 83, 4, 3], [32, 82, 3, 1], [32, 86, 3, 1], [36, 82, 3, 1], [35, 84, 6, 1], [37, 86, 3, 1]]) rect(x, y, w, h, T.PATH);
     for (const [x, y, k] of [[28, 83, 'midden'], [28, 85, 'midden'], [30, 84, 'midden'], [32, 82, 'midden'], [34, 82, 'midden'], [33, 86, 'midden'], [37, 82, 'midden'], [38, 86, 'midden']]) put(x, y, 'digspot', k);
     [[30, 80], [29, 80], [27, 81], [32, 80], [26, 83], [39, 81], [31, 86], [41, 86]].forEach(([x, y]) => wipe(x, y));
-    spawn(['antiquarian', 31, 81]); put(29, 80, 'findbench'); deco(27, 81, 'tent', '#a8834a'); deco(32, 80, 'sign', 'The Barrow Field. Archaeology lessons from Antiquarian Fenn.');
+    spawn(['antiquarian', 31, 81]); deco(27, 81, 'tent', '#a8834a'); deco(32, 80, 'sign', 'The Barrow Field. Archaeology lessons from Antiquarian Fenn.');
     deco(26, 83, 'dugsoil'); deco(39, 81, 'dugsoil'); deco(31, 86, 'sieve'); deco(41, 86, 'dugsoil');
     footpath([[36, 61], [35, 68], [33, 75], [31, 79]]);
     // Brewing: a brewhouse north of the chapel, with hop vines climbing their poles beside it
@@ -813,6 +813,8 @@ const World = (() => {
         const o = objs[c]; if (o && DECOR.has(o.t)) objs[c] = null;
       }
     }
+    // Fenn's finds bench at the Barrow Field, set down last: something laid since would otherwise clear it
+    objs[idx(29, 80)] = null; put(29, 80, 'findbench');
     // --- bridges: wherever a path meets water and carries on just across it, plank it over ---
     { const isRoad = t => t === T.PATH || t === T.COBBLE || t === T.BRIDGE;
       for (const [a, b] of [[1, 0], [0, 1]]) for (let y = 1; y < H - 1; y++) for (let x = 1; x < 140; x++) {

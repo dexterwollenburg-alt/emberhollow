@@ -264,6 +264,7 @@ XACT.clean = a => {
   addXp('archaeology', D.xp * .7); Sfx.play('make'); fx(a.obj.x, a.obj.y, 'puff', 6);
 };
 const museum = () => P.flags.museum || (P.flags.museum = {});
+LESSON_GATE.archaeology = () => Object.keys(museum()).length > 0;
 def('explorer_hat', "Explorer's hat", ['hat', '#a8834a'], 400, { equip: { slot: 'head', def: 4 }, col: '#a8834a', desc: 'Antiquarian Fenn gave you this for completing her collection.' });
 function donate() {
   const N = 'Antiquarian Fenn', got = [], sold = []; let coins = 0;
@@ -541,13 +542,13 @@ XOBJ.gullnest = {
 
 // ============================== shops, teachers and the hooks ==============================
 SHOPS.ships = { name: "Odell's Chandlery", stock: ['nails', 'plank', 'oak_plank', 'lobster_cage', 'harpoon', 'cooked_trout'] };
-SHOPS.digs = { name: "Fenn's Field Supplies", stock: ['spade', 'knife', 'bread'] };
+SHOPS.digs = { name: "Fenn's Field Supplies", stock: ['spade'] };
 SHOPS.brews = { name: "Hollis's Brewhouse", stock: ['barley', 'hops', 'barley_seed', 'hop_seed', 'barley_ale'] };
 SHOPS.beasts = { name: "Wren's Menagerie", stock: ['hound_pup', 'magpie_egg', 'otter_kit', 'mole_kit', 'raw_beef', 'raw_chicken'] };
 SHOPS.general.stock.push('spade');
 LESSONS.push(
   ['sailing', 'shipwright', 'The east dock, below the lighthouse', 'Board the skiff at the end of the dock and salvage the driftwood tangle just north of it, or chart a buoy.'],
-  ['archaeology', 'antiquarian', 'The Barrow Field, south of the West Woods', 'Excavate a find at the old midden.'],
+  ['archaeology', 'antiquarian', 'The Barrow Field, south of the West Woods', 'Dig up a find at an old midden, clean it at the finds bench, and give what it turns out to be to Fenn.'],
   ['brewing', 'brewer', 'The brewhouse, north of the chapel', 'Brew a vat of barley ale.'],
   ['beastcraft', 'beastkeeper', 'The beast pens, on the eastern meadows', 'Raise your hound pup in the nest box.'],
 );
@@ -556,7 +557,11 @@ TEACH.sailing = [['Every islander should know how to handle a boat. I will lend 
   'Buoys you tap and Chart for your sea map. When you want to come ashore, tap a mooring post and pick Moor.',
   'The coast is safe enough. Past the yellow buoys the outer waters need a cutter, and past the red ones the far reaches need a sloop, and more skill for both.',
   'Once you know the ropes I send cargo out to the islets: ask me for a Cargo-run. And bring me timber, nails and bars one day, and we will build you something faster.'], []];
-TEACH.archaeology = [['This field is full of the old islanders: their rubbish, their walls, their graves. All of it tells a story.', 'Dig at the old midden first. Everything comes up filthy, so clean your finds at my bench there.', 'Wall footings, then the barrows, then the sunken vault, as you learn. There is a wreckers\' cache out on Lantern Isle, too, if you can sail that far.', 'Bring me anything you clean up. The first of each goes in my collection, and I pay well for it. Here is a spade.'], [['spade', 1]]];
+TEACH.archaeology = [['This field is full of the old islanders: their rubbish, their walls, their graves. All of it tells a story.',
+  'The low mounds round here are old middens. Tap one and pick Excavate, and keep digging until something comes up.',
+  'Everything comes up filthy. Tap my finds bench and pick Clean-finds to see what you have really got.',
+  'Then tap me and pick Donate. The first of each piece goes in my collection, and I pay well for it. Spares I buy too, for less.',
+  "Wall footings, burial barrows, a cache of wreckers' loot and a sunken vault wait out on the mainland, for when you know more. Here is a spade."], [['spade', 1]]];
 TEACH.brewing = [['Brewing is patience. Put the makings in a vat, seal it, and come back when it has worked.', 'Barley ale needs only barley. Hops come later, then cider, mead, stout, and stronger things still.', 'Grow barley and hops in any garden patch, pick hops off my vines, or buy them from me. The farm\'s beehives give honeycomb, if you can stand the stings.', 'A good drink lifts your skills for a while. Here, two sheaves of barley for your first vat.'], [['barley', 2]]];
 TEACH.beastcraft = [['Every creature in these pens was raised from an egg or a scrap of a thing. Raise one yourself and it will stay by you.', 'Put an egg or a young animal in the nest box, wait, and it is yours. Only one comes out with you at a time; the rest wait in the kennel.', 'Feed your companion raw meat or fish to train it. Each one helps its own way: hounds fight, magpies find shiny things, otters fish.', 'Here is a pup. Put it in the nest box and it will be ready in a minute.'], [['hound_pup', 1]]];
 Object.assign(NPCS, {
@@ -564,7 +569,7 @@ Object.assign(NPCS, {
     act: [() => { if (!P.flags.boat) P.flags.boat = 1; teach('shipwright'); }, () => { if (!boatTier()) { UI.talk('Shipwright Odell', ['Learn the ropes from me first.']); return; } UI.openMake({ t: 'shipyard', title: `Boats - you sail ${an(BOATS[boatTier()].name.toLowerCase())}` }); }, () => cargoRun(),
       () => UI.talk('Shipwright Odell', [`You have charted ${Object.keys(charts()).length} of ${Object.keys(CHARTS).length} marks.`, 'The outer waters start at the yellow buoys, the far reaches at the red ones. Do not go past them in a boat that cannot take it.', 'Salvage is mostly driftwood and nails, but now and then a wreck gives up coins, or a casket.', 'You can board at any mooring post, here or out on the islets. Fighting from a boat is no good, mind: come ashore for that.'])] },
   antiquarian: { name: 'Antiquarian Fenn', opts: ['Learn', 'Donate', 'Trade', 'Talk-to'], desc: 'Dirt under her nails and a magnifying glass on a chain.',
-    act: [() => teach('antiquarian'), () => donate(), () => UI.openShop('digs'), () => UI.talk('Antiquarian Fenn', [`My collection has ${Object.keys(museum()).length} of ${Object.keys(RELIC).length} pieces.`, 'The old islanders buried their chiefs in those barrows. Mind your manners down there.'])] },
+    act: [() => teach('antiquarian'), () => donate(), () => UI.openShop('digs'), () => UI.talk('Antiquarian Fenn', [`My collection has ${Object.keys(museum()).length} of ${Object.keys(RELIC).length} pieces.`, 'A midden is only a rubbish heap, but rubbish is the most honest thing anyone leaves behind.', 'Finish a whole display, all four pieces from one kind of dig, and I pay a bonus.', 'The old islanders buried their chiefs in barrows on the mainland. Mind your manners if you ever dig one.'])] },
   brewer: { name: 'Brewmaster Hollis', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Round, red-cheeked and smelling faintly of malt.',
     act: [() => teach('brewer'), () => UI.openShop('brews'), () => UI.talk('Brewmaster Hollis', ['Three vats, and they are all yours to use. Come back when your brew has worked.', 'The stronger brews take longer, but they are worth the wait.'])] },
   beastkeeper: { name: 'Beastkeeper Wren', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A magpie sits on her shoulder, eyeing your buttons.',
