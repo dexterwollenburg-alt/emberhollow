@@ -2766,6 +2766,7 @@ const Render = (() => {
 
   // ---------- camera ----------
   const ZOOMS = [0, 11, 9, 7.4, 6.1, 5, 4.1];
+  const touchy = !matchMedia('(pointer: fine)').matches;
   let zoom = 3, userZoom = false, pixel = ({ '0': 0, fine: 1 })[localStorage.getItem('emberhollow-pixel')] ?? 2, W = 1, H = 1, dpr = 1;
   const ELEV = 52 * Math.PI / 180, camOff = new V3();
   // the camera's angle round you, saved between games: 45 degrees (from the south-east, looking north-west) is the classic view
@@ -2864,7 +2865,12 @@ const Render = (() => {
     const hh = ZOOMS[zoom], hw = hh * W / H;
     Object.assign(ocam, { left: -hw, right: hw, top: hh, bottom: -hh }); ocam.updateProjectionMatrix();
     pcam.aspect = W / H; camKey = ''; pcam.updateProjectionMatrix();
-    sun.shadow.mapSize.set(H < 500 ? 1024 : 2048, H < 500 ? 1024 : 2048);
+    // the sun's shadows only need to cover what the overhead view can see, plus a margin for long evening shadows cast
+    // from just off screen: zoomed in that is a much smaller square than the old fixed 36 tiles, so far fewer things are
+    // drawn into the shadow map each frame. A phone gets a smaller map too (the square is smaller, so it stays as sharp)
+    { const hh = ZOOMS[zoom], half = Math.min(18, Math.hypot(hh * 1.75, hh * W / H) + 2.5), ms = touchy || H < 500 ? 1024 : 2048;
+      Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half }); sun.shadow.camera.updateProjectionMatrix();
+      if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
   }
   function setZoom(z) { zoom = Math.max(1, Math.min(6, z)); userZoom = true; resize(); }
   // zooming in a close view moves the camera nearer your shoulder (or further back)
@@ -3081,7 +3087,9 @@ const Render = (() => {
   // the few lamps and fires nearest you in first and third person also cast shadows: posts, people and furniture
   // throw shadows away from the flame that sway with its flicker. These lights stay in the scene all the time (adding or
   // removing a shadow light would rebuild every shader), and one with nothing to light skips its shadow pass
-  const touchy = !matchMedia('(pointer: fine)').matches, SHADOWS = touchy ? 1 : 3, shadowLights = [];
+  // (the web game is overhead only now, where these shadows hardly show, so there are none: every lit surface would
+  // otherwise pay for sampling them in every frame. The PC game in Godot has its own lights)
+  const SHADOWS = 0, shadowLights = [];
   for (let i = 0; i < SHADOWS; i++) {
     const l = new THREE.PointLight(0xff9040, 0, 6, 1.2); l.castShadow = true; const sz = touchy ? 256 : 512;
     l.shadow.mapSize.set(sz, sz); l.shadow.bias = -.004; l.shadow.normalBias = .02; l.shadow.radius = 2; l.shadow.camera.near = .3; l.shadow.camera.far = 9;
@@ -3699,7 +3707,7 @@ const Render = (() => {
       scene.traverse(o => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
       for (const m of built) m.root.visible = true;
       const clip = renderer.clippingPlanes; renderer.clippingPlanes = [];
-      renderer.compile(scene, cam); renderer.render(scene, cam);
+      renderer.compile(scene, cam); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
       renderer.clippingPlanes = clip;
       for (const o of culled) o.frustumCulled = true;
       for (const m of built) m.root.visible = false;
@@ -3973,6 +3981,10 @@ const Render = (() => {
       }
     }
     if (postOn) renderer.setRenderTarget(rt);
+    // the sun's shadow map is redrawn by hand: on a phone every other frame (the world stands still, and a walker's shadow
+    // a frame behind can't be seen), on a computer every frame; never for the little face in the chat box
+    renderer.shadowMap.autoUpdate = false;
+    if (!touchy || frameNo % 2 === 0) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, cam);
     // a faint outline of the player shows through trees and walls in front of them
     const pm = models.get(P);
