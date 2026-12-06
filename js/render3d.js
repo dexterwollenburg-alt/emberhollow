@@ -797,7 +797,7 @@ const Render = (() => {
     if (alongX) D.box(kind.startsWith('stone') ? '#8b8a94' : '#7d5230', x, sill - .02, z, ow + .14, .05, 1.12); else D.box(kind.startsWith('stone') ? '#8b8a94' : '#7d5230', x, sill - .02, z, 1.12, .05, ow + .14);
   }
   const signWood = new THREE.MeshLambertMaterial({ color: 0x4a2e18 }), signPlane = new THREE.PlaneGeometry(.47, .5);
-  const houses = [], signBoards = [], lintelMat = new THREE.MeshLambertMaterial({ color: 0x5a3a1e });
+  const doorLeaves = [], houses = [], signBoards = [], lintelMat = new THREE.MeshLambertMaterial({ color: 0x5a3a1e });
   function roofTex(color) {
     const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), rand = Art.rng(color.length * 31);
     g.fillStyle = color; g.fillRect(0, 0, 16, 16);
@@ -1032,9 +1032,23 @@ const Render = (() => {
       const sx = oz ? 1 : 0, sz = ox ? 1 : 0;
       for (const s of [-1, 1]) D.box('#5a3a1e', b.dx + sx * s * .42 + ox * .5, DOOR_H / 2, b.dy + sz * s * .42 + oz * .5, ox ? .08 : .1, DOOR_H, oz ? .08 : .1);
       mk(BOX, lintelMat, b.dx + ox * .5, DOOR_H + .02, b.dy + oz * .5, lintel).scale.set(oz ? .96 : .1, .1, ox ? .96 : .1);
-      D.box('#7d5230', b.dx - ox * .1 + sx * .4, DOOR_H / 2 - .01, b.dy - oz * .1 + sz * .4, ox ? .7 : .06, DOOR_H - .06, oz ? .7 : .06);
       b.out = [ox, oz];
       if (split) hide(dm).add(D.mesh());
+      // the door leaf itself: planks on a hinge at one jamb, shut across the doorway until someone comes up to it, then
+      // swung inward out of the way (js: doorLeaves, worked each frame in draw)
+      { const pv = new THREE.Group(), LB = new Builder(), W = .8, Hh = DOOR_H - .06, th = .06;
+        pv.position.set(b.dx + ox * .36 + sx * .4, 0, b.dy + oz * .36 + sz * .4);
+        // (in the hinge's own space: the leaf runs back from it along -s)
+        const bx = (col, a, y, o, w, h, d) => LB.box(col, -sx * a + ox * o, y, -sz * a + oz * o, sx ? w : d, h, sz ? w : d);
+        for (let i = 0; i < 3; i++) bx(['#7d5230', '#74492a', '#835836'][i], W * (i + .5) / 3, Hh / 2 + .01, 0, W / 3 - .01, Hh, th);
+        for (const y of [.3, Hh - .3]) bx('#5a3a1e', W / 2, y, -th, W - .08, .1, .04);          // ledges across the back
+        bx('#5a3a1e', W / 2, Hh / 2, -th, .06, Hh - .5, .035);                                  // and a brace between them
+        for (const y of [.3, Hh - .3]) bx('#2e2e34', .22, y, th * .75, .4, .05, .02);           // iron hinge straps on the face
+        bx('#2e2e34', W - .1, Hh / 2, th * .9, .04, .12, .04); bx('#c9a23a', W - .1, Hh / 2 - .02, th * 1.3, .03, .03, .05); // ring pull
+        const lm = new THREE.Mesh(LB.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); lm.castShadow = lm.receiveShadow = true; pv.add(lm);
+        (split ? hide(dm) : g).add(pv);
+        doorLeaves.push({ pv, x: b.dx, z: b.dy, a: 0, sgn: Math.sign(sz * ox - sx * oz) || 1, b });
+      }
     }
     if (b.chimney) {
       const [cx, cz] = b.chimney, p = partOf(cx, cz), top = (p.ht || WALL_H) + 1.5 + Math.min(p.w || 4, p.h || 4) * .2;
@@ -4220,6 +4234,15 @@ const Render = (() => {
       if (b.smoke && now - smokeAt > 260 && Math.random() < .6) burstAt(b.smoke.x, b.smoke.y, b.smoke.z, 'smoke', 1);
     }
     if (now - smokeAt > 260) smokeAt = now;
+    // doors swing open for anyone stepping up to them and fall shut behind (only the ones near you are worked)
+    for (const d of doorLeaves) {
+      if (Math.abs(d.x - px) > 14 || Math.abs(d.z - pz) > 14) continue;
+      let want = (d.x - px) ** 2 + (d.z - pz) ** 2 < 2.3;
+      if (!want) for (const n of G.npcs) if ((n.x - d.x) ** 2 + (n.y - d.z) ** 2 < 2.3) { want = true; break; }
+      const goal = want ? 1 : 0; if (d.a === goal) continue;
+      d.a += (goal - d.a) * Math.min(1, dt * (want ? 9 : 4)); if (Math.abs(d.a - goal) < .01) d.a = goal;
+      d.pv.rotation.y = d.sgn * d.a * Math.PI * .47;
+    }
 
     // fires flicker, fishing spots ripple
     for (const f of anim.fires) { const k = 1 + Math.sin(now / 80 + f.seed) * .12 + Math.sin(now / 47 + f.seed) * .06; f.a.scale.y = .4 * f.k * k; f.b.scale.y = .26 * f.k * (2 - k); }
