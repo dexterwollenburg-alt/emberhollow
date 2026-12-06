@@ -388,7 +388,7 @@ const Render = (() => {
       quad(nw, ne, down(nw), down(ne), wall); quad(se, sw, down(se), down(sw), wall); quad(sw, nw, down(sw), down(nw), wall); quad(ne, se, down(ne), down(se), wall);
     }
     if (plotPos.length) { const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(plotPos, 3)); pg.setAttribute('color', new THREE.Float32BufferAttribute(plotCol, 3)); pg.setIndex(plotIdx); pg.computeVertexNormals();
-      const pm = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); pm.receiveShadow = true; scene.add(pm); }
+      const pm = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); pm.receiveShadow = true; pm.userData.ground = true; scene.add(pm); }
     // the water is one sheet over the whole island: the land sloping down into it makes the shoreline, so shores
     // follow the lie of the ground in smooth curves instead of the edges of tiles (cut into strips, for culling)
     for (let z0 = -.5; z0 < World.H - .5; z0 += 16) for (let x0 = -.5; x0 < 139.5; x0 += 20) {
@@ -433,7 +433,7 @@ const Render = (() => {
       wetShader(sh, false);
     };
     groundMesh = new THREE.Mesh(g, gm);
-    groundMesh.receiveShadow = true; scene.add(groundMesh);
+    groundMesh.receiveShadow = true; groundMesh.userData.ground = true; scene.add(groundMesh);
     // water surface: a see-through layer above the lake bed
     const wi = []; for (let i = 0; i < wpos.length / 12; i++) wi.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3);
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2)); wg.setIndex(wi); wg.computeVertexNormals();
@@ -519,7 +519,7 @@ const Render = (() => {
         #endif
         #include <fog_fragment>`);
     };
-    waterMesh = new THREE.Mesh(wg, waterMat); waterMesh.receiveShadow = true; scene.add(waterMesh);
+    waterMesh = new THREE.Mesh(wg, waterMat); waterMesh.receiveShadow = true; waterMesh.userData.ground = true; scene.add(waterMesh);
     waterMesh.frustumCulled = false;
   }
 
@@ -594,7 +594,7 @@ const Render = (() => {
         const m = new THREE.InstancedMesh(clumps[v], mat, list.length / 2);
         for (let i = 0; i < list.length; i += 2) { m.setMatrixAt(i / 2, list[i]); m.setColorAt(i / 2, list[i + 1]); }
         m.computeBoundingSphere(); m.boundingSphere.radius += .3;
-        m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m);
+        m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.ground = true; scene.add(m);
       });
     }
   }
@@ -653,7 +653,7 @@ const Render = (() => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       g.computeVertexNormals(); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m);
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.ground = true; scene.add(m);
       const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(spos, 3)); sg.setAttribute('cs', new THREE.Float32BufferAttribute(scs, 3));
       sg.boundingSphere = g.boundingSphere.clone(); sg.boundingSphere.radius += .3;
       const sm = new THREE.Mesh(sg, cobShadowMat); sm.matrixAutoUpdate = false; sm.renderOrder = 1; scene.add(sm);
@@ -2846,6 +2846,21 @@ const Render = (() => {
     stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.KeepStencilOp });
   // the player marks the pixels where they are seen, so the outline only shows where something covers them
   const markSeen = root => root.traverse(o => { if (o.material) Object.assign(o.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp }); });
+  // Whatever is nearest the camera at a pixel decides there: the ground, grass, water and paths count as the player
+  // being seen (feet dipping into grass or a slope never light up), and everything else solid (trees, walls, rocks,
+  // furniture) as covering them. Materials are stamped as they appear; see-through effects (rain, sparks) are left out.
+  const stamped = new WeakSet();
+  function stampStencil() {
+    scene.traverse(o => {
+      if (!o.material || o.userData.ent === P) return;
+      const g = !!o.userData.ground;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (stamped.has(m)) continue; stamped.add(m);
+        if (m.stencilWrite || m.depthWrite === false || m.colorWrite === false) continue;
+        Object.assign(m, { stencilWrite: true, stencilRef: g ? 1 : 0, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+      }
+    });
+  }
   let playerKey = '';
   function modelOf(e) {
     let m = models.get(e);
@@ -4166,6 +4181,7 @@ const Render = (() => {
     // a frame behind can't be seen), on a computer every frame; never for the little face in the chat box
     renderer.shadowMap.autoUpdate = false;
     if (!touchy || frameNo % 2 === 0) renderer.shadowMap.needsUpdate = true;
+    if (view === 'iso' && frameNo % 30 === 0) stampStencil();
     renderer.render(scene, cam);
     // a faint outline of the player shows through trees and walls in front of them
     const pm = models.get(P);
