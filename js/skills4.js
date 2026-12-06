@@ -618,7 +618,7 @@ Object.assign(SHOPS, {
   mason: { name: "Gorran's Yard", stock: ['chisel', 'bronze_pickaxe', 'limestone'] },
   weave: { name: "Maud's Mill", stock: ['shears', 'wool', 'flax'] },
   gems: { name: "Ottilie's Gems", stock: ['chisel', 'uncut_opal'] },
-  tinker: { name: "Nodd's Bits and Bobs", stock: ['tinker_tools', 'scrap_metal', 'cog', 'spring', 'glass_lens'] },
+  tinker: { name: "Nodd's Bits and Bobs", stock: ['tinker_tools', 'scrap_metal'] },
   scribe: { name: "Aldous's Stationery", stock: ['quill', 'reeds', 'inkcap', 'paper', 'ink'] },
   candles: { name: "Bess's Chandlery", stock: ['wick', 'raw_beef', 'tallow', 'honeycomb'] },
   dive: { name: "Marisol's Dive Shed", stock: ['knife', 'cooked_trout'] },
@@ -667,7 +667,11 @@ Object.assign(TEACH, {
     'Opals first, then jade and topaz, and sapphires, emeralds, rubies and diamonds as your hand steadies.',
     'The gem veins in the quarry below give the common stones, and the rarer ones turn up now and then while mining. The deep caves hide starstones.',
     'A cut gem on a linen cord makes a pendant. Maud spins the thread.'], [['chisel', 1], ['uncut_opal', 1]]],
-  tinkering: [['Nothing is ever really broken. It is just waiting for a tinker.', 'Rummage through the scrap heaps out back for scrap, cogs and springs, then build at my bench with your tinker\'s tools.', 'Cogs and springs first. Then mice, lanterns, music boxes, spyglasses, and diving helmets for the divers.'], [['tinker_tools', 1], ['scrap_metal', 4]]],
+  tinkering: [['Nothing is ever really broken. It is just waiting for a tinker.',
+    "Here are my tools and two bits of scrap. Tap my bench, pick Use and choose Cog: two bits of scrap make one. The tools work straight from your bag.",
+    'Bring the cog back to me and I will see if it turns true.',
+    'When you run out of scrap, rummage through the heaps out back, behind the workshop. Tap a heap and pick Rummage. Mostly scrap, and now and then a cog or a spring.',
+    'Cogs first, then springs. Later come clockwork mice, lanterns, music boxes, spyglasses, and diving helmets for the divers.'], [['tinker_tools', 1], ['scrap_metal', 2]]],
   scribing: [['A scroll written well can carry you across the island in a breath.',
     'First, paper. Tap the paper press at the back and pick Press: two reeds make a sheet.',
     'Then ink. Tap either desk and make ink: one inkcap mushroom gives four pots.',
@@ -719,7 +723,7 @@ Object.assign(NPCS, {
   gemcutter: { name: 'Gemcutter Ottilie', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A jeweller\'s loupe is screwed into one eye.',
     act: [() => teach('gemcutter'), () => UI.openShop('gems'), () => UI.talk('Gemcutter Ottilie', ['The gem veins are in the quarry below. A pickaxe and a little patience.', 'They say starstones fall from the sky and work their way down into the deep caves.', 'Never rush a cut. A slipped chisel turns a ruby into gravel.', 'Aldous grinds my topaz for the gold on his illuminated pages.', 'Hold a cut opal to the light. See the fire move? That is what folk pay for.'])] },
   tinker: { name: 'Tinker Nodd', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Half a clock is sticking out of his pocket.',
-    act: [() => teach('tinker'), () => UI.openShop('tinker'), () => UI.talk('Tinker Nodd', ['The scrap heaps fill up again. People throw out the most wonderful things.', 'A lantern needs a glass lens. Glassblower Ione, on the dunes.'])] },
+    act: [() => teach('tinker'), () => UI.openShop('tinker'), () => UI.talk('Tinker Nodd', ['The scrap heaps fill up again. People throw out the most wonderful things.', 'A lantern needs a glass lens from Glassblower Ione on the dunes, and a candle from Chandler Bess.', 'The big work wants proper bars from a smith: iron for a lantern, steel for a spyglass or a diving helmet.', "Marisol's divers can only go so deep without one of my helmets.", 'Orrin wants a spyglass. I keep telling him to find me a star lens first.', 'Lose your tools and I will sell you another set. Scrap too, if the heaps are picked clean.'])] },
   scribe: { name: 'Scribe Aldous', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Ink on his fingers, ink on his nose, ink everywhere.',
     act: [() => teach('scribe'), () => UI.openShop('scribe'), () => UI.talk('Scribe Aldous', ['Reeds from the Mistfen, inkcaps from the same. Paper in the press, ink at the desk.', 'A teleport scroll is only good once. Write plenty.', 'Collectors pay for neat field notes. Smudge them and they pay for nothing.', 'Thistle grows inkcaps in her beds, if the fen has none left.', 'One day you may bind a whole book: leather from the tanner, and gold and gem colours for the pages.', 'Star charts from Orrin, scrolls from me. Between us we could map the whole world.'])] },
   chandler: { name: 'Chandler Bess', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She smells of warm wax and honey.',
@@ -778,6 +782,7 @@ Object.assign(OBJ_NAME, { glassworks: 'Glassworks', haypile: 'Hay', gravestone: 
 Object.entries({ wool: 'fleeces of wool', flax: 'bundles of flax', wool_cloth: 'lengths of wool cloth', linen_cloth: 'lengths of linen cloth', sailcloth: 'bolts of sailcloth', silk_cloth: 'lengths of silk cloth', tallow: 'lumps of tallow', beeswax: 'cakes of beeswax', chalk: 'sticks of chalk', paper: 'sheets of paper', ink: 'pots of ink', sea_salt: 'handfuls of sea salt', sand: 'heaps of sand', molten_glass: 'gobs of molten glass', soda_ash: 'lumps of soda ash', seaweed: 'clumps of seaweed', limestone: 'lumps of limestone', sandstone: 'lumps of sandstone', granite: 'lumps of granite', marble: 'lumps of marble' })
   .forEach(([id, s]) => { if (ITEMS[id]) { ITEMS[id].many = s; ITEMS[id].one = an(s.replace(/^(\w+)s /, '$1 ')); } });
 if (ITEMS.shears) ITEMS.shears.one = 'a pair of shears'; // and one of them: "a heap of sand"
+if (ITEMS.tinker_tools) ITEMS.tinker_tools.one = "a set of tinker's tools"; if (ITEMS.scrap_metal) { ITEMS.scrap_metal.one = 'a bit of scrap metal'; ITEMS.scrap_metal.many = 'bits of scrap metal'; }
 
 // ============================== ICON PASS ==============================
 // Items that used to share one picture each get their own.
