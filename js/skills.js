@@ -164,9 +164,14 @@ function agilTick(a) {
   // laps: the obstacles must be done in order, starting from the first
   const lap = P.flags.lap && P.flags.lap.c === ob.cid ? P.flags.lap : { c: ob.cid, n: 0 };
   lap.n = ob.i === lap.n ? lap.n + 1 : ob.i === 0 ? 1 : 0;
+  // in the lesson, say how far round you are, or that a lap must start from the first obstacle
+  const N = ob.c.obs.length, lesson = P.lessons.agility === 1;
+  if (lesson && lap.n > 0 && lap.n < N) setTimeout(() => questMsg(`Agility lesson: ${lap.n} of ${N} obstacles. On to the ${ob.c.obs[lap.n].name.toLowerCase()} next.`), 0);
+  if (lesson && !lap.n) setTimeout(() => msg(`That one is out of order. A lap starts at the first ${ob.c.obs[0].name.toLowerCase()} and goes round in order.`, 'quest'), 0);
+  if (lap.n >= N && lesson) setTimeout(() => lessonDone('agility'), 0);
   if (lap.n >= ob.c.obs.length) {
     lap.n = 0; addXp('agility', ob.c.lap); P.flags.laps = (P.flags.laps || 0) + 1; fx(P.x, P.y, 'level', 16); Sfx.play('chime');
-    msg(`You finish a lap of the ${ob.c.name}! Bonus xp. (${P.flags.laps} lap${P.flags.laps > 1 ? 's' : ''} so far)`, 'quest');
+    msg(`You finish a lap of the ${ob.c.name}!${onIsland(P.x, P.y) ? '' : ' Bonus xp.'} (${P.flags.laps} lap${P.flags.laps > 1 ? 's' : ''} so far)`, 'quest');
   } else msg('...and make it safely to the other side.', 'dim');
   P.flags.lap = lap;
 }
@@ -272,12 +277,12 @@ SHOPS.general.stock.push('vial', 'trowel');
 
 LESSONS.push(
   ['magic', 'mage', 'Practice Yard, west of the village', 'Cast Gale Spark at a warding post (pick it on the Magic tab).'],
-  ['agility', 'runner', 'Pondside Course, west of the chapel', 'Get across any obstacle on the course.'],
+  ['agility', 'runner', 'Pondside Course, west of the chapel', 'Run one whole lap of the course, starting at the balance log.'],
   ['herblore', 'apothecary', 'Herb garden, beside the chapel', 'Mix a mending draught.'],
   ['farming', 'gardener', 'The allotments, east of the farm', 'Plant a seed in a garden patch.'],
 );
 TEACH.magic = [['Magic is a third way to fight, and a handful of useful tricks besides. Every spell burns runes: each Gale Spark costs one gale rune and one spirit rune.', 'Open the Magic tab and pick Gale Spark. From then on, attacking casts it instead of swinging your weapon. Pick it again to go back to your weapon.', 'Try it on the warding posts here. They swallow spells harmlessly.', 'A staff helps your aim, and an elemental staff gives you its rune for free. I sell both, and runes besides. Later on you will learn spells that weaken a foe, and handy ones too, like a little light to follow you about. Magic never carries you anywhere, though: prayers that take you home belong to Brother Oswin and his chapel.'], [['gale_rune', 30], ['spirit_rune', 30]]];
-TEACH.agility = [['This is the Pondside Course. Walk the log, climb the net, swing over the pond, hop the wall, walk the last log, and you are back where you started.', 'Every obstacle gives you xp, and a whole lap done in order gives a bonus on top.', 'The better your Agility, the quicker you get about the island on foot.'], []];
+TEACH.agility = [['This is the Pondside Course. Walk the log, climb the net, swing over the pond, hop the wall, walk the last log, and you are back where you started.', 'Start at the balance log just north of here: tap it and pick Walk-across. Then the next obstacle, and the next, in order.', 'Run me one whole lap and you have the way of it. Out in the world every obstacle gives you xp, and a lap done in order gives a bonus on top.', 'Better Agility makes you quicker on your feet, and opens harder courses with better rewards.'], []];
 TEACH.herblore = [['A potion needs three things: a vial of water, a herb, and something to give it its strength. And a pestle and mortar to grind them.', 'Use the bench here, or mix anywhere from your pack: right-click a herb or a vial and choose Mix.', 'Mending draughts heal. Tonics raise your fighting for a while. Better potions need moonleaf and bloodthistle, which I sell, or which you can grow yourself.'], [['pestle', 1], ['vial', 1], ['wild_herb', 1], ['berries', 1]]];
 TEACH.farming = [['Every seed you forage can be planted. Dig it into one of these patches with a trowel, and it grows on its own, even while you are away.', 'Come back when it is ripe and harvest a good handful. Herbs for the apothecary, berries, nuts, flowers, all sorts.', 'Better seeds need more skill. Moonleaf and bloodthistle make the strongest potions, and emberroot is the finest crop of all.'], [['trowel', 1], ['berry_seed', 3]]];
 Object.assign(NPCS, {
@@ -295,3 +300,6 @@ const MIX_ITEMS = new Set(); RECIPES.filter(r => r.station === 'mix').forEach(r 
 
 // done, with a spell still set as your attack: say how to put it away, so the next fight does not burn runes by surprise
 LESSON_NEXT.magic = () => P.spell && `Magus Ilse: ${SPELL_BY[P.spell].name} is still your attack, and every hit burns runes. Pick it again on the Magic tab when you want your weapon back.`;
+
+// the Agility lesson is one whole lap (finished in agilTick)
+LESSON_GATE.agility = () => false;
