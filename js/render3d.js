@@ -4013,7 +4013,7 @@ const Render = (() => {
       }
       m.root.rotation.set(p.pitch || 0, m.yaw, p.roll || 0);
       m.root.position.set(x + Math.sin(m.yaw) * p.fwd, y + p.bob + (p.sink || 0), z + Math.cos(m.yaw) * p.fwd);
-      // someone to talk to: a gold mark bobbing over their head (! has something new for you, ? is waiting for you)
+      // someone to talk to: a gold mark bobbing over their head (? someone you have not talked to yet, ! someone you can go back to and finish something with)
       if (e !== P) {
         if (m.isNpc == null) m.isNpc = G.npcs.includes(e);
         if (m.isNpc) {
