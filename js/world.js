@@ -143,7 +143,7 @@ const World = (() => {
     put(43, 52, 'range'); furn(50, 52, 'barrel'); furn(50, 53, 'barrel'); furn(44, 52, 'counter'); furn(48, 55, 'table', 'food'); furn(47, 55, 'chair', 'e'); furn(49, 55, 'chair', 'w');
     furn(44, 58, 'table', 'candle'); furn(45, 58, 'chair', 'w'); furn(43, 60, 'fireplace'); furn(45, 60, 'pots'); furn(50, 56, 'shelf', 'jars');
     // the inn is two storeys: stairs beside the kitchen climb to the bunk room upstairs (a place of its own, below)
-    { const st = put(45, 54, 'way', 'inn_up'); for (const x of [43, 44]) put(x, 54, 'stairpart').part = st; }
+    { const st = put(47, 54, 'way', 'inn_up'); for (const x of [45, 46]) put(x, 54, 'stairpart').part = st; }
     rugs.push([44, 55, 2, 3, '#4a5a2a']);
     put(72, 55, 'leatherbench'); furn(75, 52, 'crate'); furn(72, 52, 'hiderack'); deco_later.push([77, 53, 'hiderack'], [77, 55, 'hiderack']);
     furn(32, 41, 'bed'); furn(33, 43, 'shelf', 'books'); furn(39, 40, 'table', 'map'); furn(38, 40, 'chair', 'e'); furn(35, 43, 'fireplace'); furn(39, 43, 'plant'); furn(36, 40, 'chest');
@@ -906,7 +906,7 @@ const World = (() => {
     {
       const [OX, OY] = INN_UP, at = (x, y) => [x + OX, y + OY];
       building({ parts: [{ x: 42 + OX, y: 51 + OY, w: 10, h: 7 }, { x: 42 + OX, y: 51 + OY, w: 5, h: 11 }], floor: T.WOOD, roof: '#a8463a', upper: true });
-      const st = put(...at(45, 54), 'way', 'inn_down'); for (const x of [43, 44]) put(...at(x, 54), 'stairpart').part = st;
+      const st = put(...at(47, 54), 'way', 'inn_down'); for (const x of [45, 46]) put(...at(x, 54), 'stairpart').part = st;
       for (const [x, y] of [[43, 52], [44, 52], [49, 52], [50, 52], [43, 59], [43, 60]]) put(...at(x, y), 'bunk');
       put(...at(46, 52), 'table', 'candle'); put(...at(50, 55), 'chest'); put(...at(45, 60), 'table', 'candle'); put(...at(48, 56), 'plant');
     }
