@@ -2516,10 +2516,45 @@ const Render = (() => {
           fruit(o, liq, f => { const v = P && P.flags.vats && P.flags.vats[o.k], B2 = v && BREW[v.id]; if (B2 && f.col !== B2.col) { f.col = B2.col; f.mat.color.set(B2.col); } return !!B2; }).add(CYL12, '#ffffff', M(x, y + .68, z, .78, .02, .78));
           break;
         }
+        // a hop yard: each plant on its own earth hill with a tall pole, a wire along the top of the row (joined to the next
+        // plant's), twine strings in a V that the bines climb, leaves trailing off the wire, and pale papery cones hanging in clusters
         case 'hopvine': {
-          B.add(CYL, '#6b4423', M(x, y + 1.15, z, .07, 2.3, .07)).box('#c9b98a', x, y + 2.2, z, .6, .02, .02);
-          for (let i = 0; i < 6; i++) { const a = i * 2.3 + h % 3; B.add(ICO, i % 2 ? '#3f7a30' : '#4f8f3a', M(x + Math.cos(a) * .14, y + .35 + i * .3, z + Math.sin(a) * .14, .42, .36, .42, a)); }
-          const F = fruit(o); for (let i = 0; i < 7; i++) { const a = i * 1.9 + h % 5; F.add(CONE, '#b8e070', M(x + Math.cos(a) * .24, y + .45 + i * .26, z + Math.sin(a) * .24, .12, .18, .12, a, Math.PI)); }
+          const TOP = 2.55, isHop = (dx, dz) => (World.obj(x + dx, z + dz) || {}).t === 'hopvine';
+          const along = isHop(1, 0) || isHop(-1, 0) || !(isHop(0, 1) || isHop(0, -1)), ax = along ? 1 : 0, az = along ? 0 : 1;
+          const at = (u, w) => [x + ax * u + az * w, z + az * u + ax * w]; // u along the row, w across it
+          const LEAF = ['#3c7430', '#4a8a36', '#2f6428', '#5a9a40'];
+          B.add(ICO, '#6a4a30', M(x, y + .03, z, .62, .12, .5, h % 4)).add(ICO, '#7a5838', M(x + .08, y + .08, z - .04, .32, .08, .28, h % 3));
+          B.add(CYL, '#7a5432', M(x, y + TOP / 2, z, .07, TOP + .1, .07)).add(CONE, '#6b4423', M(x, y + TOP + .1, z, .09, .12, .09));
+          { const [wx, wz] = at(0, 0); B.box('#4a4a55', wx, y + TOP, wz, ax ? 1.02 : .015, .015, az ? 1.02 : .015); }
+          // the row's ends: a guy line down to a peg in the ground, so the wire stays taut
+          for (const sd of [-1, 1]) if (!isHop(ax * sd, az * sd)) {
+            const [gx, gz] = at(sd * .95, 0), ang = Math.atan2(.45, TOP), len = Math.hypot(.45, TOP), [mx, mz] = at(sd * .72, 0);
+            B.box('#c9b98a', mx, y + TOP / 2, mz, .015, len, .015, 0, az ? -sd * ang : 0, ax ? sd * ang : 0).box('#6b4423', gx, y + .08, gz, .06, .16, .06);
+          }
+          const F = fruit(o);
+          for (const sd of [-1, 1]) {
+            // a string from the foot of the hill up to the wire, and a bine winding up it
+            const bu = sd * .1, tu = sd * .42, lean = Math.atan2(tu - bu, TOP), len = Math.hypot(tu - bu, TOP), [mx, mz] = at((bu + tu) / 2, 0);
+            B.box('#d8cca0', mx, y + TOP / 2 + .05, mz, .012, len, .012, 0, az ? lean : 0, ax ? -lean : 0);
+            for (let i = 0; i < 8; i++) {
+              const t = (i + .5) / 8, u = bu + (tu - bu) * t, a = i * 2.1 + sd + h % 5, r = .1 + .04 * Math.sin(i), [lx, lz] = at(u + Math.cos(a) * r * .4, Math.sin(a) * r);
+              B.add(ICO, LEAF[(i + (sd > 0 ? 1 : 0)) % 4], M(lx, y + .2 + t * (TOP - .25), lz, .2 - t * .05, .16 - t * .04, .2 - t * .05, a, .3));
+              if (i > 1 && i % 2 === (sd > 0 ? 0 : 1)) {
+                // a cluster of cones hanging a little out from the bine
+                const [cx, cz] = at(u + Math.cos(a) * .2, Math.sin(a) * .2), cy = y + .2 + t * (TOP - .25) - .08;
+                F.add(CONE, '#bcdc70', M(cx, cy, cz, .12, .2, .12, a, Math.PI)).add(CONE, '#d0ea90', M(cx, cy + .07, cz, .09, .1, .09, a + 1, Math.PI));
+                const [c2x, c2z] = at(u + Math.cos(a + 1.2) * .2, Math.sin(a + 1.2) * .2);
+                F.add(CONE, '#a8d060', M(c2x, cy - .12, c2z, .1, .17, .1, a + 2, Math.PI));
+              }
+            }
+          }
+          // the bines reach the wire and trail along it, hanging down in loose tresses heavy with cones
+          for (let i = 0; i < 4; i++) {
+            const u = -.4 + i * .27, [lx, lz] = at(u, (i % 2 ? .06 : -.06)), dr = .25 + ((h >> i) % 3) * .12;
+            B.add(ICO, LEAF[i % 4], M(lx, y + TOP - .05, lz, .3, .2, .26, i + h % 3)).add(ICO, LEAF[(i + 2) % 4], M(lx, y + TOP - .1 - dr / 2, lz, .13, dr, .13, i));
+            const [cx, cz] = at(u + .05, i % 2 ? .12 : -.12);
+            F.add(CONE, '#c0de78', M(cx, y + TOP - .15 - dr, cz, .12, .2, .12, i, Math.PI)).add(CONE, '#acd264', M(cx - .05 * az, y + TOP - .3 - dr * .6, cz - .05 * ax, .1, .17, .1, i + 1, Math.PI));
+          }
           break;
         }
         case 'nestbox':
@@ -2535,6 +2570,11 @@ const Render = (() => {
           B.add(CYL12, '#a8834a', M(x, y + .14, z, .5, .28, .5)).add(CYL12, '#8a6a3a', M(x, y + .28, z, .54, .03, .54)).box('#8a6a3a', x, y + .42, z, .04, .03, .5, 0, 0, 0)
             .box('#8a6a3a', x, y + .35, z - .24, .04, .16, .03).box('#8a6a3a', x, y + .35, z + .24, .04, .16, .03)
             .box('#5a2a6a', x - .1, y + .3, z, .08, .06, .08).add(ICO, '#d8a030', M(x + .1, y + .31, z + .05, .1, .1, .1)).box('#4c9a3a', x, y + .32, z - .1, .14, .04, .06); break;
+        // a wicker basket heaped with picked hops, at the end of the hop rows
+        case 'hopbasket':
+          B.add(CYL12, '#a8834a', M(x, y + .16, z, .56, .32, .56)).add(CYL12, '#8a6a3a', M(x, y + .32, z, .6, .03, .6));
+          for (let i = 0; i < 9; i++) { const a = i * 2.4 + h % 4, r = i ? .14 + (i % 2) * .06 : 0; B.add(CONE, ['#b8d878', '#c8e490', '#a8cc68'][i % 3], M(x + Math.cos(a) * r, y + .36 + (i ? 0 : .06), z + Math.sin(a) * r, .1, .14, .1, a, Math.PI / 2 + (i % 3) * .5)); }
+          B.add(ICO, '#3c7430', M(x + .2, y + .38, z - .1, .16, .06, .12, 1)); break;
         case 'hunterhut':
           B.box(woodD, x - .45, y + .5, z + .4, .07, 1, .07).box(woodD, x + .45, y + .5, z + .4, .07, 1, .07).box(woodD, x, y + 1, z + .4, 1.1, .07, .07)
             .box('#8a6a40', x, y + .55, z - .05, 1.1, .06, 1.1, 0, -.85).box('#a8834a', x + .2, y + .6, z - .02, .3, .3, .02, 0, -.85).box('#e9e4da', x - .2, y + .45, z + .2, .26, .2, .02, 0, -.85)

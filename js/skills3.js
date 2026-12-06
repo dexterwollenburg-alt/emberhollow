@@ -579,8 +579,8 @@ Object.assign(NPCS, {
   beastkeeper: { name: 'Beastkeeper Wren', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A magpie sits on her shoulder, eyeing your buttons.',
     act: [() => teach('beastkeeper'), () => UI.openShop('beasts'), () => UI.talk('Beastkeeper Wren', ['Sea eagles nest out on Gull Isle, if you can get there. And they say there are drake eggs in the oldest wrecks and vaults.', 'A companion you feed well grows up, and works the harder for it.'])] },
 });
-Object.assign(OBJ_NAME, { slipway: 'Slipway', zonebuoy: 'Buoy', sieve: 'Sieve', dugsoil: 'Spoil heap' });
-Object.assign(OBJ_DESC, { slipway: 'A boat taking shape on the slipway, all ribs and no planks yet.', zonebuoy: 'A buoy marking the edge of deeper water.', sieve: 'A sieve on a frame, for sifting the spoil.', dugsoil: 'A heap of earth dug out of the trenches.' });
+Object.assign(OBJ_NAME, { hopbasket: 'Basket of hops', slipway: 'Slipway', zonebuoy: 'Buoy', sieve: 'Sieve', dugsoil: 'Spoil heap' });
+Object.assign(OBJ_DESC, { hopbasket: 'A wicker basket heaped with fresh-picked hops. Hollis counts them, so leave them be.', slipway: 'A boat taking shape on the slipway, all ribs and no planks yet.', zonebuoy: 'A buoy marking the edge of deeper water.', sieve: 'A sieve on a frame, for sifting the spoil.', dugsoil: 'A heap of earth dug out of the trenches.' });
 
 // the Quests tab shows your cargo and your collection; the Skills tab explains the new skills
 {

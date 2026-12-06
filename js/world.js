@@ -465,7 +465,9 @@ const World = (() => {
     for (let y = 18; y <= 24; y++) for (let x = 35; x <= 48; x++) { wipe(x, y); if (get(x, y) === T.FLOWER || get(x, y) === T.ROCKY) set(x, y, T.GRASS); }
     building({ parts: [{ x: 41, y: 19, w: 7, h: 5 }], floor: T.WOOD, door: [44, 23], roof: '#8a3a2a', sign: ['tankard', '#d8a040'], chimney: [46, 19] });
     put(42, 20, 'vat', 0); put(44, 20, 'vat', 1); put(46, 20, 'vat', 2); furn(46, 22, 'barrel'); spawn(['brewer', 42, 22]);
-    for (const [x, y] of [[36, 20], [38, 20], [36, 22], [38, 22]]) put(x, y, 'hopvine');
+    // two rows of hop plants, each row strung on one wire
+    for (const y of [19, 22]) for (let x = 35; x <= 39; x++) put(x, y, 'hopvine');
+    deco(40, 21, 'hopbasket');
     deco(40, 24, 'sign', 'The brewhouse. Brewing lessons from Brewmaster Hollis.');
     // Beastcraft: Beastkeeper Wren's pens on the eastern meadows, below the dock
     for (let y = 51; y <= 57; y++) for (let x = 90; x <= 98; x++) { wipe(x, y); if (get(x, y) === T.FLOWER) set(x, y, T.GRASS); }
@@ -592,7 +594,7 @@ const World = (() => {
       area(36, 122, 47, 129);
       lb({ parts: [{ x: 37, y: 123, w: 7, h: 5 }], door: [43, 125], roof: '#7a3a2a', sign: ['tankard', '#d8a040'], chimney: [38, 123] });
       put(38, 124, 'vat', 3); put(40, 124, 'vat', 4); put(42, 124, 'vat', 5);
-      for (const [x, y] of [[45, 123], [47, 123], [45, 126], [47, 126]]) put(x, y, 'hopvine');
+      for (const y of [123, 126]) for (let x = 45; x <= 47; x++) put(x, y, 'hopvine');
       // gentle beasts for practice: chickens and cows by the pastures, rats in the scrap
       mobs('chicken', [[46, 133], [44, 135], [47, 137]]); mobs('cow', [[46, 140], [43, 138], [47, 142]]); mobs('rat', [[78, 122], [79, 125], [77, 126]]);
       // driftwood to salvage off the south coast
