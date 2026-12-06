@@ -672,7 +672,7 @@ Object.assign(TEACH, {
     'The gem veins in the quarry below give the common stones, and the rarer ones turn up now and then while mining. The deep caves hide starstones.',
     'A cut gem on a linen cord makes a pendant. Maud spins the thread.'], [['chisel', 1], ['uncut_opal', 1]]],
   tinkering: [['Nothing is ever really broken. It is just waiting for a tinker.',
-    "Here are my tools and two bits of scrap. Tap my bench, pick Use and choose Cog: two bits of scrap make one. The tools work straight from your bag.",
+    "Here are two bits of scrap. Tap my bench, pick Use and choose Cog: two bits of scrap make one. Tinker's tools work straight from your bag.",
     'Bring the cog back to me and I will see if it turns true.',
     'When you run out of scrap, rummage through the heaps out back, behind the workshop. Tap a heap and pick Rummage. Mostly scrap, and now and then a cog or a spring.',
     'Cogs first, then springs. Later come clockwork mice, lanterns, music boxes, spyglasses, and diving helmets for the divers.'], [['tinker_tools', 1], ['scrap_metal', 2]]],

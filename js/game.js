@@ -1443,7 +1443,11 @@ const TEACH = {
     'You cannot light fires on floors, cobbles or bridges. Out here on the dirt is perfect.',
     'After each fire you step aside, so with more logs you can lay a whole line of them. Better logs need a higher level and give more xp.',
     'Or tap any fire and pick Add-logs, and stand and feed it log after log, like I do with this one. You can cook on any fire, too.'], [['tinderbox', 1], ['logs', 1]]],
-  fletching: [['Use a knife on logs to carve them. One log makes fifteen arrow shafts, or a bow if you are skilled enough.', 'Add feathers to shafts to make headless arrows, then add arrowtips. Brenna will tell you how to smith tips at the anvil.', 'Chickens on the farm drop feathers, and Odd sells them too.'], [['knife', 1], ['logs', 1]]],
+  fletching: [['A good arrow starts as a plain log and a sharp knife. Here is a log to carve.',
+    'Open your bag, tap the log and pick Fletch, then choose Arrow shafts. One log makes fifteen. The knife works straight from your bag.',
+    'Bring me a shaft and I will see how straight you carve.',
+    'After that, add a feather to each shaft for headless arrows, then arrowtips. Brenna at the smithy will show you how to smith tips at the anvil.',
+    'Chickens on the farm drop feathers, and Odd sells them too. Bows come later, once your hands know the wood.'], [['knife', 1], ['logs', 1]]],
   attack: [() => ['Welcome to the yard. Fighting trains four skills at once, and your combat style picks which.',
     P.equip.weapon ? `Good, you already have ${an(ITEMS[P.equip.weapon].name.toLowerCase())} in your hand.`
       : invCount('bronze_dagger') ? 'I see you have a bronze dagger from your starter kit. Open your items with the bag button at the bottom right, tap the dagger and pick Wield. Fists will not get you far.'
@@ -1594,7 +1598,8 @@ const NPCS = {
     act: [() => teach('forester'), () => UI.talk('Forester Hale', ['Fell what you need and no more. The woods grow back, but only if you let them.', 'Lost your axe? Odd at the general store sells them, by the village square.', 'Every tree on this island is plain timber. The oaks and yews are all on the mainland.', 'Logs are heavy. Bank them, burn them or carve them before your pack fills up.', "Fenn says the feathers in a bird's nest make good fletching. I just like the shiny bits."])] },
   firekeeper: { name: 'Firekeeper Ash', opts: ['Learn', 'Talk-to'], desc: 'Her eyebrows have been singed more than once.',
     act: [() => teach('firekeeper'), () => UI.talk('Firekeeper Ash', ['This fire has not gone out in eleven years. I will not be the one to let it.', 'Hale chops, I burn. It is a good arrangement.', 'A fire you light burns out after a while. Feed it if you want it to last.', 'Lost your tinderbox? Odd sells them at the general store.', 'Never light one on a floor. Wood burns, and so do houses.'])] },
-  bowyer: { name: 'Bowyer Fenn', opts: ['Learn'], act: [() => teach('bowyer')], desc: 'Always whittling something.' },
+  bowyer: { name: 'Bowyer Fenn', opts: ['Learn', 'Talk-to'], desc: 'Always whittling something.',
+    act: [() => teach('bowyer'), () => UI.talk('Bowyer Fenn', ['Carve with the grain, never against it. The wood tells you which way it wants to go.', 'Cut a feather down and you have a quill. Aldous in Larkford will want those.', 'A shortbow first, then a longbow. Oak, willow, maple and yew bows wait on the mainland.', 'The archery targets are at the practice yard, west of the village. Try your arrows there.', 'Lost your knife? Odd sells them at the general store.'])] },
   instructor: { name: 'Sergeant Bram', opts: ['Learn', 'Fighting tips'], act: [() => teach('instructor'), () => UI.talk('Sergeant Bram', Combat.on ? [
     'Out there, a fight does not wait for you. Every monster has its own rhythm of quick swings and big moves, and you swing as fast as you press: the action button (F on a keyboard). Hit it three times running and the third blow lands heavy.',
     'Lock on! Hit a monster and you lock on to it: you keep facing it while you move round it, and your swings and arrows go at it. When it drops, hit the next one to lock on to that. The Target button (Tab) picks the next one. You can switch lock-on off on the Menu tab.',
