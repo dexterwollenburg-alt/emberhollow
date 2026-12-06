@@ -1,5 +1,5 @@
 {
-  "build": 166,
-  "date": "2026-12-06 04:43",
-  "note": "Woodworking skill and bench; runic workbench, jeweller's bench; tabs in make menus; softer sun on water"
+  "build": 167,
+  "date": "2026-12-06 04:49",
+  "note": "Taps always walk: a finger lifted over a panel no longer leaves the map thinking it is still down (which turned the next tap or middle-drag into a pinch zoom); a quick tap after turning the camera walks"
 }

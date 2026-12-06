@@ -4560,13 +4560,17 @@ const Render = (() => {
       label.innerHTML = UI.optHtml(o[0]) + (o[0].label !== 'Walk here' ? needTag(tx, ty) : '') + (o.length > 2 ? ` <small>/ ${o.length - 1} more options</small>` : '');
     });
     cv.addEventListener('mouseleave', () => { label.innerHTML = ''; hover = null; });
-    let pressed = 0, timer = null;
+    // pressed: when the last drag, pinch, long press or stick ended (right-clicks just after are ignored);
+    // swallow: the click that ends a drag, pinch or long press is not a tap, so it is eaten (each new press clears it)
+    let pressed = 0, timer = null, swallow = false;
+    const eat = () => { pressed = performance.now(); swallow = true; };
     const act = (cx, cy) => {
       const [tx, ty] = tileAt(cx, cy), o = optionsAt(tx, ty), r = cv.getBoundingClientRect();
       fx.click = { x: (cx - r.left) * dpr, y: (cy - r.top) * dpr, t: performance.now(), col: o[0].label === 'Walk here' ? '#ffe14a' : '#ff4a3a' };
       o[0].fn();
     };
     // the invisible joystick: in joystick mode, a thumb anywhere on the left side of the screen steers
+    const touches = new Map(); let turn = null, pinch = null;
     const stickEl = $('#stick'), knob = stickEl.firstChild; let stick = null;
     const inStickZone = cx => { const r = cv.getBoundingClientRect(); return UI.controls === 'stick' && cx - r.left < r.width * .45; };
     // turn a push on the screen into one of the eight map directions, whatever way the camera looks
@@ -4578,6 +4582,10 @@ const Render = (() => {
       return [wx / wl * push, wy / wl * push];
     };
     cv.addEventListener('pointerdown', e => {
+      // a first finger (or a mouse press) means nothing else is down: forget any press whose end was never heard
+      // (a finger lifted over a button or panel), or the next tap would count as a second finger and pinch-zoom
+      if (e.isPrimary) { touches.clear(); pinch = null; turn = null; }
+      if (e.isPrimary || e.pointerType === 'mouse') swallow = false;
       if (!inStickZone(e.clientX) || stick) return;
       clearTimeout(timer); pressed = performance.now(); UI.closeMenu();
       stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY };
@@ -4592,8 +4600,8 @@ const Render = (() => {
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
       G.stick = d > 8 ? worldDir(dx, dy) : null; rawStick = d > 8 ? [dx, dy] : null;
     });
-    const endStick = e => { if (!stick || e.pointerId !== stick.id) return; stick = null; G.stick = null; rawStick = null; stickEl.hidden = true; pressed = performance.now(); };
-    cv.addEventListener('pointerup', endStick); cv.addEventListener('pointercancel', endStick);
+    const endStick = e => { if (!stick || e.pointerId !== stick.id) return; stick = null; G.stick = null; rawStick = null; stickEl.hidden = true; eat(); };
+    window.addEventListener('pointerup', endStick); window.addEventListener('pointercancel', endStick);
     // (keyboard walking was removed: see below)
     const keys = new Set(), KEYV = { w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0] };
     const keyStick = () => { let x = 0, y = 0; for (const k of keys) { x += KEYV[k][0]; y += KEYV[k][1]; } G.stick = x || y ? worldDir(x * 40, y * 40) : (stick ? G.stick : null); rawStick = x || y ? [x * 40, y * 40] : (stick ? rawStick : null); };
@@ -4603,7 +4611,8 @@ const Render = (() => {
     cv.addEventListener('click', e => {
       // in first person a click never walks or uses anything: on a computer it takes hold of the mouse for looking round
       if (view === 'first') return;
-      if (UI.controls === 'stick' || performance.now() - pressed < 700) return;
+      if (swallow) { swallow = false; return; }
+      if (UI.controls === 'stick') return;
       // a double click (or double tap) runs there instead of walking
       const t = performance.now(), dbl = lastClick && t - lastClick[0] < 420 && Math.hypot(e.clientX - lastClick[1], e.clientY - lastClick[2]) < 40;
       lastClick = dbl ? null : [t, e.clientX, e.clientY];
@@ -4618,19 +4627,19 @@ const Render = (() => {
     cv.addEventListener('touchstart', e => {
       hover = null; const p = e.touches[0], x = p.clientX, y = p.clientY;
       if (inStickZone(x)) return;
-      timer = setTimeout(() => { pressed = performance.now(); const [tx, ty] = tileAt(x, y), o = menuOpts(tx, ty); if (o.length) UI.menu(x, y, o); }, 450);
+      timer = setTimeout(() => { eat(); const [tx, ty] = tileAt(x, y), o = menuOpts(tx, ty); if (o.length) UI.menu(x, y, o); }, 450);
     }, { passive: true });
     ['touchend', 'touchmove', 'touchcancel'].forEach(n => cv.addEventListener(n, () => clearTimeout(timer), { passive: true }));
     // turning the camera: drag one finger on the ground (or the middle mouse button), pinch to zoom, Q/E to spin,
     // the compass to face north again. A drag never counts as a tap, so it never walks you anywhere.
-    const touches = new Map(); let turn = null, pinch = null;
     cv.addEventListener('pointerdown', e => {
       if (stick && e.pointerId === stick.id) return;
       if (e.pointerType === 'mouse' && mouseLooks()) return; // the mouse looks round on its own
       if (e.pointerType === 'mouse' && e.button !== 1 && !(view !== 'iso' && e.button === 0)) return;
       if (e.button === 1) e.preventDefault();
-      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touches.size === 2 && !stick) { const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; turn = null; }
+      try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' });
+      if (touches.size === 2 && !stick && [...touches.values()].every(t => t.touch)) { const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; turn = null; }
       else if (touches.size === 1) turn = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: e.button === 1 };
     });
     cv.addEventListener('pointermove', e => {
@@ -4639,17 +4648,17 @@ const Render = (() => {
       if (pinch && touches.size === 2) {
         const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
         if (d > pinch.d * 1.25) { zoomBy(1); pinch.d = d; } else if (d < pinch.d / 1.25) { zoomBy(-1); pinch.d = d; }
-        clearTimeout(timer); pressed = performance.now(); return;
+        clearTimeout(timer); eat(); return;
       }
       if (!turn || turn.id !== e.pointerId) return;
       const dx = e.clientX - turn.x, dy = e.clientY - turn.y;
       if (!turn.moved && Math.hypot(dx, view === 'iso' ? 0 : dy) < 14) return;
-      turn.moved = true; clearTimeout(timer); pressed = performance.now(); hover = null;
+      turn.moved = true; clearTimeout(timer); eat(); hover = null;
       yawGoal = null; setYaw(camYaw + dx * (view === 'iso' ? .0075 : .006)); turn.x = e.clientX;
       if (view !== 'iso') { camPitch = Math.max(-1.1, Math.min(.75, camPitch - dy * .005)); turn.y = e.clientY; }
     });
-    const endTurn = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (turn && turn.id === e.pointerId) { if (turn.moved) pressed = performance.now(); turn = null; } };
-    cv.addEventListener('pointerup', endTurn); cv.addEventListener('pointercancel', endTurn);
+    const endTurn = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (turn && turn.id === e.pointerId) { if (turn.moved) eat(); turn = null; } };
+    window.addEventListener('pointerup', endTurn); window.addEventListener('pointercancel', endTurn);
     cv.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
     document.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if ((k === 'q' || k === 'e') && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) yawSpin = k === 'q' ? 1 : -1; });
     document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if ((k === 'q' && yawSpin > 0) || (k === 'e' && yawSpin < 0)) yawSpin = 0; });
