@@ -118,7 +118,7 @@ const World = (() => {
     const cot1 = building({ parts: [{ x: 66, y: 58, w: 5, h: 4 }], floor: T.WOOD, door: [67, 58], roof: '#9a6a3a', chimney: [70, 59], sleep: ['Farmer', 'Farmer'] });
     const cot2 = building({ parts: [{ x: 62, y: 28, w: 5, h: 5, ridge: 'z' }, { x: 64, y: 31, w: 3, h: 3, ht: 2.2 }], floor: T.WOOD, door: [62, 30], roof: '#6a4a7a', sleep: ['Apothecary Sorrel', 'Gardener Tamsin'] });
     const cot3 = building({ parts: [{ x: 44, y: 64, w: 5, h: 4 }, { cx: 48.5, cy: 65.5, r: 1.6, ht: 2.3 }], floor: T.WOOD, door: [46, 67], roof: '#7a6a3a', sleep: ['Forester Hale', 'Huntsman Brack'] });
-    const cot4 = building({ parts: [{ x: 74, y: 59, w: 6, h: 5, ridge: 'z' }], floor: T.WOOD, door: [76, 59], roof: '#4a6a8a', chimney: [79, 61], sleep: ['Bowyer Fenn', 'Archer Lin'] });
+    const cot4 = building({ parts: [{ x: 74, y: 59, w: 6, h: 5, ridge: 'z' }], floor: T.WOOD, door: [76, 59], roof: '#4a6a8a', chimney: [79, 61], sleep: ['Bowyer Tobin', 'Archer Lin'] });
     const hut = building({ parts: [{ x: 62, y: 65, w: 4, h: 4, ridge: 'z' }], floor: T.WOOD, door: [62, 67], roof: '#5a7a8a', sign: ['fish', '#8fa7b8'], sleep: ['Old Gil', 'Diver Marisol'] });
     // small cottages out round the island for the folk who work away from the village, two or three to a house, so not
     // everyone sleeps at the inn. (sleep: who has a bed there; the PC version names them on the beds)

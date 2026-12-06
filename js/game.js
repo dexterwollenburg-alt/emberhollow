@@ -1435,7 +1435,7 @@ const LESSONS = [
 const TEACH = {
   woodcutting: [['Trees give logs, and logs are the start of half the skills on this island.',
     'Tap any tree and pick Chop down. You keep swinging, and logs drop into your pack. Sooner or later the tree comes down, and a new one grows from the stump in a little while.',
-    "Logs feed the whole camp: Ash burns them, Fenn carves them into arrow shafts, and Rowan saws them into planks.",
+    "Logs feed the whole camp: Ash burns them, Tobin carves them into arrow shafts, and Rowan saws them into planks.",
     "Now and then a bird's nest falls while you chop. Pick it up, tap it and pick Search: there is often something shiny inside.",
     'A better axe, and a higher level, cut faster. Oaks, willows, maples and yews grow on the mainland: oaks need level 15, willows 30.'], [['bronze_axe', 1]]],
   firemaking: [['A fire keeps you warm and cooks your supper.',
@@ -1595,11 +1595,11 @@ const NPCS = {
   captain: { name: 'Captain Rhoswen', opts: ['Talk-to'], act: [() => captainTalk()], desc: 'She keeps one hand on her sword.' },
   guide: { name: 'Guide Esk', opts: ['Talk-to', 'Lessons'], act: [() => guideTalk(), () => { UI.tab = 'quests'; UI.dirty = true; guideTalk(); }], desc: 'She knows every corner of the island.' },
   forester: { name: 'Forester Hale', opts: ['Learn', 'Talk-to'], desc: 'Smells of sawdust and pine.',
-    act: [() => teach('forester'), () => UI.talk('Forester Hale', ['Fell what you need and no more. The woods grow back, but only if you let them.', 'Lost your axe? Odd at the general store sells them, by the village square.', 'Every tree on this island is plain timber. The oaks and yews are all on the mainland.', 'Logs are heavy. Bank them, burn them or carve them before your pack fills up.', "Fenn says the feathers in a bird's nest make good fletching. I just like the shiny bits."])] },
+    act: [() => teach('forester'), () => UI.talk('Forester Hale', ['Fell what you need and no more. The woods grow back, but only if you let them.', 'Lost your axe? Odd at the general store sells them, by the village square.', 'Every tree on this island is plain timber. The oaks and yews are all on the mainland.', 'Logs are heavy. Bank them, burn them or carve them before your pack fills up.', "Tobin says the feathers in a bird's nest make good fletching. I just like the shiny bits."])] },
   firekeeper: { name: 'Firekeeper Ash', opts: ['Learn', 'Talk-to'], desc: 'Her eyebrows have been singed more than once.',
     act: [() => teach('firekeeper'), () => UI.talk('Firekeeper Ash', ['This fire has not gone out in eleven years. I will not be the one to let it.', 'Hale chops, I burn. It is a good arrangement.', 'A fire you light burns out after a while. Feed it if you want it to last.', 'Lost your tinderbox? Odd sells them at the general store.', 'Never light one on a floor. Wood burns, and so do houses.'])] },
-  bowyer: { name: 'Bowyer Fenn', opts: ['Learn', 'Talk-to'], desc: 'Always whittling something.',
-    act: [() => teach('bowyer'), () => UI.talk('Bowyer Fenn', ['Carve with the grain, never against it. The wood tells you which way it wants to go.', 'Cut a feather down and you have a quill. Aldous in Larkford will want those.', 'A shortbow first, then a longbow. Oak, willow, maple and yew bows wait on the mainland.', 'The archery targets are at the practice yard, west of the village. Try your arrows there.', 'Lost your knife? Odd sells them at the general store.'])] },
+  bowyer: { name: 'Bowyer Tobin', opts: ['Learn', 'Talk-to'], desc: 'Always whittling something.',
+    act: [() => teach('bowyer'), () => UI.talk('Bowyer Tobin', ['Carve with the grain, never against it. The wood tells you which way it wants to go.', 'Cut a feather down and you have a quill. Aldous in Larkford will want those.', 'A shortbow first, then a longbow. Oak, willow, maple and yew bows wait on the mainland.', 'The archery targets are at the practice yard, west of the village. Try your arrows there.', 'Lost your knife? Odd sells them at the general store.'])] },
   instructor: { name: 'Sergeant Bram', opts: ['Learn', 'Fighting tips'], act: [() => teach('instructor'), () => UI.talk('Sergeant Bram', Combat.on ? [
     'Out there, a fight does not wait for you. Every monster has its own rhythm of quick swings and big moves, and you swing as fast as you press: the action button (F on a keyboard). Hit it three times running and the third blow lands heavy.',
     'Lock on! Hit a monster and you lock on to it: you keep facing it while you move round it, and your swings and arrows go at it. When it drops, hit the next one to lock on to that. The Target button (Tab) picks the next one. You can switch lock-on off on the Menu tab.',
