@@ -245,7 +245,7 @@ We have 14 prayers to 44 ✅. Add the rest to 99 so it mirrors the classic shape
 - 70: Battle Hymn (melee +20% attack, +23% strength)
 - 74: Eagle Hymn (ranged), 77: Owl Hymn (magic)
 - 85: Soulsong (heals a little per hit)
-- Recall prayers (user, 2026-12-06): once the mainland has towns, Prayer also carries you home: a recall prayer per town, unlocked by level (first one early, ~10), using prayer points rather than runes. Lesser Transmute (21) and Greater Transmute (55) are prayers too ✅ (moved from Magic; prayer points, no runes). The town teleports once planned for Magic (Emberhollow, Larkford, Port Varrow 45, Cinderpeak 60, Frostmere 66, Starfall 72) and recall-to-bank come here instead. More out-of-combat blessings too (e.g. lighter pack, slower hunger, faster run recovery).
+- Recall prayers (user, 2026-12-06): once the mainland has towns, Prayer also carries you home: a recall prayer per town, unlocked by level (first one early, ~10), using prayer points rather than runes. Lesser Transmute (21) and Greater Transmute (55) are prayers too ✅ (moved from Magic; prayer points, no runes). The town teleports once planned for Magic (Emberhollow, Larkford, Port Varrow 45, Cinderpeak 60, Frostmere 66, Starfall 72) and recall-to-bank come here instead. A recall to the Slayer Guild too, once the mainland has one (user, 2026-12-06: the slayer ring no longer teleports; rubbing it points to your nearest task monster). More out-of-combat blessings too (e.g. lighter pack, slower hunger, faster run recovery).
 - Bones: normal ✅, big bones ✅, boar bones (30s), salamander bones (CP), frost-elk antlers (FM), wyrm bones (DD).
 - 99 cloak.
 

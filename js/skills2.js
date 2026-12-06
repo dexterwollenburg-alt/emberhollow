@@ -148,7 +148,7 @@ XINV.push((s, i, out, nm) => { if (s.id === 'snare' || s.id === 'box_trap') out.
 // A slayer master sets you a task: kill so many of one kind of monster. Task kills give Slayer xp (as much as the
 // monster's hitpoints), and finishing a task earns points to spend on rewards. Some monsters need Slayer to hurt.
 def('slayer_helm', 'Slayer helmet', ['helm', '#3a3a44'], 400, { equip: { slot: 'head', def: 5, req: { defence: 10 } }, col: '#3a3a44', slayhelm: true, desc: 'A close, dark helm. While you are on a slayer task you hit your task monsters harder and more often.' });
-def('slayer_ring', 'Slayer ring', ['amulet', '#a83c3c'], 120, { desc: 'A plain iron band set with a red stone. Rub it to return to Slayer Master Vey.' });
+def('slayer_ring', 'Slayer ring', ['amulet', '#a83c3c'], 120, { desc: 'A plain iron band set with a red stone. Rub it and the stone pulls towards the nearest beast on your task, and tells you how many are left.' });
 def('task_skip', 'Cancel your task', ['scroll'], 0, { desc: 'Vey will set you a different task.' });
 MOBS.crawler = { name: 'Gloom crawler', lvl: 19, hp: 28, att: 17, def: 14, max: 4, speed: 4, wander: 3, respawn: 35, slayer: 15,
   drops: [['bones', 1, 1, 1], ['coins', 8, 40, .7], ['spirit_rune', 3, 9, .25], ['uncut_sapphire', 1, 1, .05], ['herb_seed', 1, 1, .08]], desc: 'A pale, many-legged thing from the deep tunnels. Only a trained slayer knows where to strike it.' };
@@ -204,12 +204,20 @@ RECIPES.push(
   slayReward('task_skip', 15, () => { if (!task()) { msg('You have no task to cancel.'); return false; } delete P.flags.slay; msg('Vey crosses your task off her list. Ask her for a new one.', 'quest'); }),
 );
 const slayShop = () => UI.openMake({ t: 'slayshop', get title() { return `Slayer rewards - you have ${slayPts()} points`; } });
-XINV.push((s, i, out, nm) => { if (s.id === 'slayer_ring') out.push({ label: 'Rub', ...nm, fn: () => { if (agilBusy()) return; clearActivity(); P.path = []; P.action = { kind: 'ringtele', cd: 3 }; Sfx.play('chime'); msg('You rub the ring. The red stone glows...', 'dim'); } }); });
-XACT.ringtele = a => {
-  P.anim = G.tick; if (--a.cd > 0) { fx(P.x, P.y, 'level', 6, '#e04848'); return; }
-  P.action = null; for (const m of G.mobs) m.target = false;
-  teleport(SLAYER_AT[0] + 1, SLAYER_AT[1]); Sfx.play('zap'); fx(P.x, P.y, 'level', 20, '#e04848'); msg('You arrive beside Slayer Master Vey.', 'dim');
-};
+// the slayer ring: rub it and the red stone pulls you towards the nearest living beast on your task
+const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+function rubSlayerRing() {
+  const t = task(); Sfx.play('chime'); fx(P.x, P.y, 'level', 6, '#e04848');
+  if (!t) { msg('You rub the ring. The red stone stays dark: you have no slayer task. Ask Slayer Master Vey for one.', 'dim'); return; }
+  const T = TASK_BY[t.id], m = G.mobs.filter(m => !m.dead && T.mobs.includes(m.type)).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))[0];
+  const left = `${t.left} ${T.name} left on your task.`;
+  if (!m) { msg(`You rub the ring. The stone glows, but pulls nowhere: none are about just now. ${left}`, 'dim'); return; }
+  const dx = m.x - P.x, dy = m.y - P.y, d = Math.round(Math.hypot(dx, dy));
+  if (d <= 2) { msg(`You rub the ring. The stone burns hot: one is right beside you! ${left}`, 'dim'); return; }
+  const dir = COMPASS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
+  msg(`You rub the ring. The stone pulls to the ${dir}, ${d < 12 ? 'close by' : d < 40 ? `about ${d} paces off` : 'a long way off'}. ${left}`, 'dim');
+}
+XINV.push((s, i, out, nm) => { if (s.id === 'slayer_ring') out.push({ label: 'Rub', ...nm, fn: rubSlayerRing }); });
 
 // ============================== CONSTRUCTION ==============================
 // Saw logs into planks, and build furniture on your own homestead plot east of the village. Every piece built gives
@@ -340,7 +348,7 @@ function sawLogs() {
 // ============================== shops, teachers and the hooks ==============================
 SHOPS.runes2 = { name: "Corvin's Stones", stock: ['rune_essence', 'bronze_pickaxe'] };
 SHOPS.hunter = { name: "Brack's Hunting Supplies", stock: ['snare'] }; // (island: practice snares only)
-SHOPS.builder = { name: "Moss's Timber Yard", stock: ['saw', 'nails', 'plank', 'oak_plank'] }; // (the island sells timber to learn with; mainland shops will not)
+SHOPS.builder = { name: "Moss's Timber Yard", stock: ['saw', 'nails', 'plank'] }; // (the island sells timber to learn with; mainland shops will not)
 SHOPS.general.stock.push('saw', 'snare');
 
 LESSONS.push(
@@ -363,7 +371,10 @@ TEACH.slayer = [['I hand out tasks: kill so many of one kind of beast. Do it, an
   'Only kills on your task count. Your Quests tab keeps count of how many are left. Finish a task and you earn points: tap me and pick Rewards to spend them.',
   'Some things, like the gloom crawlers in the tunnels under the mine, cannot be hurt at all until you have the Slayer level to know how.',
   'Come back for a new task whenever you finish one. Every tenth task earns extra points.'], []];
-TEACH.construction = [['This is my building yard. Every builder starts the same way: with a crafting bench of their own.', 'Saw one together at my sawhorse here, from three planks and two nails. Then set it down anywhere you like on the paving.', 'At your bench you make furniture: a bench, a chair or a nightstand. Each one you can set down wherever you want in the yard, turn round, or pick up and move.', 'I will not sell you timber. Chop your own logs and saw them into planks at the sawhorse, and hammer nails out of a bronze bar at the anvil. Here is a saw, and enough for your bench.'], [['saw', 1], ['plank', 3], ['nails', 2]]];
+TEACH.construction = [['This is my building yard. Every builder starts the same way: with a crafting bench of their own.',
+  'Tap my sawhorse, pick Saw and choose Crafting bench. Three planks and two nails. Then tap an empty spot on the paving and pick Place to set it down.',
+  'Tap your bench and pick Make-furniture: a bench, a chair or a nightstand. Place that too. Tap any piece to Turn it or Pick-up and move it.',
+  'Planks you saw from logs at the sawhorse, nails you hammer from a bronze bar at the anvil. I sell a few here to practise with; out on the mainland nobody will. Here is a saw, and enough for your bench and a chair.'], [['saw', 1], ['plank', 5], ['nails', 3]]];
 Object.assign(NPCS, {
   runewright: { name: 'Runewright Corvin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Tiny glowing signs are tattooed up both his arms.',
     act: [() => teach('runewright'), () => UI.openShop('runes2'), () => UI.talk('Runewright Corvin', ['Essence from the rocks, a moment at the altar, and there you are: runes. The ancients made it look hard on purpose.', 'If you cannot be bothered to mine, I sell essence. Not cheaply.', 'Those standing stones are older than the village. Nobody remembers who raised them, only that the essence grows best inside the ring.', 'My workbench there charges staves with runes. That comes later, once you have runes to spare.'])] },
@@ -373,7 +384,7 @@ Object.assign(NPCS, {
     act: [() => getTask(), () => slayShop(), () => teach('slayer'), () => UI.talk('Slayer Master Vey', [task() ? `You are on ${TASK_BY[task().id].name}: ${task().left} left.` : 'You have no task. Tap me and pick Get-task.', `You have ${slayPts()} slayer points, and ${P.flags.slayN || 0} tasks done. Every tenth task earns extra.`,
       'The tougher you are in a fight, the tougher the beasts I send you after. Goblins, then wolves and spiders, then worse.', 'A slayer helmet helps you hit your task monsters harder. It costs points, and you need some Defence to wear it.'])] },
   builder: { name: 'Builder Moss', opts: ['Learn', 'Trade', 'Saw-logs', 'Talk-to'], desc: 'Sawdust in his hair, a pencil behind his ear.',
-    act: [() => teach('builder'), () => UI.openShop('builder'), () => sawLogs(), () => UI.talk('Builder Moss', ['Saw your own planks at the sawhorse, or bring me the logs and I will do it for a few coins.', 'Nails you hammer out at the anvil, fifteen from one bronze bar. A builder who cannot make their own nails is not much of a builder.', 'On the mainland there is far more to build: tables, hearths, whole houses one day.'])] },
+    act: [() => teach('builder'), () => UI.openShop('builder'), () => sawLogs(), () => UI.talk('Builder Moss', ['Saw your own planks at the sawhorse, or bring me the logs and I will do it for a few coins.', 'Nails you hammer out at the anvil, fifteen from one bronze bar. A builder who cannot make their own nails is not much of a builder.', 'On the mainland there is far more to build: tables, hearths, whole houses one day.', 'Sit on a bench or chair you made and you get your breath back a little.'])] },
 });
 Object.assign(OBJ_NAME, { lumber: 'Stack of planks', sawhorse: 'Sawhorse' });
 Object.assign(OBJ_DESC, { lumber: 'Planks stacked to dry, ready for building.', sawhorse: 'A trestle for sawing planks on.' });
