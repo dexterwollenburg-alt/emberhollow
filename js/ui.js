@@ -216,7 +216,18 @@ const UI = {
     } else if (this.mode === 'make') {
       const o = this.station, verb = objVerb(o);
       head.innerHTML = `<b>${o.title || verb + ' - what would you like to make?'}</b>`;
-      const list = RECIPES.filter(r => r.station === stationOf(o)).map(r => ({ r, ok: canMake(r), have: r.in.some(([id]) => invCount(id) > 0) }));
+      let list = RECIPES.filter(r => r.station === stationOf(o)).map(r => ({ r, ok: canMake(r), have: r.in.some(([id]) => invCount(id) > 0) }));
+      // tabs by kind of thing (weapons, armour, tools...), shown when a bench makes more than one kind
+      if (typeof makeTab === 'function') {
+        const kinds = MAKE_TABS.filter(t => list.some(e => makeTab(e.r) === t));
+        if (kinds.length > 1) {
+          const key = stationOf(o); this.makeTabs = this.makeTabs || {};
+          if (!kinds.includes(this.makeTabs[key])) this.makeTabs[key] = (kinds.find(t => list.some(e => e.ok && makeTab(e.r) === t))) || kinds[0];
+          const bar = el('div', 'maketabs');
+          for (const t of kinds) { const b = el('button', t === this.makeTabs[key] ? 'on' : '', t); b.onclick = () => { this.makeTabs[key] = t; this.dirty = true; this.renderModal(); }; bar.appendChild(b); }
+          body.appendChild(bar); list = list.filter(e => makeTab(e.r) === this.makeTabs[key]);
+        }
+      }
       list.sort((a, b) => (b.ok - a.ok) || (b.have - a.have) || (a.r.lvl - b.r.lvl));
       list.forEach(({ r, ok }) => {
         const it = ITEMS[r.out[0]], low = lvl(r.skill) < r.lvl;

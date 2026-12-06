@@ -254,7 +254,7 @@ function objVerb(o) {
   switch (o.t) {
     case 'patch': return patchVerb(o); case 'herbtable': case 'mix': return 'Mix';
     case 'tree': return 'Chop down'; case 'rock': return 'Mine'; case 'fish': return FISHING[o.k].act;
-    case 'furnace': return 'Smelt'; case 'anvil': return 'Smith'; case 'range': return 'Cook'; case 'workbench': return 'Build'; case 'leatherbench': return 'Stitch';
+    case 'furnace': return 'Smelt'; case 'anvil': return 'Smith'; case 'range': return 'Cook'; case 'workbench': return 'Make'; case 'leatherbench': return 'Stitch';
     case 'bank': return 'Open'; case 'ladder': return 'Climb-' + o.k;
     case 'fire': return 'Cook'; case 'altar': return 'Pray'; case 'fletch': return 'Fletch';
     case 'stall': return STALLS[o.k] ? 'Steal-from' : null;

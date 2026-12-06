@@ -314,7 +314,7 @@ const Render = (() => {
     });
   }
   // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
-  const SOLID = new Set(['leatherbench', 'table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'taskboard', 'toolboard', 'shrine', 'berrybush', 'nutbush', 'crabtree']);
+  const SOLID = new Set(['leatherbench', 'runebench', 'jewelbench', 'table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'taskboard', 'toolboard', 'shrine', 'berrybush', 'nutbush', 'crabtree']);
   function ao(i, j) {
     let n = 0;
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
@@ -460,7 +460,7 @@ const Render = (() => {
     const hd = new Uint8Array((W + 1) * (H + 1) * 4);
     for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) hd[(j * (W + 1) + i) * 4] = Math.round(Math.max(0, Math.min(1, (-.14 - ch(i, j)) / .5)) * 255);
     const bedTex = new THREE.DataTexture(hd, W + 1, H + 1); bedTex.magFilter = bedTex.minFilter = THREE.LinearFilter; bedTex.needsUpdate = true;
-    waterMat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: .8, specular: 0xfff4dd, shininess: 90 });
+    waterMat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: .8, specular: 0xfff4dd, shininess: 140 });
     // out at the edges of the map the sea fades into the sky, so it seems to go on for ever
     waterMat.onBeforeCompile = sh => {
       sh.uniforms.uSea = { value: sky.sea }; sh.uniforms.uEdgeK = edgeK; sh.uniforms.uT = waterTime; sh.uniforms.uDepth = { value: depthTex }; sh.uniforms.uBed = { value: bedTex };
@@ -2240,6 +2240,28 @@ const Render = (() => {
           B.box('#5a3a7a', x, y + .5, z, .85, .08, .55); for (const [a, b] of [[-.36, -.2], [.36, -.2], [-.36, .2], [.36, .2]]) B.box(woodD, x + a, y + .24, z + b, .07, .48, .07);
           B.box('#5e5e6b', x - .2, y + .6, z, .16, .14, .14).add(CYL12, '#9a99a3', M(x + .2, y + .62, z, .26, .04, .26, 0, Math.PI / 2)).add(CONE, '#3b5fe0', M(x - .2, y + .72, z, .06, .1, .06)).add(CONE, '#2fb060', M(x + .05, y + .57, z + .18, .05, .08, .05));
           break;
+        // the runic workbench (Runecrafting): a slab of dark stone cut with glowing signs, a staff laid across it
+        case 'runebench': {
+          const R = turned(B, x, y, z, frontA(x, z));
+          R.box('#3a3448', 0, .2, 0, .8, .4, .5).box('#4a4258', 0, .45, 0, .96, .1, .62);
+          for (const [a, b] of [[-.3, .1], [0, -.12], [.3, .08]]) R.box('#b080e0', a, .505, b, .1, .012, .1);
+          R.box('#8a5a2b', 0, .53, .18, .9, .04, .04, .2).box('#7fd8ff', .42, .55, .27, .07, .07, .07);
+          R.box('#b080e0', -.34, .2, .26, .1, .1, .012).box('#b080e0', .34, .2, .26, .1, .1, .012);
+          { const g = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: 0xc8a0ff, transparent: true, opacity: .55 })); g.scale.set(.5, .01, .3); g.position.set(x, y + .51, z); scene.add(g); }
+          break;
+        }
+        // the jeweller's bench (Gemcutting): a small table with a leather apron slung under its edge, a pin vice, fine
+        // tools and spools of cord, and a tray of little stones
+        case 'jewelbench': {
+          const R = turned(B, x, y, z, frontA(x, z));
+          R.box('#6a4a2a', 0, .5, 0, .85, .07, .55); for (const [a, b] of [[-.36, -.2], [.36, -.2], [-.36, .2], [.36, .2]]) R.box(woodD, a, .24, b, .07, .48, .07);
+          R.box('#9a6a3a', 0, .42, .14, .6, .02, .22, 0, -.3);
+          R.box('#5e5e6b', -.25, .58, -.08, .08, .1, .08).box('#c9cdd6', -.25, .65, -.08, .02, .05, .02);
+          R.box('#3a2a1a', .12, .545, -.05, .28, .02, .18);
+          for (const [a, b, c] of [[.04, -.1, '#3b5fe0'], [.12, -.02, '#2fb060'], [.2, -.1, '#e04848'], [.08, .02, '#f0f0f0']]) R.box(c, a, .565, b, .035, .03, .035);
+          R.add(CYL12, '#e8dcc0', .3, .56, .14, .07, .06, .07).add(CYL12, '#c9a84a', .18, .56, .17, .06, .05, .06);
+          break;
+        }
         case 'tinkerbench':
           B.box('#8a5a2b', x, y + .5, z, .95, .08, .6); for (const [a, b] of [[-.4, -.24], [.4, -.24], [-.4, .24], [.4, .24]]) B.box(woodD, x + a, y + .24, z + b, .07, .48, .07);
           B.add(CYL12, '#c9a23a', M(x - .2, y + .58, z, .24, .04, .24)).add(CYL12, '#a5a4ae', M(x + .05, y + .57, z + .1, .16, .03, .16)).box('#5e5e6b', x + .3, y + .6, z - .1, .2, .14, .16).box('#e8b040', x + .3, y + .7, z - .1, .06, .06, .06)
@@ -3447,7 +3469,7 @@ const Render = (() => {
   // what the player is busy with right now, and the tool to hold for it
   // how you look working at each kind of bench: [pose, what is in your hand]
   const MAKE_POSE = { glassfurnace: ['smelt', null], glassbench: ['blow', 'blowpipe'], masonbench: ['chisel', 'hammer'], spinwheel: ['spin', null], loom: ['weave', null],
-    tinkerbench: ['chisel', 'hammer'], gembench: ['chisel', 'hammer'], scribedesk: ['write', 'quill'], stardesk: ['write', 'quill'], wardtable: ['write', 'quill'],
+    tinkerbench: ['chisel', 'hammer'], gembench: ['chisel', 'hammer'], jewelbench: ['chisel', null], runebench: ['craft', null], scribedesk: ['write', 'quill'], stardesk: ['write', 'quill'], wardtable: ['write', 'quill'],
     paperpress: ['press', null], tallowpot: ['stir', null], dipvat: ['dip', null], vat: ['stir', null] };
   function playerWork() {
     if (performance.now() - (P.kneel || -1e9) < 900) return { kind: 'kneel' };
@@ -3928,7 +3950,7 @@ const Render = (() => {
     for (const wm of windowMats) wm.emissiveIntensity = nightGlow * 1.6;
     glowMat.emissiveIntensity = nightGlow * 1.5;
     // sunlight glints on the water by day; at night only a faint sheen
-    waterMat.specular.copy(sky.sun).multiplyScalar(.32 * (1 - sky.night * .9));
+    waterMat.specular.copy(sky.sun).multiplyScalar(.13 * (1 - sky.night * .9)); // (soft: a sheen, not a white blaze)
 
     grassTime.value = now / 1000;
     { const d = sky.dir, k = 1 / Math.max(.35, d.y), L = Math.hypot(d.x, d.z) * k, m = L > 3.2 ? 3.2 / L : 1;

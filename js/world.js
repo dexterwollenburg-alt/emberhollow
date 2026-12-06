@@ -153,7 +153,9 @@ const World = (() => {
     // and a footpath east from the camp, over the creek, to join the main road into the village
     road([[22, 44], [27, 44.5], [30.5, 46], [34, 47.5]], .6);
     put(19, 43, 'fire'); put(16, 42, 'tent', '#7a5a3a'); put(22, 42, 'woodpile'); put(23, 45, 'rack');
-    npcSpawns.push(['guide', 53, 48], ['forester', 21, 46], ['firekeeper', 17, 45], ['bowyer', 20, 41], ['instructor', 35, 57], ['archer', 38, 60],
+    // Joiner Rowan's woodworking bench on the west side of the camp
+    put(15, 44, 'workbench'); put(14, 46, 'sign', "Woodworking lessons from Joiner Rowan."); reserved.add(idx(15, 44)); reserved.add(idx(14, 46));
+    npcSpawns.push(['guide', 53, 48], ['forester', 21, 46], ['firekeeper', 17, 45], ['bowyer', 20, 41], ['joiner', 16, 44], ['instructor', 35, 57], ['archer', 38, 60],
       ['miner', 54, 21], ['priest', 49, 29], ['thief', 59, 48], ['forager', 17, 58]);
     npcSpawns.forEach(([, x, y]) => reserved.add(idx(x, y)));
     // --- farm ---
@@ -379,6 +381,7 @@ const World = (() => {
     ellipse(39, 11, 5.2, 4.6, (x, y, v) => { if (v < 1) wipe(x, y); });
     [[38, 10], [40, 10], [39, 12]].forEach(([x, y]) => put(x, y, 'rock', 'essence'));
     for (const k in RC_AT) { const [x, y] = RC_AT[k]; if (y < 96) { wipe(x, y); put(x, y, 'runealtar', k); } }
+    wipe(42, 14); put(42, 14, 'runebench'); // (the runic workbench, for charging staves)
     spawn(['runewright', 39, 15]); deco(34, 11, 'sign', 'The Rune Circle. Runecrafting lessons from Runewright Corvin.');
     // Hunter: the old lean-to in the West Woods gets its huntsman back
     wipe(10, 38); spawn(['huntsman', 10, 38]); wipe(7, 39); deco(7, 39, 'sign', "Hunter's lean-to. Hunter lessons from Huntsman Brack.");
@@ -513,7 +516,7 @@ const World = (() => {
       rocky(22, 144, (a, b) => put(a, b, 'gemrock', 'low')); rocky(15, 141, (a, b) => put(a, b, 'gemrock', 'low')); rocky(13, 145, (a, b) => put(a, b, 'gemrock', 'high'));
       spawn(['mason', 28, 141]); put(29, 143, 'masonbench'); deco(28, 139, 'sign', 'The Highland Quarry. Masonry lessons from Mason Gorran. Gem veins in the pit.');
       lb({ parts: [{ x: 31, y: 133, w: 5, h: 4 }], floor: T.STONE, door: [33, 136], roof: '#6a5a8a', sign: ['gem', '#3b5fe0', 1] });
-      put(32, 134, 'gembench'); spawn(['gemcutter', 34, 134]);
+      put(32, 134, 'gembench'); put(32, 135, 'jewelbench'); spawn(['gemcutter', 34, 134]);
       clear(9, 136); set(9, 136, T.ROCKY); put(9, 136, 'cavemouth'); reserved.add(idx(9, 137)); spawn(['caver', 11, 137]);
       deco(12, 135, 'sign', 'The cave mouth. Spelunking lessons from Caver Dunstan. Bring a light for the deeper passages.');
       // --- Star Hill ---

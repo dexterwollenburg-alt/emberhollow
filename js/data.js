@@ -247,7 +247,7 @@ const QUESTS = [
 
 const OBJ_DESC = {
   furnace: 'A hot furnace for smelting ore into bars.', anvil: 'For hammering bars into shape.', range: 'A cooking range. Much better than an open fire.',
-  bank: 'A sturdy bank chest. Your things are safe inside.', workbench: 'A sturdy workbench for sawing and joining: parts for houses, traps and instruments.', leatherbench: 'A leatherworker\'s bench: a stitching clamp, an awl and a spool of waxed thread.', ladder: 'A ladder.',
+  bank: 'A sturdy bank chest. Your things are safe inside.', workbench: 'A woodworking bench, with a vice, a saw and a rack of chisels. Shields, tools, traps and instruments are made here.', leatherbench: 'A leatherworker\'s bench: a stitching clamp, an awl and a spool of waxed thread.', ladder: 'A ladder.',
   fence: 'A wooden fence.', crate: 'A wooden crate.', barrel: 'A barrel. Smells of apples.', well: 'The village well.', bush: 'A leafy bush.',
   fire: 'A crackling campfire.', bed: 'It looks comfy.', fish: 'I can see fish swimming in the water.',
   lamp: 'A lamp post. Someone lights it every evening.', sign: 'A signpost. All roads lead somewhere.', statue: 'A statue of the first settler of Emberhollow.',
