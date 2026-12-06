@@ -676,7 +676,7 @@ Object.assign(TEACH, {
   performance: [['Folk will pay for a good tune. Folk will pay you to stop a bad one, too.',
     'Tap the bandstand and pick Perform. Up there the whole square can hear you, and folk come over from further off.',
     'Keep playing. Now and then you will fumble a note; do not stop, just carry on. The people listening drift closer, and when one has heard enough they walk up and drop a coin in your hat.',
-    'Earn one tip up there and I will call you a musician. You can play anywhere, too: tap your instrument in your bag and pick Play. But coins only come from people who can hear you.',
+    'Earn one tip up there and I will call you a musician. You can play anywhere, too: press and hold on yourself (or tap your instrument in your bag) and pick Play. But coins only come from people who can hear you.',
     'This reed pipe is all you need to start. Later come the lute, the fiddle and the harp, each sweeter and better paid. The joiners make the pipes and lute bodies, and the tinkers string them.',
     'Practise, practise, practise.'], [['reed_pipe', 1]]],
   warding: [['Lights drift over the Hollows at dusk. Old islanders, they say, who never went to their rest.', 'Draw a ward at my table and hold it up to a light to banish it. Chalk wards for faint lights; salt, iron, ghost and orb wards for stronger ones.', 'Each ward is used up when you banish with it. Chalk comes from limestone, salt from the pans on the dunes.'], [['chalk_ward', 3], ['chalk', 4]]],
