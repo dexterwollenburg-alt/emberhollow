@@ -912,6 +912,13 @@ const Render = (() => {
     const faceOk = (a, c) => !wallAt(a, c) && !isDoor(a, c);
     const runOn = (a, c, dx, dz) => (wallAt(a, c) || isDoor(a, c)) && faceOk(a + dx, c + dz);
     const mk = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+    // the shade a house always throws, seen or not: every wall at full height (with its windows open) and a lid where the
+    // roof is. So when the roof lifts off and the walls drop for you to see in, the sun still does not reach the floor
+    // inside: only lamps, the hearth and the light through the windows do
+    const SH = new Builder(); SH.noFix = true;
+    const shadeWin = (x, z, y0, y1, alongX, up) => { const sill = y0 + (up ? .18 : .42), top = y1 - (up ? .2 : .36), ow = up ? .44 : .52, sw = (1 - ow) / 2;
+      SH.box('#000', x, (y0 + sill) / 2, z, 1, sill - y0, 1).box('#000', x, (top + y1) / 2, z, 1, y1 - top, 1);
+      for (const s2 of [-1, 1]) { const o = s2 * (.5 - sw / 2); if (alongX) SH.box('#000', x + o, (sill + top) / 2, z, sw, top - sill, 1); else SH.box('#000', x, (sill + top) / 2, z + o, 1, top - sill, sw); } };
     for (const i of b.tiles) {
       const x = i % World.W, y = (i / World.W) | 0;
       if (World.get(x, y) !== T.WALL) continue;
@@ -925,10 +932,12 @@ const Render = (() => {
       const nearDoor = Math.abs(x - b.dx) + Math.abs(y - b.dy) <= 1;
       const win = run && !nearDoor && hash(x, y) % 3 === 0 ? 1 : 0, D = sd(fm);
       if (win) windowTile(x, y, 0, WALL_H, kind, alongX, g, D, false); else mk(BOX, wallMat(kind, 0), x, WALL_H / 2, y, g).scale.set(1, WALL_H, 1);
+      if (win) shadeWin(x, y, 0, WALL_H, alongX, false); else SH.box('#000', x, WALL_H / 2, y, 1, WALL_H, 1);
       wallRelief(sr(fm), x, y, kind, 0, WALL_H, win, false, faceOk, runOn);
       if (kind === 'wood') D.box('#8b8a94', x, .14, y, 1.05, .28, 1.05);
       if (h > WALL_H) {
         const upWin = run && !nearDoor && hash(y, x) % 3 === 0;
+        if (upWin) shadeWin(x, y, WALL_H, h, alongX, true); else SH.box('#000', x, (WALL_H + h) / 2, y, 1, h - WALL_H, 1);
         if (upWin) windowTile(x, y, WALL_H, h, kind + 'up', alongX, g, D, true);
         else mk(BOX, wallMat(kind + 'up', 0), x, WALL_H + (h - WALL_H) / 2, y, g).scale.set(1, h - WALL_H, 1);
         wallRelief(sr(fm), x, y, kind + 'up', WALL_H, h, upWin, true, faceOk, runOn);
@@ -1156,6 +1165,10 @@ const Render = (() => {
       // second sign on their south wall, in line with the door
       if (oz < 0) { let y = b.dy; while (isIn(b.dx, y + 1)) y++; hang(b.dx + .72, y + .5, 0, 1); }
     }
+    // (the lid: a slab under each part's roof, over its whole footprint)
+    for (const p of b.parts) { const h = (p.ht || WALL_H) - .02;
+      if (p.r) SH.box('#000', p.cx, h, p.cy, p.r * 2 + 1, .04, p.r * 2 + 1); else SH.box('#000', p.x + p.w / 2 - .5, h, p.y + p.h / 2 - .5, p.w, .04, p.h); }
+    if (SH.p.length) { const sm = new THREE.Mesh(SH.geometry(), SHADOW_ONLY); sm.castShadow = true; sm.receiveShadow = false; sm.renderOrder = -5; grp.add(sm); }
     grp.position.y = b.level || 0; scene.add(grp);
     let beams = null; if (BM.p.length) { beams = BM.mesh(beamClip); tagged(beams.geometry, 2, beamLen); beams.visible = false; grp.add(beams); }
     houses.push({ b, walls, roof, beams, fade: 1, split: null });
