@@ -171,15 +171,17 @@ const onTask = m => { const t = task(); return !!t && TASK_BY[t.id].mobs.include
 function getTask() {
   const N = 'Slayer Master Vey', t = task();
   if (t) { UI.talk(N, [`You are still hunting ${TASK_BY[t.id].name}. ${t.left} to go. Come back when they are dead.`, 'If you cannot face them, I can set you another task, for a price in points. See my rewards.']); return; }
-  let T;
-  if (!P.flags.slayN && !P.xp.slayer) T = TASK_BY.rat;
+  // asking for a task starts the lesson too, if you skipped straight to it
+  if (!P.lessons.slayer) { P.lessons.slayer = 1; questMsg(`Lesson started: Slayer. ${LESSONS.find(l => l[0] === 'slayer')[3]}`); }
+  let T, first = false;
+  if (!P.flags.slayN && !P.xp.slayer) { T = TASK_BY.rat; first = true; }
   else {
     const ok = TASKS.filter(x => combatLevel() >= x.cb && lvl('slayer') >= (x.slayer || 1));
     T = ok.slice(-4)[Math.floor(Math.random() * Math.min(4, ok.length))];
   }
-  const n = T.n[0] + Math.floor(Math.random() * (T.n[1] - T.n[0] + 1));
+  const n = first ? 5 : T.n[0] + Math.floor(Math.random() * (T.n[1] - T.n[0] + 1));
   P.flags.slay = { id: T.id, left: n, n }; UI.dirty = true;
-  UI.talk(N, [`Your new task: kill ${n} ${T.name}.`, T.id === 'rat' ? 'Giant rats skulk along the lake shore, south of the village. Start there.' : 'Your Quests tab keeps count for you. Off you go.'], () => questMsg(`Slayer task: kill ${n} ${T.name}.`));
+  UI.talk(N, [`Your new task: kill ${n} ${T.name}.`, first ? 'The practice pit beside me is full of them. They bite first, but not hard. More skulk along the lake shore south of the village.' : 'Your Quests tab keeps count for you. Off you go.'], () => questMsg(`Slayer task: kill ${n} ${T.name}.`));
 }
 XKILL.push(m => {
   const t = task(); if (!t || !onTask(m)) return;
@@ -344,7 +346,7 @@ SHOPS.general.stock.push('saw', 'snare');
 LESSONS.push(
   ['runecraft', 'runewright', 'Rune Circle, west of the mine', 'Mine some rune essence, then bind it into gale runes at the gale altar.'],
   ['hunter', 'huntsman', "Hunter's lean-to, West Woods", 'Catch something in a snare.'],
-  ['slayer', 'slayer', 'Practice Yard, west of the village', 'Kill a monster on your slayer task.'],
+  ['slayer', 'slayer', 'Practice Yard, west of the village', 'Get a slayer task from Vey, then kill a monster on it.'],
   ['construction', 'builder', 'The building yard, east of the village', 'Saw a crafting bench, set it down in the yard, then make a piece of furniture at it and place it.'],
 );
 TEACH.runecraft = [['Every rune there is gets made at an altar like this one. First you need rune essence: tap one of the pale rocks in the middle of the circle and pick Mine. Any pickaxe will do.',
@@ -356,7 +358,11 @@ TEACH.hunter = [['Snares catch rabbits, and grouse once you know what you are do
   'Stay close while you wait. Walk off too far and you gather your traps up as you go.',
   'At level 20 come box traps, for foxes, then badgers, and one day the cinder salamanders. The better you get, the more traps you can watch at once.',
   'Rabbit cooks on a range like any meat. Fox and badger fur go to the leatherworking bench at the tannery, for hats and vests. Take this snare.'], [['snare', 1]]];
-TEACH.slayer = [['I hand out tasks: kill so many of one kind of beast. Do it, and you learn where every creature is weakest. That is Slayer.', 'Only kills on your task count. Each one gives you Slayer xp, and a finished task earns you points for my rewards.', 'Some things, like the gloom crawlers in the tunnels under the mine, cannot be hurt at all until you have the Slayer level to know how.', 'Ask me for a task whenever you have none. Your Quests tab keeps count.'], []];
+TEACH.slayer = [['I hand out tasks: kill so many of one kind of beast. Do it, and you learn where every creature is weakest. That is Slayer.',
+  'Tap me and pick Get-task. Your first will be rats: there are some in the practice pit right beside me. Kill one on your task and you have learned the trade.',
+  'Only kills on your task count. Your Quests tab keeps count of how many are left. Finish a task and you earn points: tap me and pick Rewards to spend them.',
+  'Some things, like the gloom crawlers in the tunnels under the mine, cannot be hurt at all until you have the Slayer level to know how.',
+  'Come back for a new task whenever you finish one. Every tenth task earns extra points.'], []];
 TEACH.construction = [['This is my building yard. Every builder starts the same way: with a crafting bench of their own.', 'Saw one together at my sawhorse here, from three planks and two nails. Then set it down anywhere you like on the paving.', 'At your bench you make furniture: a bench, a chair or a nightstand. Each one you can set down wherever you want in the yard, turn round, or pick up and move.', 'I will not sell you timber. Chop your own logs and saw them into planks at the sawhorse, and hammer nails out of a bronze bar at the anvil. Here is a saw, and enough for your bench.'], [['saw', 1], ['plank', 3], ['nails', 2]]];
 Object.assign(NPCS, {
   runewright: { name: 'Runewright Corvin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Tiny glowing signs are tattooed up both his arms.',
@@ -364,7 +370,8 @@ Object.assign(NPCS, {
   huntsman: { name: 'Huntsman Brack', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'He moves so quietly you hardly notice him standing there.',
     act: [() => teach('huntsman'), () => UI.openShop('hunter'), () => UI.talk('Huntsman Brack', ['What walks into a trap depends on the trap and on you. A snare takes rabbits for a beginner; grouse come to it once you know how to set it.', 'Never lay a trap and walk off too far. You will come back to an empty patch of grass.', 'Here I only sell snares. Box traps can wait until you are good enough to use one.', 'Keep the bones from your catch. Bury them, or offer them at the chapel altar.'])] },
   slayer: { name: 'Slayer Master Vey', opts: ['Get-task', 'Rewards', 'Learn', 'Talk-to'], desc: 'A scar runs from her eyebrow to her jaw. She does not seem to mind it.',
-    act: [() => getTask(), () => slayShop(), () => teach('slayer'), () => UI.talk('Slayer Master Vey', [task() ? `You are on ${TASK_BY[task().id].name}: ${task().left} left.` : 'You have no task. Ask me for one.', `You have ${slayPts()} slayer points, and ${P.flags.slayN || 0} tasks done. Every tenth task earns extra.`])] },
+    act: [() => getTask(), () => slayShop(), () => teach('slayer'), () => UI.talk('Slayer Master Vey', [task() ? `You are on ${TASK_BY[task().id].name}: ${task().left} left.` : 'You have no task. Tap me and pick Get-task.', `You have ${slayPts()} slayer points, and ${P.flags.slayN || 0} tasks done. Every tenth task earns extra.`,
+      'The tougher you are in a fight, the tougher the beasts I send you after. Goblins, then wolves and spiders, then worse.', 'A slayer helmet helps you hit your task monsters harder. It costs points, and you need some Defence to wear it.'])] },
   builder: { name: 'Builder Moss', opts: ['Learn', 'Trade', 'Saw-logs', 'Talk-to'], desc: 'Sawdust in his hair, a pencil behind his ear.',
     act: [() => teach('builder'), () => UI.openShop('builder'), () => sawLogs(), () => UI.talk('Builder Moss', ['Saw your own planks at the sawhorse, or bring me the logs and I will do it for a few coins.', 'Nails you hammer out at the anvil, fifteen from one bronze bar. A builder who cannot make their own nails is not much of a builder.', 'On the mainland there is far more to build: tables, hearths, whole houses one day.'])] },
 });
