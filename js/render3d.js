@@ -191,11 +191,11 @@ const Render = (() => {
   }
 
   // The ground texture atlas holds every tile picture (with grass edges baked in) at 16x16.
-  const atlas = document.createElement('canvas'); atlas.width = atlas.height = 1024;
+  const atlas = document.createElement('canvas'); atlas.width = atlas.height = 2048; // 128 x 128 tiles: every grass edge gets its own
   const actx = atlas.getContext('2d'), slots = {}; let nslot = 0;
   function slot(key, draw) {
     if (slots[key] !== undefined) return slots[key];
-    const n = nslot++, x = (n % 64) * 16, y = Math.floor(n / 64) * 16;
+    const n = nslot++, x = (n % 128) * 16, y = Math.floor(n / 128) * 16;
     draw(actx, x, y); return (slots[key] = n);
   }
   const TER = []; TER[T.GRASS] = 'grass'; TER[T.FLOWER] = 'flower'; TER[T.PATH] = 'path'; TER[T.SAND] = 'sand'; TER[T.WATER] = 'sand';
@@ -270,7 +270,12 @@ const Render = (() => {
     for (let k = 0; k < 4; k++) if (q[k] < 0) q[k] = own < 0 ? 1 : own;
     return (q[0] * (1 - u) + q[1] * u) * (1 - v) + (q[2] * (1 - u) + q[3] * u) * v;
   }
-  const wobble = (wx, wz) => (Math.sin(wx * 2.9 + wz * .7) + Math.sin(wz * 3.7 - wx * 1.3) + Math.sin((wx + wz) * 6.1)) * .07;
+  // smooth noise over the whole world (not per tile), so a grass edge wanders on from one tile into the next and never
+  // repeats: a broad wander, a finer ragged one, and per-pixel speckle for the tufts thinning out into the dirt
+  const vn = (wx, wz) => { const i = Math.floor(wx), j = Math.floor(wz), u = wx - i, v = wz - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v),
+    r = (a, b) => (hash(a + 977, b + 1931) % 1000) / 500 - 1;
+    return (r(i, j) * (1 - su) + r(i + 1, j) * su) * (1 - sv) + (r(i, j + 1) * (1 - su) + r(i + 1, j + 1) * su) * sv; };
+  const edgeNoise = (wx, wz) => vn(wx * 1.1, wz * 1.1) * .26 + vn(wx * 3.3 + 40, wz * 3.3 - 17) * .12 + vn(wx * 8 - 9, wz * 8 + 23) * .05;
   const pix = {};
   function pixels(name, v) { const k = name + v; if (!pix[k]) pix[k] = Art.terrain(name, v).getContext('2d').getImageData(0, 0, 16, 16).data; return pix[k]; }
   function tileSlot(x, y) {
@@ -293,7 +298,7 @@ const Render = (() => {
       if (q.some(a => a !== own)) {
         let other = own ? null : 'grass';
         if (own) { const cnt = {}; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const n = World.get(x + a, y + b); if (BARE.has(n)) cnt[TER[n]] = (cnt[TER[n]] || 0) + 1; } other = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; }
-        if (other) bl = q.map(a => Math.round(a * 4)).join('') + other + ((hash(x, y) >>> 7) % 3);
+        if (other) bl = q.map(a => Math.round(a * 4)).join('') + other + ((hash(x, y) >>> 7) % 3) + '@' + x + ',' + y;
       }
     }
     return slot(name + v + 'm' + mask + deco + bl, (g, px, py) => {
@@ -301,13 +306,18 @@ const Render = (() => {
       for (let d = 0; d < 4; d++) if (mask & (1 << d)) g.drawImage(Art.fringe(d, (hash(x, y) >>> 4) % 3), px, py);
       if (deco) g.drawImage(Art.decal('pebbles'), px, py);
       if (bl) {
-        const q = bl.slice(0, 4).split('').map(Number).map(a => a / 4), other = bl.slice(4, -1), ov = +bl.slice(-1), src = pixels(other, ov % 4), oy = ov * 5.3;
+        const b0 = bl.slice(0, bl.indexOf('@')), q = b0.slice(0, 4).split('').map(Number).map(a => a / 4), other = b0.slice(4, -1), ov = +b0.slice(-1), src = pixels(other, ov % 4);
         const img = g.getImageData(px, py, 16, 16), d = img.data;
+        // a corner-to-corner blend of how grassy it is, pushed about by the world noise; near the line the pixels are
+        // picked by a random threshold, so grass breaks up into tufts and bare patches instead of a clean edge
         for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
-          const u = (i + .5) / 16, w = (j + .5) / 16, gr = (q[0] * (1 - u) + q[1] * u) * (1 - w) + (q[2] * (1 - u) + q[3] * u) * w + wobble(u * 3 + oy, w * 3 - oy) * Math.sin(Math.PI * u) * Math.sin(Math.PI * w) * 2.2 - .5;
+          const u = (i + .5) / 16, w = (j + .5) / 16, wx = x - .5 + u, wz = y - .5 + w;
+          const base = (q[0] * (1 - u) + q[1] * u) * (1 - w) + (q[2] * (1 - u) + q[3] * u) * w, edge = Math.min(base, 1 - base) * 2;
+          const sp = (hash(Math.floor(wx * 16) + 5003, Math.floor(wz * 16) - 7001) % 1000) / 1000 - .5;
+          const gr = base - .5 + edgeNoise(wx, wz) * (.35 + edge * .65) + sp * .2 * Math.min(1, edge * 2.5);
           const k = (j * 16 + i) * 4;
           if (own ? gr < 0 : gr > 0) { d[k] = src[k]; d[k + 1] = src[k + 1]; d[k + 2] = src[k + 2]; }
-          else if (Math.abs(gr) < .06 && (own ? gr >= 0 : gr <= 0) && own) { d[k] *= .78; d[k + 1] *= .82; d[k + 2] *= .78; } // a thin dark lip where the grass ends
+          else if (own && gr >= 0 && gr < .05) { d[k] *= .8; d[k + 1] *= .84; d[k + 2] *= .8; } // a thin dark lip where the grass ends
         }
         g.putImageData(img, px, py);
       }
@@ -353,7 +363,7 @@ const Render = (() => {
     for (let y = 0; y < World.H; y++) for (let x = 0; x < World.W; x++) {
       const t = World.get(x, y);
       if (t === T.VOID || t === T.BRIDGE) continue; // the dock is built from planks instead
-      const s = tileSlot(x, y), u0 = (s % 64) * 16 / 1024 + .3 / 1024, v0 = Math.floor(s / 64) * 16 / 1024 + .3 / 1024, d = 15.4 / 1024;
+      const s = tileSlot(x, y), u0 = (s % 128) * 16 / 2048 + .3 / 2048, v0 = Math.floor(s / 128) * 16 / 2048 + .3 / 2048, d = 15.4 / 2048;
       const hs = [ch(x, y), ch(x + 1, y), ch(x, y + 1), ch(x + 1, y + 1)];
       pos.push(x - .5, hs[0], y - .5, x + .5, hs[1], y - .5, x - .5, hs[2], y + .5, x + .5, hs[3], y + .5);
       uv.push(u0, 1 - v0, u0 + d, 1 - v0, u0, 1 - v0 - d, u0 + d, 1 - v0 - d);
@@ -1366,7 +1376,7 @@ const Render = (() => {
   // ---------- everything else that stands still ----------
   const fruitMat = VC(), emberMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x7a2a08 }), fruits = [];
   function fruit(o, mat, show) { const F = new Builder(); fruits.push({ o, F, mat: mat || fruitMat, show }); return F; }
-  const anim = { fires: [], spots: [], glows: [], sails: [], boats: null, fountains: [], spin: [], ropes: [] }, LIGHT_SRC = [];
+  const anim = { fires: [], spots: [], glows: [], sails: [], boats: null, fountains: [], spin: [], ropes: [], gates: [] }, LIGHT_SRC = [];
   // lamp glass and lit windows of the lighthouse: plain by day, glowing after dark
   const glowMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0xffb050, emissiveIntensity: 0 });
   const crystalMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a8090 });
@@ -1649,8 +1659,20 @@ const Render = (() => {
           B.box('#7a5230', x, y + .15, z, .7, .3, .95).box('#a83c3c', x, y + .33, z + .1, .64, .08, .7).box('#f1ede4', x, y + .34, z - .33, .5, .1, .2); break;
         case 'fence': {
           B.box('#7d5230', x, y + .3, z, .1, .6, .1).box('#c9965a', x, y + .61, z, .12, .02, .12);
-          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = World.obj(x + dx, z + dz); if (n && n.t === 'fence') for (const hy of [.24, .46]) B.box('#a06a34', x + dx * .25, y + hy, z + dz * .25, dx ? .5 : .05, .06, dz ? .5 : .05); }
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = World.obj(x + dx, z + dz); if (n && (n.t === 'fence' || n.t === 'gate')) for (const hy of [.24, .46]) B.box('#a06a34', x + dx * .25, y + hy, z + dz * .25, dx ? .5 : .05, .06, dz ? .5 : .05); }
           break;
+        }
+        // a field gate in a fence: a post either side, and a slatted leaf on a hinge that swings open when you open it
+        case 'gate': {
+          const fx = World.obj(x - 1, z), along = !!(fx && fx.t === 'fence') || !!((World.obj(x + 1, z) || {}).t === 'fence'), ax = along ? 1 : 0, az = along ? 0 : 1;
+          for (const sd of [-1, 1]) B.box('#6b4423', x + ax * sd * .45, y + .4, z + az * sd * .45, .13, .8, .13).box('#c9965a', x + ax * sd * .45, y + .81, z + az * sd * .45, .15, .02, .15);
+          const GB = new Builder(), L2 = .82;
+          for (const hy of [.18, .38, .58]) GB.box('#a06a34', L2 / 2, hy, 0, L2, .06, .05);
+          GB.box('#8a5a2b', .04, .38, 0, .06, .52, .06).box('#8a5a2b', L2 - .04, .38, 0, .06, .52, .06).box('#8a5a2b', L2 / 2, .38, 0, .06, .62, .05, 0, 0, Math.atan2(.4, L2) - Math.PI / 2);
+          GB.box('#3a3a42', .1, .5, 0, .06, .05, .07).box('#3a3a42', .1, .26, 0, .06, .05, .07).box('#3a3a42', L2 - .06, .45, 0, .05, .08, .08);
+          const leaf = GB.mesh(), hinge = new THREE.Group(); hinge.add(leaf);
+          hinge.position.set(x - ax * .41, y, z - az * .41); const base = along ? 0 : -Math.PI / 2; hinge.rotation.y = base; scene.add(hinge);
+          anim.gates.push({ o, g: hinge, base, a: 0 }); break;
         }
         case 'ladder':
           if (o.k === 'down') { B.add(CYL12, '#0d0a10', M(x, y + .01, z, .8, .02, .8)); for (const a of [-.48, .48]) B.box(woodD, x + a, y + .55, z - .1, .12, 1.1, .12).box(woodD, x + a, y + .55, z + .2, .1, 1.1, .1, 0, -.2); B.box('#8a5a2b', x, y + 1.08, z - .1, 1.1, .12, .14).add(CYL12, '#6b4423', M(x, y + 1.2, z - .1, .22, .14, .22, 0, 0, Math.PI / 2)).box('#c9b98a', x, y + .65, z - .1, .02, .9, .02); for (let i = 0; i < 4; i++) B.box(i % 2 ? '#7d5230' : '#8a5a2b', x - .45 + i * .3, y + .03, z + .5, .28, .05, .3); for (const a of [-.17, .17]) B.box(wood, x + a, y + .15, z, .05, .3, .05); B.box('#a8733a', x, y + .25, z, .4, .04, .04); }
@@ -4064,6 +4086,8 @@ const Render = (() => {
     if (now - (anim.sprayAt || 0) > 120) { anim.sprayAt = now; for (const [x, y, z] of anim.fountains) if (Math.abs(x - px) < 14 && Math.abs(z - pz) < 14) burstAt(x, y + 1.25, z, 'water', 1); }
     if (anim.boats) anim.boats.position.y = Math.sin(now / 900) * .025;
     for (const g of anim.glows) g.material.color.setHSL(.07, 1, .5 + Math.sin(now / 120) * .05);
+    // gates swing to open (inwards, away from the road side) or shut
+    for (const g of anim.gates) { const want = g.o.open ? 1.45 : 0; g.a += (want - g.a) * Math.min(1, dt * 6); g.g.rotation.y = g.base + g.a; }
     for (const g of anim.spin) { g.m.rotation.y = now / 900 + g.s; g.m.position.y = g.y + Math.sin(now / 600 + g.s) * .06; }
     // the rope swing: held, it runs from the beam to your hands; let go, it swings back and forth and settles
     for (const r of anim.ropes) {

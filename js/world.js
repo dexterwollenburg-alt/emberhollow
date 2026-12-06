@@ -24,7 +24,7 @@ const World = (() => {
   let sea = null;
   // plots dug into the ground (farm beds, crop rows, herb patches, graves) can be walked over, like the earth they are
   const FLAT = new Set(['patch', 'crop', 'herbpatch', 'grave']);
-  const blocked = (x, y) => sea ? sea(x, y) : !inb(x, y) || !WALK[ter[idx(x, y)]] || (!!objs[idx(x, y)] && !FLAT.has(objs[idx(x, y)].t));
+  const blocked = (x, y) => sea ? sea(x, y) : !inb(x, y) || !WALK[ter[idx(x, y)]] || (!!objs[idx(x, y)] && !FLAT.has(objs[idx(x, y)].t) && !(objs[idx(x, y)].t === 'gate' && objs[idx(x, y)].open));
   function set(x, y, t) { if (inb(x, y)) ter[idx(x, y)] = t; }
   function rect(x, y, w, h, t) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, t); }
   function ellipse(cx, cy, rx, ry, fn) { for (let y = Math.floor(cy - ry * 1.6); y <= cy + ry * 1.6; y++) for (let x = Math.floor(cx - rx * 1.6); x <= cx + rx * 1.6; x++) { const v = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; fn(x, y, v); } }
@@ -164,6 +164,8 @@ const World = (() => {
     // the west pen is the allotments, in through its gate off the main road; the east pen is split, the hens to the
     // north and the cows to the south round their pond, in through the bottom gate
     for (let x = 82; x <= 89; x++) put(x, 36, 'fence');
+    // a gate into the cows' field off the road, and one into the hens' pen from the allotments, by the planting patches
+    put(85, 43, 'gate'); put(81, 33, 'gate');
     for (let y = 30; y <= 43; y++) for (let x = 72; x <= 90; x++) if (get(x, y) === T.FLOWER) set(x, y, T.GRASS);
     mobs('chicken', [[83, 33], [85, 32], [87, 34], [88, 32], [84, 35]]);
     mobs('cow', [[83, 38], [85, 41], [89, 41], [84, 39]]);

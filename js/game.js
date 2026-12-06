@@ -918,6 +918,7 @@ function pickTick(a) {
 function makeMob(s) { const d = s.def || MOBS[s.type]; return { type: s.type, def: d, x: s.x, y: s.y, sx: s.x, sy: s.y, hp: d.hp, hpMode: 'c', target: false, cd: 0, dead: false, respawn: 0, trail: [[s.x, s.y]], dir: 2, lastHit: -99, swing: 0, hurtAt: -1e9 }; }
 function mobFree(m, x, y) {
   if (World.blocked(x, y) || (x === P.x && y === P.y)) return false;
+  { const go = World.obj(x, y); if (go && go.t === 'gate') return false; } // animals never wander out through a gate, open or not
   for (const o of G.mobs) if (o !== m && !o.dead && o.x === x && o.y === y) return false;
   for (const n of G.npcs) if (n !== m && n.x === x && n.y === y) return false;
   return true;

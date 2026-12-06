@@ -331,3 +331,7 @@ LESSON_NEXT.magic = () => P.spell && `Magus Ilse: ${SPELL_BY[P.spell].name} is s
 
 // the Agility lesson is one whole lap (finished in agilTick)
 LESSON_GATE.agility = () => false;
+
+// ---------- field gates: tap to open, tap again to shut ----------
+XOBJ.gate = { name: () => 'Gate', verb: o => o.open ? 'Close' : 'Open', desc: o => o.open ? 'A field gate, standing open.' : 'A field gate, latched shut to keep the animals in.',
+  use: o => { o.open = !o.open; face(P, o.x, o.y); P.anim = G.tick; Sfx.play('thud'); msg(o.open ? 'You lift the latch and swing the gate open.' : 'You swing the gate shut and drop the latch.', 'dim'); } };
