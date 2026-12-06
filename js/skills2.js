@@ -27,7 +27,6 @@ ROCKS.essence = { name: 'Essence rock', lvl: 1, xp: 5, item: 'rune_essence', bas
 const RC = {};
 [['gale', 1, 5, 11], ['spirit', 2, 5.5, 14], ['tide', 5, 6, 19], ['stone', 9, 6.5, 26], ['ember', 14, 7, 35], ['storm', 27, 8.5, 59], ['weave', 44, 9, 91]]
   .forEach(([k, l, xp, step]) => { const R = RUNES.find(r => r[0] === k); RC[k] = { k, lvl: l, xp, step, rune: k + '_rune', name: R[1], col: R[2] }; });
-// where each altar stands: five in the ring west of the mine, the storm altar on the eastern meadows, the weave altar in the Old Grove
 // the gale altar is in the island's Rune Circle; every other altar stands at the Rune Stones in the Southreach
 const RC_AT = { gale: [39, 8], spirit: [41, 90], tide: [47, 90], stone: [48, 93], ember: [40, 93], storm: [41, 96], weave: [47, 96] }; // (all but gale wait for the mainland)
 const rcPer = R => 1 + Math.floor(lvl('runecraft') / R.step);
@@ -343,18 +342,21 @@ SHOPS.builder = { name: "Moss's Timber Yard", stock: ['saw', 'nails', 'plank', '
 SHOPS.general.stock.push('saw', 'snare');
 
 LESSONS.push(
-  ['runecraft', 'runewright', 'Rune Circle, west of the mine', 'Bind some gale runes at the gale altar.'],
+  ['runecraft', 'runewright', 'Rune Circle, west of the mine', 'Mine some rune essence, then bind it into gale runes at the gale altar.'],
   ['hunter', 'huntsman', "Hunter's lean-to, West Woods", 'Catch something in a snare.'],
   ['slayer', 'slayer', 'Practice Yard, west of the village', 'Kill a monster on your slayer task.'],
   ['construction', 'builder', 'The building yard, east of the village', 'Saw a crafting bench, set it down in the yard, then make a piece of furniture at it and place it.'],
 );
-TEACH.runecraft = [['Every rune in Emberhollow is made at an altar like these. Mine rune essence from the rocks in the middle of the circle, any pickaxe will do.', 'Then take the essence to an altar and bind it. Each altar makes its own kind of rune: gale, spirit, tide, stone and ember are all here.', 'The storm altar stands out on the eastern meadows, and the weave altar is hidden in the Old Grove. Both need more skill.', 'As you get better, each essence makes two runes, then three. Magus Ilse will be sorry to lose your custom. Here, some essence to start.'], [['rune_essence', 5]]];
+TEACH.runecraft = [['Every rune there is gets made at an altar like this one. First you need rune essence: tap one of the pale rocks in the middle of the circle and pick Mine. Any pickaxe will do.',
+  'Then take your essence to the gale altar and pick Bind. Every piece of essence you carry turns into a gale rune at once. Bring me one to look at.',
+  'Gale is the only altar on the island. Spirit, tide, stone, ember, storm and weave each have their own altar at the Rune Stones out on the mainland, the harder ones needing more skill.',
+  'As you get better, each essence makes two runes, then three. Gale Spark wants a spirit rune too, mind: Magus Ilse sells those, until you can bind your own.'], []];
 TEACH.hunter = [['Snares catch rabbits, and grouse once you know what you are doing. Lay one on open grass, anywhere outside the village.', 'Then step back and wait. When something blunders in, check the trap to take your catch and the trap back.', 'At level 20 you can use box traps for foxes, then badgers, and one day the cinder salamanders. The better you get, the more traps you can watch at once.', 'Fox and badger fur stitch into good warm gear at a workbench. Take this snare.'], [['snare', 1]]];
 TEACH.slayer = [['I hand out tasks: kill so many of one kind of beast. Do it, and you learn where every creature is weakest. That is Slayer.', 'Only kills on your task count. Each one gives you Slayer xp, and a finished task earns you points for my rewards.', 'Some things, like the gloom crawlers in the tunnels under the mine, cannot be hurt at all until you have the Slayer level to know how.', 'Ask me for a task whenever you have none. Your Quests tab keeps count.'], []];
 TEACH.construction = [['This is my building yard. Every builder starts the same way: with a crafting bench of their own.', 'Saw one together at my sawhorse here, from three planks and two nails. Then set it down anywhere you like on the paving.', 'At your bench you make furniture: a bench, a chair or a nightstand. Each one you can set down wherever you want in the yard, turn round, or pick up and move.', 'I will not sell you timber. Chop your own logs and saw them into planks at the sawhorse, and hammer nails out of a bronze bar at the anvil. Here is a saw, and enough for your bench.'], [['saw', 1], ['plank', 3], ['nails', 2]]];
 Object.assign(NPCS, {
   runewright: { name: 'Runewright Corvin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Tiny glowing signs are tattooed up both his arms.',
-    act: [() => teach('runewright'), () => UI.openShop('runes2'), () => UI.talk('Runewright Corvin', ['Essence from the rocks, a moment at the altar, and there you are: runes. The ancients made it look hard on purpose.', 'If you cannot be bothered to mine, I sell essence. Not cheaply.'])] },
+    act: [() => teach('runewright'), () => UI.openShop('runes2'), () => UI.talk('Runewright Corvin', ['Essence from the rocks, a moment at the altar, and there you are: runes. The ancients made it look hard on purpose.', 'If you cannot be bothered to mine, I sell essence. Not cheaply.', 'Those standing stones are older than the village. Nobody remembers who raised them, only that the essence grows best inside the ring.', 'My workbench there charges staves with runes. That comes later, once you have runes to spare.'])] },
   huntsman: { name: 'Huntsman Brack', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'He moves so quietly you hardly notice him standing there.',
     act: [() => teach('huntsman'), () => UI.openShop('hunter'), () => UI.talk('Huntsman Brack', ['Rabbits in the woods, grouse on the open hills, foxes and badgers further out. Salamanders like it warm.', 'Never lay a trap and walk off too far. You will come back to an empty patch of grass.'])] },
   slayer: { name: 'Slayer Master Vey', opts: ['Get-task', 'Rewards', 'Learn', 'Talk-to'], desc: 'A scar runs from her eyebrow to her jaw. She does not seem to mind it.',

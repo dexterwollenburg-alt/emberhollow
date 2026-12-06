@@ -390,11 +390,13 @@ const World = (() => {
     mobs('spellpost', [[40, 56], [40, 59]]); spawn(['mage', 41, 57]);
     // --- the latest skills' places ---
     const wipe = (x, y) => { const o = objs[idx(x, y)]; if (o && o.t !== 'fence') objs[idx(x, y)] = null; };
-    // the Rune Circle west of the mine: essence rocks in the middle of a ring of five runic altars
+    // the Rune Circle west of the mine: essence rocks in the middle of a ring of old standing stones, the gale altar at its head
     ellipse(39, 11, 5.2, 4.6, (x, y, v) => { if (v < 1) wipe(x, y); });
     [[38, 10], [40, 10], [39, 12]].forEach(([x, y]) => put(x, y, 'rock', 'essence'));
     for (const k in RC_AT) { const [x, y] = RC_AT[k]; if (y < 96) { wipe(x, y); put(x, y, 'runealtar', k); } }
     wipe(42, 14); put(42, 14, 'runebench'); // (the runic workbench, for charging staves)
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + .35, x = Math.round(39 + Math.cos(a) * 4.4), y = Math.round(11 + Math.sin(a) * 3.8);
+      if (!objs[idx(x, y)] && !reserved.has(idx(x, y)) && Math.hypot(x - 39, y - 8) > 1.5 && Math.hypot(x - 39, y - 15) > 1.5 && Math.hypot(x - 42, y - 14) > 1.2) put(x, y, 'menhir'); }
     spawn(['runewright', 39, 15]); deco(34, 11, 'sign', 'The Rune Circle. Runecrafting lessons from Runewright Corvin.');
     // Hunter: the old lean-to in the West Woods gets its huntsman back
     wipe(10, 38); spawn(['huntsman', 10, 38]); wipe(7, 39); deco(7, 39, 'sign', "Hunter's lean-to. Hunter lessons from Huntsman Brack.");
