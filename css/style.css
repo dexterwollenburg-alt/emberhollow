@@ -421,3 +421,7 @@ body.softlook #world, body.softlook #fx { cursor: none; }
 /* places: the screen goes dark as you climb or step through to another place, and the new place says its name */
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .3s;z-index:50;display:flex;align-items:center;justify-content:center;color:#f0d890;font:bold 26px Georgia,serif;letter-spacing:.06em;text-shadow:0 2px 6px #000}
 #fade.on{opacity:1}
+/* answers to pick in a conversation (UI.ask) */
+#dialog .choices { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+#dialog .choices button { font: 14px Georgia, serif; text-align: left; padding: 6px 10px; background: #f1e6c8; color: #2b2118; border: 2px solid #8a7250; border-radius: 5px; cursor: pointer; }
+#dialog .choices button:hover, #dialog .choices button:active { background: #fff4d4; border-color: #7a1e12; color: #7a1e12; }

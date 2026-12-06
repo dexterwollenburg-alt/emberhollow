@@ -1204,7 +1204,6 @@ function arrive(g) {
     case 'furnace': case 'anvil': case 'range': case 'workbench': UI.openMake(o); break;
     case 'altar': case 'shrine': prayAt(o, g.opt); break;
     case 'gob_chest': startPicklock(o); break;
-    case 'noticeboard': readNotices(); break;
     case 'taskboard': readTasks(); break;
     case 'toolboard': readTools(); break;
     case 'stall': startSteal(o); break;
@@ -1518,11 +1517,31 @@ function elderTalk() {
   const N = 'Elder Maren', q = P.quests.first || 0, step = QUESTS[0].text[q];
   if (q === 0) UI.talk(N, ['Welcome to Emberhollow, traveller. You look like someone who could make a life here.', 'This island is where newcomers learn. Nothing you do here counts towards your levels: that starts on the mainland, once you have learned what the island can teach.', 'Before the teachers, let me show you how things work. Take these shrimp; you will want them later.', 'First, open your world map. Tap Map under the little map at the top, or press M.'],
     () => { P.quests.first = 1; P.flags.fs2 = 1; giveItem('cooked_shrimp', 2); questMsg('Quest started: First Steps. ' + QUESTS[0].text[1]); });
-  else if (q < 7) UI.talk(N, ['Still learning the ropes? Here is what to do next.', step]);
-  else if (q === 7) UI.talk(N, ['Map, bank, a blade in your hand, a full belly and a prayer. You are ready.', 'Take these coins and this amulet. Now go and find the teachers: every skill has one somewhere on the island. Guide Esk, here in the square, knows where they all are.', 'Your Quests tab keeps a list of the lessons. When every one is done, the harbourmaster will let you sail for the mainland.'],
+  else if (q < 7) elderMenu(['Still learning the ropes? Here is what to do next.', step, 'Anything else you want to ask me?']);
+  else if (q === 7) UI.talk(N, ['Map, bank, a blade in your hand, a full belly and a prayer. You are ready.', 'Take these coins and this amulet. Now go and find the teachers: every skill has one somewhere on the island. Guide Esk, here in the square, knows where they all are.', 'Your Quests tab keeps a list of the lessons. When every one is done, the harbourmaster will let you sail for the mainland.', 'And if you ever want coins to buy things and try them out, the job board here in the square pays a bounty for goblins, as often as you like. Ask me any time.'],
     () => { giveItem('coins', 150); giveItem('amulet_vigor'); P.quests.first = 8; questMsg('Quest complete: First Steps!'); Sfx.play('level'); });
-  else UI.talk(N, ['Good to see you keeping busy. The village is better for it.']);
+  else elderMenu(['Good to see you keeping busy. The village is better for it. What can I help you with?']);
 }
+// Talking to an NPC can be a tree: what they say, then answers for you to pick, each leading on to more.
+// talkTree(name, tree, key): tree[key] is { say: [lines], opts: [[your words, next key or a function], ...] }.
+// A key of null (or a missing opts list) ends the talk. Every NPC with more to tell than a line or two can use one.
+function talkTree(name, tree, key) {
+  const n = tree[key]; if (!n) return;
+  const opts = (typeof n.opts === 'function' ? n.opts() : n.opts) || [];
+  const lines = typeof n.say === 'function' ? n.say() : n.say;
+  if (!opts.length) { UI.talk(name, lines); return; }
+  UI.ask(name, lines, opts.map(([label, to]) => [label, () => typeof to === 'function' ? to() : to != null && talkTree(name, tree, to)]));
+}
+// Elder Maren's questions: what to do next, how to leave the island, how to try every skill, and how to earn coins
+const ELDER_TREE = {
+  menu: { say: () => ['What else would you like to know?'], opts: () => ELDER_ASK },
+  next: { say: () => { const q = P.quests.first || 0; return q < 7 ? ['Finish your first steps with me: ' + QUESTS[0].text[q]] : ['Find the teachers. Every skill has one somewhere on the island, and each will give you a short lesson and the tools to start.', 'The island task board in the square keeps count of what you have done. Guide Esk, beside it, knows where everyone is.']; }, opts: () => ELDER_ASK },
+  leave: { say: ['To leave for the mainland, take a lesson from every teacher on the island. The task board in the square ticks them off as you go.', 'When they are all done, see Harbourmaster Quint at the east dock. He will set you one last trial before he signs you off and lets you sail.', 'Nothing else is needed. Anything extra you do here is for practice.'], opts: () => ELDER_ASK },
+  skills: { say: ["Every skill has a teacher. Guide Esk in the square can point you to each one, and the Adventurer's Handbook on the Menu tab explains them all.", 'The toolmaker board by the smithy shows which skill makes which tool.', 'Nothing you do on the island counts towards your levels, so try anything you like. Make mistakes. That is what the island is for.'], opts: () => ELDER_ASK },
+  coins: { say: () => [`If you need coins to buy materials and try things out, read the job board in the square. It always has a goblin bounty: ${BOUNTY.n} goblins for ${BOUNTY.coins} coins.`, 'You can take it as often as you like, and the shops will buy what you make, too.', 'It is only for your own use. You do not need it to leave the island.'], opts: () => ELDER_ASK },
+};
+const ELDER_ASK = [['What should I do next?', 'next'], ['How do I get off this island?', 'leave'], ['How can I try out all the skills?', 'skills'], ['How can I earn some coins?', 'coins'], ['Goodbye.', null]];
+function elderMenu(lines) { UI.ask('Elder Maren', lines, ELDER_ASK.map(([label, to]) => [label, () => to && talkTree('Elder Maren', ELDER_TREE, to)])); }
 function captainTalk() {
   const N = 'Captain Rhoswen', q = P.quests.king || 0;
   if (q === 0) UI.talk(N, ['Halt. That ladder leads down somewhere old, and something down there has woken up.', 'The gravediggers call it the Hollow King. Skeletons and worse walk the tunnels because of it.', 'If you think you are strong enough, go down and put it to rest. Bring good armour and plenty of food.'], () => { P.quests.king = 1; questMsg('Quest started: The Hollow King.'); });

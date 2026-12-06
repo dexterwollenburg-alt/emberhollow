@@ -140,12 +140,19 @@ const UI = {
 
   // ----- dialogue -----
   talk(name, lines, done) { this.closeModal(); this.dlg = { name, lines, i: 0, done }; this.showLine(); },
+  // a conversation with answers to pick: the lines are spoken as usual, and the last one shows the choices
+  // (choices: [label, fn] pairs; picking one closes the box and runs it). See talkTree in game.js for whole trees.
+  ask(name, lines, choices) { this.closeModal(); this.dlg = { name, lines, i: 0, choices }; this.showLine(); },
   // each line is spoken out letter by letter (the speaker's mouth follows the letters), pausing at commas and full
   // stops; a click while it is still being spoken shows the rest at once, the next click moves on
   showLine() {
     const d = this.dlg, box = $('#dialog'); box.hidden = false; d.at = performance.now();
     d.full = String(d.lines[d.i]); d.shown = 0; const line = d.i;
-    box.innerHTML = `<b>${d.name}</b><p></p><i>${d.i < d.lines.length - 1 ? 'Click here to continue' : 'Click here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`;
+    const last = d.i === d.lines.length - 1, pick = last && d.choices;
+    box.innerHTML = `<b>${d.name}</b><p></p>` + (pick ? '<div class="choices"></div>' : `<i>${!last ? 'Click here to continue' : 'Click here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`);
+    if (pick) { const c = box.querySelector('.choices');
+      d.choices.forEach(([label, fn]) => { const btn = document.createElement('button'); btn.textContent = label;
+        btn.onclick = e => { e.stopPropagation(); if (this.dlg !== d) return; this.dlg = null; box.hidden = true; Sfx.play('blip'); fn(); }; c.appendChild(btn); }); }
     const p = box.querySelector('p'), plain = !/[<&]/.test(d.full);
     if (!plain) { d.shown = d.full.length; p.innerHTML = d.full; return; }
     // when each letter comes out (by the clock, so it keeps pace even if the page is slowed)
@@ -165,6 +172,7 @@ const UI = {
   nextLine() {
     const d = this.dlg; if (!d) return;
     if (d.full != null && d.shown < d.full.length) { d.shown = d.full.length; const p = $('#dialog p'); if (p) p.textContent = d.full; return; }
+    if (d.choices && d.i === d.lines.length - 1) return; // (waits for an answer to be picked)
     if (++d.i < d.lines.length) { this.showLine(); return; }
     this.dlg = null; $('#dialog').hidden = true; if (d.done) d.done();
   },

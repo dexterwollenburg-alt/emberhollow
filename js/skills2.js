@@ -339,7 +339,7 @@ function sawLogs() {
 // ============================== shops, teachers and the hooks ==============================
 SHOPS.runes2 = { name: "Corvin's Stones", stock: ['rune_essence', 'bronze_pickaxe'] };
 SHOPS.hunter = { name: "Brack's Hunting Supplies", stock: ['snare', 'box_trap', 'knife', 'cooked_rabbit'] };
-SHOPS.builder = { name: "Moss's Timber Yard", stock: ['saw'] }; // (planks and nails come from your own logs and bars)
+SHOPS.builder = { name: "Moss's Timber Yard", stock: ['saw', 'nails', 'plank', 'oak_plank'] }; // (the island sells timber to learn with; mainland shops will not)
 SHOPS.general.stock.push('saw', 'snare');
 
 LESSONS.push(

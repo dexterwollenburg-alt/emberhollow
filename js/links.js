@@ -277,3 +277,31 @@ function qEvent(ev, id) {
     questMsg(q + 1 > L.steps.length ? `${L.name}: done! Go back to ${NPCS[L.giver].name} ${L.where}.` : `${L.name}: done! Next: ${L.steps[q][2]}`);
   }
 }
+
+// ---------- the job board in the town square: a goblin bounty you can take again and again ----------
+// Something to earn coins with on the island, to try out the shops. It is not part of any lesson or the trial, and
+// nothing on the task board needs it. Take the job, kill the goblins (any goblin counts), come back and collect.
+const BOUNTY = { n: 5, coins: 60 };
+const bounty = () => P.flags.bounty; // null, or { left } while a job is on (left 0: done, waiting to be paid)
+XKILL.push(m => {
+  const b = bounty(); if (!b || !b.left || !/^goblin/.test(m.type)) return;
+  b.left--; msg(b.left ? `Goblin bounty: ${b.left} more to go.` : 'Goblin bounty: that is all of them. Collect your coins at the job board in the town square.', 'quest');
+});
+XOBJ.noticeboard = {
+  name: () => 'Job board', verb: () => bounty() && !bounty().left ? 'Collect-bounty' : 'Read',
+  desc: () => 'The town job board, with notices pinned all over it. Someone always wants goblins dealt with.',
+  use: (o, g) => {
+    const b = bounty(); if (g.opt == null && b && !b.left) g = { opt: 'collect' };
+    if (g.opt === 'take') { if (b) { msg('You already have the goblin bounty.'); return; } P.flags.bounty = { left: BOUNTY.n }; Sfx.play('blip');
+      UI.talk('Job board', [`GOBLIN BOUNTY. ${BOUNTY.n} goblins, ${BOUNTY.coins} coins, paid at this board. Any goblin will do: Redfang Camp to the north-east, or Mudfoot Camp past the farm.`, 'You take a tally slip from the board. (You can take the job again as often as you like.)']); return; }
+    if (g.opt === 'collect') { if (!b || b.left) return; P.flags.bounty = null; giveItem('coins', BOUNTY.coins); Sfx.play('coin'); fx(o.x, o.y, 'level', 8, '#e8b923');
+      P.flags.bountyN = (P.flags.bountyN || 0) + 1; msg(`You hand in your tally slip and collect ${BOUNTY.coins} coins. (Bounties done: ${P.flags.bountyN}.)`, 'quest'); UI.dirty = true; return; }
+    const i = Math.floor(Math.random() * NOTICES.length);
+    UI.talk('Job board', [b ? (b.left ? `Your goblin bounty: ${b.left} of ${BOUNTY.n} goblins still to go.` : 'Your goblin bounty is done. Collect your coins here.') : `GOBLIN BOUNTY: ${BOUNTY.n} goblins for ${BOUNTY.coins} coins. Take the job from the board whenever you like.`, NOTICES[i]]);
+  },
+  more: (o, out, name) => {
+    const b = bounty(), go = opt => () => setGoal({ kind: 'obj', obj: o, opt });
+    if (!b) out.push({ label: 'Take-bounty', name, col: '#6fe0e8', fn: go('take') });
+    else if (!b.left) out.push({ label: 'Read', name, col: '#6fe0e8', fn: go('read') });
+  },
+};

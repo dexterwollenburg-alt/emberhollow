@@ -48,6 +48,8 @@ each one finished, tested and published before the next starts. The order puts t
 
 ## Stage B: Tutorial Island
 - B0. ✅ (build 82) Both islands (old island and Southreach) are Tutorial Island: level 1 only, no xp. Higher content is stripped until the mainland exists.
+- B0.3 Mainland shops: island shops keep selling planks, nails and other practice materials, but mainland shops must not sell what a skill makes (timber, nails, bars...). Change their stock when the mainland is built.
+- B0.4 NPC dialogue trees (talkTree in game.js, UI.ask): Elder Maren has one (build 148). Give every NPC with more to say a tree of questions as they are touched.
 - B0.2 Next big step: the mainland as its own map (Stage D1 loading system first), reached by ship from the east dock after every lesson; leaving keeps only the starter kit. Then put the higher content back there.
 - B0.1 Next: first-person and over-the-shoulder cameras with action combat; isometric goes back to classic tick combat.
 - B1. ✅ (build 131) Elder Maren's starter quest (walk, bank, equip, eat, styles, prayer, map), including the new combat and a prompt.
