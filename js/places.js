@@ -7,8 +7,8 @@
 
 // the ways in and out: where each stands is set in world.js, where it takes you is here
 const WAYS = {
-  cellar_down: { look: 'trapdoor', name: 'Trapdoor', verb: 'Climb-down', to: [146, 141], desc: 'A trapdoor in the inn floor. Cool air comes up through the cracks.', say: 'You lift the trapdoor and climb down the steps into the cellars.' },
-  cellar_up: { look: 'up', name: 'Cellar steps', verb: 'Climb-up', to: [47, 54], desc: 'Steps back up to the inn.', say: 'You climb back up into the warm inn.' },
+  cellar_down: { look: 'trapdoor', name: 'Trapdoor', verb: 'Climb-down', to: [146, 141], desc: 'A trapdoor by the ale barrels, where the casks go down to the cellar. Cool air comes up through the cracks.', say: 'You lift the trapdoor and climb down the steps into the cellars.' },
+  cellar_up: { look: 'up', name: 'Cellar steps', verb: 'Climb-up', to: [49, 54], desc: 'Steps back up to the inn.', say: 'You climb back up into the warm inn.' },
   grotto_in: { look: 'cavemouth', name: 'Cave mouth', verb: 'Enter', to: [169, 141], desc: 'A crack at the edge of the mine. Something glows faintly down there.', say: 'You squeeze through the crack and climb down into a glowing cave.' },
   grotto_out: { look: 'rope', name: 'Rope', verb: 'Climb-up', to: [66, 11], desc: 'A knotted rope back up to the mine.', say: 'You climb the rope back up into the mine.' },
 };

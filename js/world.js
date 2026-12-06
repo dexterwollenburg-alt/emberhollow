@@ -848,7 +848,7 @@ const World = (() => {
       for (let y = 6; y < OH - 6; y++) for (let x = 6; x < 100; x++) { const e = elev[y * (W + 1) + x]; if (e < 1.7) continue; const q = r2(); if (q < .035) deco(x, y, 'boulder'); else if (q < .05) deco(x, y, 'rockpile'); } }
     // --- places: separate maps you step into (js/places.js holds where each way leads) ---
     // the ways in, on the island, and the ways back out, in each place
-    put(48, 54, 'way', 'cellar_down'); put(66, 10, 'way', 'grotto_in');
+    put(50, 54, 'way', 'cellar_down'); put(66, 10, 'way', 'grotto_in');
     // the Village Cellars, under the inn: a stone cellar of barrels and crates, a storeroom, rats, and a spare vat
     {
       rect(144, 140, 10, 7, T.STONE); rect(155, 141, 4, 5, T.STONE); set(154, 143, T.STONE);

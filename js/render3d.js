@@ -638,6 +638,8 @@ const Render = (() => {
   const WALL_H = 2, DOOR_H = 1.55, CAVE_H = .85, WALL_STUB = .2, PEOPLE_K = .82;
   // how the house you're in is cut away: 0 Cut (the near side), 1 Up (all walls up), 2 Low (all walls low)
   let wallMode = +localStorage.getItem('emberhollow-walls') || 0;
+  // (once, everyone goes back to Cut: the button sits by the compass and was easy to knock onto Up by mistake)
+  if (!localStorage.getItem('emberhollow-walls-reset')) { wallMode = 0; localStorage.setItem('emberhollow-walls', 0); localStorage.setItem('emberhollow-walls-reset', 1); }
   function wallCanvas(kind, win) {
     const c = document.createElement('canvas'); c.width = 16; c.height = 24; const g = c.getContext('2d');
     const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
