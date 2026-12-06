@@ -97,10 +97,8 @@ const World = (() => {
     road(MAIN, 1, true);
     road([[57, 19], [56, 27], [58, 34], [56, 41], [56, 47]], 1, true);
     road([[56, 47], [58, 55], [56, 62], [58, 70]], 1, true);
-    road([[74, 48.5], [76, 45], [76, 43.5]], .6); road([[84, 48.5], [85, 44], [85, 43.5]], .6);
+    road([[74, 48.5], [76, 45], [76, 36.5]], .6); road([[84, 48.5], [85, 44], [85, 43.5]], .6);
     road([[57, 26], [66, 25], [72, 22], [80, 20], [86, 19]], .6);
-    // a lane from that road down past the windmill to the farm's top gate and the allotments inside it
-    road([[81, 20.3], [82.5, 24], [84.5, 27.5], [85, 30.5]], .6);
     road([[20, 51], [19, 60], [18, 70]], .6);
     road([[88, 48.5], [88, 55], [86.5, 62], [86, 69]], .6);
     rect(100, 47, 10, 2, T.BRIDGE);
@@ -161,13 +159,13 @@ const World = (() => {
       ['miner', 54, 21], ['priest', 49, 29], ['thief', 59, 48], ['forager', 17, 58]);
     npcSpawns.forEach(([, x, y]) => reserved.add(idx(x, y)));
     // --- farm ---
-    for (let x = 72; x <= 90; x++) { if (x !== 85) put(x, 30, 'fence'); if (x !== 76 && x !== 85) put(x, 43, 'fence'); }
+    for (let x = 72; x <= 90; x++) { put(x, 30, 'fence'); if (x !== 76 && x !== 85) put(x, 43, 'fence'); }
     for (let y = 31; y < 43; y++) { put(72, y, 'fence').v = 1; put(81, y, 'fence').v = 1; put(90, y, 'fence').v = 1; }
-    // the east pen is split: the allotments to the north, in through the top gate from the windmill lane, and the cows
-    // to the south, round their pond, in through the bottom gate
+    // the west pen is the allotments, in through its gate off the main road; the east pen is split, the hens to the
+    // north and the cows to the south round their pond, in through the bottom gate
     for (let x = 82; x <= 89; x++) put(x, 36, 'fence');
     for (let y = 30; y <= 43; y++) for (let x = 72; x <= 90; x++) if (get(x, y) === T.FLOWER) set(x, y, T.GRASS);
-    mobs('chicken', [[74, 32], [77, 35], [75, 39], [79, 33], [78, 40]]);
+    mobs('chicken', [[83, 33], [85, 32], [87, 34], [88, 32], [84, 35]]);
     mobs('cow', [[83, 38], [85, 41], [89, 41], [84, 39]]);
     mobs('rat', [[50, 61], [54, 63], [60, 62], [66, 64]]);
     mobs('dummy', [[33, 54], [35, 54], [33, 57]]); mobs('sparpost', [[35, 59]]); mobs('target', [[37, 54], [39, 54], [38, 56]]);
@@ -276,9 +274,11 @@ const World = (() => {
     deco(36, 61, 'rack'); deco(32, 60, 'rack');
     // farm: a windmill, a vegetable patch with a scarecrow, hay, a trough, a hen house and beehives
     [[77, 25], [78, 25], [77, 26], [78, 26]].forEach(([x, y], i) => deco(x, y, 'windmill', i ? 'part' : ''));
-    for (let x = 77; x <= 89; x++) if (x !== 80 && x !== 84 && x !== 85) { deco(x, 44, 'crop', 'cabbage'); deco(x, 45, 'crop', x % 2 ? 'pumpkin' : 'carrot'); }
-    deco(80, 44, 'scarecrow');
-    deco(82, 42, 'haybale'); deco(83, 42, 'haybale', 'stack'); deco(82, 41, 'haybale'); deco(85, 38, 'trough'); deco(73, 31, 'coop');
+    // the allotments (the west pen): garden patches for the lesson at the top, the farm's own rows of cabbages,
+    // carrots and pumpkins below, with a scarecrow, either side of the path up from the gate
+    for (let y = 38; y <= 42; y++) for (const x of [73, 74, 78, 79, 80]) if (!(x === 79 && y === 40)) deco(x, y, 'crop', ['cabbage', 'carrot', 'pumpkin'][(y + (x > 76 ? 1 : 0)) % 3]);
+    deco(79, 40, 'scarecrow');
+    deco(82, 42, 'haybale'); deco(83, 42, 'haybale', 'stack'); deco(82, 41, 'haybale'); deco(85, 38, 'trough'); deco(82, 31, 'coop');
     deco(70, 35, 'hive'); deco(70, 38, 'hive'); deco(69, 36, 'hive'); deco(71, 41, 'well');
     // the coast: a lighthouse above the dock, a net drying by the lake, a cart at the mine
     deco(98, 42, 'lighthouse'); deco(60, 65, 'netrack'); deco(60, 19, 'cart', 'mine');
@@ -305,7 +305,7 @@ const World = (() => {
     // the Practice Yard: hay stacked behind the targets to catch stray arrows
     [[37, 53], [38, 53, 'stack'], [39, 53]].forEach(([x, y, k]) => deco(x, y, 'haybale', k));
     // the farm and the chapel: a seed sack by the scarecrow, candles left at the graves
-    deco(81, 45, 'sacks'); [[42, 29], [42, 33]].forEach(([x, y]) => deco(x, y, 'candles'));
+    deco(75, 37, 'sacks'); [[42, 29], [42, 33]].forEach(([x, y]) => deco(x, y, 'candles'));
     // a ring of old standing stones in the Old Grove
     for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; deco(Math.round(15 + Math.cos(a) * 3.4), Math.round(9 + Math.sin(a) * 3), 'menhir'); }
     // boulders and fallen logs out in the wilds (their own dice, so the trees stay where they were)
@@ -379,11 +379,11 @@ const World = (() => {
     for (const [x, y] of [[52, 32], [52, 33], [52, 34], [54, 32], [54, 33], [54, 34]]) deco(x, y, 'herbbed');
     deco(55, 34, 'compost'); deco(55, 32, 'planter');
     deco(55, 30, 'sign', 'Herb garden. Herblore lessons from Apothecary Sorrel.');
-    // the allotments, the north end of the farm's east pen: free garden patches for anyone who will tend them
-    spawn(['gardener', 85, 33]);
-    for (const [x, y] of [[83, 32], [87, 32], [83, 34], [87, 34], [89, 32], [89, 34]]) deco(x, y, 'patch');
-    deco(82, 35, 'compost'); deco(86, 35, 'bucket'); deco(82, 31, 'sacks'); deco(88, 31, 'barrel');
-    deco(84, 29, 'sign', 'The allotments. Farming lessons from Gardener Tamsin. Free patches for all.');
+    // the allotments, the farm's west pen: free garden patches for anyone who will tend them
+    spawn(['gardener', 77, 35]);
+    for (const [x, y] of [[73, 32], [75, 32], [73, 34], [75, 34], [78, 32], [80, 32], [78, 34], [80, 34]]) deco(x, y, 'patch');
+    deco(73, 36, 'compost'); deco(80, 36, 'bucket'); deco(80, 31, 'sacks'); deco(73, 31, 'barrel');
+    deco(77, 44, 'sign', 'The allotments. Farming lessons from Gardener Tamsin. Free patches for all.');
     // magic at the Practice Yard: warding posts to cast at, and the mage who sells runes
     mobs('spellpost', [[40, 56], [40, 59]]); spawn(['mage', 41, 57]);
     // --- the latest skills' places ---
