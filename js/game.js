@@ -545,7 +545,7 @@ function makeTick(a) {
   else if (r.stop) { const L = lvl('cooking'); burnt = L < r.stop && Math.random() < .04 + .32 * (r.stop - L) / (r.stop - r.lvl); }
   if (burnt) { giveItem('burnt_food'); msg(`You accidentally burn the ${name.replace('cooked ', '')}.`, 'dim');
     if (P.lessons.cooking === 1 && !P.flags.burnt1) { P.flags.burnt1 = 1; setTimeout(() => questMsg(`Burnt black. Take it back to ${NPCS.cook.name} and see what Pim makes of it.`), 0); } }
-  else { giveItem(r.out[0], r.out[1]); addXp(r.skill, r.xp); Sfx.play('make'); fx(a.obj.x != null ? a.obj.x : P.x, a.obj.x != null ? a.obj.y : P.y, r.station === 'range' ? 'steam' : r.station === 'workbench' || r.station === 'fletch' ? 'puff' : 'spark', 10); msg(r.stop ? `You cook the ${name.replace('cooked ', '')}.` : `You ${r.verb} ${aOne(name)}.`, 'dim'); maybeMote(r.skill, r.xp); }
+  else { giveItem(r.out[0], r.out[1]); addXp(r.skill, r.xp); Sfx.play('make'); fx(a.obj.x != null ? a.obj.x : P.x, a.obj.x != null ? a.obj.y : P.y, r.station === 'range' ? 'steam' : r.station === 'workbench' || r.station === 'fletch' ? 'puff' : 'spark', 10); msg(r.stop ? `You cook the ${name.replace('cooked ', '')}.` : `You ${r.verb} ${ITEMS[r.out[0]].one || aOne(name)}.`, 'dim'); maybeMote(r.skill, r.xp); }
   if (--a.left <= 0) P.action = null;
 }
 

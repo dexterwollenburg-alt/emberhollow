@@ -53,7 +53,7 @@ XACT.node = a => {
   if (Math.random() >= Math.min(.8, K.base + (lvl(S.skill) - K.lvl) * .006)) return;
   const [id, n] = K.loot ? rollLoot(K.loot) : [K.item, 1];
   giveItem(id, n); addXp(S.skill, K.xp); Sfx.play('get'); fx(o.x, o.y, S.fx || 'puff', 8, S.col); maybeMote(S.skill, K.xp);
-  msg(S.got ? S.got(id, n, K) : `You get ${n > 1 ? n + ' ' + ITEMS[id].name.toLowerCase() : an(ITEMS[id].name.toLowerCase())}.`, 'dim');
+  msg(S.got ? S.got(id, n, K) : `You get ${n > 1 ? n + ' ' + (ITEMS[id].many || ITEMS[id].name.toLowerCase()) : ITEMS[id].one || an(ITEMS[id].name.toLowerCase())}.`, 'dim');
   if (S.after) S.after(o, K, id);
   if (Math.random() < (K.deplete != null ? K.deplete : .15)) { o.dead = G.tick + (K.respawn || 40); G.depleted.push(o); nextResource(a); }
 };
@@ -588,7 +588,7 @@ XOBJ.tradepost = { name: () => 'Trading post', verb: () => 'Trade', desc: o => `
 
 // ============================== shops, teachers and the hooks ==============================
 Object.assign(SHOPS, {
-  glass: { name: "Ione's Glassworks", stock: ['blowpipe', 'spade', 'sand', 'soda_ash', 'glass_bead', 'vial'] },
+  glass: { name: "Ione's Glassworks", stock: ['blowpipe', 'spade', 'sand', 'seaweed', 'soda_ash'] },
   mason: { name: "Gorran's Yard", stock: ['chisel', 'bronze_pickaxe', 'limestone', 'stone_brick'] },
   weave: { name: "Maud's Mill", stock: ['shears', 'yarn', 'linen_thread', 'wool_cap'] },
   gems: { name: "Ottilie's Gems", stock: ['chisel', 'uncut_opal', 'uncut_jade', 'opal', 'linen_thread'] },
@@ -602,7 +602,7 @@ Object.assign(SHOPS, {
   wards: { name: "Sefa's Wards", stock: ['chalk', 'sea_salt', 'paper', 'ink', 'chalk_ward'] },
 });
 LESSONS.push(
-  ['glassblowing', 'glassblower', 'The Glassworks, on the dunes of the Southreach', 'Melt some molten glass at the glass furnace.'],
+  ['glassblowing', 'glassblower', 'The Glassworks, on the dunes of the Southreach', 'Dig sand and gather seaweed, burn the weed to soda ash and melt glass at the furnace, then blow a glass bead at the bench.'],
   ['masonry', 'mason', 'The Highland Quarry, south-west of Larkford', 'Quarry some limestone.'],
   ['weaving', 'weaver', "Maud's Mill, by the Larkford pastures", 'Spin wool into yarn at the spinning wheel.'],
   ['gemcutting', 'gemcutter', 'The gem cutter\'s hut, above the Highland Quarry', 'Cut an opal at the gem bench.'],
@@ -618,7 +618,11 @@ LESSONS.push(
   ['merchanting', 'factor', 'The trading post, Larkford', 'Carry goods between Larkford and Emberhollow, and sell them.'],
 );
 Object.assign(TEACH, {
-  glassblowing: [['Sand, weed and fire, that is all glass is. Dig sand from the pits on the dunes, and pull seaweed off the rocks at the water.', 'Burn the weed to soda ash in my furnace, then melt sand and ash together into molten glass.', 'Take the glass to the bench and blow it with a blowpipe: beads first, then vials, bottles and lenses. Lenses go to the tinkers and stargazers.'], [['blowpipe', 1], ['spade', 1], ['sand', 2], ['soda_ash', 2]]],
+  glassblowing: [['Sand, weed and fire, that is all glass is.',
+    'Tap a sand pit on the dunes and pick Dig: you need this spade. Then tap the seaweed on the rocks down by the water and pick Gather.',
+    'Tap my furnace and pick Use. Burn the seaweed to soda ash first, then melt a heap of sand with a lump of ash into molten glass.',
+    'Then tap a glassblowing bench, pick Use, and blow the glass with your blowpipe. Beads are the easiest. Bring me your first bead, so I can see it.',
+    'After beads come vials, bottles and lenses. Lenses go to the tinkers and stargazers, and the finest pieces need crystal from the deep caves.'], [['blowpipe', 1], ['spade', 1]]],
   masonry: [['Every wall on this island came out of a quarry like this one. Limestone first; sandstone, granite and marble as your arm gets stronger.', 'Cut the stone with a pickaxe, then dress it at my bench with a chisel. Bricks, blocks, pillars, statues.', 'Limestone makes chalk too. Warden Sefa can never get enough of it.'], [['chisel', 1], ['bronze_pickaxe', 1]]],
   weaving: [['Sheep give wool and the field gives flax, and neither is any use until it is spun.', 'Shear a sheep with your shears, spin the wool into yarn on my wheel, then weave the yarn on the loom.', 'Flax spins into linen thread, for linen, sailcloth and robes. And bring me silk, if you ever find any.'], [['shears', 1], ['wool', 2]]],
   gemcutting: [['A rough gem looks like gravel. A cut one is worth ten times as much.', 'Put it in the vice at my bench and cut it with a chisel. Opals first, then jade and topaz, and the precious stones as your hand steadies.', 'The veins in the quarry give the common stones. Cut gems on a linen cord make pendants, and the deep caves hide starstones.'], [['chisel', 1], ['uncut_opal', 1]]],
@@ -635,7 +639,7 @@ Object.assign(TEACH, {
 });
 Object.assign(NPCS, {
   glassblower: { name: 'Glassblower Ione', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Her cheeks are puffed from years of blowing glass.',
-    act: [() => teach('glassblower'), () => UI.openShop('glass'), () => UI.talk('Glassblower Ione', ['Sand pits on the dunes, weed on the rocks. Burn, melt, blow.', 'Bring me crystal shards from the caves if you want to make something really special.'])] },
+    act: [() => teach('glassblower'), () => UI.openShop('glass'), () => UI.talk('Glassblower Ione', ['Sand pits on the dunes, weed on the rocks. Burn, melt, blow.', 'Mind the furnace. Molten glass is hotter than anything in a smithy.', 'A pit runs out after a while, and the weed needs time to wash up again. Move along the dunes.', 'Herbalists want vials, the fishers want floats, Tinker Nodd wants lenses. A glassblower is never short of work.', 'Bring me crystal shards from the caves if you want to make something really special.'])] },
   mason: { name: 'Mason Gorran', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Covered in stone dust from head to toe.',
     act: [() => teach('mason'), () => UI.openShop('mason'), () => UI.talk('Mason Gorran', ['Limestone on the near faces, sandstone and granite further in, marble at the very back.', 'Mind the edge of the pit.'])] },
   weaver: { name: 'Weaver Maud', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She knits while she talks, and talks a great deal.',
@@ -699,8 +703,8 @@ Object.assign(OBJ_NAME, { glassworks: 'Glassworks', haypile: 'Hay', gravestone: 
 }
 
 // how a batch of these reads in messages ("You render 2 lumps of tallow.")
-Object.entries({ tallow: 'lumps of tallow', beeswax: 'cakes of beeswax', chalk: 'sticks of chalk', paper: 'sheets of paper', ink: 'pots of ink', sea_salt: 'handfuls of sea salt', sand: 'heaps of sand', molten_glass: 'gobs of molten glass', soda_ash: 'lumps of soda ash' })
-  .forEach(([id, s]) => { if (ITEMS[id]) ITEMS[id].many = s; });
+Object.entries({ tallow: 'lumps of tallow', beeswax: 'cakes of beeswax', chalk: 'sticks of chalk', paper: 'sheets of paper', ink: 'pots of ink', sea_salt: 'handfuls of sea salt', sand: 'heaps of sand', molten_glass: 'gobs of molten glass', soda_ash: 'lumps of soda ash', seaweed: 'clumps of seaweed' })
+  .forEach(([id, s]) => { if (ITEMS[id]) { ITEMS[id].many = s; ITEMS[id].one = an(s.replace(/^(\w+)s /, '$1 ')); } }); // and one of them: "a heap of sand"
 
 // ============================== ICON PASS ==============================
 // Items that used to share one picture each get their own.
