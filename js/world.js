@@ -552,8 +552,13 @@ const World = (() => {
         rocky(x, y, (a, b) => put(a, b, 'quarry', k));
       rocky(22, 144, (a, b) => put(a, b, 'gemrock', 'low')); rocky(15, 141, (a, b) => put(a, b, 'gemrock', 'low')); rocky(13, 145, (a, b) => put(a, b, 'gemrock', 'high'));
       spawn(['mason', 28, 141]); put(29, 143, 'masonbench'); deco(28, 139, 'sign', 'The Highland Quarry. Masonry lessons from Mason Gorran. Gem veins in the pit.');
-      lb({ parts: [{ x: 31, y: 133, w: 5, h: 4 }], floor: T.STONE, door: [33, 136], roof: '#6a5a8a', sign: ['gem', '#3b5fe0', 1] });
-      put(32, 134, 'gembench'); put(32, 135, 'jewelbench'); spawn(['gemcutter', 34, 134]);
+      // Ottilie's workshop: up on the open grass above the quarry pools, its door facing the road, a paved path out to it
+      for (let y = 128; y <= 134; y++) for (let x = 30; x <= 39; x++) { const g = get(x, y); if (g === T.WATER || g === T.WALL || g === T.STONE || g === T.WOOD) continue; objs[idx(x, y)] = null; set(x, y, T.GRASS); }
+      lb({ parts: [{ x: 31, y: 129, w: 7, h: 5 }], floor: T.STONE, door: [37, 131], roof: '#6a5a8a', sign: ['gem', '#3b5fe0', 1], chimney: [32, 129] });
+      put(32, 130, 'gembench'); put(32, 132, 'jewelbench'); furn(34, 130, 'shelf', 'jars'); furn(35, 130, 'chest'); furn(34, 132, 'table', 'candle'); furn(35, 132, 'chair', 'w');
+      rugs.push([33, 131, 3, 1, '#4a3a6a']); spawn(['gemcutter', 34, 131]);
+      road([[38, 131], [39.5, 131], [40, 132]], .6);
+      deco(39, 129, 'sign', "Ottilie's Gems. Gemcutting lessons from Gemcutter Ottilie.");
       clear(9, 136); set(9, 136, T.ROCKY); put(9, 136, 'cavemouth'); reserved.add(idx(9, 137)); spawn(['caver', 11, 137]);
       deco(12, 135, 'sign', 'The cave mouth. Spelunking lessons from Caver Dunstan. Bring a light for the deeper passages.');
       // --- Star Hill ---
