@@ -1367,7 +1367,16 @@ const TEACH = {
     'Here you can practise on chickens, cows, rats and goblins. Wolves, bandits and worse wait on the mainland.'], [['bronze_dagger', 1]]],
   ranged: [['A bow lets you fight from a distance. Here is a shortbow and a quiver of arrows.', 'Open your items with the bag button, tap the bow and pick Wield. Then tap the arrows and pick Wield too: they go in your ammo slot.', 'Tap one of the archery targets and pick Attack to shoot it. Most arrows can be picked up from the ground afterwards.', 'On the Combat tab, Rapid shoots faster and Longrange lets you stand further back. When you want to fight up close again, wield your dagger.'], [['shortbow', 1], ['bronze_arrow', 30]]],
   mining: [['Rocks hold ore. Every rock in this mine is copper or tin, which is where every miner starts.', 'Tap a rock and pick Mine, and you keep at it until you get some ore. A mined-out rock grows back in a little while.', 'Mine one copper and one tin, then take them to Brenna at the smithy. She will show you how to melt them into a bronze bar.', 'Now and then you will find a gem in the rock. Della at the market buys them, and cut ones fetch double. Iron, coal and the rest are found on the mainland.'], [['bronze_pickaxe', 1]]],
-  smithing: [['Smelt ore into bars at my furnace: one copper and one tin make bronze.', 'Then hammer bars into weapons, armour and arrowtips at the anvil. Better metals need more skill.'], []],
+  // (Brenna hands over one copper and one tin ore if you have none, and says where more comes from)
+  smithing: [() => {
+    const cu = invCount('copper_ore'), sn = invCount('tin_ore'), has = n => n > 1 ? n + ' ' : 'some ';
+    return ['Smelt ore into bars at my furnace, just here: one copper ore and one tin ore make a bronze bar.',
+      cu && sn ? `I see you already have ${has(cu)}copper ore and ${has(sn)}tin ore with you. Use the furnace and pick Smelt.`
+        : cu || sn ? `You have ${cu ? 'copper' : 'tin'} ore already. Here is some ${cu ? 'tin' : 'copper'} to go with it. Use the furnace and pick Smelt.`
+        : 'Here is a copper ore and a tin ore to start you off. Use the furnace and pick Smelt.',
+      `When you want more ore, dig it yourself at the mine north of the village. ${NPCS.miner.name} will show you how.`,
+      'Then hammer bars into a dagger, nails and more at the anvil beside it. Better metals need more skill.'];
+  }, [['copper_ore', 1], ['tin_ore', 1]]],
   fishing: [['Shrimp bite right here on the north shore. Click the ripples with a small net in your pack.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
   cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'At first you will burn plenty. The better you get, the less you burn. Cooked food heals you: click it in your pack to eat.'], [['raw_shrimp', 1]]],
   crafting: [['Leather comes from cowhides. Bring me hides and I tan them for two coins each.', 'Then use a needle and thread at my workbench to stitch gloves, boots, and more. Here is some to practise on.', 'Gems can be cut at a workbench too, with a chisel. Odd and Della both sell chisels.'], [['needle', 1], ['leather', 1]]],
