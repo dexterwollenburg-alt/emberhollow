@@ -43,8 +43,8 @@ function handIn(sk, who) {
   const id = handinItem(sk); if (!id) return false;
   const N = NPCS[who].name, nm = itemNm(id);
   removeItem(id, 1); UI.dirty = true;
-  msg(`You hand ${N} ${/s$/.test(nm) ? 'some ' + nm : an(nm)}.`, 'quest');
-  UI.talk(N, [sk === 'cooking' && P.flags.pimBurnt ? 'Let me see... Pink all through, and not a spot of black on it. Much better!' : `Let me see that ${nm}... Yes, that is good work for a first try.`, 'I will keep this one. Nothing you make here leaves the island with you anyway.', 'Well done. You have the knack of it now.'], () => lessonDone(sk));
+  msg(`You hand ${N} ${aOne(nm)}.`, 'quest');
+  UI.talk(N, [sk === 'cooking' && P.flags.pimBurnt ? 'Let me see... Pink all through, and not a spot of black on it. Much better!' : `Let me see ${/s$/.test(nm) ? 'those' : 'that'} ${nm}... Yes, that is good work for a first try.`, `I will keep ${/s$/.test(nm) ? 'these' : 'this one'}. Nothing you make here leaves the island with you anyway.`, 'Well done. You have the knack of it now.'], () => lessonDone(sk));
   return true;
 }
 // a teacher waiting on something you made checks for it whenever you talk to them or ask to learn
