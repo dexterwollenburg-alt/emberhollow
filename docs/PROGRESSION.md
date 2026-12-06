@@ -244,6 +244,7 @@ We have 14 prayers to 44 ✅. Add the rest to 99 so it mirrors the classic shape
 - 70: Battle Hymn (melee +20% attack, +23% strength)
 - 74: Eagle Hymn (ranged), 77: Owl Hymn (magic)
 - 85: Soulsong (heals a little per hit)
+- Recall prayers (user, 2026-12-06): once the mainland has towns, Prayer also carries you home: a recall prayer per town, unlocked by level (first one early, ~10), using prayer points rather than runes. More out-of-combat blessings too (e.g. lighter pack, slower hunger, faster run recovery).
 - Bones: normal ✅, big bones ✅, boar bones (30s), salamander bones (CP), frost-elk antlers (FM), wyrm bones (DD).
 - 99 cloak.
 

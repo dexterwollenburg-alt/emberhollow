@@ -717,7 +717,7 @@ function firesTick() {
 function bury(i) {
   const s = P.inv[i], it = ITEMS[s.id]; if (G.tick < P.buryAt) return;
   P.inv[i] = null; P.buryAt = G.tick + 2; P.kneel = performance.now(); clearActivity();
-  addXp('prayer', it.bury); Sfx.play('get'); msg(`You bury the ${it.name.toLowerCase()}.`, 'dim'); UI.dirty = true;
+  addXp('prayer', it.bury); Sfx.play('get'); msg(`You bury the ${it.name.toLowerCase()}.`, 'dim'); UI.dirty = true; prayStep('bury');
 }
 function togglePrayer(id) {
   const p = PRAYER_BY[id];
@@ -725,7 +725,7 @@ function togglePrayer(id) {
   else {
     if (lvl('prayer') < p.lvl) { msg(`You need a Prayer level of ${p.lvl} to use ${p.name}.`); return; }
     if (P.pp < 1) { msg('You have run out of prayer points. Pray at an altar to recharge them.'); return; }
-    P.prayers = P.prayers.filter(x => PRAYER_BY[x].stat !== p.stat); P.prayers.push(id); firstStep('pray');
+    P.prayers = P.prayers.filter(x => PRAYER_BY[x].stat !== p.stat); P.prayers.push(id); firstStep('pray'); prayStep('on');
   }
   Sfx.play('blip'); UI.dirty = true;
 }
@@ -739,7 +739,7 @@ function prayerTick() {
 function prayAt(o, opt) {
   if (opt === 'offer') { P.action = { kind: 'offer', obj: o, cd: 1 }; return; }
   P.pp = lvl('prayer'); P.kneel = performance.now(); Sfx.play('chime'); fx(o.x, o.y, 'level', 16);
-  msg('You kneel and pray. Your prayer points are restored.'); UI.dirty = true; firstStep('pray');
+  msg('You kneel and pray. Your prayer points are restored.'); UI.dirty = true; firstStep('pray'); if (P.flags.pr_on) prayStep('kneel');
 }
 // bones offered at an altar give twice the xp of burying them
 function offerTick(a) {
@@ -747,8 +747,20 @@ function offerTick(a) {
   const id = invCount('big_bones') ? 'big_bones' : invCount('bones') ? 'bones' : null;
   if (!id) { msg('You have no more bones to offer.'); P.action = null; return; }
   removeItem(id, 1); addXp('prayer', ITEMS[id].bury * (a.mult || 2)); Sfx.play('chime'); fx(a.obj.x, a.obj.y, 'level', 10);
-  msg(`You offer the ${ITEMS[id].name.toLowerCase()} at the altar.`, 'dim');
+  msg(`You offer the ${ITEMS[id].name.toLowerCase()} at the altar.`, 'dim'); prayStep('offer');
 }
+// the Prayer lesson has four parts, done in any order (kneeling counts once a prayer has been on): bury a bone, offer
+// one at the altar, turn on a prayer, and kneel to recharge. Each part done says what is left.
+const PRAY_STEPS = [['bury', 'bury a bone (tap it in your bag, pick Bury)'], ['offer', 'offer a bone at the altar (tap it, pick Offer-bones)'], ['on', 'turn on Stoneskin on the Prayer tab'], ['kneel', 'kneel at the altar to recharge (tap it, pick Pray)']];
+function prayStep(k) {
+  if (P.lessons.prayer !== 1 || P.flags['pr_' + k]) return;
+  P.flags['pr_' + k] = 1;
+  const left = PRAY_STEPS.filter(([s]) => !P.flags['pr_' + s]);
+  if (!left.length) { setTimeout(() => lessonDone('prayer'), 0); return; }
+  const noBones = !invCount('bones') && !invCount('big_bones') && left.some(([s]) => s === 'bury' || s === 'offer');
+  setTimeout(() => questMsg(`Prayer lesson: now ${left.map(l => l[1]).join(', then ')}.${noBones ? ` ${NPCS.priest.name} will give you more bones.` : ''}`), 0);
+}
+LESSON_GATE.prayer = () => false;
 
 // ---------- thieving ----------
 function startSteal(o) {
@@ -1361,7 +1373,7 @@ const LESSONS = [
   ['fishing', 'fisher', 'Mirror Lake, south of the village', 'Net some shrimp.'],
   ['cooking', 'cook', 'The Inn kitchen, south-west of the square', 'Cook something on the range or a fire.'],
   ['leatherworking', 'tanner', 'The Tannery, east of the smithy', 'Stitch something from leather at the leatherworking bench.'],
-  ['prayer', 'priest', 'The Chapel, north of the bank', 'Bury some bones, or offer them at the altar.'],
+  ['prayer', 'priest', 'The Chapel, north of the bank', 'Bury a bone, offer one at the altar, turn on Stoneskin on the Prayer tab, then kneel at the altar to recharge.'],
   ['thieving', 'thief', 'The village square', 'Steal from a market stall.'],
   ['foraging', 'forager', "Forager's Glade, south-west woods", 'Pick some berries from a bramble.'],
 ];
@@ -1393,7 +1405,7 @@ const TEACH = {
   fishing: [['Shrimp bite right here on the north shore. Tap the ripples and pick Net.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
   cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'Tap the range, pick Cooked shrimp and cook it. Then bring it to me and I will see how you did.', 'The better you get, the less you burn. Cooked food heals you: tap it in your bag and pick Eat.'], [['raw_shrimp', 1]]],
   leatherworking: [['Leather comes from cowhides. Bring me hides and I tan them for two coins each.', 'With a needle and thread and a piece of leather you can stitch gloves, boots and more at my leatherworking bench.', 'Tap the bench beside me, pick Stitch, then Leather gloves. Then bring them to me and I will look them over.', 'Fox and badger fur make warm hats and vests, once you have the skill. Hunters bring me the pelts.'], [['needle', 1], ['leather', 1]]],
-  prayer: [['Bones of the fallen should be laid to rest. Bury them for prayer xp, or offer them at this altar for twice as much.', 'Your prayers are on the Prayer tab. They lend you strength, but use up prayer points. Kneel at the altar to recharge.'], [['bones', 2]]],
+  prayer: [['Bones of the fallen should be laid to rest. Out in the world, burying them raises your Prayer, and offering them at an altar raises it twice as fast.', 'Here is a pair to practise with. Tap one in your bag and pick Bury. Then tap my altar and pick Offer-bones for the other.', 'Next open the Prayer tab and tap Stoneskin. A prayer lends you strength in a fight, but it drains your prayer points while it is on.', 'When your points run low, kneel at the altar: tap it and pick Pray. Do all four and you have the way of it.'], [['bones', 2]]],
   thieving: [['Psst. Those stallholders turn their backs, and a quick hand can take a little something. Try the fruit stall first.', 'Villagers have a few coins in their pockets too. Get caught and you will be stunned and slapped, so mind your health.', 'Farmers and guards carry more. Guards also hit harder.', 'And watch the guards! If one is standing near a stall, wait for him to wander off before you reach for it.', 'When you are good enough, the goblin camps have loot chests. Cheap locks. Very angry goblins.'], []],
 };
 TEACH.foraging = [['The woods feed anyone who knows where to look. Brambles give berries, and toadstool rings give mushrooms to cook.', 'Higher up you will find wild herbs, hazel bushes, golden honeyblooms and crab apple trees. Every plant is picked clean in time, then grows back.', 'Keep the seeds that come away in your hand. Seeds are for planting, and the farmers are always glad of them.', 'And if you ever reach the Old Grove with real skill, look for emberroot glowing among the standing stones.'], []];
@@ -1529,7 +1541,7 @@ const NPCS = {
     : ['Fights here go turn by turn: click a monster and you will trade blows until one of you drops. You can switch to action combat on the Menu tab.'])], desc: 'Teaches the village to fight. Loudly.' },
   archer: { name: 'Archer Lin', opts: ['Learn'], act: [() => teach('archer')], desc: 'She never seems to miss.' },
   miner: { name: 'Miner Dunn', opts: ['Learn'], act: [() => teach('miner')], desc: 'There is rock dust in his beard.' },
-  priest: { name: 'Brother Oswin', opts: ['Learn'], act: [() => teach('priest')], desc: 'Keeper of the chapel.' },
+  priest: { name: 'Brother Oswin', opts: ['Learn', 'Talk-to'], act: [() => teach('priest'), () => UI.talk('Brother Oswin', ['Peace be with you. The chapel is always open, and the altar never turns anyone away.', 'Higher prayers will come to you out in the world: stronger blessings, and in time, prayers that carry you home.'])], desc: 'Keeper of the chapel.' },
   thief: { name: 'Nimble Nim', opts: ['Learn'], act: [() => teach('thief')], desc: 'Hands in pockets. Probably not his own.' },
   forager: { name: 'Forager Wren', opts: ['Learn', 'Talk-to'], act: [() => teach('forager'), () => UI.talk('Forager Wren', ['Everything in this glade can be picked: brambles, toadstools, herbs, hazel. Try them all as you get better.', 'Seeds? Hold on to them. The farmers on the east road buy them, and they say one day you will grow your own.'])], desc: 'Her pockets are full of seeds and her hair is full of leaves.' },
   gemtrader: { name: 'Della the Gem Trader', opts: ['Trade', 'Talk-to'], desc: 'She squints at everything through a little glass.',
