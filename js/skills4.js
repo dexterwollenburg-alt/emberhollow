@@ -299,10 +299,13 @@ gatherNode('divespot', { skill: 'diving', verb: 'Dive', start: 'You take a deep 
   // breath: every few tries you must come up for air (a helmet triples how long you can stay down)
   tick: (a) => { if (a.up > 0) { a.up--; if (!a.up) msg('You dive down again.', 'dim'); return false; }
     if ((G.tick - a.start) % ((P.equip.head === 'diving_helmet' ? 36 : 12) + 2 * Math.floor(lvl('agility') / 10)) === 11) { a.up = 3; msg('You come up for a breath of air.', 'dim'); fx(a.obj.x, a.obj.y, 'water', 12); return false; } } });
+// the Diving lesson ends when you open an oyster; the first one you bring up says how
+LESSON_GATE.diving = () => !!P.flags.oysterOpened;
+{ const ax = addXp; addXp = function (skill, amt) { const r = ax(skill, amt); if (skill === 'diving' && P.lessons.diving === 1 && owns('oyster') && !P.flags.oysterHint) { P.flags.oysterHint = 1; setTimeout(() => questMsg('Diving lesson: you have an oyster. Tap it in your pack and pick Open.'), 0); } return r; }; }
 XINV.push((s, i, out, nm) => { if (s.id === 'oyster') out.unshift({ label: 'Open', ...nm, fn: () => {
   if (!owns('knife')) { msg('You need a knife to open an oyster.'); return; }
-  removeItem('oyster'); addXp('diving', 3); Sfx.play('make'); giveItem('oyster_meat');
-  const r = Math.random(); if (r < .04) { giveItem('black_pearl'); questMsg('Inside is a black pearl!'); } else if (r < .3) { giveItem('pearl'); msg('There is a pearl inside!', 'quest'); } else msg('No pearl this time. You throw the oyster back.', 'dim');
+  removeItem('oyster'); P.flags.oysterOpened = 1; addXp('diving', 3); Sfx.play('make'); giveItem('oyster_meat');
+  const r = Math.random(); if (r < .04) { giveItem('black_pearl'); questMsg('Inside is a black pearl!'); } else if (r < .3) { giveItem('pearl'); msg('There is a pearl inside!', 'quest'); } else msg('No pearl this time, just the oyster meat.', 'dim');
 } }); });
 
 // ============================== SPELUNKING ==============================
@@ -609,7 +612,7 @@ LESSONS.push(
   ['tinkering', 'tinker', "The tinker's workshop, Larkford", 'Build a cog at the tinker\'s bench.'],
   ['scribing', 'scribe', 'The scriptorium, Larkford', 'Write some field notes at a scribe\'s desk.'],
   ['candlemaking', 'chandler', 'The chandlery, Larkford', 'Render raw beef into tallow in the rendering pot, then dip a tallow candle at the dipping vat.'],
-  ['diving', 'diver', 'The lagoon pier, past the Glassworks', 'Dive in the shallows off the pier.'],
+  ['diving', 'diver', 'The lagoon pier, past the Glassworks', 'Dive in the shallows off the pier until you bring up an oyster, then open it with your knife.'],
   ['spelunking', 'caver', 'The cave mouth, in the Highland Quarry', 'Squeeze through the first passage in the caves.'],
   ['mycology', 'mycologist', 'Thistle\'s hut, in the Mistfen', 'Pick some button mushrooms.'],
   ['astronomy', 'stargazer', 'The observatory on Star Hill, east of Larkford', 'Look through a telescope.'],
@@ -637,7 +640,11 @@ Object.assign(TEACH, {
     'Then tap the dipping vat, pick Use, and dip a tallow candle: a lump of tallow and a wick. Bring me your first candle, so I can see it burn.',
     'Beeswax comes from honeycomb, and burns cleaner. Later you can plait your own wicks from yarn, in the pot.',
     'Scented candles sell well. Storm candles and glowcap candles last longest in the caves.'], [['raw_beef', 1], ['wick', 2]]],
-  diving: [['The lagoon is the best diving on the island, if you can hold your breath.', 'Stand on the pier and dive at the spots beside it. The shallows first, then the kelp, the coral, the drop-off and the trench.', 'You will come up for air now and then. The deepest dives need a diving helmet. Open oysters with a knife: there might be a pearl.'], [['knife', 1]]],
+  diving: [['The lagoon is the best diving on the island, if you can hold your breath.',
+    'Walk out along the pier, tap the shallows beside it and pick Dive. You keep diving until you stop or your pack is full.',
+    'You will come up for air now and then, and dive again by yourself. Sand, weed, sea glass and sponges come up, and oysters.',
+    'When you bring up an oyster, tap it in your pack and pick Open, with this knife. Sometimes there is a pearl inside. Open one for me.',
+    'Further out are the kelp, the coral, the drop-off and the trench. The deepest two need a diving helmet.'], [['knife', 1]]],
   spelunking: [['Down there it is cold, tight and dark, and I love every inch of it.', 'The cave mouth is just here. The upper passages are easy: squeeze, climb, edge along a ledge, and you are back in the main cavern.', 'The lower and deep passages need a light, so bring candles or a lantern. Watch for crystals in the walls, and glowcaps.'], [['tallow_candle', 2]]],
   mycology: [['The Mistfen is the best mushroom ground on the island. Button mushrooms near my hut, inkcaps and chanterelles further in, ghostcaps by the Hollows.', 'Now and then you will shake loose some spores. Sow them in my beds, come back later, and pick a whole crop.', 'Glowcaps grow only in the caves, and ember fungus deeper still.'], [['button_spores', 2]]],
   astronomy: [['The sky is a map, if you know how to read it.', 'Use my telescopes at night to find the constellations. Each one you chart for the first time lends you a little of its luck.', 'In the day there is only the sun and moons to study. Write up your star notes into charts at my desk. A spyglass helps you see more.'], [['paper', 1], ['ink', 1]]],
@@ -661,7 +668,7 @@ Object.assign(NPCS, {
   chandler: { name: 'Chandler Bess', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She smells of warm wax and honey.',
     act: [() => teach('chandler'), () => UI.openShop('candles'), () => UI.talk('Chandler Bess', ['Raw beef from the cows, honeycomb from the hives at the farm. Wicks from yarn.', 'Tallow smokes and smells, but it is cheap. Beeswax is what the chapel wants.', 'Dip slowly. Too fast and the wax runs off before it sets.', 'The cavers will thank you for a good candle.'])] },
   diver: { name: 'Diver Marisol', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Salt in her hair and a shell on a string round her neck.',
-    act: [() => teach('diver'), () => UI.openShop('dive'), () => UI.talk('Diver Marisol', ['The dive spots get deeper the further out along the pier you go.', 'Tinker Nodd makes diving helmets. You will want one for the drop-off.'])] },
+    act: [() => teach('diver'), () => UI.openShop('dive'), () => UI.talk('Diver Marisol', ['The dive spots get deeper the further out along the pier you go.', 'A strong swimmer stays down longer. Agility helps your breath, they say.', 'Oyster meat cooks up nicely, and a pearl is worth a good deal to a jeweller.', 'Tinker Nodd makes diving helmets. You will want one for the drop-off.'])] },
   caver: { name: 'Caver Dunstan', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Muddy from boots to helmet, and grinning.',
     act: [() => teach('caver'), () => UI.openShop('caves'), () => UI.talk('Caver Dunstan', ['If you get stuck down there, look for a low passage back to the main cavern. There is always one.', 'The deep passages start past the sump in the lower caves. Bring a good light.'])] },
   mycologist: { name: 'Mycologist Thistle', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A tiny, mossy person with a basket of mushrooms.',
