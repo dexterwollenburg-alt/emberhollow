@@ -1465,7 +1465,7 @@ const Render = (() => {
     for (const s of [-1, 1]) p(hull, s * W * .28, H / 2 + .04, L / 2 - .07, .06, H + .02, .26);
     p(dk, 0, H / 2 + .06, L / 2 + .03, .12, H + .06, .12);
     p(tier === 1 ? '#a8733a' : tier === 2 ? '#3b78c2' : '#c9a23a', 0, .05, 0, W + .04, .04, L - .2);
-    if (tier === 1) { p('#c9965a', 0, .14, -.25, W - .04, .04, .14); if (!noOars) for (const s of [-1, 1]) p('#c9965a', s * (W / 2 + .12), .2, -.05, .04, .04, .8); return; }
+    if (tier === 1) { p('#c9965a', 0, .14, .02, W - .04, .04, .16); if (!noOars) for (const s of [-1, 1]) p('#c9965a', s * (W / 2 + .12), .2, -.05, .04, .04, .8); return; }
     const mh = tier === 2 ? 1.9 : 2.5;
     p(dk, 0, mh / 2, .2, .07, mh, .07); p(dk, 0, .5, -.15, .05, .05, L * .45);
     p('#f4f1e8', 0, .55 + (mh - .7) / 2, -.12, .02, mh - .7, L * .38);
@@ -3871,8 +3871,13 @@ const Render = (() => {
       // sitting on the thwart: thighs forward, shins down; at the oars the hands drive the handles forward as the
       // blades sweep back through the water, then draw them in again with the blades lifted (same beat as the oars)
       else if (k === 'row') { p.pair = true; p.legs = -1.45; p.kl = p.kr = 1.4; p.bob = -HIP * .95 * sc; p.rz = -.08; p.lz = .08;
-        if (work.oars) { const u = work.go ? now / ROW_MS : Math.PI, d = (1 + Math.sin(u)) / 2;
-          p.rx = p.lx = -.85 - d * .55; p.re = p.le = -1.05 + d * .75; p.tx = .02 + d * .22; p.rz = -.18; p.lz = .18; }
+        // facing the stern: at the catch you lean forward with your arms out to the handles; on the drive your back
+        // swings you back and then your arms pull the handles in to your ribs; on the way back your arms push out
+        // first and your body follows. d runs 0 (catch) to 1 (finish), on the same beat as the oars.
+        if (work.oars) { const u = work.go ? now / ROW_MS : Math.PI, d = (1 + Math.sin(u)) / 2, drive = Math.cos(u) > 0;
+          const body = drive ? ease(d / .75) : ease((d - .25) / .75), arm = drive ? ease((d - .35) / .65) : ease(d / .65);
+          p.tx = .42 - body * .78; p.rx = p.lx = -1.45 + arm * 1.9 + body * .2; p.re = p.le = -.08 - arm * 1.72; // (finish: elbows back past the ribs, forearms level) p.rz = -.22; p.lz = .22;
+          p.legs = -1.45 + body * .25; p.kl = p.kr = 1.5 - body * .45; p.hx = -.1 + body * .15; }
         else { p.rx = p.lx = -.55; p.re = p.le = -.6; p.tx = .08; } }
       // on the rope swing: both hands high on the rope, knees drawn up as you fly out over the water
       else if (k === 'swing') { const t = now / 260; p.rx = p.lx = -2.95; p.re = p.le = -.15; p.rz = -.08; p.lz = .08; p.legs = .75 + Math.sin(t) * .1; p.tx = -.08 + Math.sin(t) * .05; p.hx = .12; }
@@ -4207,6 +4212,7 @@ const Render = (() => {
       }
       let yawTo = e.free && !e.blendAt && e.yaw != null ? e.yaw : dirYaw(e.dir);
       if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
+      if (work && work.kind === 'row' && work.oars) yawTo += Math.PI; // a rower faces the stern
       if (e !== P && UI.dlg && UI.dlg.npc === e) { const qx = P.fx != null ? P.fx : P.x, qz = P.fy != null ? P.fy : P.y; if (Math.hypot(qx - x, qz - z) > .2) yawTo = Math.atan2(qx - x, qz - z); }
       m.yaw = turn(m.yaw, yawTo, Math.min(1, dt * 14));
       const p = m.kind === 'human' ? humanPose(m, e, now, moving, work) : animalPose(m, e, now, moving);
@@ -4307,7 +4313,7 @@ const Render = (() => {
         if (tier === 1) for (const sd of [-1, 1]) {
           // an oar: the loom from a handle inboard out past the oarlock to a flat blade
           const O = new Builder(); O.box('#c9965a', sd * .22, 0, 0, .9, .04, .04).box('#b0844c', sd * .62, 0, 0, .22, .015, .1).box('#7a4a26', sd * -.18, 0, 0, .1, .05, .05);
-          const pv = new THREE.Group(); pv.add(O.mesh()); pv.position.set(sd * .27, .22, -.05); pv.rotation.order = 'YXZ'; g.add(pv); oars.push([pv, sd]);
+          const pv = new THREE.Group(); pv.add(O.mesh()); pv.position.set(sd * .27, .24, -.34); pv.rotation.order = 'YXZ'; g.add(pv); oars.push([pv, sd]);
         }
         pBoat = { tier, m: g, oars }; scene.add(g);
       }
@@ -4315,7 +4321,7 @@ const Render = (() => {
       { const go = !!P._rowGo, u = go ? now / ROW_MS : Math.PI, sw = Math.sin(u) * .55, dip = go ? .25 + Math.cos(u) * .12 : .12;
         for (const [pv, sd] of pBoat.oars) { pv.rotation.y = sd * sw; pv.rotation.z = -sd * dip; } }
       const pm0 = models.get(P);
-      pBoat.m.visible = true; pBoat.m.position.set(px, -.16 + Math.sin(now / 700) * .02, pz); pBoat.m.rotation.set(Math.sin(now / 900) * .03, pm0 ? pm0.yaw : 0, Math.sin(now / 1100) * .04);
+      pBoat.m.visible = true; pBoat.m.position.set(px, -.16 + Math.sin(now / 700) * .02, pz); pBoat.m.rotation.set(Math.sin(now / 900) * .03, (pm0 ? pm0.yaw : 0) + (pBoat.oars.length ? Math.PI : 0), Math.sin(now / 1100) * .04);
     } else if (pBoat) pBoat.m.visible = false;
     // people and animals out of range are hidden, not thrown away, so walking back to them never rebuilds their models
     // (rebuilding was what made the game hitch as you walked about); only those gone from the world are let go
