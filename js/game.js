@@ -410,7 +410,7 @@ function gatherTick(a) {
   if (o.dead) { nextResource(a); return; }
   if (invFree() === 0) { msg('Your inventory is too full to hold any more.'); P.action = null; return; }
   P.anim = G.tick;
-  const kind = R.act ? 'leaf' : o.t === 'tree' ? 'wood' : o.t === 'rock' ? 'rock' : 'water', col = o.t === 'rock' ? ROCKS[o.k].col : null;
+  const kind = R.act && o.t !== 'fish' ? 'leaf' : o.t === 'tree' ? 'wood' : o.t === 'rock' ? 'rock' : 'water', col = o.t === 'rock' ? ROCKS[o.k].col : null;
   if ((G.tick - a.start) % 2 === 0) { Sfx.play(o.t === 'tree' ? 'chop' : o.t === 'rock' ? 'mine' : ''); fx(o.x, o.y, kind, 3, col); }
   if ((G.tick - a.start) % a.every !== a.every - 1) return;
   const need = R.lvl || R.fish[0][1];
@@ -418,7 +418,7 @@ function gatherTick(a) {
   let item = R.item, xp = R.xp;
   if (R.fish) { const ok = R.fish.filter(f => L >= f[1]), f = ok[Math.floor(Math.random() * ok.length)]; item = f[0]; xp = f[2]; }
   addItem(item, 1); addXp(a.skill, xp); Sfx.play(o.t === 'fish' ? 'fish' : 'get'); fx(o.x, o.y, kind, 8, col); if (o.t === 'tree') fx(o.x, o.y, 'leaf', 4);
-  msg(R.act ? R.msg : o.t === 'fish' ? `You catch ${an(ITEMS[item].name.toLowerCase().replace('raw ', ''))}.` : `You get some ${ITEMS[item].name.toLowerCase()}.`, 'dim');
+  msg(R.msg ? R.msg : o.t === 'fish' ? `You catch ${an(ITEMS[item].name.toLowerCase().replace('raw ', ''))}.` : `You get some ${ITEMS[item].name.toLowerCase()}.`, 'dim');
   gatherBonus(o, a.skill, xp);
   if ((o.t === 'rock' && !R.endless) || ((o.t === 'tree' || R.act) && Math.random() < R.fell)) { o.dead = G.tick + R.respawn; G.depleted.push(o); nextResource(a); }
 }
@@ -1386,7 +1386,7 @@ const TEACH = {
       `When you want more ore, dig it yourself at the mine north of the village. ${NPCS.miner.name} will show you how.`,
       'Then hammer bars into a dagger, nails and more at the anvil beside it. Better metals need more skill.'];
   }, [['copper_ore', 1], ['tin_ore', 1]]],
-  fishing: [['Shrimp bite right here on the north shore. Click the ripples with a small net in your pack.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
+  fishing: [['Shrimp bite right here on the north shore. Tap the ripples and pick Net.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
   cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'At first you will burn plenty. The better you get, the less you burn. Cooked food heals you: click it in your pack to eat.'], [['raw_shrimp', 1]]],
   crafting: [['Leather comes from cowhides. Bring me hides and I tan them for two coins each.', 'Then use a needle and thread at my workbench to stitch gloves, boots, and more. Here is some to practise on.', 'Gems can be cut at a workbench too, with a chisel. Odd and Della both sell chisels.'], [['needle', 1], ['leather', 1]]],
   prayer: [['Bones of the fallen should be laid to rest. Bury them for prayer xp, or offer them at this altar for twice as much.', 'Your prayers are on the Prayer tab. They lend you strength, but use up prayer points. Kneel at the altar to recharge.'], [['bones', 2]]],
