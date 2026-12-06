@@ -530,8 +530,10 @@ function makeTick(a) {
     if (--a.left <= 0) P.action = null; return;
   }
   let burnt = false;
-  if (r.stop) { const L = lvl('cooking'); burnt = L < r.stop && Math.random() < .04 + .32 * (r.stop - L) / (r.stop - r.lvl); }
-  if (burnt) { giveItem('burnt_food'); msg(`You accidentally burn the ${name.replace('cooked ', '')}.`, 'dim'); }
+  if (r.stop && P.lessons.cooking === 1) burnt = !P.flags.burnt1; /* the lesson: your first one always burns, and none after */
+  else if (r.stop) { const L = lvl('cooking'); burnt = L < r.stop && Math.random() < .04 + .32 * (r.stop - L) / (r.stop - r.lvl); }
+  if (burnt) { giveItem('burnt_food'); msg(`You accidentally burn the ${name.replace('cooked ', '')}.`, 'dim');
+    if (P.lessons.cooking === 1 && !P.flags.burnt1) { P.flags.burnt1 = 1; setTimeout(() => questMsg(`Burnt black. Take it back to ${NPCS.cook.name} and see what Pim makes of it.`), 0); } }
   else { giveItem(r.out[0], r.out[1]); addXp(r.skill, r.xp); Sfx.play('make'); fx(a.obj.x != null ? a.obj.x : P.x, a.obj.x != null ? a.obj.y : P.y, r.station === 'range' ? 'steam' : r.station === 'workbench' || r.station === 'fletch' ? 'puff' : 'spark', 10); msg(r.stop ? `You cook the ${name.replace('cooked ', '')}.` : `You ${r.verb} ${an(name)}.`, 'dim'); maybeMote(r.skill, r.xp); }
   if (--a.left <= 0) P.action = null;
 }
@@ -1387,7 +1389,7 @@ const TEACH = {
       'Then hammer bars into a dagger, nails and more at the anvil beside it. Better metals need more skill.'];
   }, [['copper_ore', 1], ['tin_ore', 1]]],
   fishing: [['Shrimp bite right here on the north shore. Tap the ripples and pick Net.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
-  cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'At first you will burn plenty. The better you get, the less you burn. Cooked food heals you: click it in your pack to eat.'], [['raw_shrimp', 1]]],
+  cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'Tap the range, pick Cooked shrimp and cook it. Then bring it to me and I will see how you did.', 'The better you get, the less you burn. Cooked food heals you: tap it in your bag and pick Eat.'], [['raw_shrimp', 1]]],
   crafting: [['Leather comes from cowhides. Bring me hides and I tan them for two coins each.', 'Then use a needle and thread at my workbench to stitch gloves, boots, and more. Here is some to practise on.', 'Gems can be cut at a workbench too, with a chisel. Odd and Della both sell chisels.'], [['needle', 1], ['leather', 1]]],
   prayer: [['Bones of the fallen should be laid to rest. Bury them for prayer xp, or offer them at this altar for twice as much.', 'Your prayers are on the Prayer tab. They lend you strength, but use up prayer points. Kneel at the altar to recharge.'], [['bones', 2]]],
   thieving: [['Psst. Those stallholders turn their backs, and a quick hand can take a little something. Try the fruit stall first.', 'Villagers have a few coins in their pockets too. Get caught and you will be stunned and slapped, so mind your health.', 'Farmers and guards carry more. Guards also hit harder.', 'And watch the guards! If one is standing near a stall, wait for him to wander off before you reach for it.', 'When you are good enough, the goblin camps have loot chests. Cheap locks. Very angry goblins.'], []],

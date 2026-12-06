@@ -44,7 +44,7 @@ function handIn(sk, who) {
   const N = NPCS[who].name, nm = itemNm(id);
   removeItem(id, 1); UI.dirty = true;
   msg(`You hand ${N} ${/s$/.test(nm) ? 'some ' + nm : an(nm)}.`, 'quest');
-  UI.talk(N, [`Let me see that ${nm}... Yes, that is good work for a first try.`, 'I will keep this one. Nothing you make here leaves the island with you anyway.', 'Well done. You have the knack of it now.'], () => lessonDone(sk));
+  UI.talk(N, [sk === 'cooking' && P.flags.pimBurnt ? 'Let me see... Pink all through, and not a spot of black on it. Much better!' : `Let me see that ${nm}... Yes, that is good work for a first try.`, 'I will keep this one. Nothing you make here leaves the island with you anyway.', 'Well done. You have the knack of it now.'], () => lessonDone(sk));
   return true;
 }
 // a teacher waiting on something you made checks for it whenever you talk to them or ask to learn
@@ -52,12 +52,22 @@ function handinReady(who) {
   for (const [sk, w] of LESSONS) if (w === who && HANDIN[sk] && P.lessons[sk] === 1 && P.flags['made_' + sk] && handinItem(sk)) return sk;
   return null;
 }
+// the cooking lesson's first shrimp always burns (js/game.js): Pim takes a look, laughs it off and hands you another,
+// and that one comes out right (nothing burns in the lesson after the first)
+function pimBurnt() {
+  if (P.lessons.cooking !== 1 || !P.flags.burnt1 || P.flags.pimBurnt) return false;
+  const N = NPCS.cook.name; P.flags.pimBurnt = 1;
+  if (invCount('burnt_food')) removeItem('burnt_food', 1); UI.dirty = true;
+  UI.talk(N, ['Let me see... Ha! Burnt black. Do not look so glum, everyone burns their first one. I did.', 'Watch the pan, not the door, and take it off as soon as it turns pink.', 'Here, have another go. Cook this one on my range and bring it to me.'],
+    () => { giveItem('raw_shrimp', 1); msg(`${N} gives you a raw shrimp.`, 'quest'); questMsg(`Cooking lesson: cook the new shrimp and take it to ${N}.`); });
+  return true;
+}
 for (const who of new Set(Object.keys(HANDIN).map(teacherOf).filter(Boolean))) {
   const d = NPCS[who]; if (!d) continue;
   for (const op of ['Talk-to', 'Learn']) {
     const i = d.opts.indexOf(op); if (i < 0) continue;
     const f = d.act[i];
-    d.act[i] = function (...a) { const sk = handinReady(who); if (sk && handIn(sk, who)) return; return f.apply(this, a); };
+    d.act[i] = function (...a) { const sk = handinReady(who); if (sk && handIn(sk, who)) return; if (who === 'cook' && pimBurnt()) return; return f.apply(this, a); };
   }
 }
 // made it, then lost or used it before handing it in: the teacher says to make another
@@ -82,6 +92,7 @@ function talkMark(type) {
     if (!P.lessons[sk]) mark = mark || '?';
     else if (P.lessons[sk] === 1 && HANDIN[sk] && P.flags['made_' + sk] && handinItem(sk)) return '!';
   }
+  if (type === 'cook' && P.lessons.cooking === 1 && P.flags.burnt1 && !P.flags.pimBurnt) return '!';
   const fs = P.quests.first || 0;
   if (type === 'elder') { if (!fs) return '?'; if (fs === 7) return '!'; }
   if (fs >= 8) for (const q of QUESTS) if (q.linked && q.linked.giver === type) {
