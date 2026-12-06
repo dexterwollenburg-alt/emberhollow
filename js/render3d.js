@@ -3188,7 +3188,9 @@ const Render = (() => {
     level: { cols: ['#ffe14a', '#fff6c0', '#ffb347'], vy: [2, 4], vx: 2, g: 1.5, life: 1.3, oy: .6 },
     puff: { cols: ['#e8e4dc', '#c9c4bc', '#f4f1ea'], vy: [.4, 1], vx: .9, g: -.5, life: .7, oy: .3, size: 2 },
     stun: { cols: ['#ffe14a', '#fff6c0'], vy: [.2, .6], vx: 1.2, g: 0, life: 1.1, oy: 1.5 },
-    drip: { cols: ['rgba(220,232,250,.5)', 'rgba(255,255,255,.45)', 'rgba(190,210,235,.45)'], vy: [.7, 1.4], vx: .55, g: 10, life: .28, oy: .02, size: 1 },
+    // rain landing: a faint grey flick on the ground, a brighter splash on water
+    drip: { cols: ['rgba(130,136,144,.2)', 'rgba(145,150,158,.17)', 'rgba(120,126,136,.18)'], vy: [.6, 1.2], vx: .5, g: 10, life: .24, oy: .02, size: 1 },
+    dripwet: { cols: ['rgba(200,214,232,.4)', 'rgba(225,232,242,.36)', 'rgba(180,198,222,.36)'], vy: [.7, 1.4], vx: .55, g: 10, life: .28, oy: .02, size: 1 },
     smoke: { cols: ['rgba(200,200,205,.55)', 'rgba(170,170,180,.5)', 'rgba(225,225,230,.45)'], vy: [.35, .6], vx: .12, g: -.05, life: 2.6, oy: 0, size: 3 },
   };
   function burstAt(x, y, z, kind, n, col) {
@@ -3318,7 +3320,7 @@ const Render = (() => {
   // rain: streaks falling round you
   const RAIN = 700, rPos = new Float32Array(RAIN * 6), rSeed = Float32Array.from({ length: RAIN * 3 }, () => Math.random());
   const rGeo = new THREE.BufferGeometry(); rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3).setUsage(THREE.DynamicDrawUsage));
-  const rain = new THREE.LineSegments(rGeo, new THREE.LineBasicMaterial({ color: 0xdce6f4, transparent: true, opacity: .5, depthWrite: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+  const rain = new THREE.LineSegments(rGeo, new THREE.LineBasicMaterial({ color: 0x7a818a, transparent: true, opacity: .1, depthWrite: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   let raining = false, splashT = 0, dryMap = null;
   // where no rain falls: 1 under a roof, 2 under a lean-to or a stall's canopy
   function dryAt(x, z) {
@@ -3347,11 +3349,11 @@ const Render = (() => {
         const dry = dryAt(x, z); if (dry && y < cy + (dry === 1 ? 4.6 : WALL_H)) { rPos.fill(0, i * 6, i * 6 + 6); rPos[i * 6 + 1] = rPos[i * 6 + 4] = -99; continue; }
         rPos[i * 6] = x; rPos[i * 6 + 1] = y; rPos[i * 6 + 2] = z; rPos[i * 6 + 3] = x - gust * len; rPos[i * 6 + 4] = y + len; rPos[i * 6 + 5] = z - gust * .4 * len;
       }
-      rGeo.setDrawRange(0, n * 2); rGeo.attributes.position.needsUpdate = true; rain.material.opacity = .45 + wet * .4;
+      rGeo.setDrawRange(0, n * 2); rGeo.attributes.position.needsUpdate = true; rain.material.opacity = .05 + wet * .07; // (faint grey streaks: you see the rain, it does not glare)
       // splashes where the drops land, thickest round you
       const due = Math.min(40, Math.floor((now - splashT) / 1000 * 60 * wet)); if (due > 0) splashT = now;
       for (let i = 0; i < due; i++) { const r = Math.sqrt(Math.random()) * (view === 'iso' ? 12 : 9), a = Math.random() * 6.283, sx = cx + Math.cos(a) * r, sz = cz + Math.sin(a) * r;
-        if (!dryAt(sx, sz)) burstAt(sx, heightAt(sx, sz), sz, 'drip', 2); }
+        if (dryAt(sx, sz)) continue; if (World.get(Math.round(sx), Math.round(sz)) === T.WATER) burstAt(sx, -.14, sz, 'dripwet', 2); else burstAt(sx, heightAt(sx, sz), sz, 'drip', 2); }
     } else splashT = now;
     return cover;
   }
