@@ -543,13 +543,13 @@ XOBJ.gullnest = {
 // ============================== shops, teachers and the hooks ==============================
 SHOPS.ships = { name: "Odell's Chandlery", stock: ['nails', 'plank', 'oak_plank', 'lobster_cage', 'harpoon', 'cooked_trout'] };
 SHOPS.digs = { name: "Fenn's Field Supplies", stock: ['spade'] };
-SHOPS.brews = { name: "Hollis's Brewhouse", stock: ['barley', 'hops', 'barley_seed', 'hop_seed', 'barley_ale'] };
+SHOPS.brews = { name: "Hollis's Brewhouse", stock: ['barley', 'hops', 'barley_seed', 'hop_seed'] };
 SHOPS.beasts = { name: "Wren's Menagerie", stock: ['hound_pup', 'magpie_egg', 'otter_kit', 'mole_kit', 'raw_beef', 'raw_chicken'] };
 SHOPS.general.stock.push('spade');
 LESSONS.push(
   ['sailing', 'shipwright', 'The east dock, below the lighthouse', 'Board the skiff at the end of the dock and salvage the driftwood tangle just north of it, or chart a buoy.'],
   ['archaeology', 'antiquarian', 'The Barrow Field, south of the West Woods', 'Dig up a find at an old midden, clean it at the finds bench, and give what it turns out to be to Fenn.'],
-  ['brewing', 'brewer', 'The brewhouse, north of the chapel', 'Brew a vat of barley ale.'],
+  ['brewing', 'brewer', 'The brewhouse, north of the chapel', 'Brew a vat of barley ale, wait a minute for it to work, then fill your tankards from it.'],
   ['beastcraft', 'beastkeeper', 'The beast pens, on the eastern meadows', 'Raise your hound pup in the nest box.'],
 );
 TEACH.sailing = [['Every islander should know how to handle a boat. I will lend you my old skiff. Tap the mooring post at the end of the dock and pick Board.',
@@ -562,7 +562,11 @@ TEACH.archaeology = [['This field is full of the old islanders: their rubbish, t
   'Everything comes up filthy. Tap my finds bench and pick Clean-finds to see what you have really got.',
   'Then tap me and pick Donate. The first of each piece goes in my collection, and I pay well for it. Spares I buy too, for less.',
   "Wall footings, burial barrows, a cache of wreckers' loot and a sunken vault wait out on the mainland, for when you know more. Here is a spade."], [['spade', 1]]];
-TEACH.brewing = [['Brewing is patience. Put the makings in a vat, seal it, and come back when it has worked.', 'Barley ale needs only barley. Hops come later, then cider, mead, stout, and stronger things still.', 'Grow barley and hops in any garden patch, pick hops off my vines, or buy them from me. The farm\'s beehives give honeycomb, if you can stand the stings.', 'A good drink lifts your skills for a while. Here, two sheaves of barley for your first vat.'], [['barley', 2]]];
+TEACH.brewing = [['Brewing is patience. Put the makings in a vat, seal it, and come back when it has worked.',
+  'Tap any of my three vats and pick Brew, then choose barley ale. Two sheaves of barley is all it needs.',
+  'Then leave it be. When it has worked, tap the vat again and pick Fill-tankards. One vat fills four tankards, so keep four spaces free.',
+  'Bring one tankard back to me, so I can taste it. The rest are yours: tap a tankard in your pack and pick Drink. It heals a little and lifts a skill or two for a while, but the lift wears off a level a minute.',
+  "Hops, berries, crab-apples and the farm's honeycomb make stronger brews. Grow barley and hops in any garden patch, pick hops off my vines, or buy them from me. Here, two sheaves of barley for your first vat."], [['barley', 2]]];
 TEACH.beastcraft = [['Every creature in these pens was raised from an egg or a scrap of a thing. Raise one yourself and it will stay by you.', 'Put an egg or a young animal in the nest box, wait, and it is yours. Only one comes out with you at a time; the rest wait in the kennel.', 'Feed your companion raw meat or fish to train it. Each one helps its own way: hounds fight, magpies find shiny things, otters fish.', 'Here is a pup. Put it in the nest box and it will be ready in a minute.'], [['hound_pup', 1]]];
 Object.assign(NPCS, {
   shipwright: { name: 'Shipwright Odell', opts: ['Learn', 'Boats', 'Cargo-run', 'Talk-to'], desc: 'Tar on his hands and a pencil behind each ear.',
@@ -571,7 +575,7 @@ Object.assign(NPCS, {
   antiquarian: { name: 'Antiquarian Fenn', opts: ['Learn', 'Donate', 'Trade', 'Talk-to'], desc: 'Dirt under her nails and a magnifying glass on a chain.',
     act: [() => teach('antiquarian'), () => donate(), () => UI.openShop('digs'), () => UI.talk('Antiquarian Fenn', [`My collection has ${Object.keys(museum()).length} of ${Object.keys(RELIC).length} pieces.`, 'A midden is only a rubbish heap, but rubbish is the most honest thing anyone leaves behind.', 'Finish a whole display, all four pieces from one kind of dig, and I pay a bonus.', 'The old islanders buried their chiefs in barrows on the mainland. Mind your manners if you ever dig one.'])] },
   brewer: { name: 'Brewmaster Hollis', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Round, red-cheeked and smelling faintly of malt.',
-    act: [() => teach('brewer'), () => UI.openShop('brews'), () => UI.talk('Brewmaster Hollis', ['Three vats, and they are all yours to use. Come back when your brew has worked.', 'The stronger brews take longer, but they are worth the wait.'])] },
+    act: [() => teach('brewer'), () => UI.openShop('brews'), () => UI.talk('Brewmaster Hollis', ['Three vats, and they are all yours to use. Come back when your brew has worked.', 'Tap a vat to see how long it has to go. If a brew goes wrong, pick Empty and tip it out.', 'The stronger brews take longer, but they are worth the wait.', 'The bees on the farm guard their honeycomb. The better a brewer you are, the less they sting you.', 'I do not sell ale here. Anyone can buy a drink: I would rather you brewed one.'])] },
   beastkeeper: { name: 'Beastkeeper Wren', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A magpie sits on her shoulder, eyeing your buttons.',
     act: [() => teach('beastkeeper'), () => UI.openShop('beasts'), () => UI.talk('Beastkeeper Wren', ['Sea eagles nest out on Gull Isle, if you can get there. And they say there are drake eggs in the oldest wrecks and vaults.', 'A companion you feed well grows up, and works the harder for it.'])] },
 });
