@@ -392,7 +392,7 @@ for (const [k, name, l, xp, col, desc, ex] of FUNGI) {
   SPORE[k + '_spores'] = { id: k, name, lvl: l, xp, mins: 2 + l / 10, col };
 }
 gatherNode('fungus', { skill: 'mycology', verb: 'Pick', start: 'You start picking mushrooms.', dead: 'Only stalks are left. More will come up.', fx: 'leaf', col: '#c8b8a0', every: 3, kinds: FKINDS,
-  after: (o, K) => { if (Math.random() < .15) { giveItem(o.k + '_spores'); msg('You shake some spores into a twist of paper.', 'dim'); } } });
+  after: (o, K) => { P.flags.pickedShroom = 1; if (Math.random() < .15) { giveItem(o.k + '_spores'); msg('You shake some spores into a twist of paper.', 'dim'); } } });
 // ink from inkcaps, at any scribe's desk
 RECIPES.push({ id: 'scribe_ink', station: 'scribedesk', skill: 'scribing', lvl: 1, xp: 3, in: [['inkcap', 1]], out: ['ink', 4], ticks: 2, verb: 'make' });
 // mushroom beds: sow spores, come back later, pick a crop
@@ -406,7 +406,7 @@ XOBJ.shroombed = {
     if (!b) {
       const s = Object.keys(SPORE).filter(owns).sort((u, v) => SPORE[v].lvl - SPORE[u].lvl).find(id => lvl('mycology') >= SPORE[id].lvl);
       if (!s) { msg('You have no spores you can grow. Pick wild mushrooms and keep the spores, or buy some from Mycologist Thistle.'); return; }
-      const S = SPORE[s]; removeItem(s); beds()[o.k] = { id: s, at: Date.now() + S.mins * 60000 }; addXp('mycology', S.xp); face(P, o.x, o.y); P.anim = G.tick; Sfx.play('make'); UI.dirty = true;
+      P.flags.sowedBed = 1; const S = SPORE[s]; removeItem(s); beds()[o.k] = { id: s, at: Date.now() + S.mins * 60000 }; addXp('mycology', S.xp); face(P, o.x, o.y); P.anim = G.tick; Sfx.play('make'); UI.dirty = true;
       msg(`You sow ${S.name.toLowerCase()} spores. They should come up in about ${Math.ceil(S.mins)} minutes.`, 'dim'); return;
     }
     const S = SPORE[b.id];
@@ -507,6 +507,8 @@ function tipPerformer(n) {
   if (t) setTimeout(() => { if (!n.path && !n.sleep) goTo(n, t); }, 1200);
 }
 LESSON_GATE.performance = () => !!P.flags.firstTip;
+// the Mycology lesson is picking a mushroom and sowing a bed
+LESSON_GATE.mycology = () => !!(P.flags.pickedShroom && P.flags.sowedBed);
 XACT.perform = a => {
   P.anim = G.tick; const ins = a.ins, t = G.tick - a.start;
   if (Sfx.on && Sfx.ctx && !G.fast) try { Sfx.tone(NOTES[(t * 3 + (t >> 2)) % NOTES.length] * (ins[0] === 'harp' ? 1 : .5), .35, ins[5], .025); } catch (e) {}
@@ -623,7 +625,7 @@ Object.assign(SHOPS, {
   candles: { name: "Bess's Chandlery", stock: ['wick', 'raw_beef', 'tallow', 'honeycomb'] },
   dive: { name: "Marisol's Dive Shed", stock: ['knife', 'cooked_trout'] },
   caves: { name: "Dunstan's Caving Gear", stock: ['tallow_candle', 'beeswax_candle', 'bronze_pickaxe', 'bread'] },
-  shrooms: { name: "Thistle's Spores", stock: ['button_spores', 'inkcap_spores', 'chanterelle_spores'] },
+  shrooms: { name: "Thistle's Spores", stock: ['button_spores'] },
   bard: { name: "Lirra's Instruments", stock: ['reed_pipe', 'bread'] },
   stars: { name: "Orrin's Star Supplies", stock: ['paper', 'ink', 'star_notes'] },
   wards: { name: "Sefa's Wards", stock: ['chalk', 'sea_salt', 'paper', 'ink', 'chalk_ward'] },
@@ -638,7 +640,7 @@ LESSONS.push(
   ['candlemaking', 'chandler', 'The chandlery, Larkford', 'Render raw beef into tallow in the rendering pot, then dip a tallow candle at the dipping vat.'],
   ['diving', 'diver', 'The lagoon pier, past the Glassworks', 'Dive in the shallows off the pier until you bring up an oyster, then open it with your knife.'],
   ['spelunking', 'caver', 'The cave mouth, in the Highland Quarry', 'Go down into the caves and make a whole loop of the upper passages: the squeeze, the boulder and the ledge.'],
-  ['mycology', 'mycologist', 'Thistle\'s hut, in the Mistfen', 'Pick some button mushrooms.'],
+  ['mycology', 'mycologist', 'Thistle\'s hut, in the Mistfen', 'Pick some button mushrooms, then sow spores in one of the mushroom beds by her hut.'],
   ['astronomy', 'stargazer', 'The observatory on Star Hill, east of Larkford', 'Observe through a telescope until you have a star note, then draw a sky sketch at the star desk.'],
   ['performance', 'bard', 'The bandstand, Larkford square', 'Play your reed pipe at the bandstand until someone in the crowd tips you.'],
   ['warding', 'warden', "The warden's hut, at the edge of the Hollows", 'Banish a faint light with a chalk ward.'],
@@ -693,7 +695,11 @@ Object.assign(TEACH, {
     'Do all three in a row and you have made a loop. Loops are where the real learning is. Make one for me.',
     'Every chamber has a low passage back to the main cavern, if you get stuck, and the knotted rope there takes you back up to daylight.',
     'The lower and deep passages are dark, so carry a light: here are two candles. Candles gutter out down there; a lantern lasts. Watch for crystals in the walls, and glowcaps.'], [['tallow_candle', 2]]],
-  mycology: [['The Mistfen is the best mushroom ground on the island. Button mushrooms near my hut, inkcaps and chanterelles further in, ghostcaps by the Hollows.', 'Now and then you will shake loose some spores. Sow them in my beds, come back later, and pick a whole crop.', 'Glowcaps grow only in the caves, and ember fungus deeper still.'], [['button_spores', 2]]],
+  mycology: [['The Mistfen is the best mushroom ground on the island. Damp, dark and rotten, just how they like it.',
+    'Button mushrooms grow in the grass just west of my hut. Tap a clump and pick Pick.',
+    'Now and then you shake loose some spores. Here are two twists of button spores to start you off.',
+    'Then tap one of my mushroom beds, the dark beds beside the hut, and pick Sow. Come back in a few minutes and pick a whole crop.',
+    'Out in the wider world there are inkcaps for ink, golden chanterelles, ghostcaps where the dead walk, glowcaps in the caves and ember fungus deeper still.'], [['button_spores', 2]]],
   astronomy: [['The sky is a map, if you know how to read it.',
     'Tap one of my telescopes and pick Observe. Keep looking: every so often you will spot something worth writing down, and you get a star note.',
     'At night you will find the constellations. The first time you chart one, its light lifts one of your skills for a while. The Lantern is the first; the rest need a sharper eye.',
@@ -725,7 +731,7 @@ Object.assign(NPCS, {
   tinker: { name: 'Tinker Nodd', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Half a clock is sticking out of his pocket.',
     act: [() => teach('tinker'), () => UI.openShop('tinker'), () => UI.talk('Tinker Nodd', ['The scrap heaps fill up again. People throw out the most wonderful things.', 'A lantern needs a glass lens from Glassblower Ione on the dunes, and a candle from Chandler Bess.', 'The big work wants proper bars from a smith: iron for a lantern, steel for a spyglass or a diving helmet.', "Marisol's divers can only go so deep without one of my helmets.", 'Orrin wants a spyglass. I keep telling him to find me a star lens first.', 'Lose your tools and I will sell you another set. Scrap too, if the heaps are picked clean.'])] },
   scribe: { name: 'Scribe Aldous', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Ink on his fingers, ink on his nose, ink everywhere.',
-    act: [() => teach('scribe'), () => UI.openShop('scribe'), () => UI.talk('Scribe Aldous', ['Reeds from the Mistfen, inkcaps from the same. Paper in the press, ink at the desk.', 'A teleport scroll is only good once. Write plenty.', 'Collectors pay for neat field notes. Smudge them and they pay for nothing.', 'Thistle grows inkcaps in her beds, if the fen has none left.', 'One day you may bind a whole book: leather from the tanner, and gold and gem colours for the pages.', 'Star charts from Orrin, scrolls from me. Between us we could map the whole world.'])] },
+    act: [() => teach('scribe'), () => UI.openShop('scribe'), () => UI.talk('Scribe Aldous', ['Reeds from the pools in the Mistfen. Inkcaps I keep on my shelf, if you need one. Paper in the press, ink at the desk.', 'A teleport scroll is only good once. Write plenty.', 'Collectors pay for neat field notes. Smudge them and they pay for nothing.', 'Out in the world, mycologists grow inkcaps in their beds. Thistle can tell you about that.', 'One day you may bind a whole book: leather from the tanner, and gold and gem colours for the pages.', 'Star charts from Orrin, scrolls from me. Between us we could map the whole world.'])] },
   chandler: { name: 'Chandler Bess', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She smells of warm wax and honey.',
     act: [() => teach('chandler'), () => UI.openShop('candles'), () => UI.talk('Chandler Bess', ['Raw beef from the cows, honeycomb from the hives at the farm. Wicks from yarn.', 'Tallow smokes and smells, but it is cheap. Beeswax is what the chapel wants.', 'Dip slowly. Too fast and the wax runs off before it sets.', 'The cavers will thank you for a good candle.'])] },
   diver: { name: 'Diver Marisol', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Salt in her hair and a shell on a string round her neck.',
@@ -733,7 +739,7 @@ Object.assign(NPCS, {
   caver: { name: 'Caver Dunstan', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Muddy from boots to helmet, and grinning.',
     act: [() => teach('caver'), () => UI.openShop('caves'), () => UI.talk('Caver Dunstan', ['If you get stuck down there, look for a low passage back to the main cavern. There is always one.', 'Squeezing and climbing work your legs as much as your nerve. You will find your Agility comes along too.', 'Chip the crystal clusters with a pickaxe. Glassblower Ione sets the clear shards in her finest work.', 'The deep passages start past the sump in the lower caves. Bring a good light.'])] },
   mycologist: { name: 'Mycologist Thistle', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A tiny, mossy person with a basket of mushrooms.',
-    act: [() => teach('mycologist'), () => UI.openShop('shrooms'), () => UI.talk('Mycologist Thistle', ['My beds are behind the hut. Sow, wait, pick. Mushrooms are patient things.', 'Ghostcaps grow where the Hollows begin. Do not linger after dark.'])] },
+    act: [() => teach('mycologist'), () => UI.openShop('shrooms'), () => UI.talk('Mycologist Thistle', ['My beds are beside the hut. Sow, wait, pick. Mushrooms are patient things.', 'On the mainland, ghostcaps grow where the dead walk. Do not linger there after dark.', 'Keep back a few spores from every crop. Then you never have to go looking again.', 'Aldous makes his ink from my inkcaps. Bess wants glowcaps for her lanterns, and the wardens want ghostcaps.', 'A button mushroom on a stick, roasted over a fire. Nothing better on a wet fen evening.', 'Mind the pools. The fen looks like grass right up until it is water.'])] },
   stargazer: { name: 'Stargazer Orrin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'He squints at you as if you were very far away.',
     act: [() => teach('stargazer'), () => UI.openShop('stars'), () => UI.talk('Stargazer Orrin', [`You have charted ${Object.keys(stars()).length} of ${STARS.length} constellations.`, 'Come back at night. The sky is wasted on the daytime.', 'Each constellation looks after a trade: the Heron for fishers, the Anvil for smiths, the Kettle for cooks. Chart one and it lends you a little of its luck.', 'Star charts go to the scribes. They bind them into atlases.', 'A clear-eye draught from the herbalist sharpens your sight for the stars. Scribes swear by it too.'])] },
   bard: { name: 'Bard Lirra', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She hums constantly, and always in tune.',

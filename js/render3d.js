@@ -203,7 +203,10 @@ const Render = (() => {
   const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
   // grass varies with the ground: woodland floor under the trees, drier grass up the slopes, heather on the tops
   let woods = null;
+  // the Mistfen: low, wet ground in the south-west, with its own murky green, sedge, rushes and brown pools
+  const fenAt = (x, y) => ((x - 22) / 15.5) ** 2 + ((y - 102) / 9.5) ** 2 + Math.sin(x * .7) * Math.sin(y * .9) * .12 < 1;
   function grassKind(x, y) {
+    if (fenAt(x, y)) return 'fen';
     if (!woods) { woods = new Uint8Array(World.W * World.H); for (let j = 0; j < World.H; j++) for (let i = 0; i < 140; i++) { const o = World.obj(i, j); if (o && o.t === 'tree') for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (i + a >= 0 && j + b >= 0) woods[(j + b) * World.W + i + a]++; } }
     const e = World.elev[y * (World.W + 1) + x], jit = ((hash(x, y) >>> 3) % 100) / 100 - .5;
     if (e + jit * .5 > 2.1) return 'heath';
@@ -214,37 +217,37 @@ const Render = (() => {
   // How much of each kind of ground (woodland, upland, heath) is around each tile corner: the kinds of the tiles
   // nearby, averaged over a soft window, so the colours fade over a few tiles. Plain meadow is what is left.
   let gw = null;
-  const GK = { forest: 0, upland: 1, heath: 2 };
+  const GK = { forest: 0, upland: 1, heath: 2, fen: 3 };
   function grassWeights() {
     if (gw) return gw;
     const W = World.W, kinds = new Int8Array(W * World.H).fill(-2);
     for (let y = 0; y < World.H; y++) for (let x = 0; x < 140; x++) if (GRASSY(World.get(x, y))) { const k = grassKind(x, y); kinds[y * W + x] = k in GK ? GK[k] : -1; }
-    gw = new Float32Array((W + 1) * (World.H + 1) * 3);
+    gw = new Float32Array((W + 1) * (World.H + 1) * 4);
     const R = 3;
     for (let j = 0; j <= World.H; j++) for (let i = 0; i <= 141 && i <= W; i++) {
-      let tot = 0; const acc = [0, 0, 0];
+      let tot = 0; const acc = [0, 0, 0, 0];
       for (let b = j - R; b < j + R; b++) for (let a = i - R; a < i + R; a++) {
         if (a < 0 || b < 0 || a >= W || b >= World.H) continue;
         const k = kinds[b * W + a]; if (k === -2) continue;
         const dx = a + .5 - i, dy = b + .5 - j, wt = Math.max(0, 1 - (dx * dx + dy * dy) / (R * R)); if (!wt) continue;
         tot += wt; if (k >= 0) acc[k] += wt;
       }
-      const o = (j * (W + 1) + i) * 3; if (tot) for (let k = 0; k < 3; k++) gw[o + k] = acc[k] / tot;
+      const o = (j * (W + 1) + i) * 4; if (tot) for (let k = 0; k < 4; k++) gw[o + k] = acc[k] / tot;
     }
     return gw;
   }
   // the colour of the grass anywhere: meadow green shifted toward woodland, upland or heath by how much is around
-  const GTINT = [[.895, .884, .879], [1.395, 1.072, 1.103], [1.184, .913, 1.034]];
+  const GTINT = [[.895, .884, .879], [1.395, 1.072, 1.103], [1.184, .913, 1.034], [.86, .7, .5]]; // (the last: the fen's murky olive)
   function grassTint(px, pz, out) {
     const w = grassWeights(), W = World.W + 1, fx = Math.max(0, Math.min(World.W, px + .5)), fz = Math.max(0, Math.min(World.H, pz + .5));
     const i = Math.min(World.W - 1, Math.floor(fx)), j = Math.min(World.H - 1, Math.floor(fz)), u = fx - i, v = fz - j;
-    out[0] = out[1] = out[2] = 1; let f = 0, up = 0;
-    for (let k = 0; k < 3; k++) {
-      const q = (w[(j * W + i) * 3 + k] * (1 - u) + w[(j * W + i + 1) * 3 + k] * u) * (1 - v) + (w[((j + 1) * W + i) * 3 + k] * (1 - u) + w[((j + 1) * W + i + 1) * 3 + k] * u) * v;
+    out[0] = out[1] = out[2] = 1; let f = 0, up = 0, fen = 0;
+    for (let k = 0; k < 4; k++) {
+      const q = (w[(j * W + i) * 4 + k] * (1 - u) + w[(j * W + i + 1) * 4 + k] * u) * (1 - v) + (w[((j + 1) * W + i) * 4 + k] * (1 - u) + w[((j + 1) * W + i + 1) * 4 + k] * u) * v;
       for (let c = 0; c < 3; c++) out[c] += (GTINT[k][c] - 1) * q;
-      if (k === 0) f = q; if (k === 1) up = q;
+      if (k === 0) f = q; if (k === 1) up = q; if (k === 3) fen = q;
     }
-    out.f = f; out.up = up; return out;
+    out.f = f; out.up = up; out.fen = fen; return out;
   }
   const _gt = [1, 1, 1];
   // Where grass meets bare ground (paths, sand, the mine's rock, lake beds), every tile corner gets how much of it
@@ -287,7 +290,7 @@ const Render = (() => {
     // grass tiles all share the meadow picture; woodland litter, dry tufts or heather are sprinkled on by chance,
     // more often the deeper into that kind of ground, so the details thin out gradually at the edges
     if (t === T.GRASS && x < 140) {
-      const w = grassWeights(), o = (y * (World.W + 1) + x) * 3, o2 = ((y + 1) * (World.W + 1) + x + 1) * 3, r = ((hash(x, y) >>> 5) % 1000) / 1000;
+      const w = grassWeights(), o = (y * (World.W + 1) + x) * 4, o2 = ((y + 1) * (World.W + 1) + x + 1) * 4, r = ((hash(x, y) >>> 5) % 1000) / 1000;
       const wf = (w[o] + w[o2]) / 2, wu = (w[o + 1] + w[o2 + 1]) / 2, wh = (w[o + 2] + w[o2 + 2]) / 2;
       name = r < wf ? 'forestd' : r < wf + wu ? 'uplandd' : r < wf + wu + wh ? 'heathd' : 'grass';
     }
@@ -490,6 +493,9 @@ const Render = (() => {
         vec3 deep = vec3(.13, .33, .62), mid = vec3(.2, .45, .74), shal = vec3(.36, .66, .8);
         vec3 c = mix(shal, mid, smoothstep(.04, .5, dep));
         c = mix(c, deep, smoothstep(.35, .95, dep));
+        // the Mistfen's pools are brown-green and still, not blue
+        float fen = 1. - smoothstep(.8, 1.05, pow((vWXZ.x - 22.) / 15.5, 2.) + pow((vWXZ.y - 102.) / 9.5, 2.));
+        c = mix(c, vec3(.27, .31, .19) * (1. - dep * .35), fen * .85);
         float pt = sin(px.x * .23 + uT * .12) + sin(px.y * .19 - uT * .09) + sin((px.x + px.y) * .13 + 1.7);
         c *= 1. + pt * .035;
         // gentle swells: broad lighter and darker bands rolling slowly across
@@ -596,11 +602,12 @@ const Render = (() => {
         for (let i = 0; i < n; i++) {
           const px = x - .5 + ((i % gn) + .15 + rand() * .7) / gn, pz = y - .5 + (Math.floor(i / gn) % gn + .15 + rand() * .7) / gn;
           if (edge && grassAt(px, pz) < .55) continue;
-          const tn = x < 140 ? grassTint(px, pz, _gt) : null, sc = (.8 + rand() * .45) * (tn ? 1 + .15 * tn.up - .1 * tn.f : 1);
+          const tn = x < 140 ? grassTint(px, pz, _gt) : null, sc = (.8 + rand() * .45) * (tn ? 1 + .15 * tn.up - .1 * tn.f + .2 * tn.fen : 1);
           // the meadow is uneven: patches of long grass (two or three times as tall) drift across it, and here and
           // there a tall tuft; along paths and edges it stays short, as if trodden
           const pn = Math.sin(px * .31 + 1.7) * Math.sin(pz * .27 + .4) + Math.sin((px + pz) * .13 + 2.1) * .6 + Math.sin(px * .9 - pz * .7) * .25;
           let hm = 1 + Math.max(0, pn - .15) * 1.5 + (rand() < .07 ? .9 + rand() * .8 : 0);
+          if (tn && tn.fen > .3) hm *= 1 + tn.fen * (.6 + rand() * .9); // (rank sedge in the fen)
           if (edge) hm = Math.min(hm, 1.15);
           Q.setFromAxisAngle(UP, (rand() - .5) * 1.1); V.set(px, heightAt(px, pz) - .01, pz); S.set(sc, sc * (.85 + rand() * .3) * hm, sc);
           M.compose(V, Q, S);
@@ -2771,6 +2778,26 @@ const Render = (() => {
     for (let z = 0; z < World.H; z++) for (let x = 0; x < 140; x++) {
       const t = World.get(x, z), h = hash(x, z), y = heightAt(x, z);
       if (World.obj(x, z)) continue;
+      // the fen: lily pads on the pools, cattails crowding their banks, dead snags standing in the sedge
+      if (x < 45 && fenAt(x, z)) {
+        const wet = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => World.get(x + a, z + b) === T.WATER);
+        if (t === T.WATER && h % 3 !== 0) {
+          for (let i = 0; i < 2 + h % 3; i++) { const a = i * 2.4 + h % 7, r = .12 + (i % 2) * .2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, s2 = .26 + ((h >> i) % 3) * .06;
+            B.add(CYL12, i % 2 ? '#3f7a35' : '#4c8a3e', M(px, -.135, pz, s2, .012, s2)); }
+          if (h % 5 === 1) B.add(ICO, '#f2b8d0', M(x - .05, -.1, z + .08, .1, .07, .1)).add(ICO, '#fff0c0', M(x - .05, -.07, z + .08, .04, .03, .04));
+          continue;
+        }
+        if (GRASSY(t) && wet && h % 3 !== 2) {
+          for (let i = 0; i < 4 + h % 3; i++) { const a = i * 1.9 + h % 5, r = .08 + (i % 3) * .12, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, hh = .55 + ((h >> i) % 4) * .12, lean = Math.sin(a) * .08;
+            B.add(CYL, '#6a7c3a', M(px, y + hh / 2, pz, .025, hh, .025, 0, lean, 0)); if (i % 2 === 0) B.add(CYL, '#5a3a22', M(px + Math.sin(lean) * 0, y + hh - .1, pz + lean * hh * .9, .06, .16, .06, 0, lean, 0)); }
+          continue;
+        }
+        if (GRASSY(t) && !wet && h % 41 === 5) {
+          const a = h % 6;
+          B.box('#5a5048', x, y + .45, z, .14, .9, .14, a, .12, -.08).box('#4e463f', x + .05, y + .75, z, .07, .4, .07, a, 0, .9).box('#4e463f', x - .04, y + .55, z, .06, .3, .06, a, 0, -1).box('#3e3832', x, y + .03, z, .3, .06, .3, a);
+          continue;
+        }
+      }
       if (t === T.FLOWER) for (let i = 0; i < 3; i++) { const a = i * 2.1 + h % 7, fx = x + Math.cos(a) * .22, fz = z + Math.sin(a) * .22; B.box('#4d8f3e', fx, y + .08, fz, .025, .16, .025).box(BFC[(h >> i) % 5], fx, y + .17, fz, .08, .05, .08); }
       else if (GRASSY(t) && World.get(x, z - 1) === T.WALL && h % 3 !== 0) for (let i = 0; i < 4; i++) { const fx = x - .33 + i * .22; B.box('#3f7a30', fx, y + .07, z - .3, .1, .14, .1).box(['#e85a6a', '#f2e15a', '#f08ab0', '#f4f1e8'][(h + i) % 4], fx, y + .16, z - .3, .09, .06, .09); }
       else if (t === T.GRASS && h % 37 === 7 && grassKind(x, z) === 'forest') for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28 + h % 3; B.box(i % 2 ? '#3f7a30' : '#4f8f3a', x + Math.cos(a) * .16, y + .1, z + Math.sin(a) * .16, .05, .02, .34, -a + Math.PI / 2, .5); }

@@ -500,6 +500,10 @@ const World = (() => {
       // ground: the Mistfen's pools, the Hollows, the quarry pit, the dunes and the town square
       ellipse(22, 112, 15, 9, (x, y, v) => { if (v < 1 && get(x, y) === T.FLOWER) set(x, y, T.GRASS); });
       for (let i = 0; i < 16; i++) { const cx = 10 + sr() * 24, cy = 105 + sr() * 14, rx = 1.2 + sr() * 1.8, ry = 1 + sr() * 1.3; ellipse(cx, cy, rx, ry, (x, y, v) => { if (v < 1 && grassy(x, y) && Math.hypot(x - 33, y - 106) > 6) set(x, y, T.WATER); }); }
+      // more, smaller pools and puddles through the fen, on their own dice (so nothing else on the map moves)
+      { let k = 7; const fr = () => (k = (k * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 14; i++) { const cx = 9 + fr() * 26, cy = 104 + fr() * 15, rx = .7 + fr() * 1.2, ry = .6 + fr() * 1; if (((cx - 22) / 15) ** 2 + ((cy - 112) / 9) ** 2 > .85) continue;
+          ellipse(cx, cy, rx, ry, (x, y, v) => { if (v < 1 && grassy(x, y) && Math.hypot(x - 33, y - 106) > 6) set(x, y, T.WATER); }); } }
       ellipse(16, 126, 10, 4.5, (x, y, v) => { if (v < 1 && get(x, y) === T.FLOWER) set(x, y, T.GRASS); });
       ellipse(18, 142, 8, 5, (x, y, v) => { if (v < 1 - (Math.sin(x * 1.3) + Math.sin(y * 1.7)) * .05 && grassy(x, y)) set(x, y, T.ROCKY); });
       for (let y = 116; y < H; y++) for (let x = 84; x < 120; x++) if (grassy(x, y) && x > 89 + Math.sin(y * .3) * 3 + Math.max(0, 126 - y) * .8) set(x, y, T.SAND);
@@ -729,6 +733,7 @@ const World = (() => {
       // (its middle is walled off from the sea by the neck of land and the bridge, so it is filled as plain water)
       for (let y = 87; y <= 101; y++) for (let x = 4; x <= 108; x++) {
         if (get(x, y) !== T.WATER) continue;
+        if (((x - 22) / 16) ** 2 + ((y - 102) / 10) ** 2 < 1) continue; // (the Mistfen's own pools stay: draining them left a hard straight shore)
         let ok = true; for (let b = -2; b <= 2 && ok; b++) for (let a = -2; a <= 2; a++) { const i = idx(x + a, y + b); if (objs[i] && get(x + a, y + b) === T.WATER) { ok = false; break; } }
         if (ok) set(x, y, T.GRASS);
       }
