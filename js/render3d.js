@@ -1831,21 +1831,23 @@ const Render = (() => {
           break;
         }
         case 'fountain': {
+          // (the square's fountain stands on the corner where four tiles meet, in the middle of the market ring)
+          const fx = x + (o.k === 'mid' ? .5 : 0), fz = z + (o.k === 'mid' ? .5 : 0);
           // a round stone basin: a low wall of dressed stones with a coping on top, holding water, and a bowl on a column
           // in the middle that spills into it
           const ring = (r, n, yy, hh, th, col, cap) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, len = 2 * Math.PI * r / n * 1.08;
-            B.box(i % 2 ? col : Art.shade(col, -.06), x + Math.cos(a) * r, y + yy, z + Math.sin(a) * r, th, hh, len, -a);
-            if (cap) B.box(cap, x + Math.cos(a) * r, y + yy + hh / 2 + .025, z + Math.sin(a) * r, th + .06, .05, len + .02, -a); } };
-          B.add(CYL12, '#8f8c86', M(x, y + .05, z, 1.62, .1, 1.62));
+            B.box(i % 2 ? col : Art.shade(col, -.06), fx + Math.cos(a) * r, y + yy, fz + Math.sin(a) * r, th, hh, len, -a);
+            if (cap) B.box(cap, fx + Math.cos(a) * r, y + yy + hh / 2 + .025, fz + Math.sin(a) * r, th + .06, .05, len + .02, -a); } };
+          B.add(CYL12, '#8f8c86', M(fx, y + .05, fz, 1.62, .1, 1.62));
           ring(.72, 16, .24, .34, .16, '#a19e98', '#b3b0b8');
-          B.add(CYL12, '#2f6aa8', M(x, y + .27, z, 1.34, .02, 1.34));
-          for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4, r = .35 + (i % 2) * .18; B.box('#9fd0ff', x + Math.cos(a) * r, y + .285, z + Math.sin(a) * r, .12, .01, .03, a); }
-          B.add(CYL12, '#b3b0b8', M(x, y + .6, z, .22, .8, .22)).add(CYL12, '#a19e98', M(x, y + .3, z, .34, .12, .34));
-          B.add(new THREE.CylinderGeometry(.5, .28, 1, 12), '#a19e98', M(x, y + .97, z, .72, .14, .72));
+          B.add(CYL12, '#2f6aa8', M(fx, y + .27, fz, 1.34, .02, 1.34));
+          for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4, r = .35 + (i % 2) * .18; B.box('#9fd0ff', fx + Math.cos(a) * r, y + .285, fz + Math.sin(a) * r, .12, .01, .03, a); }
+          B.add(CYL12, '#b3b0b8', M(fx, y + .6, fz, .22, .8, .22)).add(CYL12, '#a19e98', M(fx, y + .3, fz, .34, .12, .34));
+          B.add(new THREE.CylinderGeometry(.5, .28, 1, 12), '#a19e98', M(fx, y + .97, fz, .72, .14, .72));
           ring(.31, 12, 1.07, .06, .07, '#b3b0b8');
-          B.add(CYL12, '#4a8ac2', M(x, y + 1.075, z, .56, .02, .56));
-          B.add(CYL12, '#b3b0b8', M(x, y + 1.17, z, .1, .2, .1)).add(ICO, '#e8b923', M(x, y + 1.31, z, .12, .12, .12));
-          anim.fountains.push([x, y, z]); break;
+          B.add(CYL12, '#4a8ac2', M(fx, y + 1.075, fz, .56, .02, .56));
+          B.add(CYL12, '#b3b0b8', M(fx, y + 1.17, fz, .1, .2, .1)).add(ICO, '#e8b923', M(fx, y + 1.31, fz, .12, .12, .12));
+          anim.fountains.push([fx, y, fz]); break;
         }
         case 'lamp':
           B.box(iron, x, y + .06, z, .22, .12, .22).box(iron, x, y + .72, z, .07, 1.3, .07).box(iron, x, y + 1.4, z, .26, .04, .26).box(iron, x, y + 1.68, z, .24, .05, .24).add(CONE, iron, M(x, y + 1.8, z, .22, .18, .22));

@@ -12,7 +12,7 @@ const World = (() => {
   const WALK = [0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1];
   const MINI = ['#0d0b10', '#4c8a3a', '#57963f', '#b89a62', '#dccb8c', '#3b78c2', '#9b6b3c', '#8b8a94', '#3a3840', '#8c8475', '#5a5262', '#8f6238', '#a59a88'];
   // decorations show on the minimap only when they are big
-  const MINI_OBJ = { wreck: '#5a3a1e', berth: '#8a5a2b', seamark: '#e8b923', zonebuoy: '#e8b923', cargodrop: '#a8733a', digspot: '#6a4a2a', vat: '#a8733a', hopvine: '#5a8a3a', nestbox: '#c9a84a', kennel: '#8a5a2b', runealtar: '#b080e0', hotspot: '#c9965a', htrap: '#c9b98a', lumber: '#c9965a', patch: '#5a3a1e', agilog: '#8a5a2b', agilpart: '#8a5a2b', agilwall: '#8b8a94', stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
+  const MINI_OBJ = { wreck: '#5a3a1e', berth: '#8a5a2b', seamark: '#e8b923', zonebuoy: '#e8b923', cargodrop: '#a8733a', digspot: '#6a4a2a', vat: '#a8733a', hopvine: '#5a8a3a', nestbox: '#c9a84a', kennel: '#8a5a2b', runealtar: '#b080e0', hotspot: '#c9965a', htrap: '#c9b98a', lumber: '#c9965a', patch: '#5a3a1e', agilog: '#8a5a2b', agilpart: '#8a5a2b', fountainpart: '#6aa5e2', agilwall: '#8b8a94', stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
   const DECOR = new Set(['basket', 'stake', 'gobtower', 'totem', 'cage', 'gobhut', 'banner', 'bonepile', 'drum', 'hedge', 'washline', 'den', 'stump', 'mushrooms', 'hunterhut', 'trap', 'rockpile', 'wagon', 'table', 'chair', 'shelf', 'cupboard', 'fireplace', 'pots', 'plant', 'chest', 'altar', 'counter', 'hiderack', 'grindstone', 'grave', 'pew', 'ruin', 'fountain', 'lamp', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
   const ter = new Uint8Array(W * H), objs = new Array(W * H).fill(null);
   const mobSpawns = [], npcSpawns = [], reserved = new Set();
@@ -156,7 +156,9 @@ const World = (() => {
     furn(64, 66, 'pots'); furn(64, 67, 'chest');
     furn(75, 62, 'bed'); furn(78, 60, 'fireplace'); furn(77, 62, 'table', 'candle'); furn(76, 62, 'chair', 'e'); furn(78, 62, 'shelf', 'books'); furn(75, 60, 'plant');
     rugs.push([76, 60, 2, 2, '#6a3a5a']);
-    put(56, 45, 'fountain');
+    // the fountain in the very middle of the square, ringed by the four market stalls: it stands where four tiles meet
+    // and fills all four
+    { const f = put(56, 46, 'fountain', 'mid'); for (const [x, y] of [[57, 46], [56, 47], [57, 47]]) put(x, y, 'fountainpart').part = f; }
     npcSpawns.push(['elder', 58, 45], ['banker', 48, 40], ['shopkeeper', 63, 39], ['smith', 65, 54], ['cook', 44, 53], ['tanner', 73, 54], ['fisher', 59, 69]);
     // folk to talk to (and, for the light-fingered, to rob): villagers in the square, farmers in the fields, guards on watch
     npcSpawns.push(['villager', 57, 49, 'villager'], ['villager', 54, 47, 'villager2'], ['villager', 60, 46, 'villager3'],
