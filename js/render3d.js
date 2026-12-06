@@ -962,7 +962,7 @@ const Render = (() => {
         wallRelief(sr(fm), x, y, kind + 'up', WALL_H, h, upWin, true, faceOk, runOn);
         D.box('#4a2e18', x, WALL_H, y, 1.04, .08, 1.04); }
       // flower boxes under the windows of wooden houses
-      if (win && kind === 'wood') {
+      if (win && kind === 'wood' && !b.upper) {
         const [ox, oz] = !isIn(x + 1, y) ? [1, 0] : !isIn(x, y + 1) ? [0, 1] : !isIn(x - 1, y) ? [-1, 0] : !isIn(x, y - 1) ? [0, -1] : [0, 0], FB = sd(fm);
         if (ox || oz) { FB.box('#6b4423', x + ox * .6, .3, y + oz * .6, oz ? .6 : .14, .12, ox ? .6 : .14);
           for (let k = 0; k < 3; k++) FB.box(['#e85a6a', '#f2e15a', '#f08ab0'][(x + k) % 3], x + ox * .6 + oz * (k - 1) * .18, .4, y + oz * .6 + ox * (k - 1) * .18, .1, .08, .1); }

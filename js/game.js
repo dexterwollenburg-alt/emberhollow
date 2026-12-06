@@ -1095,7 +1095,10 @@ function nextErrand(n) {
 // reached the end of the walk: settle in to whatever comes next
 function npcArrive(n) {
   const t = n.target || {}; n.path = null;
-  if (t.sleep) { const s = t.sleep; n.sleep = s; n.work = { kind: 'sleep', bed: s.bed ? [s.bed.x, s.bed.y] : null }; n.wait = 1e9; return; }
+  // the stairs, as you take them: the foot of the stairs in the common room, then you are at the top (and the other way)
+  if (t.climb) { n.x = INN_TOP[0]; n.y = INN_TOP[1]; n.trail = [[n.x, n.y]]; n.target = { sleep: t.sleep }; if ((n.x === t.sleep.stand[0] && n.y === t.sleep.stand[1]) || !goTo(n, t.sleep.stand)) npcArrive(n); return; }
+  if (t.descend) { n.x = INN_FOOT[0]; n.y = INN_FOOT[1]; n.trail = [[n.x, n.y]]; n.target = null; n.wait = G.tick + rnd(1, 6); return; }
+  if (t.sleep) { const s = t.sleep; n.sleep = s; n.work = { kind: 'sleep', bed: s.bed ? [s.bed.x, s.bed.y] : null, top: s.top }; n.wait = 1e9; return; }
   if (n.role === 'trader') { n.work = t.work || null; if (!t.work) face(n, t.face[0], t.face[1]); n.wait = G.tick + (t.home ? rnd(25, 60) : rnd(8, 18)); return; }
   if (t.chat) {
     const m = t.chat; if (Math.max(Math.abs(m.x - n.x), Math.abs(m.y - n.y)) > 1 || m.chat) { n.wait = G.tick + 2; return; }
@@ -1128,10 +1131,33 @@ function stallFront(o) { if (o.y >= 96) return [o.x, o.y + 1]; const ax = 56.5 -
 // anyone else rolls out a bedroll on the floor. They get up again in the morning.
 // Larkford: the square round the bandstand, and the shops its folk drop into
 const TOWNS = { larkford: { x: 60, y: 103, r: 7, homes: [[52, 95], [66, 94], [48, 108], [72, 108], [59, 114]], ok: (x, y) => World.get(x, y) !== World.T.WATER } };
+// The inn's beds are bunks in the bunk room upstairs (a place of its own, see World.INN_UP): two to a bunk, the
+// second up the ladder. Guests walk to the foot of the stairs and arrive at the top, as you do.
+const INN_FOOT = [46, 54], INN_TOP = [154, 4], upstairs = n => n.x >= 140 && n.y < 20;
+function bunkFor(n) {
+  const up = World.buildings.find(q => q.upper); if (!up) return null;
+  G.bunks = G.bunks || new Map();
+  for (const i of up.tiles) {
+    const o = World.objs[i]; if (!o || o.t !== 'bunk') continue;
+    const who = G.bunks.get(o) || []; if (who.length >= 2) continue;
+    for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const x = o.x + a, y = o.y + c; if (!up.tiles.has(World.idx(x, y)) || !floorAt(x, y) || !standable(x, y, n)) continue;
+      who.push(n); G.bunks.set(o, who); return { stand: [x, y], bed: o, bunk: true, top: who.length === 2 ? 1.05 : .45 };
+    }
+  }
+  return null;
+}
+// give a bed (or a place in a bunk) back
+function freeBed(n, s) {
+  if (!s || !s.bed) return;
+  if (s.bunk) { const who = (G.bunks && G.bunks.get(s.bed)) || [], i = who.indexOf(n); if (i >= 0) who.splice(i, 1); }
+  else G.beds && G.beds.delete(s.bed);
+}
 function bedFor(n) {
   const b = n.role === 'folk' ? n.homeB : World.buildings[3];
   if (!b) return null;
   G.beds = G.beds || new Map();
+  if (b === World.buildings[3]) { const s = bunkFor(n); if (s) return s; }
   for (const i of b.tiles) {
     const o = World.objs[i]; if (!o || o.t !== 'bed' || G.beds.has(o)) continue;
     for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
@@ -1144,21 +1170,25 @@ function goToBed(n) {
   n.chat && n.chat.with && (n.chat.with.chat = null); n.chat = null; n.work = null;
   const s = bedFor(n);
   if (!s) { const t = n.town && spotIn(n.homeB, n); if (t && goTo(n, t)) { n.target = { sleep: { stand: t } }; return; } n.wait = G.tick + 10; return; }
+  // a bunk upstairs: first to the foot of the stairs, then up
+  if (s.bunk && !upstairs(n)) { n.target = { sleep: s, climb: true }; if (n.x === INN_FOOT[0] && n.y === INN_FOOT[1]) { npcArrive(n); return; } if (goTo(n, INN_FOOT)) return; }
   n.target = { sleep: s }; if (n.x === s.stand[0] && n.y === s.stand[1]) { npcArrive(n); return; }
   if (goTo(n, s.stand)) return;
   // no way to that spot (furniture in the way): find a corner at the inn instead
-  if (s.bed) G.beds.delete(s.bed);
+  freeBed(n, s);
   for (let k = 0; k < 6; k++) { const t = spotIn(World.buildings[3], n); if (t && goTo(n, t)) { n.target = { sleep: { stand: t } }; return; } }
   n.target = null; n.wait = G.tick + 10;
 }
 function wakeUp(n) {
-  if (n.sleep && n.sleep.bed) G.beds.delete(n.sleep.bed);
+  freeBed(n, n.sleep);
   n.sleep = null; n.work = null; n.target = null; n.wait = G.tick + rnd(1, 12);
+  // up in the bunk room: back to the top of the stairs and down
+  if (upstairs(n)) { n.target = { descend: true }; if ((n.x === INN_TOP[0] && n.y === INN_TOP[1]) || !goTo(n, INN_TOP)) npcArrive(n); }
 }
 function lifeStep(n) {
   if (n.role !== 'trader') {
     if (G.isNight && !n.sleep && !(n.target && n.target.sleep)) { goToBed(n); return; }
-    if (!G.isNight && (n.sleep || (n.target && n.target.sleep))) { if (n.target && n.target.sleep && n.target.sleep.bed && !n.sleep) G.beds.delete(n.target.sleep.bed); n.path = null; wakeUp(n); return; }
+    if (!G.isNight && (n.sleep || (n.target && n.target.sleep))) { if (n.target && n.target.sleep && !n.sleep) freeBed(n, n.target.sleep); n.path = null; wakeUp(n); return; }
     if (n.sleep) return;
   }
   if (n.chat) {

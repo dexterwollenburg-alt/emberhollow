@@ -112,19 +112,29 @@ const World = (() => {
     const smithy = building({ parts: [{ x: 61, y: 51, w: 8, h: 6 }], floor: T.STONE, door: [64, 51], roof: '#5a5560', sign: ['sword', '#cfd5dd'], chimney: [61, 55] });
     const inn = building({ parts: [{ x: 42, y: 51, w: 10, h: 7, ht: 4 }, { x: 42, y: 51, w: 5, h: 11, ht: 4 }], floor: T.WOOD, door: [48, 51], roof: '#a8463a', sign: ['meat', '#a5602f'], chimney: [42, 53], porch: { x: 47, y: 50, w: 3, h: 1 } });
     const tannery = building({ parts: [{ x: 71, y: 51, w: 6, h: 6, ridge: 'z' }], floor: T.WOOD, door: [73, 51], roof: '#8a5a2b', sign: ['hide', '#a8703c', '#8f5c2e'] });
-    const elder = building({ parts: [{ x: 34, y: 39, w: 7, h: 6 }, { cx: 33.5, cy: 41.5, r: 2.4, ht: 2.7 }], floor: T.WOOD, door: [38, 44], roof: '#c9a24f', sign: ['scroll'], chimney: [37, 39] });
+    const elder = building({ parts: [{ x: 34, y: 39, w: 7, h: 6 }, { cx: 33.5, cy: 41.5, r: 2.4, ht: 2.7 }], floor: T.WOOD, door: [38, 44], roof: '#c9a24f', sign: ['scroll'], chimney: [37, 39], sleep: ['Elder Maren'] });
     const chapel = building({ parts: [{ x: 46, y: 27, w: 6, h: 9, ridge: 'z' }, { x: 46, y: 33, w: 3, h: 3, ht: 3.6, roof: 'spire' }], floor: T.STONE, door: [50, 35], roof: '#4a4a5a', kind: 'stone' });
-    const cot1 = building({ parts: [{ x: 66, y: 58, w: 5, h: 4 }], floor: T.WOOD, door: [67, 58], roof: '#9a6a3a', chimney: [70, 59] });
-    const cot2 = building({ parts: [{ x: 62, y: 28, w: 5, h: 5, ridge: 'z' }, { x: 64, y: 31, w: 3, h: 3, ht: 2.2 }], floor: T.WOOD, door: [62, 30], roof: '#6a4a7a' });
-    const cot3 = building({ parts: [{ x: 44, y: 64, w: 5, h: 4 }, { cx: 48.5, cy: 65.5, r: 1.6, ht: 2.3 }], floor: T.WOOD, door: [46, 67], roof: '#7a6a3a' });
-    const cot4 = building({ parts: [{ x: 74, y: 59, w: 6, h: 5, ridge: 'z' }], floor: T.WOOD, door: [76, 59], roof: '#4a6a8a', chimney: [79, 61] });
-    const hut = building({ parts: [{ x: 62, y: 65, w: 4, h: 4, ridge: 'z' }], floor: T.WOOD, door: [62, 67], roof: '#5a7a8a', sign: ['fish', '#8fa7b8'] });
+    const cot1 = building({ parts: [{ x: 66, y: 58, w: 5, h: 4 }], floor: T.WOOD, door: [67, 58], roof: '#9a6a3a', chimney: [70, 59], sleep: ['Farmer', 'Farmer'] });
+    const cot2 = building({ parts: [{ x: 62, y: 28, w: 5, h: 5, ridge: 'z' }, { x: 64, y: 31, w: 3, h: 3, ht: 2.2 }], floor: T.WOOD, door: [62, 30], roof: '#6a4a7a', sleep: ['Apothecary Sorrel', 'Gardener Tamsin'] });
+    const cot3 = building({ parts: [{ x: 44, y: 64, w: 5, h: 4 }, { cx: 48.5, cy: 65.5, r: 1.6, ht: 2.3 }], floor: T.WOOD, door: [46, 67], roof: '#7a6a3a', sleep: ['Forester Hale', 'Huntsman Brack'] });
+    const cot4 = building({ parts: [{ x: 74, y: 59, w: 6, h: 5, ridge: 'z' }], floor: T.WOOD, door: [76, 59], roof: '#4a6a8a', chimney: [79, 61], sleep: ['Bowyer Fenn', 'Archer Lin'] });
+    const hut = building({ parts: [{ x: 62, y: 65, w: 4, h: 4, ridge: 'z' }], floor: T.WOOD, door: [62, 67], roof: '#5a7a8a', sign: ['fish', '#8fa7b8'], sleep: ['Old Gil', 'Diver Marisol'] });
+    // small cottages out round the island for the folk who work away from the village, two or three to a house, so not
+    // everyone sleeps at the inn. (sleep: who has a bed there; the PC version names them on the beds)
+    const cottages = [
+      [{ parts: [{ x: 20, y: 61, w: 5, h: 4 }], door: [20, 62], roof: '#7a5a3a', chimney: [24, 64], sleep: ['Firekeeper Ash', 'joiner', 'Forager Wren'] }, [[22, 62, 'bed'], [23, 62, 'bed'], [23, 63, 'bed'], [21, 63, 'table', 'candle']]],
+      [{ parts: [{ x: 33, y: 55, w: 5, h: 4 }], door: [37, 56], roof: '#6a5a6a', sleep: ['Sergeant Bram', 'Slayer Master Vey', 'Magus Ilse'] }, [[34, 56, 'bed'], [34, 57, 'bed'], [35, 57, 'bed'], [36, 57, 'chest']]],
+      [{ parts: [{ x: 33, y: 15, w: 5, h: 4, ridge: 'z' }], door: [35, 18], roof: '#5a6a4a', chimney: [33, 15], sleep: ['Runewright Corvin', 'Coach Pell', 'Miner Dunn'] }, [[34, 16, 'bed'], [35, 16, 'bed'], [36, 16, 'bed'], [36, 17, 'table', 'candle']]],
+      [{ parts: [{ x: 34, y: 76, w: 5, h: 4 }], door: [34, 77], roof: '#8a6a4a', sleep: ['Antiquarian Fenn', 'Builder Moss'] }, [[37, 77, 'bed'], [37, 78, 'bed'], [35, 78, 'shelf', 'books']]],
+      [{ parts: [{ x: 70, y: 25, w: 5, h: 4 }], door: [70, 26], roof: '#4a6a7a', chimney: [74, 28], sleep: ['Shipwright Odell', 'Harbourmaster Quint', 'Beastkeeper Wren'] }, [[72, 26, 'bed'], [73, 26, 'bed'], [73, 27, 'bed'], [71, 27, 'chest']]],
+    ].map(([spec, stuff]) => { const b = building(Object.assign({ floor: T.WOOD }, spec)); b.stuff = stuff; return b; });
     // little lanes from each door to the nearest road
     const lane = pts => road(pts, .55, true);
     lane([[50, 44], [51, 45.5]]); lane([[63, 45], [62, 46]]); lane([[48, 50], [48, 48]]); lane([[73, 50], [73, 49]]);
     lane([[38, 45], [38, 46.5]]); lane([[50, 36], [53, 37], [57, 36]]); lane([[67, 57], [62, 57.5], [58, 57]]); lane([[61, 30], [57, 30.5]]);
     lane([[46, 68], [50, 66], [56, 64]]); lane([[61, 67], [58, 68]]); lane([[76, 58], [78, 55], [78, 51], [76, 48.5]]);
     // --- furniture ---
+    for (const b of cottages) { for (const [x, y, t, k] of b.stuff) furn(x, y, t, k); delete b.stuff; }
     put(46, 39, 'bank'); put(50, 39, 'bank'); furn(51, 42, 'plant'); furn(45, 44, 'cupboard'); furn(45, 45, 'chest'); furn(47, 45, 'shelf', 'books'); furn(44 + 1, 39, 'shelf', 'coins');
     rugs.push([46, 40, 4, 2, '#7a2a2a']);
     furn(62, 38, 'shelf', 'jars'); furn(64, 38, 'shelf', 'bolts'); furn(62, 39, 'counter'); furn(64, 39, 'counter'); furn(61, 41, 'barrel'); furn(65, 41, 'barrel'); furn(67, 40, 'crate'); furn(66, 39, 'crate'); furn(61, 38, 'pots');
@@ -148,7 +158,7 @@ const World = (() => {
     put(56, 45, 'fountain');
     npcSpawns.push(['elder', 58, 45], ['banker', 48, 40], ['shopkeeper', 63, 39], ['smith', 65, 54], ['cook', 44, 53], ['tanner', 73, 54], ['fisher', 59, 69]);
     // folk to talk to (and, for the light-fingered, to rob): villagers in the square, farmers in the fields, guards on watch
-    npcSpawns.push(['villager', 57, 49, 'villager'], ['villager', 54, 47, 'villager2'], ['villager', 60, 46, 'villager3'], ['villager', 55, 51, 'villager4'], ['villager', 55, 43, 'villager3'], ['villager', 58, 53, 'villager2'], ['villager', 64, 47, 'villager'],
+    npcSpawns.push(['villager', 57, 49, 'villager'], ['villager', 54, 47, 'villager2'], ['villager', 60, 46, 'villager3'],
       ['farmer', 82, 40, 'farmer'], ['farmer', 86, 37, 'farmer2'], ['guard', 49, 45, 'guard'], ['guard', 70, 47, 'guard']);
     // --- the island's teachers: one for every skill, each where that skill is learned ---
     // a Woodsman's Camp cleared in the West Woods, for woodcutting, firemaking and fletching
@@ -500,7 +510,7 @@ const World = (() => {
       put(56, 123, 'spinwheel'); put(57, 125, 'spinwheel'); put(61, 123, 'loom'); put(62, 125, 'loom'); spawn(['weaver', 59, 124]);
       put(60, 114, 'bandstand'); spawn(['bard', 62, 113]);
       // townsfolk who potter about Larkford, and stop to listen (and tip) when someone plays
-      spawn(['villager', 57, 112, 'villager2'], ['villager', 63, 110, 'villager3'], ['villager', 55, 115, 'villager4'], ['villager', 66, 114, 'villager'], ['villager', 61, 118, 'villager2'], ['villager', 52, 111, 'villager3'], ['villager', 67, 120, 'villager4']);
+      spawn(['villager', 57, 112, 'villager2'], ['villager', 63, 110, 'villager3'], ['villager', 66, 114, 'villager'], ['villager', 52, 111, 'villager4']);
       for (const [x, y, t, k] of [[56, 111, 'lamp'], [64, 117, 'lamp'], [55, 117, 'bench'], [65, 111, 'bench'], [57, 109, 'well'], [44, 115, 'wagon'], [76, 121, 'scrapheap', 'heap'], [77, 118, 'scrapheap', 'heap'], [76, 124, 'scrapheap', 'heap'], [43, 119, 'crate', 'pair'], [53, 109, 'barrel']]) { clear(x, y); put(x, y, t, k); }
       deco(58, 108, 'sign', 'Larkford. Candles, scrolls, trade, tinkering and weaving. The bandstand is free to play.');
       // --- the pastures and the flax field ---
@@ -539,7 +549,7 @@ const World = (() => {
       clear(9, 136); set(9, 136, T.ROCKY); put(9, 136, 'cavemouth'); reserved.add(idx(9, 137)); spawn(['caver', 11, 137]);
       deco(12, 135, 'sign', 'The cave mouth. Spelunking lessons from Caver Dunstan. Bring a light for the deeper passages.');
       // --- Star Hill ---
-      lb({ parts: [{ x: 89, y: 108, w: 6, h: 4 }, { cx: 95.6, cy: 109.6, r: 1.6, ht: 2.6 }], floor: T.STONE, door: [91, 111], roof: '#2a3a6a', sign: ['star'] });
+      lb({ parts: [{ x: 89, y: 108, w: 6, h: 4 }, { cx: 95.6, cy: 109.6, r: 1.6, ht: 2.6 }], floor: T.STONE, door: [91, 111], roof: '#2a3a6a', sign: ['star'], sleep: ['Stargazer Orrin'] });
       put(90, 109, 'stardesk'); for (const [x, y] of [[90, 105], [94, 105]]) { clear(x, y); put(x, y, 'telescope'); }
       spawn(['stargazer', 92, 105]); deco(87, 106, 'sign', 'Star Hill. Astronomy lessons from Stargazer Orrin. The stars come out at night.');
       // --- the Glassworks on the dunes, and the lagoon pier ---
@@ -890,17 +900,14 @@ const World = (() => {
       mobs('rat', [[149, 143], [156, 143], [147, 145]]);
     }
     // the inn's upper floor: the bunk room, a place of its own laid out over the inn's floor plan (shifted by INN_UP).
-    // As in RuneScape you click the stairs and arrive at the top. Twenty bunk beds, two to a bunk, for everyone who
-    // sleeps at the inn, with candles on a table or two and a chest at the end of the wing
+    // As in RuneScape you click the stairs and arrive at the top. Six bunk beds, two to a bunk, in three small rooms
+    // (the north-west, the north-east and the end of the wing), for those with no house of their own
     {
       const [OX, OY] = INN_UP, at = (x, y) => [x + OX, y + OY];
       building({ parts: [{ x: 42 + OX, y: 51 + OY, w: 10, h: 7 }, { x: 42 + OX, y: 51 + OY, w: 5, h: 11 }], floor: T.WOOD, roof: '#a8463a', upper: true });
       const st = put(...at(45, 54), 'way', 'inn_down'); for (const x of [43, 44]) put(...at(x, 54), 'stairpart').part = st;
-      for (let x = 43; x <= 50; x++) put(...at(x, 52), 'bunk');
-      for (let x = 46; x <= 50; x++) put(...at(x, 56), 'bunk');
-      for (let y = 56; y <= 60; y++) put(...at(43, y), 'bunk');
-      for (const y of [58, 59]) put(...at(45, y), 'bunk');
-      put(...at(50, 54), 'table', 'candle'); put(...at(45, 60), 'table', 'candle'); put(...at(45, 57), 'chest');
+      for (const [x, y] of [[43, 52], [44, 52], [49, 52], [50, 52], [43, 59], [43, 60]]) put(...at(x, y), 'bunk');
+      put(...at(46, 52), 'table', 'candle'); put(...at(50, 55), 'chest'); put(...at(45, 60), 'table', 'candle'); put(...at(48, 56), 'plant');
     }
     // the Glowworm Grotto, off the north side of the mine: copper and tin, button mushrooms, and a still pool with fish
     {

@@ -5,7 +5,7 @@
 // in a sandbox with a stand-in for the browser, builds the world exactly as the game does, and writes:
 //   world.json      the tile grid (terrain ids), the land heights at tile corners, and the region labels
 //   objects.json    every object on the map (trees, rocks, fishing spots, furniture, ...) with its kind and name
-//   buildings.json  every building: parts, tiles, door, roof colour, sign, chimney, porch
+//   buildings.json  every building: parts, tiles, door, roof colour, sign, chimney, porch, who sleeps there
 //   npcs.json       people and monster spawn points with names
 //   items.json, skills.json, shops.json   the tables
 // Usage: node tools/export-data.js [outDir]   (default: ../Emberhollow-PC/data next to this repo)
@@ -51,7 +51,7 @@ const X = vm.runInContext(`(() => {
     objects.push(r);
   }
   const buildings = World.buildings.map((b, i) => ({ id: i, x: b.x, y: b.y, w: b.w, h: b.h, door: [b.dx, b.dy], floor: b.floor, roof: b.roof || null,
-    kind: b.kind || null, sign: b.sign || null, chimney: b.chimney || null, porch: b.porch || null, out: b.out || null,
+    kind: b.kind || null, sign: b.sign || null, chimney: b.chimney || null, porch: b.porch || null, out: b.out || null, sleep: b.sleep || null, upper: !!b.upper,
     parts: b.parts, tiles: [...b.tiles].map(t => [t % W, (t / W) | 0]) }));
   const npcs = World.npcSpawns.map(([type, x, y, look]) => ({ type, x, y, look: look || null,
     name: (typeof NPCS !== 'undefined' && NPCS[type] && NPCS[type].name) || type, desc: (typeof NPCS !== 'undefined' && NPCS[type] && NPCS[type].desc) || '' }));
