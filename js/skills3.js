@@ -408,7 +408,7 @@ function useNest(o) {
     const B = BEASTS[h.id];
     if (Date.now() < h.at) { const m = Math.ceil((h.at - Date.now()) / 60000); msg(`Your ${B.name.toLowerCase()} is not ready yet. About ${m} minute${m > 1 ? 's' : ''} to go.`); return; }
     delete P.flags.hatch; beasts()[h.id] = beasts()[h.id] || { f: 0 }; addXp('beastcraft', B.xp); Sfx.play('chime'); fx(o.x, o.y, 'level', 16, '#e8dcc0');
-    if (!P.flags.pet) { P.flags.pet = h.id; questMsg(`Your ${B.name.toLowerCase()} is ready, and follows you out of the pen! It ${B.job}.`); }
+    if (!P.flags.pet) { P.flags.pet = h.id; questMsg(`Your ${B.name.toLowerCase()} is ready, and follows you out of the pen! It ${B.job}.`); if (P.lessons.beastcraft === 1) setTimeout(() => questMsg(`Beastcraft lesson: now tap your ${B.name.toLowerCase()} and pick Feed.`), 0); }
     else questMsg(`Your ${B.name.toLowerCase()} is ready! It waits in the kennel until you call it.`);
     return;
   }
@@ -551,6 +551,8 @@ def('fried_egg', 'Fried egg', ['egg', '#f8e060'], 10, { heal: 3, desc: 'Sunny si
 RECIPES.push({ id: 'cook_egg', station: 'range', skill: 'cooking', lvl: 1, xp: 12, in: [['egg', 1]], out: ['fried_egg', 1], ticks: 3, stop: 20, verb: 'cook' });
 // the lesson: an egg, a pail of milk, and a pup raised in the nest box
 const HUSB_STEPS = [['husbEgg', 'collect an egg from the hen house'], ['husbMilk', 'milk a cow']];
+// the Beastcraft lesson: raise the pup, then feed it once
+LESSON_GATE.beastcraft = () => !!beasts().hound && (beasts().hound.f || 0) > 0;
 LESSON_GATE.husbandry = () => HUSB_STEPS.every(([f]) => P.flags[f]);
 function husbStep(flag) {
   const first = !P.flags[flag]; P.flags[flag] = 1;
@@ -600,13 +602,13 @@ SHOPS.ships = { name: "Odell's Chandlery", stock: ['nails', 'plank', 'oak_plank'
 SHOPS.digs = { name: "Fenn's Field Supplies", stock: ['spade'] };
 SHOPS.brews = { name: "Hollis's Brewhouse", stock: ['barley', 'hops', 'barley_seed', 'hop_seed'] };
 SHOPS.stock = { name: "Hester's Dairy", stock: ['pail', 'shears'] };
-SHOPS.beasts = { name: "Wren's Menagerie", stock: ['hound_pup', 'magpie_egg', 'otter_kit', 'mole_kit', 'raw_beef', 'raw_chicken'] };
+SHOPS.beasts = { name: "Wren's Menagerie", stock: ['hound_pup', 'raw_beef', 'raw_chicken'] }; // (magpies, otters and moles are the mainland's)
 SHOPS.general.stock.push('spade');
 LESSONS.push(
   ['sailing', 'shipwright', 'The east dock, below the lighthouse', 'Board the skiff at the end of the dock and salvage the driftwood tangle just north of it, or chart a buoy.'],
   ['archaeology', 'antiquarian', 'The Barrow Field, south of the West Woods', 'Dig up a find at an old midden, clean it at the finds bench, and give what it turns out to be to Fenn.'],
   ['brewing', 'brewer', 'The brewhouse, north of the chapel', 'Brew a vat of barley ale, wait a minute for it to work, then fill your tankards from it.'],
-  ['beastcraft', 'beastkeeper', 'The beast pens, on the eastern meadows', 'Raise your hound pup in the nest box.'],
+  ['beastcraft', 'beastkeeper', 'The beast pens, on the eastern meadows', 'Raise your hound pup in the nest box, then feed it some raw meat.'],
   ['husbandry', 'stockwoman', 'The farm, by the gate into the cow field', 'Collect an egg from the hen house and milk a cow with your pail.'],
 );
 TEACH.sailing = [['Every islander should know how to handle a boat. I will lend you my old skiff. Tap the mooring post at the end of the dock and pick Board.',
@@ -624,11 +626,12 @@ TEACH.brewing = [['Brewing is patience. Put the makings in a vat, seal it, and c
   'Then leave it be. When it has worked, tap the vat again and pick Fill-tankards. One vat fills four tankards, so keep four spaces free.',
   'Bring one tankard back to me, so I can taste it. The rest are yours: tap a tankard in your pack and pick Drink. It heals a little and lifts a skill or two for a while, but the lift wears off a level a minute.',
   "Hops, berries, crab-apples and the farm's honeycomb make stronger brews. Grow barley and hops in any garden patch, pick hops off my vines, or buy them from me. Here, two sheaves of barley for your first vat."], [['barley', 2]]];
-TEACH.beastcraft = [['Every creature in these pens was raised from an egg or a scrap of a thing. Raise one yourself and it will stay by you.',
+TEACH.beastcraft = [['Every creature in these pens was raised from an egg or a scrap of a thing. Raise one yourself and it will stay by you, and work for you.',
   'Tap my nest box and pick Raise to settle an egg or a young animal in it. Wait, then tap it again and pick Collect, and it is yours.',
-  'Only one comes out with you at a time; the rest wait in the kennel. Tap the kennel to call another.',
-  'Feed your companion raw meat or fish to train it: tap it and pick Feed. Each one helps its own way: hounds fight, magpies find shiny things, otters fish.',
-  'Here is a pup. Put it in the nest box and it will be ready in a minute.'], [['hound_pup', 1]]];
+  'Only one comes out with you at a time; the rest wait in the kennel. Tap the kennel to call another, or tap your companion and pick Dismiss to send it home.',
+  'Feed your companion raw meat or fish to train it: tap it and pick Feed. Feed it well and it grows up, and grown, it works the harder.',
+  'Each one helps its own way. Hounds fight beside you. Magpies, otters, moles and stranger things wait on the mainland, for when you know more.',
+  'Here is a pup and some raw chicken. Put the pup in the nest box: it will be ready in a minute. Then give it its first meal.'], [['hound_pup', 1], ['raw_chicken', 2]]];
 TEACH.husbandry = [['Animal husbandry is keeping the farm animals well, so they keep you: eggs, milk and wool.',
   'The hens are in the pen at the top of the farm. Tap the hen house and pick Collect-eggs. Fry an egg on a range and it makes a fine breakfast.',
   'Then take this pail into the cow field, tap a cow and pick Milk. A pail of milk heals you, and you keep the pail to fill again.',
@@ -645,7 +648,7 @@ Object.assign(NPCS, {
   stockwoman: { name: 'Stockwoman Hester', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Straw in her hair and a milk pail on her arm.',
     act: [() => teach('stockwoman'), () => UI.openShop('stock'), () => UI.talk('Stockwoman Hester', ['Be gentle with the cows. A cow that knows you gives her milk easily.', 'The better you know your animals, the more they give you: a second egg, now and then.', 'Fried eggs and a pail of milk. There is no better start to a day of work.', 'Wren down at the beast pens raises companions. I raise animals for the farm. Different trades, both worth learning.'])] },
   beastkeeper: { name: 'Beastkeeper Wren', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A magpie sits on her shoulder, eyeing your buttons.',
-    act: [() => teach('beastkeeper'), () => UI.openShop('beasts'), () => UI.talk('Beastkeeper Wren', ['Sea eagles nest out on Gull Isle, if you can get there. And they say there are drake eggs in the oldest wrecks and vaults.', 'A companion you feed well grows up, and works the harder for it.'])] },
+    act: [() => teach('beastkeeper'), () => UI.openShop('beasts'), () => UI.talk('Beastkeeper Wren', ['A hound bites whatever you are fighting. It will not start a fight of its own, mind.', 'Feed a young one twenty meals and it is grown. The better the meat, the more you learn from feeding it.', 'Stockwoman Hester up at the farm keeps the hens and cows. I raise the ones that come with you.', 'Sea eagles nest out on Gull Isle, if you can get there. And they say there are drake eggs in the oldest wrecks and vaults.', 'A companion you feed well grows up, and works the harder for it.'])] },
 });
 Object.assign(OBJ_NAME, { hopbasket: 'Basket of hops', slipway: 'Slipway', zonebuoy: 'Buoy', sieve: 'Sieve', dugsoil: 'Spoil heap' });
 Object.assign(OBJ_DESC, { hopbasket: 'A wicker basket heaped with fresh-picked hops. Hollis counts them, so leave them be.', slipway: 'A boat taking shape on the slipway, all ribs and no planks yet.', zonebuoy: 'A buoy marking the edge of deeper water.', sieve: 'A sieve on a frame, for sifting the spoil.', dugsoil: 'A heap of earth dug out of the trenches.' });
