@@ -3514,6 +3514,9 @@ const Render = (() => {
     if (a.kind === 'make') { const st = a.r.station, M = MAKE_POSE[st] || [st === 'anvil' ? 'smith' : st === 'furnace' ? 'smelt' : st === 'range' ? 'stir' : 'craft', st === 'anvil' ? 'hammer' : null];
       return { kind: M[0], tool: M[1], face: a.obj.x != null ? [a.obj.x, a.obj.y] : null }; }
     if (a.kind === 'fire' || a.kind === 'plant' || a.kind === 'harvest') return { kind: 'kneel', face: a.obj ? [a.obj.x, a.obj.y] : null };
+    // on the net you face it all the way: up the near side, then over the top and back down the far side facing it still
+    if (a.kind === 'agil' && a.ob.t === 'agilnet') { const [ax, ay] = a.ob.at, [fx, fy] = a.ob.from, dx = Math.sign(ax - fx), dy = Math.sign(ay - fy), up = a.i < 3 ? 1 : -1;
+      return { kind: 'netclimb', down: up < 0, face: [ax + dx * up * 60, ay + dy * up * 60], agil: true }; }
     if (a.kind === 'agil') { const t = a.ob.t; return { kind: t === 'agilog' ? 'balance' : t === 'agilnet' ? 'climb' : t === 'agilrope' ? (a.i > 0 && a.i < a.ob.path.length ? 'swing' : 'reach') : 'vault', agil: true }; }
     if (a.kind === 'tele') return { kind: 'reach' };
     if (a.kind === 'offer') return { kind: 'kneel', face: [a.obj.x, a.obj.y] };
@@ -3776,7 +3779,10 @@ const Render = (() => {
       // crawling through a squeeze, flat on the belly (the body is laid down elsewhere)
       else if (k === 'crawl') { const t = now / 180; p.crawl = true; p.rx = -2.6 + Math.sin(t) * .5; p.lx = -2.6 - Math.sin(t) * .5; p.re = p.le = -.3; p.legs = Math.sin(t) * .4; p.hx = -.9; }
       // on a balance log: arms out wide, the body wobbling a little from side to side as you step
-      else if (k === 'balance') { const t = now / 330 + seed, w = Math.sin(t) * .22; p.lx = -.15; p.rx = -.15; p.lz = 1.35 + w; p.rz = -1.35 + w; p.le = p.re = -.12; p.hx = -.12; p.tx = .06; p.ty = w * .5; }
+      else if (k === 'balance') { const t = now / 330 + seed, w = Math.sin(t) * .2; p.lx = p.rx = 0; p.lz = -1.5 + w; p.rz = 1.5 + w; p.le = p.re = 0; p.hx = -.12; p.tx = .04; p.ty = w * .5; }
+      // on the climbing net: leaning in to it, hands out in front gripping the rope one over the other, feet finding the
+      // strands; going down the far side the same, played backwards
+      else if (k === 'netclimb') { const t = (work.down ? -now : now) / 200, s = Math.sin(t); p.rx = -1.85 + s * .3; p.lx = -1.85 - s * .3; p.re = -.55 - Math.max(0, s) * .45; p.le = -.55 - Math.max(0, -s) * .45; p.rz = -.12; p.lz = .12; p.legs = .35 + s * .35; p.tx = .28; p.hx = work.down ? .15 : -.15; }
       // on the rope swing: both hands high on the rope, knees drawn up as you fly out over the water
       else if (k === 'swing') { const t = now / 260; p.rx = p.lx = -2.95; p.re = p.le = -.15; p.rz = -.08; p.lz = .08; p.legs = .75 + Math.sin(t) * .1; p.tx = -.08 + Math.sin(t) * .05; p.hx = .12; }
       // over the low wall: hands down on the top, a hop over
@@ -3784,7 +3790,7 @@ const Render = (() => {
       // climbing: hands reaching up one over the other
       else if (k === 'climb') { const t = now / 200; p.rx = -2.7 + Math.sin(t) * .35; p.lx = -2.7 - Math.sin(t) * .35; p.re = -.4 - Math.max(0, Math.sin(t)) * .5; p.le = -.4 - Math.max(0, -Math.sin(t)) * .5; p.rz = -.2; p.lz = .2; p.legs = Math.sin(t) * .5; p.hx = -.3; }
       // edging along a ledge, back to the wall, arms spread against the rock
-      else if (k === 'ledge') { const t = now / 300; p.lx = -.2; p.rx = -.2; p.lz = 1.2 + Math.sin(t) * .1; p.rz = -1.2 + Math.sin(t) * .1; p.le = p.re = -.2; p.tx = -.12; p.legs = Math.abs(Math.sin(t)) * .3; }
+      else if (k === 'ledge') { const t = now / 300; p.lx = -.2; p.rx = -.2; p.lz = -1.2 + Math.sin(t) * .1; p.rz = 1.2 + Math.sin(t) * .1; p.le = p.re = -.2; p.tx = -.12; p.legs = Math.abs(Math.sin(t)) * .3; }
       // pulling a plant: a firm two-handed tug
       else if (k === 'pull') { const u = (now % 1100) / 1100, q = u < .6 ? ease(u / .6) : 1 - ease((u - .6) / .4); p.rx = p.lx = mix(-.6, -1.2, q); p.re = p.le = -.5; p.rz = -.15; p.lz = .15; p.tx = mix(.45, .05, q); p.legs = .35; }
       else if (k === 'smith') { const [a, hit] = swingCurve((now % 700) / 700, -1.9, -.6, -.8); p.rx = a; p.re = -1.2 * (1 - hit) - .25; p.lx = -.7; p.le = -.8; p.lz = .2; p.tx = .1 + hit * .12; }
@@ -4063,6 +4069,12 @@ const Render = (() => {
         else if (P._lyOn) { P._ly += (y - P._ly) * Math.min(1, dt * 9); if (Math.abs(P._ly - y) < .02) P._lyOn = false; else y = P._ly; }
       }
       const work = e === P ? playerWork() : npcWork(e);
+      // on the climbing net, kept up against it so the hands and feet are on the rope: the higher you are, the closer
+      // in to the ridge, since the two faces lean together
+      if (work && work.kind === 'netclimb' && P.action && P.action.ob) { const [ax, az] = P.action.ob.at, L = Math.max(0, (P._ly != null ? P._ly : y) - heightAt(ax, az)),
+        r = .62 * Math.max(0, 1 - L / 1.55) * .9 + .14;
+        if (Math.abs(x - ax) > r && Math.abs(x - ax) < 1.2 && Math.abs(z - az) < .3) x = ax + Math.sign(x - ax) * r;
+        if (Math.abs(z - az) > r && Math.abs(z - az) < 1.2 && Math.abs(x - ax) < .3) z = az + Math.sign(z - az) * r; }
       let yawTo = e.free && !e.blendAt && e.yaw != null ? e.yaw : dirYaw(e.dir);
       if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
       if (e !== P && UI.dlg && UI.dlg.npc === e) { const qx = P.fx != null ? P.fx : P.x, qz = P.fy != null ? P.fy : P.y; if (Math.hypot(qx - x, qz - z) > .2) yawTo = Math.atan2(qx - x, qz - z); }
