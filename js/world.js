@@ -22,7 +22,9 @@ const World = (() => {
   const obj = (x, y) => inb(x, y) ? objs[idx(x, y)] : null;
   // while the player is out in a boat, the game swaps in a test where only open water can be crossed
   let sea = null;
-  const blocked = (x, y) => sea ? sea(x, y) : !inb(x, y) || !WALK[ter[idx(x, y)]] || !!objs[idx(x, y)];
+  // plots dug into the ground (farm beds, crop rows, herb patches, graves) can be walked over, like the earth they are
+  const FLAT = new Set(['patch', 'crop', 'herbpatch', 'grave']);
+  const blocked = (x, y) => sea ? sea(x, y) : !inb(x, y) || !WALK[ter[idx(x, y)]] || (!!objs[idx(x, y)] && !FLAT.has(objs[idx(x, y)].t));
   function set(x, y, t) { if (inb(x, y)) ter[idx(x, y)] = t; }
   function rect(x, y, w, h, t) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, t); }
   function ellipse(cx, cy, rx, ry, fn) { for (let y = Math.floor(cy - ry * 1.6); y <= cy + ry * 1.6; y++) for (let x = Math.floor(cx - rx * 1.6); x <= cx + rx * 1.6; x++) { const v = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; fn(x, y, v); } }

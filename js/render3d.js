@@ -177,10 +177,17 @@ const Render = (() => {
     }
   }
   const ch = (i, j) => corner[Math.max(0, Math.min(World.H, j)) * (World.W + 1) + Math.max(0, Math.min(World.W, i))];
+  // plots set into the ground: the part of the tile (u0, u1, v0, v1, measured from its west and north edges) that is
+  // dug out SINK deep and floored with bare earth, so farmland and graves are earth you walk over, not boxes on the grass
+  const PLOTS = { crop: [.05, .95, .1, .9], patch: [.05, .95, .05, .95], herbpatch: [.16, .84, .16, .84], grave: [.26, .74, .42, .98] }, SINK = .09;
+  const plotAt = (tx, tz) => { const o = World.obj(tx, tz); return o && PLOTS[o.t] || null; };
   function heightAt(x, z) {
-    if (World.get(Math.round(x), Math.round(z)) === T.BRIDGE) return .06; // walking on the dock's planks
+    const tx = Math.round(x), tz = Math.round(z);
+    if (World.get(tx, tz) === T.BRIDGE) return .06; // walking on the dock's planks
     const fx = x + .5, fz = z + .5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-    return (ch(i, j) * (1 - u) + ch(i + 1, j) * u) * (1 - v) + (ch(i, j + 1) * (1 - u) + ch(i + 1, j + 1) * u) * v;
+    const h = (ch(i, j) * (1 - u) + ch(i + 1, j) * u) * (1 - v) + (ch(i, j + 1) * (1 - u) + ch(i + 1, j + 1) * u) * v;
+    const r = plotAt(tx, tz); if (r) { const pu = x - tx + .5, pv = z - tz + .5; if (pu > r[0] && pu < r[1] && pv > r[2] && pv < r[3]) return h - SINK; }
+    return h;
   }
 
   // The ground texture atlas holds every tile picture (with grass edges baked in) at 16x16.
@@ -340,8 +347,8 @@ const Render = (() => {
       #include <opaque_fragment>`);
   }
   function buildGround() {
-    const pos = [], uv = [], col = [], idx = [], wpos = [], wuv = [], fpos = [];
-    let n = 0;
+    const pos = [], uv = [], col = [], idx = [], wpos = [], wuv = [], fpos = [], plotPos = [], plotCol = [], plotIdx = [];
+    let n = 0, pn = 0;
     const c = new THREE.Color();
     for (let y = 0; y < World.H; y++) for (let x = 0; x < World.W; x++) {
       const t = World.get(x, y);
@@ -360,8 +367,28 @@ const Render = (() => {
       if (GRASSY(t) || t === T.ROCKY) k *= 1 + Math.min(.12, e * .04);
       for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) { const q = k * ao(cx, cy); let tn = [1, 1, 1];
         if (blendT(t) >= 0 && x < 140) { grassTint(cx - .5, cy - .5, _gt); const ga = Math.max(0, Math.min(1, grassAt(cx - .5, cy - .5))); tn = [0, 1, 2].map(z => 1 + (_gt[z] - 1) * ga); } col.push(q * (1 + w * .07) * tn[0], q * (1 + w * .02) * tn[1], q * (1 - w * .1) * tn[2]); }
-      idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4;
+      const pr = plotAt(x, y);
+      if (!pr) { idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4; continue; }
+      // a plot: the tile is cut 3 x 3 along the plot's edges; the eight cells round the edge stay ground, the middle
+      // one is let down SINK and floored with earth (in its own mesh, with earth walls round it)
+      const P4 = pos.splice(-12), U4 = uv.splice(-8), C4 = col.splice(-12), us = [0, pr[0], pr[1], 1], vs = [0, pr[2], pr[3], 1];
+      const at = (u, v) => [x - .5 + u, (hs[0] * (1 - u) + hs[1] * u) * (1 - v) + (hs[2] * (1 - u) + hs[3] * u) * v, y - .5 + v];
+      const cAt = (u, v) => [0, 1, 2].map(k => (C4[k] * (1 - u) + C4[3 + k] * u) * (1 - v) + (C4[6 + k] * (1 - u) + C4[9 + k] * u) * v);
+      const uvAt = (u, v) => [0, 1].map(k => (U4[k] * (1 - u) + U4[2 + k] * u) * (1 - v) + (U4[4 + k] * (1 - u) + U4[6 + k] * u) * v);
+      for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) {
+        if (i === 1 && k === 1) continue;
+        for (const [u, v] of [[us[i], vs[k]], [us[i + 1], vs[k]], [us[i], vs[k + 1]], [us[i + 1], vs[k + 1]]]) { pos.push(...at(u, v)); uv.push(...uvAt(u, v)); col.push(...cAt(u, v)); }
+        idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4;
+      }
+      const j0 = ((hash(x, y) % 100) / 100 - .5) * .16, soil = new THREE.Color('#5a3c22').multiplyScalar(1 + j0), wall = soil.clone().multiplyScalar(.72);
+      const quad = (a, b, cc, d, c3) => { for (const p of [a, b, cc, d]) { plotPos.push(...p); plotCol.push(c3.r, c3.g, c3.b); } plotIdx.push(pn, pn + 2, pn + 1, pn + 1, pn + 2, pn + 3); pn += 4; };
+      const down = p => [p[0], p[1] - SINK, p[2]];
+      const nw = at(us[1], vs[1]), ne = at(us[2], vs[1]), sw = at(us[1], vs[2]), se = at(us[2], vs[2]);
+      quad(down(nw), down(ne), down(sw), down(se), soil);
+      quad(nw, ne, down(nw), down(ne), wall); quad(se, sw, down(se), down(sw), wall); quad(sw, nw, down(sw), down(nw), wall); quad(ne, se, down(ne), down(se), wall);
     }
+    if (plotPos.length) { const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(plotPos, 3)); pg.setAttribute('color', new THREE.Float32BufferAttribute(plotCol, 3)); pg.setIndex(plotIdx); pg.computeVertexNormals();
+      const pm = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); pm.receiveShadow = true; scene.add(pm); }
     // the water is one sheet over the whole island: the land sloping down into it makes the shoreline, so shores
     // follow the lie of the ground in smooth curves instead of the edges of tiles (cut into strips, for culling)
     for (let z0 = -.5; z0 < World.H - .5; z0 += 16) for (let x0 = -.5; x0 < 139.5; x0 += 20) {
@@ -1658,8 +1685,10 @@ const Render = (() => {
           B.box(woodD, x - .25, y + .3, z, .08, .6, .5).box(woodD, x + .25, y + .3, z, .08, .6, .5).add(CYL12, '#a19e98', M(x, y + .5, z, .7, .16, .7, 0, 0, Math.PI / 2)).add(CYL, iron, M(x, y + .5, z, .05, .7, .05, 0, 0, Math.PI / 2))
             .box(woodD, x + .4, y + .62, z, .05, .26, .05).box('#4a8ac2', x, y + .1, z + .3, .4, .14, .2); break;
         case 'grave':
-          B.box('#8f8c86', x, y + .32, z - .15, .42, .6, .1).add(CYL12, '#8f8c86', M(x, y + .62, z - .15, .42, .1, .42, 0, Math.PI / 2)).box('#6f6c66', x, y + .4, z - .095, .2, .04, .01).box('#6f6c66', x, y + .46, z - .095, .04, .18, .01)
-            .box('#5a7a3a', x, y + .04, z + .15, .44, .08, .66).box(BFC[h % 5], x + .1, y + .1, z + .2, .06, .05, .06); break;
+          { const g = y + SINK; // the headstone stands on the ground at the head; the grave itself is dug in (see PLOTS)
+            B.box('#8f8c86', x, g + .32, z - .2, .42, .6, .1).add(CYL12, '#8f8c86', M(x, g + .62, z - .2, .42, .1, .42, 0, Math.PI / 2)).box('#6f6c66', x, g + .4, z - .145, .2, .04, .01).box('#6f6c66', x, g + .46, z - .145, .04, .18, .01)
+              .box('#4a3220', x, y + .02, z + .2, .4, .04, .5).box(BFC[h % 5], x + .1, y + .07, z + .25, .06, .05, .06).box('#5a8a3a', x + .1, y + .04, z + .25, .02, .05, .02); }
+          break;
         case 'pew': {
           const R = turned(B, x, y, z, Math.PI);
           R.box('#8a5a2b', 0, .3, 0, .96, .06, .34).box('#7d5230', 0, .58, -.16, .96, .3, .04);
@@ -1786,8 +1815,7 @@ const Render = (() => {
           const hub = new THREE.Group(), sails = sb.mesh(); hub.position.set(cx + .66 * KW, y + 3.1 * KW, cz + .66 * KW); hub.rotation.y = Math.PI / 4; hub.scale.setScalar(KW); hub.add(sails); scene.add(hub); anim.sails.push(sails);
           B = B0; break;
         }
-        case 'crop':
-          B.box('#6b4a2b', x, y + .03, z, .92, .06, .8);
+        case 'crop': // (the bed is dug into the ground: see PLOTS)
           for (let i = 0; i < 3; i++) {
             const a = x - .3 + i * .3, zz = z + ((i + x) % 2 ? -.12 : .12);
             if (o.k === 'cabbage') B.add(ICO, '#8fc25a', M(a, y + .16, zz, .26, .2, .26, i)).add(ICO, '#6fa046', M(a, y + .12, zz, .34, .12, .34, i + 1));
@@ -1946,7 +1974,7 @@ const Render = (() => {
           for (let i = 0; i < 8; i++) F.box(i % 3 ? '#3a1a4a' : '#5a2a6a', x + Math.cos(i * 1.3 + h) * .34, y + .3 + (i % 3) * .1, z + Math.sin(i * 1.3 + h) * .34, .07, .07, .07); break;
         }
         case 'herbpatch': {
-          const F = fruit(o); B.add(CYL12, '#5a4026', M(x, y + .02, z, .7, .04, .7));
+          const F = fruit(o); // (dug into the ground: see PLOTS)
           for (let i = 0; i < 9; i++) { const a = i * 2.4 + h % 5, r = .1 + (i % 3) * .1; B.box('#3f7a30', x + Math.cos(a) * r, y + .08, z + Math.sin(a) * r, .03, .14, .03);
             F.add(ICO, i % 2 ? '#5fae48' : '#4c9a3a', M(x + Math.cos(a) * r, y + .18, z + Math.sin(a) * r, .14, .08, .14, a)); }
           break;
@@ -1978,18 +2006,16 @@ const Render = (() => {
         }
         // ---- the newer skills ----
         case 'patch': {
-          // a raised bed edged with planks; what grows in it is built apart, one piece for each stage of growth
-          B.box('#5a3a1e', x, y + .07, z - .44, .96, .14, .07).box('#5a3a1e', x, y + .07, z + .44, .96, .14, .07).box('#6b4423', x - .45, y + .07, z, .07, .14, .82).box('#6b4423', x + .45, y + .07, z, .07, .14, .82)
-            .box('#4a3020', x, y + .07, z, .84, .08, .82);
-          for (let i = 0; i < 3; i++) B.box('#3a2416', x, y + .115, z - .27 + i * .27, .78, .025, .09);
+          // a bed dug into the ground (see PLOTS), raked into rows; what grows in it is built apart, one piece for each stage of growth
+          for (let i = 0; i < 3; i++) B.box('#3f2816', x, y + .012, z - .27 + i * .27, .8, .025, .1);
           const stage = () => { const st = patchState(o); return !st ? -1 : st.ripe ? 2 : st.g < .4 ? 0 : 1; };
           const sp = fruit(o, null, () => stage() === 0), gr = fruit(o, null, () => stage() >= 1);
           const cr = fruit(o, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), f => { const st = patchState(o); if (st && f.col !== st.F.col) { f.col = st.F.col; f.mat.color.set(st.F.col); } return stage() === 2; });
           for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
             const a = x - .27 + j * .27, b = z - .27 + i * .27, r = i * 3 + j;
-            sp.box('#5f9a40', a, y + .15, b, .035, .07, .035).box('#8fd06a', a + .02, y + .185, b, .07, .02, .04, r);
-            gr.box('#3f7a30', a, y + .15, b, .03, .1, .03).add(ICO, r % 2 ? '#4c8a3a' : '#5fa040', M(a, y + .23, b, .22, .17, .22, r));
-            cr.add(ICO, '#ffffff', M(a + .05, y + .31, b + .03, .1, .1, .1, r)).add(ICO, '#e0e0e0', M(a - .05, y + .28, b - .04, .08, .08, .08, r + 1));
+            sp.box('#5f9a40', a, y + .04, b, .035, .07, .035).box('#8fd06a', a + .02, y + .075, b, .07, .02, .04, r);
+            gr.box('#3f7a30', a, y + .04, b, .03, .1, .03).add(ICO, r % 2 ? '#4c8a3a' : '#5fa040', M(a, y + .12, b, .22, .17, .22, r));
+            cr.add(ICO, '#ffffff', M(a + .05, y + .2, b + .03, .1, .1, .1, r)).add(ICO, '#e0e0e0', M(a - .05, y + .17, b - .04, .08, .08, .08, r + 1));
           }
           break;
         }
