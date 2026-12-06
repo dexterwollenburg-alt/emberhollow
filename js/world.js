@@ -99,6 +99,8 @@ const World = (() => {
     road([[56, 47], [58, 55], [56, 62], [58, 70]], 1, true);
     road([[74, 48.5], [76, 45], [76, 43.5]], .6); road([[84, 48.5], [85, 44], [85, 43.5]], .6);
     road([[57, 26], [66, 25], [72, 22], [80, 20], [86, 19]], .6);
+    // a lane from that road down past the windmill to the farm's top gate and the allotments inside it
+    road([[81, 20.3], [82.5, 24], [84.5, 27.5], [85, 30.5]], .6);
     road([[20, 51], [19, 60], [18, 70]], .6);
     road([[88, 48.5], [88, 55], [86.5, 62], [86, 69]], .6);
     rect(100, 47, 10, 2, T.BRIDGE);
@@ -159,11 +161,14 @@ const World = (() => {
       ['miner', 54, 21], ['priest', 49, 29], ['thief', 59, 48], ['forager', 17, 58]);
     npcSpawns.forEach(([, x, y]) => reserved.add(idx(x, y)));
     // --- farm ---
-    for (let x = 72; x <= 90; x++) { put(x, 30, 'fence'); if (x !== 76 && x !== 85) put(x, 43, 'fence'); }
+    for (let x = 72; x <= 90; x++) { if (x !== 85) put(x, 30, 'fence'); if (x !== 76 && x !== 85) put(x, 43, 'fence'); }
     for (let y = 31; y < 43; y++) { put(72, y, 'fence').v = 1; put(81, y, 'fence').v = 1; put(90, y, 'fence').v = 1; }
+    // the east pen is split: the allotments to the north, in through the top gate from the windmill lane, and the cows
+    // to the south, round their pond, in through the bottom gate
+    for (let x = 82; x <= 89; x++) put(x, 36, 'fence');
     for (let y = 30; y <= 43; y++) for (let x = 72; x <= 90; x++) if (get(x, y) === T.FLOWER) set(x, y, T.GRASS);
     mobs('chicken', [[74, 32], [77, 35], [75, 39], [79, 33], [78, 40]]);
-    mobs('cow', [[83, 33], [87, 36], [84, 40], [88, 32]]);
+    mobs('cow', [[83, 38], [85, 41], [89, 41], [84, 39]]);
     mobs('rat', [[50, 61], [54, 63], [60, 62], [66, 64]]);
     mobs('dummy', [[33, 54], [35, 54], [33, 57]]); mobs('sparpost', [[35, 59]]); mobs('target', [[37, 54], [39, 54], [38, 56]]);
     // --- the goblin camps ---
@@ -273,7 +278,7 @@ const World = (() => {
     [[77, 25], [78, 25], [77, 26], [78, 26]].forEach(([x, y], i) => deco(x, y, 'windmill', i ? 'part' : ''));
     for (let x = 77; x <= 89; x++) if (x !== 80 && x !== 84 && x !== 85) { deco(x, 44, 'crop', 'cabbage'); deco(x, 45, 'crop', x % 2 ? 'pumpkin' : 'carrot'); }
     deco(80, 44, 'scarecrow');
-    deco(86, 42, 'haybale'); deco(87, 42, 'haybale', 'stack'); deco(88, 42, 'haybale'); deco(88, 41, 'haybale'); deco(86, 34, 'trough'); deco(73, 31, 'coop');
+    deco(82, 42, 'haybale'); deco(83, 42, 'haybale', 'stack'); deco(82, 41, 'haybale'); deco(85, 38, 'trough'); deco(73, 31, 'coop');
     deco(70, 35, 'hive'); deco(70, 38, 'hive'); deco(69, 36, 'hive'); deco(71, 41, 'well');
     // the coast: a lighthouse above the dock, a net drying by the lake, a cart at the mine
     deco(98, 42, 'lighthouse'); deco(60, 65, 'netrack'); deco(60, 19, 'cart', 'mine');
@@ -374,11 +379,11 @@ const World = (() => {
     for (const [x, y] of [[52, 32], [52, 33], [52, 34], [54, 32], [54, 33], [54, 34]]) deco(x, y, 'herbbed');
     deco(55, 34, 'compost'); deco(55, 32, 'planter');
     deco(55, 30, 'sign', 'Herb garden. Herblore lessons from Apothecary Sorrel.');
-    // the allotments east of the farm: free garden patches for anyone who will tend them
-    spawn(['gardener', 95, 35]);
-    for (const [x, y] of [[93, 29], [95, 29], [97, 29], [93, 32], [95, 32], [97, 32]]) { clear(x, y); deco(x, y, 'patch'); }
-    clear(92, 34); deco(92, 34, 'compost'); clear(98, 34); deco(98, 34, 'bucket'); clear(98, 27); deco(98, 27, 'sacks');
-    clear(93, 36); deco(93, 36, 'sign', 'The allotments. Farming lessons from Gardener Tamsin. Free patches for all.');
+    // the allotments, the north end of the farm's east pen: free garden patches for anyone who will tend them
+    spawn(['gardener', 85, 33]);
+    for (const [x, y] of [[83, 32], [87, 32], [83, 34], [87, 34], [89, 32], [89, 34]]) deco(x, y, 'patch');
+    deco(82, 35, 'compost'); deco(86, 35, 'bucket'); deco(82, 31, 'sacks'); deco(88, 31, 'barrel');
+    deco(84, 29, 'sign', 'The allotments. Farming lessons from Gardener Tamsin. Free patches for all.');
     // magic at the Practice Yard: warding posts to cast at, and the mage who sells runes
     mobs('spellpost', [[40, 56], [40, 59]]); spawn(['mage', 41, 57]);
     // --- the latest skills' places ---
@@ -731,6 +736,11 @@ const World = (() => {
         }
       }
       for (let i = mobSpawns.length - 1; i >= 0; i--) if (get(mobSpawns[i].x, mobSpawns[i].y) === T.WATER) mobSpawns.splice(i, 1);
+      // the farm's allotments stay dry ground: the reshaping above left a little pool there
+      for (let y = 31; y <= 35; y++) for (let x = 82; x <= 89; x++) if (get(x, y) === T.WATER) set(x, y, T.GRASS);
+      // and the cows get a proper pond of their own in the middle of their field
+      for (let y = 37; y <= 42; y++) for (let x = 82; x <= 89; x++) { const v = ((x - 87) / 1.7) ** 2 + ((y - 39.2) / 1.25) ** 2;
+        if (v < 1) { objs[idx(x, y)] = null; set(x, y, T.WATER); } else if (get(x, y) === T.WATER) set(x, y, T.GRASS); }
       // 4. beaches along the new shore, a tile or two wide; the old beaches now inland grow over with grass
       ocean = seaOf();
       const far = new Uint8Array(W * H).fill(99), q = [];
