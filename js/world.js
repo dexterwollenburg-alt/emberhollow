@@ -47,7 +47,7 @@ const World = (() => {
       set(x, y, edge ? T.WALL : spec.floor);
     }
     // (an upper floor, a place of its own reached by stairs, has no door: spec.door is left out)
-    const [dx, dy] = spec.door || [-1, -1]; if (spec.door) set(dx, dy, spec.floor);
+    const [dx, dy] = spec.door || [-1, -1]; if (spec.door) set(dx, dy, spec.floor); if (spec.door2) set(spec.door2[0], spec.door2[1], spec.floor);
     const b = { ...spec, tiles, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, dx, dy, alpha: 1 };
     buildings.push(b); return b;
   }
@@ -554,9 +554,10 @@ const World = (() => {
       spawn(['mason', 28, 141]); put(29, 143, 'masonbench'); deco(28, 139, 'sign', 'The Highland Quarry. Masonry lessons from Mason Gorran. Gem veins in the pit.');
       // Ottilie's workshop: up on the open grass above the quarry pools, its door facing the road, a paved path out to it
       for (let y = 128; y <= 134; y++) for (let x = 30; x <= 39; x++) { const g = get(x, y); if (g === T.WATER || g === T.WALL || g === T.STONE || g === T.WOOD) continue; objs[idx(x, y)] = null; set(x, y, T.GRASS); }
-      lb({ parts: [{ x: 31, y: 129, w: 7, h: 5 }], floor: T.STONE, door: [37, 131], roof: '#6a5a8a', sign: ['gem', '#3b5fe0', 1], chimney: [32, 129] });
-      put(32, 130, 'gembench'); put(32, 132, 'jewelbench'); furn(34, 130, 'shelf', 'jars'); furn(35, 130, 'chest'); furn(34, 132, 'table', 'candle'); furn(35, 132, 'chair', 'w');
-      rugs.push([33, 131, 3, 1, '#4a3a6a']); spawn(['gemcutter', 34, 131]);
+      lb({ parts: [{ x: 31, y: 129, w: 7, h: 5 }], floor: T.STONE, door: [37, 131], door2: [31, 131], roof: '#6a5a8a', sign: ['gem', '#3b5fe0', 1], chimney: [32, 129] });
+      // a door at each end and a clear walk straight through between them: benches along the north wall, her table along the south
+      put(32, 130, 'gembench'); put(33, 130, 'jewelbench'); furn(35, 130, 'shelf', 'jars'); furn(36, 130, 'chest'); furn(35, 132, 'table', 'candle'); furn(36, 132, 'chair', 'w');
+      rugs.push([32, 131, 5, 1, '#4a3a6a']); spawn(['gemcutter', 33, 132]);
       road([[38, 131], [39.5, 131], [40, 132]], .6);
       deco(39, 129, 'sign', "Ottilie's Gems. Gemcutting lessons from Gemcutter Ottilie.");
       clear(9, 136); set(9, 136, T.ROCKY); put(9, 136, 'cavemouth'); reserved.add(idx(9, 137)); spawn(['caver', 11, 137]);
@@ -673,7 +674,7 @@ const World = (() => {
       for (const m of mobSpawns) if (up(m.x, m.y)) m.y -= CUT;
       for (const n of npcSpawns) if (up(n[1], n[2])) n[2] -= CUT;
       for (const b of buildings) if (up(b.x, b.y)) {
-        b.tiles = new Set([...b.tiles].map(i => i - CUT * W)); b.y -= CUT; b.dy -= CUT; b.door = [b.dx, b.dy];
+        b.tiles = new Set([...b.tiles].map(i => i - CUT * W)); b.y -= CUT; b.dy -= CUT; b.door = [b.dx, b.dy]; if (b.door2) b.door2 = [b.door2[0], b.door2[1] - CUT];
         b.parts = b.parts.map(p => p.r ? Object.assign({}, p, { cy: p.cy - CUT }) : Object.assign({}, p, { y: p.y - CUT }));
         if (b.chimney) b.chimney = [b.chimney[0], b.chimney[1] - CUT];
         if (b.porch) b.porch = Object.assign({}, b.porch, { y: b.porch.y - CUT });
@@ -800,29 +801,31 @@ const World = (() => {
     for (const b of buildings) {
       if (!b.door) continue;
       const ins = (x, y) => b.tiles.has(idx(x, y));
-      const [ox, oy] = !ins(b.dx + 1, b.dy) ? [1, 0] : !ins(b.dx, b.dy + 1) ? [0, 1] : !ins(b.dx - 1, b.dy) ? [-1, 0] : [0, -1];
-      const fx = b.dx + ox, fy = b.dy + oy;
-      objs[idx(b.dx, b.dy)] = null; objs[idx(fx, fy)] = null;
-      // the tiles beside and beyond the doorstep are kept clear of clutter too
-      for (const [x, y] of [[fx + ox, fy + oy], [fx + oy, fy + ox], [fx - oy, fy - ox], [fx + ox + oy, fy + oy + ox], [fx + ox - oy, fy + oy - ox]]) { const o = objs[idx(x, y)]; if (o && (DECOR.has(o.t) || o.t === 'tree' || o.t === 'bush' || o.t === 'barrel' || o.t === 'crate')) objs[idx(x, y)] = null; }
-      // walk out from the doorstep to the nearest road, then pave the way back
-      const isRoad = t => t === T.PATH || t === T.COBBLE || t === T.BRIDGE, soft = t => t === T.GRASS || t === T.FLOWER || t === T.SAND || isRoad(t);
-      const from = new Map([[idx(fx, fy), -1]]), q = [idx(fx, fy)]; let hit = -1;
-      for (let h = 0; h < q.length && hit < 0; h++) {
-        const c = q[h], cx = c % W, cy = (c / W) | 0;
-        if (c !== q[0] && isRoad(get(cx, cy))) { hit = c; break; }
-        if (Math.abs(cx - fx) + Math.abs(cy - fy) > 30) continue;
-        for (const [ax, ay] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
-          const nx = cx + ax, ny = cy + ay, n = idx(nx, ny);
-          if (!inb(nx, ny) || from.has(n) || !soft(get(nx, ny)) || objs[n] && !DECOR.has(objs[n].t)) continue;
-          from.set(n, c); q.push(n);
+      for (const [DX, DY] of [[b.dx, b.dy], ...(b.door2 ? [b.door2] : [])]) {
+        const [ox, oy] = !ins(DX + 1, DY) ? [1, 0] : !ins(DX, DY + 1) ? [0, 1] : !ins(DX - 1, DY) ? [-1, 0] : [0, -1];
+        const fx = DX + ox, fy = DY + oy;
+        objs[idx(DX, DY)] = null; objs[idx(fx, fy)] = null;
+        // the tiles beside and beyond the doorstep are kept clear of clutter too
+        for (const [x, y] of [[fx + ox, fy + oy], [fx + oy, fy + ox], [fx - oy, fy - ox], [fx + ox + oy, fy + oy + ox], [fx + ox - oy, fy + oy - ox]]) { const o = objs[idx(x, y)]; if (o && (DECOR.has(o.t) || o.t === 'tree' || o.t === 'bush' || o.t === 'barrel' || o.t === 'crate')) objs[idx(x, y)] = null; }
+        // walk out from the doorstep to the nearest road, then pave the way back
+        const isRoad = t => t === T.PATH || t === T.COBBLE || t === T.BRIDGE, soft = t => t === T.GRASS || t === T.FLOWER || t === T.SAND || isRoad(t);
+        const from = new Map([[idx(fx, fy), -1]]), q = [idx(fx, fy)]; let hit = -1;
+        for (let h = 0; h < q.length && hit < 0; h++) {
+          const c = q[h], cx = c % W, cy = (c / W) | 0;
+          if (c !== q[0] && isRoad(get(cx, cy))) { hit = c; break; }
+          if (Math.abs(cx - fx) + Math.abs(cy - fy) > 30) continue;
+          for (const [ax, ay] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+            const nx = cx + ax, ny = cy + ay, n = idx(nx, ny);
+            if (!inb(nx, ny) || from.has(n) || !soft(get(nx, ny)) || objs[n] && !DECOR.has(objs[n].t)) continue;
+            from.set(n, c); q.push(n);
+          }
         }
-      }
-      if (isRoad(get(fx, fy)) && hit < 0) continue;
-      for (let c = hit < 0 ? idx(fx, fy) : from.get(hit); c >= 0; c = from.get(c)) {
-        const x = c % W, y = (c / W) | 0;
-        if (!isRoad(get(x, y))) set(x, y, Math.hypot(x - 56, y - 47) < 13 ? T.COBBLE : T.PATH);
-        const o = objs[c]; if (o && DECOR.has(o.t)) objs[c] = null;
+        if (isRoad(get(fx, fy)) && hit < 0) continue;
+        for (let c = hit < 0 ? idx(fx, fy) : from.get(hit); c >= 0; c = from.get(c)) {
+          const x = c % W, y = (c / W) | 0;
+          if (!isRoad(get(x, y))) set(x, y, Math.hypot(x - 56, y - 47) < 13 ? T.COBBLE : T.PATH);
+          const o = objs[c]; if (o && DECOR.has(o.t)) objs[c] = null;
+        }
       }
     }
     // Fenn's finds bench at the Barrow Field, set down last: something laid since would otherwise clear it

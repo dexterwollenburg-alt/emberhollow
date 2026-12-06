@@ -954,7 +954,8 @@ const bldAt = (x, y) => World.buildings.find(b => b.tiles.has(World.idx(x, y)));
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 // a tile a person could stand on: walkable, nobody there, not a door
-function standable(x, y, n) { const b = bldAt(x, y); return !World.blocked(x, y) && !(b && b.dx === x && b.dy === y) && mobFree(n, x, y); }
+const isDoorOf = (b, x, y) => !!b && ((b.dx === x && b.dy === y) || (!!b.door2 && b.door2[0] === x && b.door2[1] === y));
+function standable(x, y, n) { const b = bldAt(x, y); return !World.blocked(x, y) && !isDoorOf(b, x, y) && mobFree(n, x, y); }
 function lifeInit() {
   G.lifeInit = true;
   const B = World.buildings, homes = [7, 8, 9, 10], shops = [0, 1, 2, 3, 4, 6], vill = [];
@@ -969,7 +970,7 @@ function lifeInit() {
         const o = World.objs[i]; if (!o || !CHORE[o.t]) continue;
         for (const [a, c] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
           const x = o.x + a, y = o.y + c;
-          if (!b.tiles.has(World.idx(x, y)) || !floorAt(x, y) || World.blocked(x, y) || (x === b.dx && y === b.dy) || stations.some(s => s.x === x && s.y === y)) continue;
+          if (!b.tiles.has(World.idx(x, y)) || !floorAt(x, y) || World.blocked(x, y) || isDoorOf(b, x, y) || stations.some(s => s.x === x && s.y === y)) continue;
           const k = CHORE[o.t]; stations.push({ x, y, work: { kind: k, tool: k === 'smith' ? 'hammer' : null, face: [o.x, o.y] } }); break;
         }
       }

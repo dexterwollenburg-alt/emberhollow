@@ -926,7 +926,7 @@ const Render = (() => {
     const inPart = (p, x, y) => p.r ? (x - p.cx) ** 2 + (y - p.cy) ** 2 <= (p.r + .5) ** 2 : x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h;
     const partOf = (x, y) => { let best = null; for (const p of b.parts) if (inPart(p, x, y) && (!best || (p.ht || WALL_H) > (best.ht || WALL_H))) best = p; return best; };
     const RL = new Builder(); RL.noFix = true;
-    const wallAt = (a, c) => isIn(a, c) && World.get(a, c) === T.WALL, isDoor = (a, c) => a === b.dx && c === b.dy;
+    const wallAt = (a, c) => isIn(a, c) && World.get(a, c) === T.WALL, isDoor = (a, c) => (a === b.dx && c === b.dy) || (b.door2 && a === b.door2[0] && c === b.door2[1]);
     // a face shows if the tile beyond it is not wall (a room or outdoors); faces into the doorway are its frame
     const faceOk = (a, c) => !wallAt(a, c) && !isDoor(a, c);
     const runOn = (a, c, dx, dz) => (wallAt(a, c) || isDoor(a, c)) && faceOk(a + dx, c + dz);
@@ -948,7 +948,7 @@ const Render = (() => {
       // and room on one face, outdoors on the other, so it looks from the inside straight out
       const isWall = (a, c) => isIn(a, c) && World.get(a, c) === T.WALL, isRoom = (a, c) => isIn(a, c) && World.get(a, c) !== T.WALL;
       const alongX = outZ && !outX, run = alongX ? isWall(x - 1, y) && isWall(x + 1, y) && (isRoom(x, y - 1) || isRoom(x, y + 1)) : outX && !outZ && isWall(x, y - 1) && isWall(x, y + 1) && (isRoom(x - 1, y) || isRoom(x + 1, y));
-      const nearDoor = Math.abs(x - b.dx) + Math.abs(y - b.dy) <= 1;
+      const nearDoor = Math.abs(x - b.dx) + Math.abs(y - b.dy) <= 1 || (b.door2 && Math.abs(x - b.door2[0]) + Math.abs(y - b.door2[1]) <= 1);
       const win = run && !nearDoor && hash(x, y) % 3 === 0 ? 1 : 0, D = sd(fm);
       if (win) windowTile(x, y, 0, WALL_H, kind, alongX, g, D, false); else mk(BOX, wallMat(kind, 0), x, WALL_H / 2, y, g).scale.set(1, WALL_H, 1);
       if (win) shadeWin(x, y, 0, WALL_H, alongX, false); else SH.box('#000', x, WALL_H / 2, y, 1, WALL_H, 1);
@@ -1014,30 +1014,30 @@ const Render = (() => {
         if (hh > WALL_H) storey(WALL_H, hh, kind + 'up', k % 3 === 2, true);
       }
     }
-    // the door: a frame, a lintel above it and an open door leaf
+    // the doors: a frame, a lintel above each and a door leaf. A building may have a second door (b.door2): its
+    // wall-over-the-door goes in a group of its own, cut away with its own piece
     const doorKey = K('t' + (b.dy * World.W + b.dx), b.dx, b.dy);
-    // (an upper floor has no door of its own: you come up the stairs)
-    if (b.dx >= 0) {
-      const p = partOf(b.dx, b.dy), kind = p.kind || baseKind, h = p.ht || WALL_H;
-      const [ox, oz] = !isIn(b.dx + 1, b.dy) ? [1, 0] : !isIn(b.dx, b.dy + 1) ? [0, 1] : !isIn(b.dx - 1, b.dy) ? [-1, 0] : [0, -1];
+    const doorway = (dx, dy, main) => {
+      const p = partOf(dx, dy), kind = p.kind || baseKind, h = p.ht || WALL_H;
+      const [ox, oz] = !isIn(dx + 1, dy) ? [1, 0] : !isIn(dx, dy + 1) ? [0, 1] : !isIn(dx - 1, dy) ? [-1, 0] : [0, -1];
       // in the split copy the whole doorway (frame, door leaf, the wall over it) goes when it is cut, with no stub and
       // no top, so the gap among the stubs shows where the door is
-      const dm = doorKey, g = side(dm), D = split ? new Builder() : sd(dm);
+      const dm = K('t' + (dy * World.W + dx), dx, dy), LG = main ? lintel : new THREE.Group(), R = main ? RL : Object.assign(new Builder(), { noFix: true }), g = side(dm), D = split ? new Builder() : sd(dm);
       // the wall over the door and its lintel go in a group of their own: when the house is cut away they vanish,
       // so the doorway shows as an open gap between the walls
-      if (!p.r) { mk(BOX, wallMat(kind, 0), b.dx, DOOR_H + (WALL_H - DOOR_H) / 2, b.dy, lintel).scale.set(1, WALL_H - DOOR_H, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), b.dx, WALL_H + (h - WALL_H) / 2, b.dy, lintel).scale.set(1, h - WALL_H, 1);
+      if (!p.r) { mk(BOX, wallMat(kind, 0), dx, DOOR_H + (WALL_H - DOOR_H) / 2, dy, LG).scale.set(1, WALL_H - DOOR_H, 1); if (h > WALL_H) mk(BOX, wallMat(kind + 'up', 0), dx, WALL_H + (h - WALL_H) / 2, dy, LG).scale.set(1, h - WALL_H, 1);
         const lOk = (a, c) => !wallAt(a, c) && !isDoor(a, c), lRun = () => false;
-        if (kind.startsWith('stone')) wallRelief(RL, b.dx, b.dy, kind, DOOR_H + .07, WALL_H, false, false, lOk, lRun);
-        if (h > WALL_H) wallRelief(RL, b.dx, b.dy, kind + 'up', WALL_H, h, false, true, lOk, lRun); }
+        if (kind.startsWith('stone')) wallRelief(R, dx, dy, kind, DOOR_H + .07, WALL_H, false, false, lOk, lRun);
+        if (h > WALL_H) wallRelief(R, dx, dy, kind + 'up', WALL_H, h, false, true, lOk, lRun); }
       const sx = oz ? 1 : 0, sz = ox ? 1 : 0;
-      for (const s of [-1, 1]) D.box('#5a3a1e', b.dx + sx * s * .42 + ox * .5, DOOR_H / 2, b.dy + sz * s * .42 + oz * .5, ox ? .08 : .1, DOOR_H, oz ? .08 : .1);
-      mk(BOX, lintelMat, b.dx + ox * .5, DOOR_H + .02, b.dy + oz * .5, lintel).scale.set(oz ? .96 : .1, .1, ox ? .96 : .1);
-      b.out = [ox, oz];
+      for (const s of [-1, 1]) D.box('#5a3a1e', dx + sx * s * .42 + ox * .5, DOOR_H / 2, dy + sz * s * .42 + oz * .5, ox ? .08 : .1, DOOR_H, oz ? .08 : .1);
+      mk(BOX, lintelMat, dx + ox * .5, DOOR_H + .02, dy + oz * .5, LG).scale.set(oz ? .96 : .1, .1, ox ? .96 : .1);
+      if (main) b.out = [ox, oz];
       if (split) hide(dm).add(D.mesh());
       // the door leaf itself: planks on a hinge at one jamb, shut across the doorway until someone comes up to it, then
       // swung inward out of the way (js: doorLeaves, worked each frame in draw)
       { const pv = new THREE.Group(), LB = new Builder(), W = .8, Hh = DOOR_H - .06, th = .06;
-        pv.position.set(b.dx + ox * .36 + sx * .4, 0, b.dy + oz * .36 + sz * .4);
+        pv.position.set(dx + ox * .36 + sx * .4, 0, dy + oz * .36 + sz * .4);
         // (in the hinge's own space: the leaf runs back from it along -s)
         const bx = (col, a, y, o, w, h, d) => LB.box(col, -sx * a + ox * o, y, -sz * a + oz * o, sx ? w : d, h, sz ? w : d);
         for (let i = 0; i < 3; i++) bx(['#7d5230', '#74492a', '#835836'][i], W * (i + .5) / 3, Hh / 2 + .01, 0, W / 3 - .01, Hh, th);
@@ -1047,9 +1047,13 @@ const Render = (() => {
         bx('#2e2e34', W - .1, Hh / 2, th * .9, .04, .12, .04); bx('#c9a23a', W - .1, Hh / 2 - .02, th * 1.3, .03, .03, .05); // ring pull
         const lm = new THREE.Mesh(LB.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); lm.castShadow = lm.receiveShadow = true; pv.add(lm);
         (split ? hide(dm) : g).add(pv);
-        doorLeaves.push({ pv, x: b.dx, z: b.dy, a: 0, sgn: Math.sign(sz * ox - sx * oz) || 1, b });
+        doorLeaves.push({ pv, x: dx, z: dy, a: 0, sgn: Math.sign(sz * ox - sx * oz) || 1, b });
       }
-    }
+      if (!main) { (split ? hide(dm) : walls).add(LG); if (R.p.length) LG.add(R.mesh()); }
+    };
+    // (an upper floor has no door of its own: you come up the stairs)
+    if (b.dx >= 0) doorway(b.dx, b.dy, true);
+    if (b.door2) doorway(b.door2[0], b.door2[1], false);
     if (b.chimney) {
       const [cx, cz] = b.chimney, p = partOf(cx, cz), top = (p.ht || WALL_H) + 1.5 + Math.min(p.w || 4, p.h || 4) * .2;
       sd(K('t' + (cz * World.W + cx), cx, cz)).box('#8b8a94', cx, top / 2, cz, .5, top, .5).box('#6d6975', cx, top + .04, cz, .58, .1, .58);
