@@ -2782,12 +2782,16 @@ const Render = (() => {
     if (L.cape) body.box(L.cape, 0, .14, -.11, .3, .4, .03).box(d(L.cape, .15), 0, .32, -.1, .3, .04, .05);
     const bm = new THREE.Mesh(body.geometry(), mat);
     // each arm is an upper arm hanging from the shoulder and a forearm hanging from the elbow, so it can bend
+    let shieldG = null;
     const limb = side => {
       const up = new Builder().box(d(sh, -.05), 0, -ARM_UP / 2 + .005, 0, .09, ARM_UP + .01, .1);
       const fo = new Builder().box(d(sh, -.1), 0, -.055, 0, .085, .115, .095).box(d(sh, .12), 0, -.118, 0, .09, .025, .1).box(S, 0, -.145, 0, .068, .04, .078)
         .box(S, 0, -ARM_FO, .005, .075, .07, .085).box(d(S, -.08), 0, -ARM_FO - .042, .008, .07, .02, .08).box(S, -side * .035, -ARM_FO + .012, .035, .025, .045, .03);
-      if (side < 0 && L.shield) fo.box(L.shield, -.075, -.09, .03, .04, .27, .23).box(d(L.shield, .4), -.098, -.09, .03, .01, .07, .07).box(d(L.shield, -.25), -.077, -.09, .03, .042, .275, .025);
-      const shoulder = part(up, side * .2, .27, 0, mat), elbow = part(fo, 0, -ARM_UP, 0, mat); shoulder.add(elbow); return [shoulder, elbow];
+      const shoulder = part(up, side * .2, .27, 0, mat), elbow = part(fo, 0, -ARM_UP, 0, mat); shoulder.add(elbow);
+      // the shield is its own piece on the forearm, so it can be put away while you work at a skill
+      if (side < 0 && L.shield) { const sb = new Builder().box(L.shield, -.075, -.09, .03, .04, .27, .23).box(d(L.shield, .4), -.098, -.09, .03, .01, .07, .07).box(d(L.shield, -.25), -.077, -.09, .03, .042, .275, .025);
+        shieldG = new THREE.Mesh(sb.geometry(), mat); shieldG.castShadow = true; elbow.add(shieldG); }
+      return [shoulder, elbow];
     };
     const [armL, elL] = limb(-1), [armR, elR] = limb(1);
     // the head: a skull over a narrower jaw, ears, a nose; hair in one of a few styles
@@ -2860,7 +2864,7 @@ const Render = (() => {
     const torso = new THREE.Group(); torso.position.y = HIP; torso.add(bm, armL, armR, headG);
     root.add(legL, legR, torso); root.scale.setScalar(scale); root.rotation.order = 'YXZ';
     root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    return { root, mat, legs: [legL, legR], knees: [knL, knR], arms: [armL, armR], elbows: [elL, elR], head: headG, eyes, brows, mouth, torso, weapon, tool, bowG, toolKey: '', height: 1.02 * scale, kind: 'human', shield: !!L.shield, armed: !!(L.weapon || L.staff) };
+    return { root, mat, legs: [legL, legR], knees: [knL, knR], arms: [armL, armR], elbows: [elL, elR], head: headG, eyes, brows, mouth, torso, weapon, tool, bowG, shieldG, toolKey: '', height: 1.02 * scale, kind: 'human', shield: !!L.shield, armed: !!(L.weapon || L.staff) };
   }
   function animalModel(type) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), b = new Builder(), legs = [];
@@ -4351,7 +4355,10 @@ const Render = (() => {
       if (e === P && m.dv) { const S = m.dv.s, afloatY = S.y < -.6 ? Math.sin(now / 420) * .03 : 0; m.root.rotation.order = 'YXZ'; m.root.rotation.set(S.p, S.yaw, 0); m.root.position.set(S.x, S.y + afloatY + p.bob + p.sink, S.z); }
       if (e === P) {
         const it = work && work.tool, key = it ? (it.id || it) : '';
-        if (key !== m.toolKey) { m.tool.clear(); if (it) m.tool.add(heldMesh(it)); markSeen(m.tool); m.toolKey = key; m.weapon.visible = !it; }
+        if (key !== m.toolKey) { m.tool.clear(); if (it) m.tool.add(heldMesh(it)); markSeen(m.tool); m.toolKey = key; }
+        // at work on a skill (or crossing an obstacle, diving, rowing) your weapon, shield and bow are put away: still
+        // equipped, only out of sight until you are done
+        const busy = !!work || !!P.action; m.weapon.visible = !busy; if (m.shieldG) m.shieldG.visible = !busy; if (m.bowG) m.bowG.visible = !busy;
       } else if (m.kind === 'human' && work && work.tool && !m.toolKey) { m.tool.add(heldMesh(work.tool)); m.toolKey = work.tool; }
       fishLine(m, work, p, now, x, z);
       if (work && work.kind === 'harpoon' && work.face) { if (p.u >= .55 && (m._hu || 0) < .55) burstAt(work.face[0], -.1, work.face[1], 'water', 10); m._hu = p.u; }
