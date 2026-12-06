@@ -1,5 +1,5 @@
 {
-  "build": 177,
-  "date": "2026-12-06 05:50",
-  "note": "Agility: face the net and grip it going up and down, arms straight out on the logs"
+  "build": 178,
+  "date": "2026-12-06 05:53",
+  "note": "Fix: opening the map froze the game (the woodworking teacher's map icon had no colour)"
 }

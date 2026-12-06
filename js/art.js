@@ -9,6 +9,7 @@ const Art = (() => {
     return c;
   }
   function shade(hex, f) {
+    if (typeof hex !== 'string') hex = '#8a7a6a'; // an icon drawn without its colour gets a plain one rather than breaking the frame
     const n = parseInt(hex.slice(1), 16), t = f < 0 ? 0 : 255, a = Math.abs(f);
     const ch = v => Math.round(v + (t - v) * a);
     return '#' + ((1 << 24) | (ch(n >> 16) << 16) | (ch(n >> 8 & 255) << 8) | ch(n & 255)).toString(16).slice(1);

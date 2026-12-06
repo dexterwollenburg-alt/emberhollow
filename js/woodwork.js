@@ -9,7 +9,7 @@
 // ---------- the skill ----------
 {
   const i = SKILLS.findIndex(s => s.id === 'fletching') + 1;
-  SKILLS.splice(i, 0, { id: 'woodworking', name: 'Woodworking' }); SKILL_NAME.woodworking = 'Woodworking'; SKILL_ICON.woodworking = ['workbench'];
+  SKILLS.splice(i, 0, { id: 'woodworking', name: 'Woodworking' }); SKILL_NAME.woodworking = 'Woodworking'; SKILL_ICON.woodworking = ['workbench', '#9a6a3a'];
 }
 def('wooden_shield', 'Wooden shield', ['shield', '#8a5a2b'], 18, { equip: { slot: 'shield', def: 1 }, col: '#8a5a2b', desc: 'Two logs split, planed and pegged into a round shield. It will turn a blow or two.' });
 OBJ_NAME.workbench = 'Woodworking bench';
