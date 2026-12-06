@@ -2447,10 +2447,33 @@ const Render = (() => {
           for (let i = 0; i < 7; i++) F.add(CYL12, '#e8dcc8', M(x - .3 + (i % 4) * .2, y + .4, z - .25 + Math.floor(i / 4) * .4 + (i % 2) * .1, .12, .05, .12));
           break;
         }
-        case 'telescope':
-          for (let i = 0; i < 3; i++) { const a = i * 2.1; B.box(woodD, x + Math.cos(a) * .18, y + .4, z + Math.sin(a) * .18, .04, .85, .04, 0, Math.sin(a) * .25, -Math.cos(a) * .25); }
-          B.add(CYL12, '#c9a23a', M(x, y + .95, z, .14, .9, .14, 0, .9, .4)).add(CYL12, '#a8862a', M(x + .17, y + 1.27, z - .26, .18, .1, .18, 0, .9, .4)).add(CYL12, '#3a3a44', M(x - .15, y + .67, z + .22, .08, .1, .08, 0, .9, .4));
+        case 'telescope': {
+          // a brass telescope on a wooden tripod, every piece joined: three legs from the ground up to one head, a
+          // spreader holding the legs apart, a mount on the head, and the tube resting in it, tilted up at the sky
+          const rod = (geo, col, ax, ay, az, bx, by, bz, d) => { const v = new V3(bx - ax, by - ay, bz - az), L = v.length();
+            B.add(geo, col, new THREE.Matrix4().compose(new V3((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), v.normalize()), new V3(d, L, d))); };
+          const H = y + .92, feet = [0, 1, 2].map(i => { const a = i * 2.094 + .5; return [x + Math.cos(a) * .34, z + Math.sin(a) * .34]; });
+          for (const [fx, fz] of feet) { rod(CYL, woodD, fx, y, fz, x, H, z, .07); B.add(CYL, '#3a3a44', M(fx, y + .02, fz, .1, .04, .1)); }
+          // the spreader: three bars joining the legs a third of the way up
+          const at = (f, t) => [f[0] + (x - f[0]) * t, f[1] + (z - f[1]) * t];
+          for (let i = 0; i < 3; i++) { const p = at(feet[i], .4), q = at(feet[(i + 1) % 3], .4); rod(CYL, '#5a3a1e', p[0], y + H * 0 + (H - y) * .4, p[1], q[0], y + (H - y) * .4, q[1], .04); }
+          // the head: a brass collar over the legs, a short post and a fork the tube pivots in
+          B.add(CYL12, '#a8862a', M(x, H + .02, z, .2, .08, .2)).add(CYL12, '#c9a23a', M(x, H + .1, z, .07, .12, .07));
+          for (const s of [-1, 1]) B.box('#a8862a', x + s * .1, H + .2, z, .03, .14, .08);
+          B.box('#a8862a', x, H + .14, z, .23, .03, .08);
+          // the tube: eyepiece end low at the back, the wide end up and away, pivoting between the fork's arms
+          const P0 = new V3(x, H + .22, z), d = new V3(0, .55, -.84).normalize(), e = P0.clone().addScaledVector(d, -.36), f = P0.clone().addScaledVector(d, .52);
+          rod(CYL12, '#c9a23a', e.x, e.y, e.z, f.x, f.y, f.z, .14);
+          const g = f.clone().addScaledVector(d, .14); rod(CYL12, '#a8862a', f.x, f.y, f.z, g.x, g.y, g.z, .19);
+          const g2 = g.clone().addScaledVector(d, .005); rod(CYL12, '#9fd0e8', g.x, g.y, g.z, g2.x, g2.y, g2.z, .15);
+          for (const t of [-.12, .2]) { const c = P0.clone().addScaledVector(d, t), c2 = c.clone().addScaledVector(d, .04); rod(CYL12, '#8a6a20', c.x, c.y, c.z, c2.x, c2.y, c2.z, .16); }
+          const k = e.clone().addScaledVector(d, -.12); rod(CYL12, '#3a3a44', k.x, k.y, k.z, e.x, e.y, e.z, .06);
+          // a little finder scope riding on top, on two short posts
+          const up = new V3(0, .84, .55), q0 = P0.clone().addScaledVector(d, -.05).addScaledVector(up, .11), q1 = q0.clone().addScaledVector(d, .3);
+          rod(CYL, '#c9a23a', q0.x, q0.y, q0.z, q1.x, q1.y, q1.z, .045);
+          for (const t of [.05, .25]) { const a1 = q0.clone().addScaledVector(d, t), a0 = a1.clone().addScaledVector(up, -.06); rod(CYL, '#8a6a20', a0.x, a0.y, a0.z, a1.x, a1.y, a1.z, .02); }
           break;
+        }
         case 'stardesk':
           B.box('#2a3a6a', x, y + .55, z, .95, .06, .6); for (const [a, b] of [[-.4, -.24], [.4, -.24], [-.4, .24], [.4, .24]]) B.box(woodD, x + a, y + .26, z + b, .07, .52, .07);
           B.box('#e8d9a0', x - .1, y + .59, z, .5, .01, .4, .2).add(ICO, '#c9a23a', M(x + .3, y + .7, z - .1, .16, .16, .16)).add(CYL, '#c9a23a', M(x + .3, y + .62, z - .1, .03, .1, .03));
