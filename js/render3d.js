@@ -3199,12 +3199,12 @@ const Render = (() => {
       const life = k.life * (.7 + Math.random() * .6), a = Math.random() * 6.283, sp = Math.random() * k.vx;
       parts.push({ x: x + (Math.random() - .5) * .3, y: y + k.oy, z: z + (Math.random() - .5) * .3, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: k.vy[0] + Math.random() * (k.vy[1] - k.vy[0]), g: k.g, life, max: life, col: col && Math.random() < .5 ? col : k.cols[Math.floor(Math.random() * k.cols.length)], size: k.size || 1 });
     }
-    if (parts.length > 500) parts.splice(0, parts.length - 500);
+    if (parts.length > 900) parts.splice(0, parts.length - 900);
   }
   function burst(tx, ty, kind, n, col) { burstAt(tx, heightAt(tx, ty), ty, kind, n, col); }
   // the particles are square points in the 3D scene (not on the flat layer over it), so a house in front hides the
   // smoke from a chimney behind it
-  const PMAX = 600, pGeo = new THREE.BufferGeometry(), pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 4), pSz = new Float32Array(PMAX);
+  const PMAX = 1000, pGeo = new THREE.BufferGeometry(), pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 4), pSz = new Float32Array(PMAX);
   pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3).setUsage(THREE.DynamicDrawUsage));
   pGeo.setAttribute('aCol', new THREE.BufferAttribute(pCol, 4).setUsage(THREE.DynamicDrawUsage));
   pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSz, 1).setUsage(THREE.DynamicDrawUsage));
@@ -3318,10 +3318,26 @@ const Render = (() => {
   const wxN = t => { const i = Math.floor(t), f = t - i, h = k => { const v = Math.sin(k * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); }, u = f * f * (3 - 2 * f); return h(i) * (1 - u) + h(i + 1) * u; };
   const cloudCover = () => wxOverride != null ? wxOverride : Math.max(0, Math.min(1, wxN(Date.now() / 480000) * 1.15 - .08 + (wxN(Date.now() / 150000 + 50) - .5) * .25));
   // rain: streaks falling round you
-  const RAIN = 700, rPos = new Float32Array(RAIN * 6), rSeed = Float32Array.from({ length: RAIN * 3 }, () => Math.random());
+  const RAIN = 2400, rPos = new Float32Array(RAIN * 6), rSeed = Float32Array.from({ length: RAIN * 3 }, () => Math.random());
   const rGeo = new THREE.BufferGeometry(); rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3).setUsage(THREE.DynamicDrawUsage));
   const rain = new THREE.LineSegments(rGeo, new THREE.LineBasicMaterial({ color: 0x7a818a, transparent: true, opacity: .1, depthWrite: false })); rain.frustumCulled = false; rain.visible = false; scene.add(rain);
   let raining = false, splashT = 0, dryMap = null;
+  // rain on water: tiny rings that spread out from where each drop lands and fade (a pool of flat rings, reused)
+  const RIP = 160, ripT = new Float32Array(RIP), ripAt = [], ripGeo = new THREE.RingGeometry(.8, 1, 14).rotateX(-Math.PI / 2);
+  ripGeo.setAttribute('aT', new THREE.InstancedBufferAttribute(ripT, 1).setUsage(THREE.DynamicDrawUsage));
+  const ripMat = new THREE.ShaderMaterial({ uniforms: { uA: { value: .3 } }, transparent: true, depthWrite: false,
+    vertexShader: 'attribute float aT; varying float vT; void main() { vT = aT; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float uA; varying float vT; void main() { if (vT >= 1.0) discard; float f = 1.0 - vT; gl_FragColor = vec4(.78, .84, .9, uA * f * f); }' });
+  const ripples = new THREE.InstancedMesh(ripGeo, ripMat, RIP); ripples.frustumCulled = false; ripples.renderOrder = 4; ripples.count = 0; scene.add(ripples);
+  let ripN = 0, ripDue = 0, ripLast = 0; const ripM = new THREE.Matrix4();
+  for (let i = 0; i < RIP; i++) { ripAt.push({ x: 0, z: 0, t0: -1e9, d: 1, r: .3 }); ripT[i] = 1; }
+  function ripple(x, z, now) { const r = ripAt[ripN++ % RIP]; r.x = x; r.z = z; r.t0 = now; r.d = 600 + Math.random() * 500; r.r = .13 + Math.random() * .13; }
+  function updateRipples(now) {
+    let live = 0;
+    for (let i = 0; i < RIP; i++) { const r = ripAt[i], t = (now - r.t0) / r.d; ripT[i] = Math.min(1, Math.max(0, t)); if (t < 1) live++;
+      const k = .04 + Math.min(1, t) * r.r; ripM.makeScale(k, 1, k).setPosition(r.x, -.128, r.z); ripples.setMatrixAt(i, ripM); }
+    ripples.count = live ? RIP : 0; ripples.instanceMatrix.needsUpdate = true; ripGeo.attributes.aT.needsUpdate = true;
+  }
   // where no rain falls: 1 under a roof, 2 under a lean-to or a stall's canopy
   function dryAt(x, z) {
     if (!dryMap) {
@@ -3351,10 +3367,16 @@ const Render = (() => {
       }
       rGeo.setDrawRange(0, n * 2); rGeo.attributes.position.needsUpdate = true; rain.material.opacity = .05 + wet * .07; // (faint grey streaks: you see the rain, it does not glare)
       // splashes where the drops land, thickest round you
-      const due = Math.min(40, Math.floor((now - splashT) / 1000 * 60 * wet)); if (due > 0) splashT = now;
+      const due = Math.min(90, Math.floor((now - splashT) / 1000 * 200 * wet)); if (due > 0) splashT = now;
       for (let i = 0; i < due; i++) { const r = Math.sqrt(Math.random()) * (view === 'iso' ? 12 : 9), a = Math.random() * 6.283, sx = cx + Math.cos(a) * r, sz = cz + Math.sin(a) * r;
-        if (dryAt(sx, sz)) continue; if (World.get(Math.round(sx), Math.round(sz)) === T.WATER) burstAt(sx, -.14, sz, 'dripwet', 2); else burstAt(sx, heightAt(sx, sz), sz, 'drip', 2); }
-    } else splashT = now;
+        if (dryAt(sx, sz)) continue; if (World.get(Math.round(sx), Math.round(sz)) === T.WATER) { burstAt(sx, -.14, sz, 'dripwet', 2); ripple(sx, sz, now); } else burstAt(sx, heightAt(sx, sz), sz, 'drip', 2); }
+      // and many more drops land on the water than throw up a splash: each leaves just a little ring
+      ripDue += Math.min(.2, (now - (ripLast || now)) / 1000) * 260 * wet; ripLast = now;
+      for (; ripDue >= 1; ripDue--) { const r = Math.sqrt(Math.random()) * (view === 'iso' ? 16 : 12), a = Math.random() * 6.283, sx = cx + Math.cos(a) * r, sz = cz + Math.sin(a) * r;
+        if (World.get(Math.round(sx), Math.round(sz)) === T.WATER && !dryAt(sx, sz)) ripple(sx, sz, now); }
+      ripMat.uniforms.uA.value = .18 + wet * .2;
+    } else { splashT = now; ripLast = 0; ripDue = 0; }
+    if (raining || ripples.count) updateRipples(now);
     return cover;
   }
   function updateSky() {
