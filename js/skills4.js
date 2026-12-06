@@ -507,6 +507,8 @@ function tipPerformer(n) {
   if (t) setTimeout(() => { if (!n.path && !n.sleep) goTo(n, t); }, 1200);
 }
 LESSON_GATE.performance = () => !!P.flags.firstTip;
+// the Warding lesson is done by banishing a light (drawing the ward is only the first half)
+LESSON_GATE.warding = () => !!P.flags.banished;
 // the Mycology lesson is picking a mushroom and sowing a bed
 LESSON_GATE.mycology = () => !!(P.flags.pickedShroom && P.flags.sowedBed);
 XACT.perform = a => {
@@ -559,7 +561,7 @@ XACT.banish = a => {
   P.anim = G.tick; fx(a.obj.x, a.obj.y, 'level', 3, '#b8a0e8'); if (--a.cd > 0) return;
   P.action = null; const o = a.obj, [l, tier, xp] = WISPS[o.k]; if (o.dead || !owns(a.ward)) return;
   removeItem(a.ward); addXp('warding', xp); addXp('prayer', xp * .25); maybeMote('warding', xp); Sfx.play('zap'); fx(o.x, o.y, 'level', 20, '#b8a0e8');
-  o.dead = G.tick + 60; G.depleted.push(o); msg('The light flickers, shrinks and is gone.', 'dim');
+  o.dead = G.tick + 60; G.depleted.push(o); msg('The light flickers, shrinks and is gone.', 'dim'); if (!P.flags.banished) { P.flags.banished = 1; if (lessonReady('warding')) lessonLater('warding'); }
   if (Math.random() < .15) { const c = 5 + Math.floor(Math.random() * l * 2); giveItem('coins', c); msg(`Where it was, ${c} old coins lie in the grass.`, 'dim'); }
 };
 gatherNode('saltpan', { skill: 'warding', verb: 'Scrape', start: 'You start scraping salt from the pan.', dead: 'The pan is scraped dry. The sea will fill it again.', fx: 'puff', col: '#f4f4f0', every: 3,
@@ -628,7 +630,7 @@ Object.assign(SHOPS, {
   shrooms: { name: "Thistle's Spores", stock: ['button_spores'] },
   bard: { name: "Lirra's Instruments", stock: ['reed_pipe', 'bread'] },
   stars: { name: "Orrin's Star Supplies", stock: ['paper', 'ink', 'star_notes'] },
-  wards: { name: "Sefa's Wards", stock: ['chalk', 'sea_salt', 'paper', 'ink', 'chalk_ward'] },
+  wards: { name: "Sefa's Wards", stock: ['chalk'] },
 });
 LESSONS.push(
   ['glassblowing', 'glassblower', 'The Glassworks, on the dunes of the Southreach', 'Dig sand and gather seaweed, burn the weed to soda ash and melt glass at the furnace, then blow a glass bead at the bench.'],
@@ -643,7 +645,7 @@ LESSONS.push(
   ['mycology', 'mycologist', 'Thistle\'s hut, in the Mistfen', 'Pick some button mushrooms, then sow spores in one of the mushroom beds by her hut.'],
   ['astronomy', 'stargazer', 'The observatory on Star Hill, east of Larkford', 'Observe through a telescope until you have a star note, then draw a sky sketch at the star desk.'],
   ['performance', 'bard', 'The bandstand, Larkford square', 'Play your reed pipe at the bandstand until someone in the crowd tips you.'],
-  ['warding', 'warden', "The warden's hut, at the edge of the Hollows", 'Banish a faint light with a chalk ward.'],
+  ['warding', 'warden', "The warden's hut, at the edge of the Hollows", "Draw a chalk ward at the warden's table, then banish a faint light with it."],
   ['merchanting', 'factor', 'The trading post, Larkford', 'Buy a bale of wool from Factor Quill in Larkford, carry it to the trading post on Emberhollow square and sell it there.'],
 );
 Object.assign(TEACH, {
@@ -712,7 +714,11 @@ Object.assign(TEACH, {
     'Earn one tip up there and I will call you a musician. You can play anywhere, too: press and hold on yourself (or tap your instrument in your bag) and pick Play. But coins only come from people who can hear you.',
     'This reed pipe is all you need to start. Later come the lute, the fiddle and the harp, each sweeter and better paid. The joiners make the pipes and lute bodies, and the tinkers string them.',
     'Practise, practise, practise.'], [['reed_pipe', 1]]],
-  warding: [['Lights drift over the Hollows at dusk. Old islanders, they say, who never went to their rest.', 'Draw a ward at my table and hold it up to a light to banish it. Chalk wards for faint lights; salt, iron, ghost and orb wards for stronger ones.', 'Each ward is used up when you banish with it. Chalk comes from limestone, salt from the pans on the dunes.'], [['chalk_ward', 3], ['chalk', 4]]],
+  warding: [['Lights drift over the Hollows. Old islanders, they say, who never went to their rest.',
+    'Here are four sticks of chalk. Tap my table, pick Use and choose Chalk ward: two sticks draw one ward.',
+    'Then walk out to the faint lights, just west of the hut among the graves. Tap one and pick Banish, and hold your ward up to it.',
+    'Each ward is used up when you banish with it, and the light drifts back after a while. Draw another and send it off again.',
+    'Out in the world the lights grow stronger: restless, wailing, grave and dread lights. Those want salt, iron, ghost and orb wards.'], [['chalk', 4]]],
   merchanting: [['Buy where it is cheap, sell where it is dear. That is the whole of trade.',
     'Pick Trade-goods with me, or tap my trading post, and buy a bale of wool. Thirty coins here; it fetches forty-five in Emberhollow.',
     'Carry it down the road to the trading post on Emberhollow square, by the market stalls, and tap it. Anything you have brought from here, it buys off you.',
@@ -745,7 +751,7 @@ Object.assign(NPCS, {
   bard: { name: 'Bard Lirra', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She hums constantly, and always in tune.',
     act: [() => teach('bard'), () => UI.openShop('bard'), () => UI.talk('Bard Lirra', ['The bandstand is yours whenever I am resting my fingers.', 'A harp, now. A harp will make them weep.', 'Play where people are. A tune in an empty field earns you nothing but sore lips.', 'The better you get, the better the tune: a jig first, then a fishing song, a ballad, a reel. One day, a song of your own.', 'Lose that pipe and I will sell you another. Out in the world the joiners carve them from reeds.', 'A good crowd tips more at the bandstand than anywhere else. Folk like a stage.'])] },
   warden: { name: 'Warden Sefa', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Pale, calm, and wrapped in a grey cloak.',
-    act: [() => teach('warden'), () => UI.openShop('wards'), () => UI.talk('Warden Sefa', ['The faint lights are near the hut. The stronger ones drift further in, by the old graves.', 'They come back. They always come back.'])] },
+    act: [() => teach('warden'), () => UI.openShop('wards'), () => UI.talk('Warden Sefa', ['The faint lights are just west of the hut, among the graves. Nothing stronger wanders here.', 'They come back. They always come back.', 'Speaking the words is a kind of prayer. Banish enough lights and you will find your Prayer comes along too.', 'Mason Gorran cuts my chalk from limestone. I buy all he will sell me.', 'Salt wards want sea salt from the pans on the dunes, and paper from Aldous.', 'Now and then a light leaves a few old coins behind, where it was. Whoever it was, they paid their way.'])] },
   factor: { name: 'Factor Quill', opts: ['Learn', 'Trade-goods', 'Talk-to'], desc: 'A ledger under one arm, a pen behind each ear.',
     act: [() => teach('factor'), () => tradePost({ k: 'larkford', x: P.x, y: P.y }), () => UI.talk('Factor Quill', ['Goods from here sell in Emberhollow, at the trading post on the square. Their goods sell here.', 'The better you are at this, the better price you get.', 'Never walk back empty-handed. Sell, buy, and carry the next load home.', 'A good tune softens a buyer. Folk who know you from the bandstand pay a little more.', 'Out on the mainland there are ports and caravans. Bigger roads, bigger profits, bigger risks.'])] },
 });
