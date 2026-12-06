@@ -676,6 +676,7 @@ const World = (() => {
       const res = [...reserved]; reserved.clear();
       for (const i of res) { const x = i % W, y = (i / W) | 0; if (x < X1 && y >= CUT0 && y < S0) continue; reserved.add(up(x, y) ? idx(x, y - CUT) : i); }
       for (const m of mobSpawns) if (up(m.x, m.y)) m.y -= CUT;
+      for (const r of rugs) if (up(r[0], r[1])) r[1] -= CUT;
       for (const n of npcSpawns) if (up(n[1], n[2])) n[2] -= CUT;
       for (const b of buildings) if (up(b.x, b.y)) {
         b.tiles = new Set([...b.tiles].map(i => i - CUT * W)); b.y -= CUT; b.dy -= CUT; b.door = [b.dx, b.dy]; if (b.door2) b.door2 = [b.door2[0], b.door2[1] - CUT];
