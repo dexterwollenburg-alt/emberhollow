@@ -616,7 +616,7 @@ XOBJ.tradepost = { name: () => 'Trading post', verb: () => 'Trade', desc: o => `
 Object.assign(SHOPS, {
   glass: { name: "Ione's Glassworks", stock: ['blowpipe', 'spade', 'sand', 'seaweed', 'soda_ash'] },
   mason: { name: "Gorran's Yard", stock: ['chisel', 'bronze_pickaxe', 'limestone'] },
-  weave: { name: "Maud's Mill", stock: ['shears', 'yarn', 'linen_thread', 'wool_cap'] },
+  weave: { name: "Maud's Mill", stock: ['shears', 'wool', 'flax'] },
   gems: { name: "Ottilie's Gems", stock: ['chisel', 'uncut_opal', 'uncut_jade', 'opal', 'linen_thread'] },
   tinker: { name: "Nodd's Bits and Bobs", stock: ['tinker_tools', 'scrap_metal', 'cog', 'spring', 'glass_lens'] },
   scribe: { name: "Aldous's Stationery", stock: ['quill', 'paper', 'ink', 'scroll_village'] },
@@ -631,7 +631,7 @@ Object.assign(SHOPS, {
 LESSONS.push(
   ['glassblowing', 'glassblower', 'The Glassworks, on the dunes of the Southreach', 'Dig sand and gather seaweed, burn the weed to soda ash and melt glass at the furnace, then blow a glass bead at the bench.'],
   ['masonry', 'mason', 'The Highland Quarry, south-west of Larkford', "Quarry some limestone, then carve it into a limestone brick at the mason's bench."],
-  ['weaving', 'weaver', "Maud's Mill, by the Larkford pastures", 'Spin wool into yarn at the spinning wheel.'],
+  ['weaving', 'weaver', "Maud's Mill, by the Larkford pastures", 'Spin your wool into yarn at the spinning wheel, then weave the yarn into wool cloth on the loom.'],
   ['gemcutting', 'gemcutter', 'The gem cutter\'s hut, above the Highland Quarry', 'Cut an opal at the gem bench.'],
   ['tinkering', 'tinker', "The tinker's workshop, Larkford", 'Build a cog at the tinker\'s bench.'],
   ['scribing', 'scribe', 'The scriptorium, Larkford', 'Write some field notes at a scribe\'s desk.'],
@@ -655,7 +655,12 @@ Object.assign(TEACH, {
     "Then tap my mason's bench, pick Use, and carve the lump into a limestone brick with this chisel. Bring me your first brick, so I can check its corners.",
     'After bricks come blocks, millstones, pillars and statues. Builders want the bricks and blocks for hearths and altars.',
     'Limestone makes chalk too. Warden Sefa can never get enough of it.'], [['chisel', 1], ['bronze_pickaxe', 1]]],
-  weaving: [['Sheep give wool and the field gives flax, and neither is any use until it is spun.', 'Shear a sheep with your shears, spin the wool into yarn on my wheel, then weave the yarn on the loom.', 'Flax spins into linen thread, for linen, sailcloth and robes. And bring me silk, if you ever find any.'], [['shears', 1], ['wool', 2]]],
+  weaving: [['Sheep give wool and the field gives flax, and neither is any use until it is spun.',
+    'Here is a little wool to start. Tap my spinning wheel and pick Spin, then choose yarn. One fleece spins one ball.',
+    'Two balls of yarn make a length of wool cloth. Tap the loom, pick Weave and choose wool cloth.',
+    'Bring the cloth to me and I will see how even your weave is.',
+    'For more wool, shear a sheep in the pasture with those shears; Hester at the farm will tell you all about the sheep. Pull flax in the field to the east, and spin it into linen thread.',
+    'Later come caps and scarves, linen and sailcloth, rugs, robes and tapestries. And bring me silk, if you ever find any.'], [['shears', 1], ['wool', 2]]],
   gemcutting: [['A rough gem looks like gravel. A cut one is worth ten times as much.', 'Put it in the vice at my bench and cut it with a chisel. Opals first, then jade and topaz, and the precious stones as your hand steadies.', 'The veins in the quarry give the common stones. Cut gems on a linen cord make pendants, and the deep caves hide starstones.'], [['chisel', 1], ['uncut_opal', 1]]],
   tinkering: [['Nothing is ever really broken. It is just waiting for a tinker.', 'Rummage through the scrap heaps out back for scrap, cogs and springs, then build at my bench with your tinker\'s tools.', 'Cogs and springs first. Then mice, lanterns, music boxes, spyglasses, and diving helmets for the divers.'], [['tinker_tools', 1], ['scrap_metal', 4]]],
   scribing: [['A scroll written well can carry you across the island in a breath.', 'Cut reeds in the Mistfen and press them into paper here. Inkcap mushrooms make ink, or buy both from me.', 'Write field notes first. Then teleport scrolls: Emberhollow, Larkford, the dock and further. Read one and off you go.'], [['quill', 1], ['paper', 3], ['ink', 3]]],
@@ -700,7 +705,7 @@ Object.assign(NPCS, {
   mason: { name: 'Mason Gorran', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Covered in stone dust from head to toe.',
     act: [() => teach('mason'), () => UI.openShop('mason'), () => UI.talk('Mason Gorran', ['Limestone on the near faces, sandstone and granite further in, marble at the very back.', 'A face gives out after a while. Move on to the next, and it will be ready again by the time you come back.', 'Square corners and a flat face. That is all a good brick is, and it takes years to get right.', 'Mind the edge of the pit.'])] },
   weaver: { name: 'Weaver Maud', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She knits while she talks, and talks a great deal.',
-    act: [() => teach('weaver'), () => UI.openShop('weave'), () => UI.talk('Weaver Maud', ['The sheep are in the pasture, the flax is in the field to the east.', 'A sheep needs a while to grow its wool back. Be patient with them.'])] },
+    act: [() => teach('weaver'), () => UI.openShop('weave'), () => UI.talk('Weaver Maud', ['The sheep are in the pasture, the flax is in the field to the east.', 'A sheep needs a while to grow its wool back. Be patient with them.', 'Chandler Bess plaits her wicks from my yarn. Ottilie strings her pendants on my linen thread.', 'The shipwrights will want sailcloth by the bolt, once you can weave it.', 'Keep your tension even and your cloth will be even. Rush it and it puckers.'])] },
   gemcutter: { name: 'Gemcutter Ottilie', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A jeweller\'s loupe is screwed into one eye.',
     act: [() => teach('gemcutter'), () => UI.openShop('gems'), () => UI.talk('Gemcutter Ottilie', ['The gem veins are in the quarry below. A pickaxe and a little patience.', 'They say starstones fall from the sky and work their way down into the deep caves.'])] },
   tinker: { name: 'Tinker Nodd', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Half a clock is sticking out of his pocket.',
@@ -760,8 +765,9 @@ Object.assign(OBJ_NAME, { glassworks: 'Glassworks', haypile: 'Hay', gravestone: 
 }
 
 // how a batch of these reads in messages ("You render 2 lumps of tallow.")
-Object.entries({ tallow: 'lumps of tallow', beeswax: 'cakes of beeswax', chalk: 'sticks of chalk', paper: 'sheets of paper', ink: 'pots of ink', sea_salt: 'handfuls of sea salt', sand: 'heaps of sand', molten_glass: 'gobs of molten glass', soda_ash: 'lumps of soda ash', seaweed: 'clumps of seaweed', limestone: 'lumps of limestone', sandstone: 'lumps of sandstone', granite: 'lumps of granite', marble: 'lumps of marble' })
-  .forEach(([id, s]) => { if (ITEMS[id]) { ITEMS[id].many = s; ITEMS[id].one = an(s.replace(/^(\w+)s /, '$1 ')); } }); // and one of them: "a heap of sand"
+Object.entries({ wool: 'fleeces of wool', flax: 'bundles of flax', wool_cloth: 'lengths of wool cloth', linen_cloth: 'lengths of linen cloth', sailcloth: 'bolts of sailcloth', silk_cloth: 'lengths of silk cloth', tallow: 'lumps of tallow', beeswax: 'cakes of beeswax', chalk: 'sticks of chalk', paper: 'sheets of paper', ink: 'pots of ink', sea_salt: 'handfuls of sea salt', sand: 'heaps of sand', molten_glass: 'gobs of molten glass', soda_ash: 'lumps of soda ash', seaweed: 'clumps of seaweed', limestone: 'lumps of limestone', sandstone: 'lumps of sandstone', granite: 'lumps of granite', marble: 'lumps of marble' })
+  .forEach(([id, s]) => { if (ITEMS[id]) { ITEMS[id].many = s; ITEMS[id].one = an(s.replace(/^(\w+)s /, '$1 ')); } });
+if (ITEMS.shears) ITEMS.shears.one = 'a pair of shears'; // and one of them: "a heap of sand"
 
 // ============================== ICON PASS ==============================
 // Items that used to share one picture each get their own.

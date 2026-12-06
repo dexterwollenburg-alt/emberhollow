@@ -10,7 +10,7 @@ const HANDIN = {
   cooking: id => RECIPES.some(r => r.skill === 'cooking' && r.out[0] === id),
   leatherworking: id => RECIPES.some(r => r.skill === 'leatherworking' && r.out[0] === id),
   herblore: 'mend_draught', runecraft: 'gale_rune', brewing: 'barley_ale', glassblowing: 'glass_bead', masonry: 'stone_brick',
-  weaving: 'yarn', gemcutting: 'opal', tinkering: 'cog', scribing: 'field_notes', candlemaking: 'tallow_candle', astronomy: 'sky_sketch',
+  weaving: 'wool_cloth', gemcutting: 'opal', tinkering: 'cog', scribing: 'field_notes', candlemaking: 'tallow_candle', astronomy: 'sky_sketch',
 };
 const handinFits = (sk, id) => typeof HANDIN[sk] === 'function' ? HANDIN[sk](id) : HANDIN[sk] === id;
 // the thing in your pack that will do (the first one found)
@@ -43,7 +43,7 @@ function handIn(sk, who) {
   const id = handinItem(sk); if (!id) return false;
   const N = NPCS[who].name, nm = itemNm(id);
   removeItem(id, 1); UI.dirty = true;
-  msg(`You hand ${N} ${aOne(nm)}.`, 'quest');
+  msg(`You hand ${N} ${ITEMS[id].one || aOne(nm)}.`, 'quest');
   UI.talk(N, [sk === 'cooking' && P.flags.pimBurnt ? 'Let me see... Pink all through, and not a spot of black on it. Much better!' : `Let me see ${/s$/.test(nm) ? 'those' : 'that'} ${nm}... Yes, that is good work for a first try.`, `I will keep ${/s$/.test(nm) ? 'these' : 'this one'}. Nothing you make here leaves the island with you anyway.`, 'Well done. You have the knack of it now.'], () => lessonDone(sk));
   return true;
 }
