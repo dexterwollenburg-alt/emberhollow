@@ -1343,7 +1343,7 @@ function playerTick() {
     return;
   }
   const a = P.action;
-  if (a) (XACT[a.kind] || { gather: gatherTick, make: makeTick, fire: fireTick, offer: offerTick, steal: stealTick, pick: pickTick, feed: feedTick, lock: lockTick, plant: plantTick, harvest: harvestTick, agil: agilTick, tele: teleTick }[a.kind])(a);
+  if (a) (XACT[a.kind] || { gather: gatherTick, make: makeTick, fire: fireTick, offer: offerTick, steal: stealTick, pick: pickTick, feed: feedTick, lock: lockTick, plant: plantTick, harvest: harvestTick, agil: agilTick }[a.kind])(a);
 }
 // how many tiles you move each tick (a boat can be quicker than running)
 function stepsPerTick() { return 2; }

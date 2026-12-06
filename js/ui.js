@@ -365,12 +365,12 @@ const UI = {
     SPELLS.forEach(sp => {
       const locked = lvl('magic') < sp.lvl, on = P.spell === sp.id || this.castItem === sp.id;
       const runes = sp.runes.map(([id, n]) => { const free = id === staffRune(), ok = free || invCount(id) >= n; return `<span class="rn${ok ? '' : ' no'}">${img(ITEMS[id].icon)}${free ? '∞' : n}</span>`; }).join('') || '<span class="rn">No runes</span>';
-      const what = sp.max != null ? `Max hit ${sp.max}` : sp.kind === 'home' && Date.now() < (P.flags.hearthAt || 0) ? `Recharging: ${Math.ceil((P.flags.hearthAt - Date.now()) / 60000)} min` : sp.desc;
+      const what = sp.max != null ? `Max hit ${sp.max}` : sp.desc;
       const bt = el('button', 'spell' + (on ? ' on' : '') + (locked ? ' off' : ''), `<b>${sp.name}</b><small>${locked ? 'Level ' + sp.lvl : what}</small><div class="runes">${locked ? '' : runes}</div>`);
       bt.onclick = () => clickSpell(sp); list.appendChild(bt);
     });
     p.appendChild(list);
-    p.appendChild(el('div', 'hint', 'Click a combat spell to fight with it (click again to stop). Teleports are cast at once; transmutes then ask for an item. Runes are sold by Magus Ilse at the Practice Yard.'));
+    p.appendChild(el('div', 'hint', 'Click a combat spell to fight with it (click again to stop). Transmutes then ask for an item. Runes are sold by Magus Ilse at the Practice Yard.'));
   },
   tab_quests(p) {
     const done = LESSONS.filter(([sk]) => P.lessons[sk] === 2).length;

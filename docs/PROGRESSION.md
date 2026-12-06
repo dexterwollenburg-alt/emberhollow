@@ -226,12 +226,13 @@ Fletching 92).** Arrows by metal tip (bronze 1 → aetherite 80). Crossbows from
 Throwing knives (Smithing) 1 → 80. Leathers as above. 99 cloak.
 
 ### Magic
-Spells come in rune tiers ✅ (we have 14 spells to 55). Planned:
-- 1–20: the four Spark spells ✅, teleports to Emberhollow and Larkford
+Spells come in rune tiers ✅ (we have 10 spells to 55). Planned:
+Rule (user, 2026-12-06): Magic is attack spells, spells that weaken enemies (debuffs), and handy utility spells (light, transmute...). **No teleports or recalls**: travel home and to towns belongs to Prayer.
+- 1–20: the four Spark spells ✅, a first weakening spell (lowers a foe's defence), Wisp-light (a light that floats after you in the dark)
 - 21–40: the Bolt spells ✅, Bind (snare), Alchemy (turn items to coins)
-- 41–60: the Burst spells, teleport to Port Varrow (45), Enchant jewellery tiers (sapphire 7 → starstone 68), Superheat ore (43)
-- 60–80: the Storm spells, teleports to Cinderpeak (60), Frostmere (66), Starfall (72); Charge orb
-- 80–99: the Tempest spells (needs the Star Lens staff), Recall to bank (85), Deep Ward (90). 99 cloak.
+- 41–60: the Burst spells, Enchant jewellery tiers (sapphire 7 → starstone 68), Superheat ore (43)
+- 60–80: the Storm spells; Charge orb
+- 80–99: the Tempest spells (needs the Star Lens staff), Deep Ward (90). 99 cloak.
 
 Staffs: oak staff ✅, gale/ember staffs ✅ (30/40), mistbark 50, rimewood 65, starwood 75, heartwood 85.
 
@@ -244,7 +245,7 @@ We have 14 prayers to 44 ✅. Add the rest to 99 so it mirrors the classic shape
 - 70: Battle Hymn (melee +20% attack, +23% strength)
 - 74: Eagle Hymn (ranged), 77: Owl Hymn (magic)
 - 85: Soulsong (heals a little per hit)
-- Recall prayers (user, 2026-12-06): once the mainland has towns, Prayer also carries you home: a recall prayer per town, unlocked by level (first one early, ~10), using prayer points rather than runes. More out-of-combat blessings too (e.g. lighter pack, slower hunger, faster run recovery).
+- Recall prayers (user, 2026-12-06): once the mainland has towns, Prayer also carries you home: a recall prayer per town, unlocked by level (first one early, ~10), using prayer points rather than runes. The town teleports once planned for Magic (Emberhollow, Larkford, Port Varrow 45, Cinderpeak 60, Frostmere 66, Starfall 72) and recall-to-bank come here instead. More out-of-combat blessings too (e.g. lighter pack, slower hunger, faster run recovery).
 - Bones: normal ✅, big bones ✅, boar bones (30s), salamander bones (CP), frost-elk antlers (FM), wyrm bones (DD).
 - 99 cloak.
 

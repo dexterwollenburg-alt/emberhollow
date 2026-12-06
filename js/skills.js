@@ -190,14 +190,10 @@ const SPELLS = [
   { id: 'tide_spark', name: 'Tide Spark', lvl: 5, xp: 7.5, max: 4, runes: [['spirit_rune', 1], ['tide_rune', 1], ['gale_rune', 1]], col: '#4a9af0' },
   { id: 'stone_spark', name: 'Stone Spark', lvl: 9, xp: 9.5, max: 6, runes: [['spirit_rune', 1], ['stone_rune', 2], ['gale_rune', 1]], col: '#b8905a' },
   { id: 'ember_spark', name: 'Ember Spark', lvl: 13, xp: 11.5, max: 8, runes: [['spirit_rune', 1], ['ember_rune', 3], ['gale_rune', 2]], col: '#ff7a30' },
-  { id: 'hearth', name: 'Hearthward', lvl: 1, xp: 0, kind: 'home', runes: [], desc: 'Takes you home to the village square. Needs no runes, but must rest 10 minutes between casts.' },
   { id: 'lesser_transmute', name: 'Lesser Transmute', lvl: 21, xp: 31, kind: 'alch', mult: .6, runes: [['ember_rune', 3], ['weave_rune', 1]], desc: 'Turns an item into coins, worth over half its value.' },
   { id: 'gale_bolt', name: 'Gale Bolt', lvl: 23, xp: 13.5, max: 9, runes: [['storm_rune', 1], ['gale_rune', 2]], col: '#e8f6ff' },
-  { id: 'tele_farm', name: 'Farmstead Teleport', lvl: 25, xp: 35, kind: 'tele', to: [83, 47], runes: [['weave_rune', 1], ['gale_rune', 3], ['tide_rune', 1]], desc: 'Takes you to the road by the farm.' },
   { id: 'tide_bolt', name: 'Tide Bolt', lvl: 29, xp: 16.5, max: 10, runes: [['storm_rune', 1], ['tide_rune', 2], ['gale_rune', 2]], col: '#4a9af0' },
-  { id: 'tele_mine', name: 'Minehead Teleport', lvl: 31, xp: 41, kind: 'tele', to: [57, 25], runes: [['weave_rune', 1], ['gale_rune', 3], ['stone_rune', 1]], desc: 'Takes you to the road below the mine.' },
   { id: 'stone_bolt', name: 'Stone Bolt', lvl: 35, xp: 19.5, max: 11, runes: [['storm_rune', 1], ['stone_rune', 3], ['gale_rune', 2]], col: '#b8905a' },
-  { id: 'tele_woods', name: "Woodsman's Teleport", lvl: 37, xp: 48, kind: 'tele', to: [19, 47], runes: [['weave_rune', 1], ['gale_rune', 3], ['ember_rune', 1]], desc: "Takes you to the Woodsman's Camp in the West Woods." },
   { id: 'ember_bolt', name: 'Ember Bolt', lvl: 41, xp: 22.5, max: 12, runes: [['storm_rune', 1], ['ember_rune', 4], ['gale_rune', 3]], col: '#ff7a30' },
   { id: 'greater_transmute', name: 'Greater Transmute', lvl: 55, xp: 65, kind: 'alch', mult: 1, runes: [['ember_rune', 5], ['weave_rune', 1]], desc: 'Turns an item into coins, worth its full value.' },
 ];
@@ -228,14 +224,15 @@ function castAt(m, sp, o = {}) {
   m.hp -= dmg; m.target = !m.def.still; m.lastHit = G.tick; P.swing = now; if (dmg) m.hurtAt = now + delay; else m.blockAt = now + delay;
   splat(m, dmg, delay); Sfx.play('whoosh'); if (dmg) setTimeout(() => Sfx.play('hit'), delay);
   if (!G.fast) setTimeout(() => fx(m.x, m.y, hit ? 'level' : 'puff', 8, sp.col), delay);
-  lessonStep('magic', 'spark');
   if (capped(m, 'magic')) capNote(m);
   else { const k = actXp(); addXp('magic', sp.xp * (o.castXp || 1) + dmg * 2 * k); if (dmg) addXp('hitpoints', dmg * 1.33 * k); }
   UI.dirty = true;
   if (m.def.still) { if (m.hp <= 0) m.hp = m.def.hp; return; }
   if (m.hp <= 0) { killMob(m); m.diedAt += delay; }
 }
-// the spellbook: combat spells switch autocast on and off; the others are cast at once (transmutes wait for an item)
+// the spellbook. Magic is for fighting (attack spells, and in time spells that weaken a foe) and for handy everyday
+// spells (transmutes now; a light that follows you, and the like, later). It never carries you anywhere: going home
+// and travel belong to Prayer. Combat spells switch autocast on and off; transmutes wait for an item.
 function clickSpell(sp) {
   if (lvl('magic') < sp.lvl) { msg(`You need a Magic level of ${sp.lvl} to cast ${sp.name}.`); return; }
   if (sp.max != null) {
@@ -244,22 +241,6 @@ function clickSpell(sp) {
     UI.dirty = true; Sfx.play('blip'); return;
   }
   if (sp.kind === 'alch') { UI.castItem = UI.castItem === sp.id ? null : sp.id; UI.tab = UI.castItem ? 'inv' : 'magic'; if (UI.castItem) msg(`Click an item in your inventory to transmute it.`); UI.dirty = true; return; }
-  if (sp.kind === 'home' && Date.now() < (P.flags.hearthAt || 0)) { lessonStep('magic', 'home'); msg(`Hearthward is still recharging. Try again in ${Math.ceil(((P.flags.hearthAt) - Date.now()) / 60000)} minute(s).`); return; }
-  if (!hasRunes(sp)) { msg(`You do not have the runes to cast ${sp.name}.`); return; }
-  if (agilBusy()) return;
-  clearActivity(); P.path = [];
-  P.action = { kind: 'tele', sp, cd: sp.kind === 'home' ? 6 : 3 }; fx(P.x, P.y, 'level', 14, '#9ab8ff'); Sfx.play('chime');
-  if (sp.kind === 'home') msg('You close your eyes and think of home...', 'dim');
-}
-function teleTick(a) {
-  P.anim = G.tick; if (--a.cd > 0) { if (a.cd % 2) fx(P.x, P.y, 'level', 6, '#9ab8ff'); return; }
-  const sp = a.sp; P.action = null;
-  if (sp.kind !== 'home') { if (!hasRunes(sp)) { msg(`You do not have the runes to cast ${sp.name}.`); return; } useRunes(sp); addXp('magic', sp.xp); }
-  else { P.flags.hearthAt = Date.now() + 10 * 60000; setTimeout(() => lessonStep('magic', 'home'), 0); }
-  const [x, y] = sp.kind === 'home' ? [55, 49] : sp.to;
-  for (const m of G.mobs) m.target = false;
-  teleport(x, y); Sfx.play('zap'); fx(x, y, 'level', 24, '#9ab8ff');
-  msg(sp.kind === 'home' ? 'You arrive back in the village square.' : `You arrive ${sp.desc.replace('Takes you to ', 'at ').replace(/\.$/, '')}.`, 'dim');
 }
 function castOnItem(i) {
   const sp = SPELL_BY[UI.castItem], s = P.inv[i]; if (!sp || !s) return;
@@ -282,12 +263,12 @@ SHOPS.seeds = { name: "Tamsin's Seeds", stock: ['trowel', 'berry_seed', 'spore_c
 SHOPS.general.stock.push('vial', 'trowel');
 
 LESSONS.push(
-  ['magic', 'mage', 'Practice Yard, west of the village', 'Cast Gale Spark at a warding post (pick it on the Magic tab), then cast Hearthward to go home.'],
+  ['magic', 'mage', 'Practice Yard, west of the village', 'Cast Gale Spark at a warding post (pick it on the Magic tab).'],
   ['agility', 'runner', 'Pondside Course, west of the chapel', 'Get across any obstacle on the course.'],
   ['herblore', 'apothecary', 'Herb garden, beside the chapel', 'Mix a mending draught.'],
   ['farming', 'gardener', 'The allotments, east of the farm', 'Plant a seed in a garden patch.'],
 );
-TEACH.magic = [['Magic is a third way to fight, and a handful of useful tricks besides. Every spell burns runes: each Gale Spark costs one gale rune and one spirit rune.', 'Open the Magic tab and pick Gale Spark. From then on, attacking casts it instead of swinging your weapon. Pick it again to go back to your weapon.', 'Try it on the warding posts here. They swallow spells harmlessly.', 'Then cast Hearthward from the Magic tab. It takes you home to the village square for nothing at all, but it must rest ten minutes between casts.', 'A staff helps your aim, and an elemental staff gives you its rune for free. I sell both, and runes besides. Later on you will learn to teleport about, and to turn spare things into coins.'], [['gale_rune', 30], ['spirit_rune', 30]]];
+TEACH.magic = [['Magic is a third way to fight, and a handful of useful tricks besides. Every spell burns runes: each Gale Spark costs one gale rune and one spirit rune.', 'Open the Magic tab and pick Gale Spark. From then on, attacking casts it instead of swinging your weapon. Pick it again to go back to your weapon.', 'Try it on the warding posts here. They swallow spells harmlessly.', 'A staff helps your aim, and an elemental staff gives you its rune for free. I sell both, and runes besides. Later on you will learn spells that weaken a foe, and handy ones too, like turning spare things into coins. Magic never carries you anywhere, though: prayers that take you home belong to Brother Oswin and his chapel.'], [['gale_rune', 30], ['spirit_rune', 30]]];
 TEACH.agility = [['This is the Pondside Course. Walk the log, climb the net, swing over the pond, hop the wall, walk the last log, and you are back where you started.', 'Every obstacle gives you xp, and a whole lap done in order gives a bonus on top.', 'The better your Agility, the quicker you get about the island on foot.'], []];
 TEACH.herblore = [['A potion needs three things: a vial of water, a herb, and something to give it its strength. And a pestle and mortar to grind them.', 'Use the bench here, or mix anywhere from your pack: right-click a herb or a vial and choose Mix.', 'Mending draughts heal. Tonics raise your fighting for a while. Better potions need moonleaf and bloodthistle, which I sell, or which you can grow yourself.'], [['pestle', 1], ['vial', 1], ['wild_herb', 1], ['berries', 1]]];
 TEACH.farming = [['Every seed you forage can be planted. Dig it into one of these patches with a trowel, and it grows on its own, even while you are away.', 'Come back when it is ripe and harvest a good handful. Herbs for the apothecary, berries, nuts, flowers, all sorts.', 'Better seeds need more skill. Moonleaf and bloodthistle make the strongest potions, and emberroot is the finest crop of all.'], [['trowel', 1], ['berry_seed', 3]]];
@@ -304,8 +285,5 @@ Object.assign(NPCS, {
 // a herb, a vial or a second ingredient in your pack can be mixed into a potion anywhere
 const MIX_ITEMS = new Set(); RECIPES.filter(r => r.station === 'mix').forEach(r => r.in.forEach(([id]) => { if (['vial', 'wild_herb', 'moonleaf', 'bloodthistle'].includes(id)) MIX_ITEMS.add(id); })); MIX_ITEMS.add('pestle');
 
-// the Magic lesson in two parts (js/game.js LESSON_STEPS): a spark at a warding post, and Hearthward home
-LESSON_STEPS.magic = { f: 'mg_', steps: [['spark', 'cast Gale Spark at a warding post (pick it on the Magic tab, then attack the post)'], ['home', 'cast Hearthward on the Magic tab to go home']] };
-LESSON_GATE.magic = () => false;
 // done, with a spell still set as your attack: say how to put it away, so the next fight does not burn runes by surprise
 LESSON_NEXT.magic = () => P.spell && `Magus Ilse: ${SPELL_BY[P.spell].name} is still your attack, and every hit burns runes. Pick it again on the Magic tab when you want your weapon back.`;
