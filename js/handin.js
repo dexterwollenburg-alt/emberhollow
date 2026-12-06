@@ -71,3 +71,23 @@ for (const who of new Set(Object.keys(HANDIN).map(teacherOf).filter(Boolean))) {
     return teach0(type);
   };
 }
+
+// ---------- who wants a word with you: the mark over a person's head ----------
+// '!' someone with something new for you (a lesson or a quest to start), '?' someone waiting for you to come back to
+// them (a lesson or a quest step that ends with them). Read by the renderer for the marks over heads.
+function talkMark(type) {
+  if (!P || !P.lessons) return null;
+  let mark = null;
+  for (const [sk, who] of LESSONS) if (who === type) {
+    if (!P.lessons[sk]) mark = mark || '!';
+    else if (P.lessons[sk] === 1 && HANDIN[sk] && P.flags['made_' + sk] && handinItem(sk)) return '?';
+  }
+  const fs = P.quests.first || 0;
+  if (type === 'elder') { if (!fs) return '!'; if (fs === 7) return '?'; }
+  if (fs >= 8) for (const q of QUESTS) if (q.linked && q.linked.giver === type) {
+    const s = P.quests[q.id] || 0, n = q.linked.steps.length;
+    if (s === n + 1) return '?'; if (!s) mark = mark || '!';
+  }
+  if (type === 'harbourmaster') { const g = P.quests.grad || 0; if (g === 2) return '?'; if (!g && islandTasks().every(t => t[1])) mark = mark || '!'; }
+  return mark;
+}

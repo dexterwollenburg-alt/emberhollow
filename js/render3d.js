@@ -1399,6 +1399,18 @@ const Render = (() => {
     for (const [dx, dz, a] of [[0, 1, 0], [0, -1, Math.PI], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]]) if (!World.blocked(x + dx, z + dz)) return a;
     return 0;
   }
+  // the marks over the heads of people who want a word: a chunky gold ! or ?, outlined dark, drawn pixel by pixel
+  const MARKS = {};
+  function markMat(c) {
+    if (MARKS[c]) return MARKS[c];
+    const G7 = c === '!' ? ['.##.', '.##.', '.##.', '.##.', '.##.', '.##.', '....', '.##.', '.##.'] : ['.###.', '##.##', '...##', '..##.', '.##..', '.##..', '.....', '.##..', '.##..'];
+    const k = 3, w = G7[0].length, cv = document.createElement('canvas'); cv.width = (w + 2) * k; cv.height = (G7.length + 2) * k; const g = cv.getContext('2d');
+    const on = (x, y) => G7[y] && G7[y][x] === '#';
+    for (let y = -1; y <= G7.length; y++) for (let x = -1; x <= w; x++) if (!on(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => on(x + a, y + b))) { g.fillStyle = '#2a1a08'; g.fillRect((x + 1) * k, (y + 1) * k, k, k); }
+    for (let y = 0; y < G7.length; y++) for (let x = 0; x < w; x++) if (on(x, y)) { g.fillStyle = y < 2 ? '#fff2a0' : '#ffcc2a'; g.fillRect((x + 1) * k, (y + 1) * k, k, k); g.fillStyle = '#d89a12'; if (!on(x + 1, y)) g.fillRect((x + 1) * k + k - 1, (y + 1) * k, 1, k); }
+    const t = new THREE.CanvasTexture(cv); t.magFilter = t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+    return MARKS[c] = new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false });
+  }
   const CHAIR_A = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 };
   // ---------- sitting things on sloping ground ----------
   // The slope of the ground under a spot, as how much it rises per tile along x and along z.
@@ -2818,9 +2830,13 @@ const Render = (() => {
     // a fishing rod with a reel; the line runs from its tip (see fishLine)
     rod: () => toolGroup(new Builder().box('#b58445', 0, -.27, .62, .022, .022, 1.25, 0, -.55).box('#5a3b1f', 0, -.27, .05, .035, .035, .22, 0, -.55).box('#8b8a94', 0, -.33, .14, .05, .07, .07).box('#3a3a44', .03, -.33, .14, .01, .03, .03), [0, .06, 1.15]),
     // a hand net on a pole: a hoop and a bag of netting
-    net: () => { const b = new Builder().box('#7d5230', 0, -.27, .42, .03, .03, .84, 0, -.3), y = -.14, c = .86, h = '#8b7a52';
-      b.box(h, -.15, y, c, .025, .025, .3).box(h, .15, y, c, .025, .025, .3).box(h, 0, y, c - .15, .3, .025, .025).box(h, 0, y, c + .15, .3, .025, .025)
-        .box('#d8c89a', 0, y - .07, c, .26, .12, .26).box('#b8a87a', 0, y - .14, c, .16, .04, .16); return toolGroup(b); },
+    // a hand net: a round bent-willow hoop on a pole, and a bag of knotted twine hanging under it in narrowing rings
+    net: () => { const b = new Builder().box('#7d5230', 0, -.27, .42, .03, .03, .84, 0, -.3), y = -.14, c = 1.0, r = .18, h = '#8b6a3e';
+      for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * Math.PI * 2; b.box(h, Math.cos(a) * r, y, c + Math.sin(a) * r, .03, .03, 2 * r * Math.tan(Math.PI / 10) + .012, -a); }
+      for (const [dy, k] of [[-.06, .82], [-.12, .6], [-.17, .36]]) for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * Math.PI * 2, rr = r * k;
+        b.box(i % 2 ? '#d9cfae' : '#c4b78f', Math.cos(a) * rr, y + dy, c + Math.sin(a) * rr, .02, .022, 2 * rr * Math.tan(Math.PI / 8) + .01, -a); }
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; b.box('#b8aa82', Math.cos(a) * r * .55, y - .08, c + Math.sin(a) * r * .55, .014, .17, .014, 0, Math.sin(a) * .5, -Math.cos(a) * .5); }
+      b.box('#b8aa82', 0, y - .2, c, .05, .03, .05); return toolGroup(b, [0, y, c]); },
     // a long harpoon with a barbed iron head
     harpoon: () => toolGroup(new Builder().box('#7d5230', 0, -.27, .42, .03, .03, 1.05, 0, -.15).box('#c9b98a', 0, -.27, .05, .04, .04, .1).box('#c9cdd6', 0, -.17, 1.02, .04, .04, .2, 0, -.15)
       .box('#c9cdd6', .05, -.19, .95, .02, .02, .09, .6, -.15).box('#c9cdd6', -.05, -.19, .95, .02, .02, .09, -.6, -.15), [0, -.15, 1.12]),
@@ -3653,8 +3669,20 @@ const Render = (() => {
         else { const t = now / 110; p.rx = -.85; p.re = -.55; p.tx = .02; p.lx = -.85 + Math.sin(t) * .22; p.le = -1.15 + Math.cos(t) * .25; p.lz = .3; }
         p.line = u < .26 ? 0 : u < .42 ? ease((u - .26) / .16) : u < .76 ? 1 : 1 - ease((u - .76) / .24); }
       // net: kneel at the water's edge and scoop the net through it
-      else if (k === 'net') { const u = ((now + seed * 53) % 2600) / 2600, q = u < .45 ? ease(u / .45) : 1 - ease((u - .45) / .55);
-        p.sink = -.2; p.legs = 1; p.tx = .55 + q * .12; p.rx = mix(-1.55, -.55, q); p.re = mix(-.6, -.15, q); p.rz = -.15; p.fwd = .1; p.two = true; }
+      // net: crouched at the edge, swing the net out, plunge it in, sweep it side to side under the water, haul it up
+      // dripping and give it a shake to see what is in it
+      else if (k === 'net') { const u = ((now + seed * 53) % 3200) / 3200; p.sink = -.1; p.legs = .55; p.rz = -.12; p.two = true; p.fwd = .06;
+        if (u < .18) { const q = u / .18; p.rx = mix(-.35, -1.05, q); p.re = mix(-.4, -.75, q); p.tx = mix(.2, .3, q); }
+        else if (u < .3) { const q = (u - .18) / .12; p.rx = mix(-1.05, .3, q); p.re = mix(-.75, -.12, q); p.tx = mix(.3, .58, q); p.fwd = .06 + .08 * ease(q); }
+        else if (u < .66) { const q = (u - .3) / .36; p.rx = .3 + Math.sin(q * Math.PI * 4) * .05; p.re = -.12; p.tx = .58; p.fwd = .14; p.ty = Math.sin(q * Math.PI * 2) * .38; }
+        else if (u < .82) { const q = (u - .66) / .16; p.rx = mix(.3, -1.1, q); p.re = mix(-.12, -.85, q); p.tx = mix(.58, .22, q); p.fwd = .14 - .08 * ease(q); }
+        else if (u < .92) { const t = (u - .82) / .1; p.rx = -1.1 + Math.sin(t * Math.PI * 6) * .1; p.re = -.85; p.tx = .22; p.ty = Math.sin(t * Math.PI * 6) * .08; }
+        else { const q = (u - .92) / .08; p.rx = mix(-1.1, -.35, q); p.re = mix(-.85, -.4, q); p.tx = mix(.22, .2, q); }
+        // the splash going in, and the water pouring out as it comes up
+        const ph = u < .3 ? 0 : u < .66 ? 1 : u < .82 ? 2 : 3;
+        if (m.netPh !== ph) { const wx = e.x + Math.sin(m.yaw) * 1.05, wz = e.y + Math.cos(m.yaw) * 1.05;
+          if (ph === 1) burstAt(wx, -.14, wz, 'water', 7); else if (ph === 2) burstAt(wx, -.14, wz, 'water', 5); m.netPh = ph; }
+        if (ph === 2 && Math.random() < .35) burstAt(e.x + Math.sin(m.yaw) * .95, .1, e.y + Math.cos(m.yaw) * .95, 'dripwet', 1); }
       // lobster pot: kneel, lower it into the water on its rope, then haul it back up
       else if (k === 'cage') { const u = ((now + seed * 61) % 3200) / 3200, q = u < .5 ? ease(u / .5) : 1 - ease((u - .5) / .5);
         p.sink = -.18; p.legs = .9; p.tx = .35 + q * .25; p.rx = mix(-1.3, -.3, q); p.re = mix(-.9, -.1, q); p.lx = mix(-1.2, -.35, q); p.le = mix(-1, -.2, q); p.lz = .15; p.rz = -.15; p.fwd = .08; }
@@ -3985,6 +4013,18 @@ const Render = (() => {
       }
       m.root.rotation.set(p.pitch || 0, m.yaw, p.roll || 0);
       m.root.position.set(x + Math.sin(m.yaw) * p.fwd, y + p.bob + (p.sink || 0), z + Math.cos(m.yaw) * p.fwd);
+      // someone to talk to: a gold mark bobbing over their head (! has something new for you, ? is waiting for you)
+      if (e !== P) {
+        if (m.isNpc == null) m.isNpc = G.npcs.includes(e);
+        if (m.isNpc) {
+          if (!m.markT || now - m.markT > 400) { m.markT = now; m.markC = typeof talkMark === 'function' ? talkMark(e.type) : null; }
+          if (m.markC) {
+            if (!m.markS) { m.markS = new THREE.Sprite(markMat(m.markC)); m.markS.renderOrder = 12; m.root.add(m.markS); }
+            const sc = m.root.scale.y || 1; m.markS.material = markMat(m.markC); m.markS.visible = true;
+            m.markS.position.set(0, (m.height + .58 + Math.sin(now / 320 + (e.x || 0)) * .05) / sc, 0); m.markS.scale.set(.33 / sc, .44 / sc, 1);
+          } else if (m.markS) m.markS.visible = false;
+        }
+      }
       if (work && work.kind === 'dive') {
         const [fx, fz] = work.face, ty = -.12 - (work.under ? 1.25 : .78);
         if (m._dy == null) m._dy = y; const was = m._dy > -.95; m._dy += (ty - m._dy) * Math.min(1, dt * 4);
