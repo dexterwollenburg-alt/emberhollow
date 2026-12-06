@@ -206,6 +206,15 @@ function clearActivity() { P.goal = null; P.action = null; UI.closeModal(); }
 function walkTo(x, y) { if (agilBusy()) return; clearActivity(); P.path = World.findPath(P.x, P.y, (a, b) => a === x && b === y, x, y) || []; }
 function setGoal(g) { if (agilBusy()) return; clearActivity(); P.path = []; if (g.obj && g.obj.agil && !g.at) g.at = g.obj.agil.from; P.goal = g; }
 const adj = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by) === 1;
+// nothing is used through a wall: no wall (or nothing at all) on the line between where you stand and the thing (the
+// thing's own tile and yours do not count, so a door or a trapdoor in a wall still works)
+function clearLine(ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  for (let i = 1; i < 12; i++) { const x = Math.round(ax + dx * i / 12), y = Math.round(ay + dy * i / 12);
+    if ((x === ax && y === ay) || (x === bx && y === by)) continue;
+    const t = World.get(x, y); if (t === World.T.WALL || t === World.T.VOID) return false; }
+  return true;
+}
 const goalPos = g => g.obj || g.item || g.mob || g.npc;
 // talking, trading and so on work from wherever you stand, up to a few tiles away: across a stall or a shop counter,
 // or to someone a few steps off, as long as no wall stands between you. Only from further off do you walk closer,
@@ -1260,7 +1269,7 @@ function nearTarget() {
   const a = P.dir * Math.PI / 4, fx = Math.cos(a), fy = Math.sin(a);
   let best = null, bs = 1e9;
   for (let y = P.y - 2; y <= P.y + 2; y++) for (let x = P.x - 2; x <= P.x + 2; x++) {
-    const d = Math.hypot(x - P.x, y - P.y); if (d > 2.3) continue;
+    const d = Math.hypot(x - P.x, y - P.y); if (d > 2.3 || !clearLine(P.x, P.y, x, y)) continue;
     const o = World.obj(x, y);
     // a tree is also picked from the tile behind it on screen; only count it on its own tile
     const opts = optionsAt(x, y), first = opts[0];

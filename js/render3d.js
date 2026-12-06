@@ -1380,6 +1380,12 @@ const Render = (() => {
       add(g, col, lx, ly, lz, sx, sy, sz, ry = 0, rx = 0, rz = 0) { const [px, pz] = P(lx, lz); B.add(g, col, M(px, y + ly, pz, sx, sy, sz, a + ry, rx, rz)); return this; },
     };
   }
+  // which way a stove or furnace faces: towards the side you can stand on (south first, as they were drawn), so its
+  // fire door never opens onto a wall. An angle for turned(): 0 faces +z (south), PI north, PI/2 east, -PI/2 west
+  function frontA(x, z) {
+    for (const [dx, dz, a] of [[0, 1, 0], [0, -1, Math.PI], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]]) if (!World.blocked(x + dx, z + dz)) return a;
+    return 0;
+  }
   const CHAIR_A = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 };
   // ---------- sitting things on sloping ground ----------
   // The slope of the ground under a spot, as how much it rises per tile along x and along z.
@@ -1549,16 +1555,20 @@ const Render = (() => {
         }
         case 'bank':
           B.box(wood, x, y + .25, z, .8, .5, .6).box('#a8733a', x, y + .55, z, .84, .14, .64).box('#e8b923', x, y + .4, z, .86, .06, .66).box('#e8b923', x, y + .4, z + .33, .12, .16, .02); break;
-        case 'furnace':
-          B.box('#6d6872', x, y + .5, z, .9, 1, .85).box('#5d5862', x, y + 1.2, z - .1, .38, .5, .38).box('#2a2226', x, y + .35, z + .4, .44, .4, .08).box('#8a8490', x, y + 1.01, z, .94, .06, .9);
-          { const glow = new THREE.Mesh(BOX, FLAME); glow.scale.set(.36, .26, .02); glow.position.set(x, y + .3, z + .44); scene.add(glow); anim.glows.push(glow); }
-          LIGHT_SRC.push([x, y + .4, z + .6, 0xff8a3a, 2.2]); break;
+        case 'furnace': {
+          const a = frontA(x, z), sa = Math.sin(a), ca = Math.cos(a), R = turned(B, x, y, z, a);
+          R.box('#6d6872', 0, .5, 0, .9, 1, .85).box('#5d5862', 0, 1.2, -.1, .38, .5, .38).box('#2a2226', 0, .35, .4, .44, .4, .08).box('#8a8490', 0, 1.01, 0, .94, .06, .9);
+          { const glow = new THREE.Mesh(BOX, FLAME); glow.scale.set(.36, .26, .02); glow.rotation.y = a; glow.position.set(x + sa * .44, y + .3, z + ca * .44); scene.add(glow); anim.glows.push(glow); }
+          LIGHT_SRC.push([x + sa * .6, y + .4, z + ca * .6, 0xff8a3a, 2.2]); break;
+        }
         case 'anvil':
           B.add(CYL, woodD, M(x, y + .16, z, .4, .32, .4)).box(iron, x, y + .38, z, .22, .14, .2).box('#5e5e6b', x, y + .5, z, .52, .12, .24).box('#5e5e6b', x + .3, y + .5, z, .14, .08, .14); break;
-        case 'range':
-          B.box('#3f3a42', x, y + .35, z, .9, .7, .7).box('#5f5a66', x, y + .72, z, .94, .06, .74).box('#2a2628', x, y + 1.05, z - .25, .16, .6, .16).add(CYL12, '#9a9aa5', M(x + .15, y + .82, z + .05, .3, .18, .3)).box('#1d181c', x, y + .3, z + .36, .5, .3, .02);
-          { const glow = new THREE.Mesh(BOX, FLAME); glow.scale.set(.4, .14, .02); glow.position.set(x, y + .26, z + .37); scene.add(glow); anim.glows.push(glow); }
-          LIGHT_SRC.push([x, y + .4, z + .6, 0xff8a3a, 1.6]); break;
+        case 'range': {
+          const a = frontA(x, z), sa = Math.sin(a), ca = Math.cos(a), R = turned(B, x, y, z, a);
+          R.box('#3f3a42', 0, .35, 0, .9, .7, .7).box('#5f5a66', 0, .72, 0, .94, .06, .74).box('#2a2628', 0, 1.05, -.25, .16, .6, .16).add(CYL12, '#9a9aa5', .15, .82, .05, .3, .18, .3).box('#1d181c', 0, .3, .36, .5, .3, .02);
+          { const glow = new THREE.Mesh(BOX, FLAME); glow.scale.set(.4, .14, .02); glow.rotation.y = a; glow.position.set(x + sa * .37, y + .26, z + ca * .37); scene.add(glow); anim.glows.push(glow); }
+          LIGHT_SRC.push([x + sa * .6, y + .4, z + ca * .6, 0xff8a3a, 1.6]); break;
+        }
         case 'workbench':
           B.box('#b58445', x, y + .5, z, .95, .1, .6); for (const [a, b] of [[-.4, -.24], [.4, -.24], [-.4, .24], [.4, .24]]) B.box(woodD, x + a, y + .23, z + b, .08, .46, .08);
           B.box('#a8703c', x + .15, y + .57, z, .3, .03, .25).box('#d5d5e0', x - .25, y + .56, z + .05, .2, .02, .03); break;
@@ -3098,7 +3108,7 @@ const Render = (() => {
   // ahead of you
   function fpTarget() {
     const vm = viewMid(), [cx, cy] = tileAt(vm.x, vm.y);
-    const ok = (x, y) => { const o = optionsAt(x, y), f = o[0]; return f && f.label !== 'Walk here' ? f : null; };
+    const ok = (x, y) => { if (!clearLine(P.x, P.y, x, y)) return null; const o = optionsAt(x, y), f = o[0]; return f && f.label !== 'Walk here' ? f : null; };
     const who = (x, y) => G.npcs.some(n => n.x === x && n.y === y), cd = Math.hypot(cx - P.x, cy - P.y);
     if (cd <= 3 || (cd <= 3.1 && who(cx, cy))) { const f = ok(cx, cy); if (f) return { x: cx, y: cy, opt: f }; }
     // someone to talk to a few tiles off, near the middle of the view
