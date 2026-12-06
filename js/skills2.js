@@ -374,7 +374,7 @@ TEACH.slayer = [['I hand out tasks: kill so many of one kind of beast. Do it, an
 TEACH.construction = [['This is my building yard. Every builder starts the same way: with a crafting bench of their own.',
   'Tap my sawhorse, pick Saw and choose Crafting bench. Three planks and two nails. Then tap an empty spot on the paving and pick Place to set it down.',
   'Tap your bench and pick Make-furniture: a bench, a chair or a nightstand. Place that too. Tap any piece to Turn it or Pick-up and move it.',
-  'Planks you saw from logs at the sawhorse, nails you hammer from a bronze bar at the anvil. I sell a few here to practise with; out on the mainland nobody will. Here is a saw, and enough for your bench and a chair.'], [['saw', 1], ['plank', 5], ['nails', 3]]];
+  'Planks you saw from logs at the sawhorse, nails you hammer from a bronze bar at the anvil. I sell a few here to practise with; out on the mainland nobody will. Take these planks and nails: enough for your bench and a chair. The saw works straight from your bag.'], [['saw', 1], ['plank', 5], ['nails', 3]]];
 Object.assign(NPCS, {
   runewright: { name: 'Runewright Corvin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Tiny glowing signs are tattooed up both his arms.',
     act: [() => teach('runewright'), () => UI.openShop('runes2'), () => UI.talk('Runewright Corvin', ['Essence from the rocks, a moment at the altar, and there you are: runes. The ancients made it look hard on purpose.', 'If you cannot be bothered to mine, I sell essence. Not cheaply.', 'Those standing stones are older than the village. Nobody remembers who raised them, only that the essence grows best inside the ring.', 'My workbench there charges staves with runes. That comes later, once you have runes to spare.'])] },
@@ -427,7 +427,8 @@ RECIPES.push(
   { id: 'make_craft_bench', station: 'sawhorse', skill: 'construction', lvl: 1, xp: 30, in: [['plank', 3], ['nails', 2]], out: ['craft_bench', 1], tool: 'saw', ticks: 5, verb: 'build' });
 for (const id of ['bench', 'chair', 'nightstand']) { const t = TIER[id]; RECIPES.push({ id: 'furn_' + id, station: 'craftbench', skill: 'construction', lvl: t.lvl, xp: t.xp, in: t.mats, out: ['f_' + id, 1], tool: 'saw', ticks: 5, verb: 'build' }); }
 // the lesson is done once a piece of furniture you made stands in the yard (not for sawing, or for the bench itself)
-LESSON_GATE.construction = () => yard().some(p => p.id !== 'craft_bench');
+// (set down during the lesson: furniture already standing from before does not count)
+LESSON_GATE.construction = () => !!P.flags.placedPiece;
 // any sawhorse will do for sawing planks; Moss's, by the yard, is where the crafting bench is put together
 XOBJ.sawhorse = {
   name: () => 'Sawhorse', verb: () => 'Saw', desc: () => 'A trestle for sawing on: planks from logs, and a crafting bench from planks and nails.',
@@ -452,7 +453,7 @@ function setDown(id, x, y) {
   if (id === 'craft_bench' && yard().some(p => p.id === 'craft_bench')) { msg('You already have a crafting bench in the yard. One is plenty.'); return; }
   removeItem(id, 1); face(P, x, y); P.anim = G.tick;
   const r = ((Math.round(Math.atan2(P.x - x, P.y - y) / (Math.PI / 2)) % 4) + 4) % 4; // facing you as you put it down
-  const p = { id, x, y, r }; yard().push(p); placePiece(p);
+  const p = { id, x, y, r }; yard().push(p); placePiece(p); if (id !== 'craft_bench') P.flags.placedPiece = 1;
   Sfx.play('thud'); fx(x, y, 'puff', 8); UI.dirty = true;
   msg(`You set down the ${ITEMS[id].name.toLowerCase()}.${id === 'craft_bench' ? ' Now make some furniture at it.' : ''}`, 'dim');
   if (P.lessons.construction === 1 && LESSON_GATE.construction()) lessonDone('construction');
