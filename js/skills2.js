@@ -55,7 +55,7 @@ XACT.bind = a => {
 // Lay snares and box traps on open ground outside the village, wait for something to wander in, then check them.
 def('snare', 'Snare', ['snare'], 6, { desc: 'A loop of twine on a bent stick. Lay it on open ground to catch rabbits and birds.' });
 def('box_trap', 'Box trap', ['boxtrap'], 40, { desc: 'A wooden box with a spring door. Lay it on open ground to catch foxes and bigger game. Needs Hunter level 20.' });
-def('fox_fur', 'Fox fur', ['hide', '#c8602a', '#f0c8a0'], 60, { desc: 'A soft orange pelt. Stitch two into a hat at a workbench, or sell it.' });
+def('fox_fur', 'Fox fur', ['hide', '#c8602a', '#f0c8a0'], 60, { desc: 'A soft orange pelt. Stitch two into a hat at a leatherworking bench, or sell it.' });
 def('badger_fur', 'Badger fur', ['hide', '#5a5a5a', '#e8e8e8'], 110, { desc: 'A coarse grey pelt with a white stripe. Three make a tough vest.' });
 def('cinder_scale', 'Cinder scale', ['gem', '#ff7a30', 1], 160, { desc: 'A glowing scale shed by a cinder salamander. Still warm.' });
 [['rabbit', 'rabbit', '#e0a0a0', '#a5602f', 1, 30, 4, 32, 8], ['grouse', 'grouse', '#e8b8a0', '#b8703a', 12, 45, 7, 46, 16]].forEach(([k, n, rc, cc, l, xp, heal, stop, v]) => {
@@ -117,7 +117,7 @@ function hunterTick() {
     if (!near(o, 30)) { liftTrap(o); giveItem(TRAPS[tr.k].item); gathered++; continue; }
     if (tr.caught) continue;
     const id = pickPrey(tr.k); if (!id) continue;
-    if (Math.random() < Math.min(.4, .08 + (lvl('hunter') - PREY[id].lvl) * .006)) {
+    if (Math.random() < (onIsland(o.x, o.y) ? .3 : Math.min(.4, .08 + (lvl('hunter') - PREY[id].lvl) * .006))) {
       tr.caught = id; fx(o.x, o.y, 'leaf', 8); o.shook = performance.now();
       if (near(o, 12)) { msg(`Something has blundered into your ${TRAPS[tr.k].name}!`, 'dim'); Sfx.play('blip'); }
     }
@@ -337,7 +337,7 @@ function sawLogs() {
 
 // ============================== shops, teachers and the hooks ==============================
 SHOPS.runes2 = { name: "Corvin's Stones", stock: ['rune_essence', 'bronze_pickaxe'] };
-SHOPS.hunter = { name: "Brack's Hunting Supplies", stock: ['snare', 'box_trap', 'knife', 'cooked_rabbit'] };
+SHOPS.hunter = { name: "Brack's Hunting Supplies", stock: ['snare'] }; // (island: practice snares only)
 SHOPS.builder = { name: "Moss's Timber Yard", stock: ['saw', 'nails', 'plank', 'oak_plank'] }; // (the island sells timber to learn with; mainland shops will not)
 SHOPS.general.stock.push('saw', 'snare');
 
@@ -351,14 +351,18 @@ TEACH.runecraft = [['Every rune there is gets made at an altar like this one. Fi
   'Then take your essence to the gale altar and pick Bind. Every piece of essence you carry turns into a gale rune at once. Bring me one to look at.',
   'Gale is the only altar on the island. Spirit, tide, stone, ember, storm and weave each have their own altar at the Rune Stones out on the mainland, the harder ones needing more skill.',
   'As you get better, each essence makes two runes, then three. Gale Spark wants a spirit rune too, mind: Magus Ilse sells those, until you can bind your own.'], []];
-TEACH.hunter = [['Snares catch rabbits, and grouse once you know what you are doing. Lay one on open grass, anywhere outside the village.', 'Then step back and wait. When something blunders in, check the trap to take your catch and the trap back.', 'At level 20 you can use box traps for foxes, then badgers, and one day the cinder salamanders. The better you get, the more traps you can watch at once.', 'Fox and badger fur stitch into good warm gear at a workbench. Take this snare.'], [['snare', 1]]];
+TEACH.hunter = [['Snares catch rabbits, and grouse once you know what you are doing. Stand on open grass, tap the snare in your pack and pick Lay. Not in the village: nothing wild wanders in there.',
+  'Then step back and wait. When something blunders in, the snare shakes and says what it caught. Tap it and pick Check to take your catch and your snare back.',
+  'Stay close while you wait. Walk off too far and you gather your traps up as you go.',
+  'At level 20 come box traps, for foxes, then badgers, and one day the cinder salamanders. The better you get, the more traps you can watch at once.',
+  'Rabbit cooks on a range like any meat. Fox and badger fur go to the leatherworking bench at the tannery, for hats and vests. Take this snare.'], [['snare', 1]]];
 TEACH.slayer = [['I hand out tasks: kill so many of one kind of beast. Do it, and you learn where every creature is weakest. That is Slayer.', 'Only kills on your task count. Each one gives you Slayer xp, and a finished task earns you points for my rewards.', 'Some things, like the gloom crawlers in the tunnels under the mine, cannot be hurt at all until you have the Slayer level to know how.', 'Ask me for a task whenever you have none. Your Quests tab keeps count.'], []];
 TEACH.construction = [['This is my building yard. Every builder starts the same way: with a crafting bench of their own.', 'Saw one together at my sawhorse here, from three planks and two nails. Then set it down anywhere you like on the paving.', 'At your bench you make furniture: a bench, a chair or a nightstand. Each one you can set down wherever you want in the yard, turn round, or pick up and move.', 'I will not sell you timber. Chop your own logs and saw them into planks at the sawhorse, and hammer nails out of a bronze bar at the anvil. Here is a saw, and enough for your bench.'], [['saw', 1], ['plank', 3], ['nails', 2]]];
 Object.assign(NPCS, {
   runewright: { name: 'Runewright Corvin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Tiny glowing signs are tattooed up both his arms.',
     act: [() => teach('runewright'), () => UI.openShop('runes2'), () => UI.talk('Runewright Corvin', ['Essence from the rocks, a moment at the altar, and there you are: runes. The ancients made it look hard on purpose.', 'If you cannot be bothered to mine, I sell essence. Not cheaply.', 'Those standing stones are older than the village. Nobody remembers who raised them, only that the essence grows best inside the ring.', 'My workbench there charges staves with runes. That comes later, once you have runes to spare.'])] },
   huntsman: { name: 'Huntsman Brack', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'He moves so quietly you hardly notice him standing there.',
-    act: [() => teach('huntsman'), () => UI.openShop('hunter'), () => UI.talk('Huntsman Brack', ['Rabbits in the woods, grouse on the open hills, foxes and badgers further out. Salamanders like it warm.', 'Never lay a trap and walk off too far. You will come back to an empty patch of grass.'])] },
+    act: [() => teach('huntsman'), () => UI.openShop('hunter'), () => UI.talk('Huntsman Brack', ['What walks into a trap depends on the trap and on you. A snare takes rabbits for a beginner; grouse come to it once you know how to set it.', 'Never lay a trap and walk off too far. You will come back to an empty patch of grass.', 'Here I only sell snares. Box traps can wait until you are good enough to use one.', 'Keep the bones from your catch. Bury them, or offer them at the chapel altar.'])] },
   slayer: { name: 'Slayer Master Vey', opts: ['Get-task', 'Rewards', 'Learn', 'Talk-to'], desc: 'A scar runs from her eyebrow to her jaw. She does not seem to mind it.',
     act: [() => getTask(), () => slayShop(), () => teach('slayer'), () => UI.talk('Slayer Master Vey', [task() ? `You are on ${TASK_BY[task().id].name}: ${task().left} left.` : 'You have no task. Ask me for one.', `You have ${slayPts()} slayer points, and ${P.flags.slayN || 0} tasks done. Every tenth task earns extra.`])] },
   builder: { name: 'Builder Moss', opts: ['Learn', 'Trade', 'Saw-logs', 'Talk-to'], desc: 'Sawdust in his hair, a pencil behind his ear.',
