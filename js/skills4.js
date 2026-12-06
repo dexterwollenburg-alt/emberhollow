@@ -582,7 +582,11 @@ for (const [l, [nid, nn], [sid, sn], cost, price, xp] of GOODS) {
     GOOD[id] = { lvl: l, from, to, cost, price, xp, name };
   }
 }
-const POSTS = { emberhollow: 'the Emberhollow trading post', larkford: 'the Larkford trading post' };
+// how one load of each is spoken of
+const LOAD = { grain_sacks: 'a sack of grain', wool_bales: 'a bale of wool', smoked_fish: 'a crate of smoked fish', candle_boxes: 'a box of candles', iron_tools: 'a crate of iron tools',
+  glassware: 'a crate of glassware', fine_ale: 'a cask of ale', dyed_cloth: 'a bolt of dyed cloth', cheese_wheels: 'a cheese wheel', marble_goods: 'a crate of marble goods', village_lace: 'a box of village lace', star_maps: 'a case of star maps' };
+for (const id in LOAD) if (ITEMS[id]) ITEMS[id].one = LOAD[id];
+const POSTS = { emberhollow: 'the Emberhollow trading post, on the village square by the market', larkford: "the Larkford trading post, at Factor Quill's counter" };
 function tradePost(o) {
   const here = o.k, N = 'Trading post';
   const sell = P.inv.filter(s => s && GOOD[s.id] && GOOD[s.id].to === here);
@@ -592,6 +596,10 @@ function tradePost(o) {
     giveItem('coins', coins); addXp('merchanting', xp); Sfx.play('coin'); fx(P.x, P.y, 'level', 10, '#e8b923');
     msg(`You sell ${sell.length} load${sell.length > 1 ? 's' : ''} of goods for ${coins} coins.`, 'quest'); return;
   }
+  // Quill stakes you your first bale: in the lesson, short of the price of one, he tops you up to it
+  if (here === 'larkford' && P.lessons.merchanting === 1 && !invCount('wool_bales') && invCount('coins') < GOOD.wool_bales.cost) {
+    const n = GOOD.wool_bales.cost - invCount('coins'); giveItem('coins', n); msg(`Factor Quill stakes you ${n} coins for your first load. "Pay me back in trade."`, 'quest');
+  }
   UI.openMake({ t: 'trade_' + here, x: o.x, y: o.y, title: `${here === 'larkford' ? 'Larkford' : 'Emberhollow'} trading post - buy goods to carry to ${here === 'larkford' ? 'Emberhollow' : 'Larkford'}` });
 }
 for (const id in GOOD) {
@@ -600,7 +608,7 @@ for (const id in GOOD) {
     can: () => lvl('merchanting') >= g.lvl && invCount('coins') >= g.cost && invFree() > 0,
     run: () => { if (lvl('merchanting') < g.lvl) { msg(`You need a Merchanting level of ${g.lvl} to deal in ${g.name.toLowerCase()}.`); return; }
       if (invCount('coins') < g.cost) { msg('You cannot afford that.'); return; } if (!invFree()) { msg('You have no room to carry any more.'); return; }
-      removeItem('coins', g.cost); addItem(id); Sfx.play('coin'); msg(`You buy ${g.name.toLowerCase()} for ${g.cost} coins. Sell them at ${POSTS[g.to]}.`, 'dim'); } });
+      removeItem('coins', g.cost); addItem(id); Sfx.play('coin'); msg(`You buy ${LOAD[id] || g.name.toLowerCase()} for ${g.cost} coins. Sell them at ${POSTS[g.to]}.`, 'dim'); } });
 }
 XOBJ.tradepost = { name: () => 'Trading post', verb: () => 'Trade', desc: o => `The trading counter of ${POSTS[o.k]}. Buy goods here to sell at the other post, or sell what you have brought.`, use: o => { face(P, o.x, o.y); tradePost(o); } };
 
@@ -634,7 +642,7 @@ LESSONS.push(
   ['astronomy', 'stargazer', 'The observatory on Star Hill, east of Larkford', 'Observe through a telescope until you have a star note, then draw a sky sketch at the star desk.'],
   ['performance', 'bard', 'The bandstand, Larkford square', 'Play your reed pipe at the bandstand until someone in the crowd tips you.'],
   ['warding', 'warden', "The warden's hut, at the edge of the Hollows", 'Banish a faint light with a chalk ward.'],
-  ['merchanting', 'factor', 'The trading post, Larkford', 'Carry goods between Larkford and Emberhollow, and sell them.'],
+  ['merchanting', 'factor', 'The trading post, Larkford', 'Buy a bale of wool from Factor Quill in Larkford, carry it to the trading post on Emberhollow square and sell it there.'],
 );
 Object.assign(TEACH, {
   glassblowing: [['Sand, weed and fire, that is all glass is.',
@@ -680,7 +688,11 @@ Object.assign(TEACH, {
     'This reed pipe is all you need to start. Later come the lute, the fiddle and the harp, each sweeter and better paid. The joiners make the pipes and lute bodies, and the tinkers string them.',
     'Practise, practise, practise.'], [['reed_pipe', 1]]],
   warding: [['Lights drift over the Hollows at dusk. Old islanders, they say, who never went to their rest.', 'Draw a ward at my table and hold it up to a light to banish it. Chalk wards for faint lights; salt, iron, ghost and orb wards for stronger ones.', 'Each ward is used up when you banish with it. Chalk comes from limestone, salt from the pans on the dunes.'], [['chalk_ward', 3], ['chalk', 4]]],
-  merchanting: [['Buy where it is cheap, sell where it is dear. That is the whole of trade.', 'Buy goods at my counter here and carry them to the trading post in Emberhollow square, then buy their goods and carry them back.', 'Better goods cost more and pay more, and need a merchant who knows what they are doing.'], [['coins', 40]]],
+  merchanting: [['Buy where it is cheap, sell where it is dear. That is the whole of trade.',
+    'Pick Trade-goods with me, or tap my trading post, and buy a bale of wool. Thirty coins here; it fetches forty-five in Emberhollow.',
+    'Carry it down the road to the trading post on Emberhollow square, by the market stalls, and tap it. Anything you have brought from here, it buys off you.',
+    'Then buy their grain there and bring it back to me. Each load fills a space in your pack, so the more room you keep, the more you can carry in one trip.',
+    'Better goods cost more and pay more: fish and candles, tools and glass, ale and cloth, all the way up to lace and star maps. You need a sharper head for those.'], []],
 });
 Object.assign(NPCS, {
   glassblower: { name: 'Glassblower Ione', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Her cheeks are puffed from years of blowing glass.',
@@ -710,7 +722,7 @@ Object.assign(NPCS, {
   warden: { name: 'Warden Sefa', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Pale, calm, and wrapped in a grey cloak.',
     act: [() => teach('warden'), () => UI.openShop('wards'), () => UI.talk('Warden Sefa', ['The faint lights are near the hut. The stronger ones drift further in, by the old graves.', 'They come back. They always come back.'])] },
   factor: { name: 'Factor Quill', opts: ['Learn', 'Trade-goods', 'Talk-to'], desc: 'A ledger under one arm, a pen behind each ear.',
-    act: [() => teach('factor'), () => tradePost({ k: 'larkford', x: P.x, y: P.y }), () => UI.talk('Factor Quill', ['Goods from here sell in Emberhollow, at the trading post on the square. Their goods sell here.', 'The better you are at this, the better price you get.'])] },
+    act: [() => teach('factor'), () => tradePost({ k: 'larkford', x: P.x, y: P.y }), () => UI.talk('Factor Quill', ['Goods from here sell in Emberhollow, at the trading post on the square. Their goods sell here.', 'The better you are at this, the better price you get.', 'Never walk back empty-handed. Sell, buy, and carry the next load home.', 'A good tune softens a buyer. Folk who know you from the bandstand pay a little more.', 'Out on the mainland there are ports and caravans. Bigger roads, bigger profits, bigger risks.'])] },
 });
 Object.assign(OBJ_NAME, { glassworks: 'Glassworks', haypile: 'Hay', gravestone: 'Grave', reeds: 'Reeds', dune: 'Dune grass' });
 
