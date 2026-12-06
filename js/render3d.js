@@ -1453,7 +1453,7 @@ const Render = (() => {
     }
   }
   // Your boat: a skiff, a cutter or a sloop, built along its length (bow toward +z before turning by r) into F.
-  function boatParts(F, tier, cx, cy, cz, r) {
+  function boatParts(F, tier, cx, cy, cz, r, noOars) {
     const cs = Math.cos(r), sn = Math.sin(r);
     const p = (col, a, yy, b, w, hh, d) => F.box(col, cx + a * cs + b * sn, cy + yy, cz - a * sn + b * cs, w, hh, d, r);
     const L = [0, 1.2, 1.9, 2.5][tier], W = [0, .5, .76, .96][tier], H = [0, .18, .24, .3][tier], dk = '#6b4423', hull = tier === 3 ? '#f1ede4' : '#8a5a2b';
@@ -1465,7 +1465,7 @@ const Render = (() => {
     for (const s of [-1, 1]) p(hull, s * W * .28, H / 2 + .04, L / 2 - .07, .06, H + .02, .26);
     p(dk, 0, H / 2 + .06, L / 2 + .03, .12, H + .06, .12);
     p(tier === 1 ? '#a8733a' : tier === 2 ? '#3b78c2' : '#c9a23a', 0, .05, 0, W + .04, .04, L - .2);
-    if (tier === 1) { p('#c9965a', 0, .14, -.25, W - .04, .04, .14); for (const s of [-1, 1]) p('#c9965a', s * (W / 2 + .12), .2, -.05, .04, .04, .8); return; }
+    if (tier === 1) { p('#c9965a', 0, .14, -.25, W - .04, .04, .14); if (!noOars) for (const s of [-1, 1]) p('#c9965a', s * (W / 2 + .12), .2, -.05, .04, .04, .8); return; }
     const mh = tier === 2 ? 1.9 : 2.5;
     p(dk, 0, mh / 2, .2, .07, mh, .07); p(dk, 0, .5, -.15, .05, .05, L * .45);
     p('#f4f1e8', 0, .55 + (mh - .7) / 2, -.12, .02, mh - .7, L * .38);
@@ -2712,7 +2712,7 @@ const Render = (() => {
   // A person, built from blocks but shaped like one: a smaller head on a neck, a chest broader than the waist, hips,
   // legs that bend at the knee and boots with toes, hands with a thumb. The face has a jaw, ears, a nose, brows that
   // lift and frown, a mouth that moves when they talk, and eyes (white, coloured iris, pupil) that look about.
-  const HIP = .42;
+  const HIP = .42, ROW_MS = 420; // (one oar stroke is 2 pi x ROW_MS)
   function humanModel(L, scale = 1.3) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), root = new THREE.Group(), S = L.skin, sh = L.shirt;
     const d = (c, k) => Art.shade(c, k), boots = L.boots || '#4a3020';
@@ -3868,6 +3868,12 @@ const Render = (() => {
       // on the climbing net: leaning in to it, hands out in front gripping the rope one over the other, feet finding the
       // strands; going down the far side the same, played backwards
       else if (k === 'netclimb') { const t = (work.down ? -now : now) / 200, s = Math.sin(t); p.rx = -1.85 + s * .3; p.lx = -1.85 - s * .3; p.re = -.55 - Math.max(0, s) * .45; p.le = -.55 - Math.max(0, -s) * .45; p.rz = -.12; p.lz = .12; p.legs = .35 + s * .35; p.tx = .28; p.hx = work.down ? .15 : -.15; }
+      // sitting on the thwart: thighs forward, shins down; at the oars the hands drive the handles forward as the
+      // blades sweep back through the water, then draw them in again with the blades lifted (same beat as the oars)
+      else if (k === 'row') { p.pair = true; p.legs = -1.45; p.kl = p.kr = 1.4; p.bob = -HIP * .95 * sc; p.rz = -.08; p.lz = .08;
+        if (work.oars) { const u = work.go ? now / ROW_MS : Math.PI, d = (1 + Math.sin(u)) / 2;
+          p.rx = p.lx = -.85 - d * .55; p.re = p.le = -1.05 + d * .75; p.tx = .02 + d * .22; p.rz = -.18; p.lz = .18; }
+        else { p.rx = p.lx = -.55; p.re = p.le = -.6; p.tx = .08; } }
       // on the rope swing: both hands high on the rope, knees drawn up as you fly out over the water
       else if (k === 'swing') { const t = now / 260; p.rx = p.lx = -2.95; p.re = p.le = -.15; p.rz = -.08; p.lz = .08; p.legs = .75 + Math.sin(t) * .1; p.tx = -.08 + Math.sin(t) * .05; p.hx = .12; }
       // the rope swing (phases set by the rope positioning in draw): a sprint to the bank, a leap with both arms out for
@@ -4168,7 +4174,9 @@ const Render = (() => {
         if (P.lift != null && P.agilBase) { const tgt = heightAt(P.agilBase[0], P.agilBase[1]) + P.lift; P._ly = P._lyOn ? P._ly + (tgt - P._ly) * Math.min(1, dt * 9) : y; P._lyOn = true; y = P._ly; }
         else if (P._lyOn) { P._ly += (y - P._ly) * Math.min(1, dt * 9); if (Math.abs(P._ly - y) < .02) P._lyOn = false; else y = P._ly; }
       }
-      const work = e === P ? playerWork() : npcWork(e);
+      let work = e === P ? playerWork() : npcWork(e);
+      // in your boat you sit on the thwart; in the skiff you row while you are under way (see the oars in draw)
+      if (afl && (!work || work.kind === 'reach')) { const go = e.trail.length > 1 || (e.free && now - (e.movedAt || 0) < 90); work = { kind: 'row', go, oars: (P.flags.boat || 1) === 1 }; P._rowGo = go; }
       // on the climbing net, kept up against it so the hands and feet are on the rope: the higher you are, the closer
       // in to the ridge, since the two faces lean together
       if (work && work.kind === 'netclimb' && P.action && P.action.ob) { const [ax, az] = P.action.ob.at, L = Math.max(0, (P._ly != null ? P._ly : y) - heightAt(ax, az)),
@@ -4293,7 +4301,19 @@ const Render = (() => {
     // your boat, while you are out on the water
     if (P.flags.afloat) {
       const tier = P.flags.boat || 1;
-      if (!pBoat || pBoat.tier !== tier) { if (pBoat) scene.remove(pBoat.m); const F = new Builder(); boatParts(F, tier, 0, 0, 0, 0); pBoat = { tier, m: F.mesh() }; scene.add(pBoat.m); }
+      if (!pBoat || pBoat.tier !== tier) {
+        if (pBoat) scene.remove(pBoat.m);
+        const F = new Builder(); boatParts(F, tier, 0, 0, 0, 0, true); const g = new THREE.Group(); g.add(F.mesh()); const oars = [];
+        if (tier === 1) for (const sd of [-1, 1]) {
+          // an oar: the loom from a handle inboard out past the oarlock to a flat blade
+          const O = new Builder(); O.box('#c9965a', sd * .22, 0, 0, .9, .04, .04).box('#b0844c', sd * .62, 0, 0, .22, .015, .1).box('#7a4a26', sd * -.18, 0, 0, .1, .05, .05);
+          const pv = new THREE.Group(); pv.add(O.mesh()); pv.position.set(sd * .27, .22, -.05); pv.rotation.order = 'YXZ'; g.add(pv); oars.push([pv, sd]);
+        }
+        pBoat = { tier, m: g, oars }; scene.add(g);
+      }
+      // rowing: the blades dip and sweep back (the drive), then lift and swing forward again; resting, they lie still
+      { const go = !!P._rowGo, u = go ? now / ROW_MS : Math.PI, sw = Math.sin(u) * .55, dip = go ? .25 + Math.cos(u) * .12 : .12;
+        for (const [pv, sd] of pBoat.oars) { pv.rotation.y = sd * sw; pv.rotation.z = -sd * dip; } }
       const pm0 = models.get(P);
       pBoat.m.visible = true; pBoat.m.position.set(px, -.16 + Math.sin(now / 700) * .02, pz); pBoat.m.rotation.set(Math.sin(now / 900) * .03, pm0 ? pm0.yaw : 0, Math.sin(now / 1100) * .04);
     } else if (pBoat) pBoat.m.visible = false;
