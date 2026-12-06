@@ -26,6 +26,7 @@ const World = (() => {
   // plots dug into the ground (farm beds, crop rows, herb patches, graves) can be walked over, like the earth they are
   const FLAT = new Set(['patch', 'crop', 'herbpatch', 'grave']);
   const blocked = (x, y) => sea ? sea(x, y) : !inb(x, y) || !WALK[ter[idx(x, y)]] || (!!objs[idx(x, y)] && !FLAT.has(objs[idx(x, y)].t) && !(objs[idx(x, y)].t === 'gate' && objs[idx(x, y)].open));
+  const blockedAt = (x, y) => blocked(x, y);  // (for findPath, which has a blocked of its own)
   function set(x, y, t) { if (inb(x, y)) ter[idx(x, y)] = t; }
   function rect(x, y, w, h, t) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, t); }
   function ellipse(cx, cy, rx, ry, fn) { for (let y = Math.floor(cy - ry * 1.6); y <= cy + ry * 1.6; y++) for (let x = Math.floor(cx - rx * 1.6); x <= cx + rx * 1.6; x++) { const v = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; fn(x, y, v); } }
@@ -937,7 +938,9 @@ const World = (() => {
   const stamp = new Uint32Array(W * H), prev = new Int32Array(W * H), queue = new Int32Array(W * H);
   let gen = 0;
   const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
-  function findPath(sx, sy, isGoal, tx, ty) {
+  // (gates: a closed gate is no bar, for townsfolk who open it as they come to it)
+  function findPath(sx, sy, isGoal, tx, ty, gates) {
+    const blocked = gates ? (x, y) => blockedAt(x, y) && !(objs[idx(x, y)] && objs[idx(x, y)].t === 'gate') : blockedAt;
     gen++; let h = 0, t = 0, found = -1, best = -1, bestD = 1e9;
     const s = idx(sx, sy); stamp[s] = gen; queue[t++] = s;
     while (h < t) {

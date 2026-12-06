@@ -925,7 +925,7 @@ function pickTick(a) {
 function makeMob(s) { const d = s.def || MOBS[s.type]; return { type: s.type, def: d, x: s.x, y: s.y, sx: s.x, sy: s.y, hp: d.hp, hpMode: 'c', target: false, cd: 0, dead: false, respawn: 0, trail: [[s.x, s.y]], dir: 2, lastHit: -99, swing: 0, hurtAt: -1e9 }; }
 function mobFree(m, x, y) {
   if (World.blocked(x, y) || (x === P.x && y === P.y)) return false;
-  { const go = World.obj(x, y); if (go && go.t === 'gate') return false; } // animals never wander out through a gate, open or not
+  { const go = World.obj(x, y); if (go && go.t === 'gate' && !(m && m.role)) return false; } // animals never wander out through a gate, open or not (townsfolk do)
   for (const o of G.mobs) if (o !== m && !o.dead && o.x === x && o.y === y) return false;
   for (const n of G.npcs) if (n !== m && n.x === x && n.y === y) return false;
   return true;
@@ -1012,7 +1012,7 @@ function spotNear(x, y, r, n, ok) {
   for (let k = 0; k < 30; k++) { const tx = x + rnd(-r, r), ty = y + rnd(-r, r); if (!bldAt(tx, ty) && standable(tx, ty, n) && (!ok || ok(tx, ty))) return [tx, ty]; }
   return null;
 }
-function goTo(n, t) { if (!t) return false; const p = World.findPath(n.x, n.y, (x, y) => x === t[0] && y === t[1]); if (!p || !p.length) return false; n.path = p; n.stuck = 0; return true; }
+function goTo(n, t) { if (!t) return false; const p = World.findPath(n.x, n.y, (x, y) => x === t[0] && y === t[1], undefined, undefined, true); if (!p || !p.length) return false; n.path = p; n.stuck = 0; return true; }
 function say(n, text) { n.say = text; n.sayAt = performance.now(); }
 // rain: most folk have an umbrella and carry on with their day under it; the rest (about a quarter) make for the
 // nearest roof (their home, a shop or a neighbour's), hands over their heads, and wait it out
@@ -1200,10 +1200,14 @@ function lifeStep(n) {
   if (n.path && n.path.length) {
     const [x, y] = n.path[0], a = x - n.x, b = y - n.y;
     if (Math.abs(a) > 1 || Math.abs(b) > 1) { n.path = null; return; }
+    // a closed gate in the way: lift the latch and swing it open (that takes a step), and shut it again once through
+    { const go = World.obj(x, y); if (go && go.t === 'gate' && !go.open) { go.open = true; go.npc = n; face(n, x, y); return; } }
     // if someone has been in the way for a while, squeeze past them rather than stand there all day
     const free = mobFree(n, x, y) || (n.stuck > 5 && !World.blocked(x, y));
     if (free && !(a && b && (World.blocked(n.x + a, n.y) || World.blocked(n.x, n.y + b)))) {
+      const was = World.obj(n.x, n.y);
       n.x = x; n.y = y; n.trail.push([x, y]); n.dir = dirOf(a, b, n.dir); n.path.shift(); n.stuck = 0;
+      if (was && was.t === 'gate' && was.npc === n) { was.open = false; was.npc = null; }
       if (!n.path.length) npcArrive(n);
     } else if (++n.stuck === 4) { if (n.path.length <= 2 && !(n.target && n.target.sleep)) npcArrive(n); else { const end = n.path[n.path.length - 1], st = n.stuck; if (!goTo(n, end)) npcArrive(n); else n.stuck = st; } }
     return;
