@@ -846,6 +846,29 @@ const World = (() => {
     // weathered boulders and stone heaps up on the high ground
     { const r2 = Art.rng(4242);
       for (let y = 6; y < OH - 6; y++) for (let x = 6; x < 100; x++) { const e = elev[y * (W + 1) + x]; if (e < 1.7) continue; const q = r2(); if (q < .035) deco(x, y, 'boulder'); else if (q < .05) deco(x, y, 'rockpile'); } }
+    // --- places: separate maps you step into (js/places.js holds where each way leads) ---
+    // the ways in, on the island, and the ways back out, in each place
+    put(48, 54, 'way', 'cellar_down'); put(66, 10, 'way', 'grotto_in');
+    // the Village Cellars, under the inn: a stone cellar of barrels and crates, a storeroom, rats, and a spare vat
+    {
+      rect(144, 140, 10, 7, T.STONE); rect(155, 141, 4, 5, T.STONE); set(154, 143, T.STONE);
+      put(144, 140, 'way', 'cellar_up');
+      for (const [x, y] of [[153, 140], [152, 140], [153, 141], [158, 141], [158, 145]]) furn(x, y, 'barrel');
+      for (const [x, y] of [[144, 146], [145, 146], [157, 141]]) furn(x, y, 'crate');
+      for (const [x, y] of [[149, 140], [146, 140], [156, 141]]) put(x, y, 'torch');
+      put(150, 146, 'vat', 6); put(157, 145, 'fungus', 'button'); put(155, 145, 'fungus', 'button');
+      mobs('rat', [[149, 143], [156, 143], [147, 145]]);
+    }
+    // the Glowworm Grotto, off the north side of the mine: copper and tin, button mushrooms, and a still pool with fish
+    {
+      const cave = (cx, cy, rx, ry) => ellipse(cx, cy, rx, ry, (x, y, v) => { if (v <= 1) set(x, y, T.CAVE); });
+      cave(170, 141, 4, 3); cave(178, 146, 7, 5); cave(189, 150, 5, 4); rect(172, 142, 4, 2, T.CAVE); rect(184, 148, 3, 2, T.CAVE);
+      ellipse(190, 151, 2.5, 2, (x, y, v) => { if (v <= 1) set(x, y, T.WATER); });
+      put(168, 140, 'way', 'grotto_out'); put(188, 151, 'fish', 'net');
+      for (const [x, y, k] of [[176, 143, 'copper'], [180, 143, 'copper'], [175, 149, 'copper'], [182, 147, 'tin'], [178, 150, 'tin'], [173, 146, 'tin']]) put(x, y, 'rock', k);
+      for (const [x, y] of [[186, 147], [176, 151], [183, 143]]) put(x, y, 'fungus', 'button');
+      for (const [x, y] of [[171, 139], [179, 142], [185, 147], [188, 147]]) put(x, y, 'torch');
+    }
     // --- minimap picture ---
     mini = document.createElement('canvas'); mini.width = W; mini.height = H;
     const g = mini.getContext('2d');
@@ -888,9 +911,11 @@ const World = (() => {
   }
 
   const REGIONS = {
-    surface: { x: 0, y: 0, w: 118, h: 158, labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Pondside Course', 32, 21], ['Allotments', 95, 26], ['Dock', 106, 44],
+    surface: { x: 0, y: 0, w: 118, h: 158, name: 'Tutorial Island', labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Pondside Course', 32, 21], ['Allotments', 95, 26], ['Dock', 106, 44],
       ['Larkford', 60, 107], ['Mistfen', 20, 103], ['The Hollows', 15, 121], ['Highland Quarry', 20, 133], ['Pastures', 62, 149], ['Star Hill', 92, 100], ['Glassworks', 95, 120], ['Lagoon', 112, 131]] },
-    depths: { x: 147, y: 12, w: 46, h: 122, labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63], ['Main Cavern', 154, 98], ['Crystal Gallery', 182, 98], ['Sump Cavern', 182, 116]] },
+    cellars: { x: 142, y: 138, w: 18, h: 11, name: 'Village Cellars', labels: [['Cellar', 148, 139], ['Storeroom', 156, 140]] },
+    grotto: { x: 164, y: 135, w: 32, h: 22, name: 'Glowworm Grotto', labels: [['Glowworm Grotto', 178, 138], ['Still Pool', 190, 147]] },
+    depths: { x: 147, y: 12, w: 46, h: 122, name: 'The Depths', labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63], ['Main Cavern', 154, 98], ['Crystal Gallery', 182, 98], ['Sump Cavern', 182, 116]] },
   };
   return { bunting: [[54, 45, 59, 45], [54, 48, 59, 48], [54, 45, 54, 48], [59, 45, 59, 48]], W, H, T, build, get, obj, blocked, findPath, setSea: f => { sea = f; }, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
 })();

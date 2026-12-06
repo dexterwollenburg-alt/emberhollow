@@ -264,7 +264,7 @@ for (const L of LINKED) {
 }
 // day and night: the first dusk and the first dawn each bring a tip
 setInterval(() => {
-  if (typeof P === 'undefined' || !P || G.paused || typeof Render === 'undefined' || !Render.renderer) return;
+  if (typeof P === 'undefined' || !P || G.paused || typeof Render === 'undefined' || !Render.renderer || P.x >= 141) return; // (no sky underground)
   if (Render.night > .6 && !P.flags.tipNight) { P.flags.tipNight = 1; msg('Night is falling. Lamps along the paths light the way, and a fire gives light and warmth. A whole day and night pass in about twenty minutes.', 'quest'); }
   else if (Render.night < .15 && P.flags.tipNight && !P.flags.tipDay) { P.flags.tipDay = 1; msg('The sun is up again. Nothing on the island stops at night: work by lamplight, or wait for the day if you like to see far.', 'quest'); }
 }, 3000);

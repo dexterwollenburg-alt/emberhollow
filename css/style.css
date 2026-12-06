@@ -418,3 +418,6 @@ body.view-first #xhair { display: block; }
 /* first person where the mouse can't be held: the cursor is hidden while it looks round */
 body.softlook #world, body.softlook #fx { cursor: none; }
 #viewbtn[hidden] { display: none !important; }
+/* places: the screen goes dark as you climb or step through to another place, and the new place says its name */
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .3s;z-index:50;display:flex;align-items:center;justify-content:center;color:#f0d890;font:bold 26px Georgia,serif;letter-spacing:.06em;text-shadow:0 2px 6px #000}
+#fade.on{opacity:1}

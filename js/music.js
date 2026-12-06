@@ -23,7 +23,7 @@ const Music = (() => {
   const FIFTH = { D: 'A', F: 'C', G: 'D', A: 'E', C: 'G' };
 
   let on = true, ctx = null, bus = null, timer = 0, bar = 0, barAt = 0, drone = null, noiseBuf = null;
-  const cave = () => typeof P !== 'undefined' && P && P.x > 145;
+  const cave = () => typeof P !== 'undefined' && P && P.x >= 141;
 
   function audio() {
     if (!Sfx.ctx) Sfx.ctx = new (window.AudioContext || window.webkitAudioContext)();

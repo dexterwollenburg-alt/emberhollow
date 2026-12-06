@@ -65,7 +65,7 @@ each one finished, tested and published before the next starts. The order puts t
 - C3. The Southreach's new places: Fenwick, Brackwater, Quarrytown, Thornwatch, the Wolfwood.
 
 ## Stage D: the map system (needed before any new land)
-- D1. **Separate maps you load into:** an entrance object (hole, ladder, trapdoor) that loads a small new map and a way back.
+- [x] D1. **Separate maps you load into:** done (build 145, js/places.js). Entrances (trapdoor, steps, cave mouth, rope; ships later) fade you into their own place, with its name, its own world map and minimap. First two: the Village Cellars under the inn (rats, a vat, mushrooms) and the Glowworm Grotto off the mine (copper, tin, mushrooms, a fishing pool). New places: a region in World.REGIONS, its build in world.js, its ways in WAYS.
   First one: the Village Cellars under Emberhollow.
 - D2. Smugglers' Cave, the Larkford Sewers, the Hollow Crypts, Wolfden (underground areas for the first two lands).
 - D3. Lands as their own maps, with a ship journey between them; the world map shows every land.

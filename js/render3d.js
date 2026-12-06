@@ -135,7 +135,7 @@ const Render = (() => {
 
   // ---------- ground ----------
   const GRASSY = t => t === T.GRASS || t === T.FLOWER;
-  const deep = () => P.x > 145;
+  const deep = () => P.x >= 141;
   const SURFACE_CLIP = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 145)], DEEP_CLIP = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -145)];
   let depthMap = null;
   function depth(x, y) {
@@ -1133,14 +1133,33 @@ const Render = (() => {
   }
   // dungeon walls: any empty space beside a cave floor becomes a rock wall
   function buildCaveWalls() {
-    const list = [];
-    for (let y = 0; y < World.H; y++) for (let x = 146; x < World.W; x++) {
+    const list = [], built = [], C = World.REGIONS.cellars;
+    for (let y = 0; y < World.H; y++) for (let x = 141; x < World.W; x++) {
       if (World.get(x, y) !== T.VOID) continue;
       let near = false;
       for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const t = World.get(x + a, y + b); if (t === T.CAVE || t === T.STONE) near = true; }
-      if (near) list.push([x, y, 0]);
+      // (the cellars are dug and walled by hand, so theirs are stone walls, not rock)
+      if (near) (C && x >= C.x && y >= C.y && x < C.x + C.w && y < C.y + C.h ? built : list).push([x, y, 0]);
     }
-    const g = new THREE.Group(); wallBoxes(list, CAVE_H, 'cave', g); scene.add(g);
+    const g = new THREE.Group(); wallBoxes(list, CAVE_H, 'cave', g); wallBoxes(built, CAVE_H, 'stone', g); scene.add(g);
+    // underground pools: the sea's water is hidden down here, so each pool gets a still, dark surface of its own
+    { const PW = new Builder();
+      for (let y = 0; y < World.H; y++) for (let x = 141; x < World.W; x++) if (World.get(x, y) === T.WATER) PW.box(depth(x, y) >= 2 ? '#0c2a38' : '#143f50', x, -.13, y, 1, .02, 1);
+      if (PW.p.length) { const pool = new THREE.Mesh(PW.geometry(), new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: .93, specular: 0x24485a, shininess: 30, emissive: 0x041820 }));
+        pool.receiveShadow = true; scene.add(pool); } }
+    // the Glowworm Grotto: little blue-green lights speckle the rock walls, facing into the cave
+    const R = World.REGIONS.grotto; if (!R) return;
+    const GW = new Builder();
+    for (const [x, y] of list) {
+      if (x < R.x || y < R.y || x >= R.x + R.w || y >= R.y + R.h) continue;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (World.get(x + a, y + b) !== T.CAVE) continue;
+        for (let i = 0; i < 4; i++) { const h = hash(x * 7 + i, y * 13 + a * 3 + b); if (h % 3) continue;
+          const s = ((h >> 4) % 100) / 100 - .5, u = .15 + ((h >> 11) % 100) / 100 * (CAVE_H - .25), r = .05 + ((h >> 17) % 3) * .02;
+          GW.box((h >> 20) % 4 ? '#7af0d0' : '#b8ffe8', x + a * .51 + (a ? 0 : s * .9), u, y + b * .51 + (b ? 0 : s * .9), r, r, r); }
+      }
+    }
+    if (GW.p.length) scene.add(new THREE.Mesh(GW.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true })));
   }
 
   // ---------- trees (instanced, so hundreds cost little) ----------
@@ -1338,7 +1357,7 @@ const Render = (() => {
   function slopeAt(x, z, r = .4) { return [(heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r), (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r)]; }
   // Tall upright things (posts, poles, towers) stay plumb and are set down to the low side so they never float;
   // everything else is tipped to lie flat against the hillside.
-  const UPRIGHT = new Set(['telescope', 'loom', 'spinwheel', 'bandstand', 'tradepost', 'paperpress', 'cavemouth', 'caverope', 'dipvat', 'tallowpot', 'glassfurnace', 'wisp', 'reedbed', 'flax', 'berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'taskboard', 'toolboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
+  const UPRIGHT = new Set(['way', 'telescope', 'loom', 'spinwheel', 'bandstand', 'tradepost', 'paperpress', 'cavemouth', 'caverope', 'dipvat', 'tallowpot', 'glassfurnace', 'wisp', 'reedbed', 'flax', 'berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'taskboard', 'toolboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
   function slopeMatrix(t, x, y, z) {
     const [sx, sz] = slopeAt(x, z); if (Math.abs(sx) + Math.abs(sz) < .03) return null;
     if (UPRIGHT.has(t)) { const low = Math.min(heightAt(x - .35, z - .35), heightAt(x + .35, z - .35), heightAt(x - .35, z + .35), heightAt(x + .35, z + .35)); return new THREE.Matrix4().makeTranslation(0, low - y, 0); }
@@ -1488,6 +1507,17 @@ const Render = (() => {
     function buildObj(o, x, y, z) {
       const h = hash(x, z);
       switch (o.t) {
+        case 'way': {
+          // a way to another place (js/places.js): a trapdoor of its own, or the look of a ladder, a cave mouth or a rope
+          const L = WAYS[o.k].look;
+          if (L === 'trapdoor') {
+            B.box('#2a1c10', x, y + .01, z, .86, .02, .86).box('#7a5230', x, y + .04, z, .76, .05, .76);
+            for (const a of [-.24, 0, .24]) B.box('#5e3e22', x + a, y + .07, z, .02, .01, .74);
+            for (const a of [-.26, .26]) B.box('#4a4a52', x, y + .075, z + a, .78, .015, .07);
+            B.add(CYL12, '#8a8a94', M(x + .2, y + .085, z, .1, .015, .1)).add(CYL12, '#5e3e22', M(x + .2, y + .09, z, .06, .016, .06));
+          } else buildObj(Object.assign({}, o, { t: { up: 'ladder', cavemouth: 'cavemouth', rope: 'caverope' }[L], k: 'up' }), x, y, z);
+          break;
+        }
         case 'bank':
           B.box(wood, x, y + .25, z, .8, .5, .6).box('#a8733a', x, y + .55, z, .84, .14, .64).box('#e8b923', x, y + .4, z, .86, .06, .66).box('#e8b923', x, y + .4, z + .33, .12, .16, .02); break;
         case 'furnace':
@@ -4261,7 +4291,10 @@ const Render = (() => {
     mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = false; mctx.fillStyle = '#0d0b10'; mctx.fillRect(0, 0, w, h);
     const sn = Math.sin(camYaw), cs = Math.cos(camYaw);
     mctx.setTransform(MS * sn, MS * cs, -MS * cs, MS * sn, w / 2, h / 2); mctx.translate(-px - .5, -pz - .5);
-    mctx.drawImage(World.mini, 0, 0);
+    // only the place you are in shows: the island, or the one cellar or cave you have climbed down into
+    { const R = typeof placeHere === 'function' ? placeHere() : null;
+      if (!R || R === World.REGIONS.surface) mctx.drawImage(World.mini, 0, 0, 140, World.H, 0, 0, 140, World.H);
+      else mctx.drawImage(World.mini, R.x, R.y, R.w, R.h, R.x, R.y, R.w, R.h); }
     const dot = (x, y, col, r) => { mctx.fillStyle = col; mctx.fillRect(x + .5 - r / 2, y + .5 - r / 2, r, r); };
     for (const g of G.ground) dot(g.x, g.y, '#ff5a5a', 1);
     for (const m of G.mobs) if (!m.dead) dot(m.x, m.y, '#ff9d2e', 1.5);
@@ -4285,20 +4318,20 @@ const Render = (() => {
   // a teacher you still have a lesson with: the skill of the first one not done, else null
   function teachLeft(n) { if (typeof LESSONS === 'undefined') return null; const l = LESSONS.find(([sk, who]) => who === n.type && P.lessons[sk] !== 2); return l ? l[0] : null; }
   const bm = $('#bigmap canvas'), bctx = bm.getContext('2d');
-  const MAPICON = { bank: ['coins'], furnace: ['bar', '#b87a3d'], anvil: ['sword', '#cfd5dd'], range: ['meat', '#a5602f'], workbench: ['needle'], ladder: ['map'] };
+  const MAPICON = { bank: ['coins'], furnace: ['bar', '#b87a3d'], anvil: ['sword', '#cfd5dd'], range: ['meat', '#a5602f'], workbench: ['needle'], ladder: ['map'], way: ['map'] };
   const NPCICON = { shopkeeper: ['bag'], fisher: ['fish', '#8fa7b8'], elder: ['scroll'], captain: ['scroll'] };
   let mapView = null;
   function drawMap() {
-    const R = deep() ? World.REGIONS.depths : World.REGIONS.surface, r = bm.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    const R = typeof placeHere === 'function' ? placeHere() : deep() ? World.REGIONS.depths : World.REGIONS.surface, r = bm.getBoundingClientRect(), d = window.devicePixelRatio || 1;
     const Wc = bm.width = Math.max(1, Math.round(r.width * d)), Hc = bm.height = Math.max(1, Math.round(r.height * d));
-    const span = (R.w + R.h) * RT, k = Math.min(Wc / span, Hc / span), cx = R.x + R.w / 2, cy = R.y + R.h / 2;
+    const span = (R.w + R.h) * RT, k = Math.min(Wc / span, Hc / span, 11 * d), cx = R.x + R.w / 2, cy = R.y + R.h / 2;
     const at = (x, y) => [Wc / 2 + ((x - cx) - (y - cy)) * RT * k, Hc / 2 + ((x - cx) + (y - cy)) * RT * k];
     mapView = { k: k / d, cx, cy, R, Wc: Wc / d, Hc: Hc / d };
     bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.imageSmoothingEnabled = false; bctx.fillStyle = deep() ? '#0d0b10' : '#2a5a8e'; bctx.fillRect(0, 0, Wc, Hc);
     bctx.setTransform(k * RT, k * RT, -k * RT, k * RT, Wc / 2, Hc / 2); bctx.translate(-cx, -cy);
     bctx.drawImage(World.mini, R.x, R.y, R.w, R.h, R.x, R.y, R.w, R.h);
     bctx.setTransform(1, 0, 0, 1, 0, 0);
-    const ic = Math.max(10, Math.round(k * 2.4)), drawn = new Set();
+    const ic = Math.min(22 * d, Math.max(10, Math.round(k * 2.4))), drawn = new Set();
     const icon = (spec, x, y) => { const key = spec.join() + Math.round(x / 6) + ',' + Math.round(y / 6); if (drawn.has(key)) return; drawn.add(key); const [px, py] = at(x + .5, y + .5); bctx.drawImage(Art.icon(spec), px - ic / 2, py - ic / 2, ic, ic); };
     // each trader's sign sits on top of their building, larger than the other icons; what is inside those buildings needs no icon of its own
     const signed = World.buildings.filter(b => b.sign && b.x >= R.x && b.x < R.x + R.w && b.y >= R.y && b.y < R.y + R.h);
@@ -4316,12 +4349,12 @@ const Render = (() => {
       const [px, py] = at(sx / b.tiles.size + .5, sy / b.tiles.size + .5), img = Art.sign(b.sign);
       bctx.drawImage(img, px - sz / 2, py - sz * img.height / img.width / 2, sz, sz * img.height / img.width);
     }
-    bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.font = `bold ${Math.round(Math.max(11, k * 3))}px "Trebuchet MS", Verdana, sans-serif`;
-    bctx.lineJoin = 'round'; bctx.lineWidth = Math.max(3, k * .9);
+    bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.font = `bold ${Math.round(Math.min(15 * d, Math.max(11, k * 3)))}px "Trebuchet MS", Verdana, sans-serif`;
+    bctx.lineJoin = 'round'; bctx.lineWidth = Math.min(5 * d, Math.max(3, k * .9));
     for (const [name, x, y] of R.labels) { const [px, py] = at(x, y); bctx.strokeStyle = 'rgba(0,0,0,.85)'; bctx.strokeText(name, px, py); bctx.fillStyle = '#ffe9a8'; bctx.fillText(name, px, py); }
     const [px, py] = at(P.x + .5, P.y + .5), pulse = 1 + (Math.floor(performance.now() / 250) % 2) * .35;
-    bctx.fillStyle = '#fff'; bctx.strokeStyle = '#000'; bctx.lineWidth = Math.max(2, k * .5);
-    bctx.beginPath(); bctx.arc(px, py, Math.max(4, k * 1.3) * pulse, 0, 6.3); bctx.fill(); bctx.stroke();
+    bctx.fillStyle = '#fff'; bctx.strokeStyle = '#000'; bctx.lineWidth = Math.min(3 * d, Math.max(2, k * .5));
+    bctx.beginPath(); bctx.arc(px, py, Math.min(7 * d, Math.max(4, k * 1.3)) * pulse, 0, 6.3); bctx.fill(); bctx.stroke();
   }
   function openMap() { UI.closeMenu(); $('#bigmap').hidden = false; drawMap(); if (typeof firstStep === 'function') firstStep('map'); }
   function closeMap() { $('#bigmap').hidden = true; }
