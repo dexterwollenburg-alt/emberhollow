@@ -1365,7 +1365,7 @@ const TEACH = {
     'To change style, open the bag button, then the Combat tab. Three buttons there, Accurate, Aggressive and Defensive: tap one and it stays on until you change it.',
     'Start with Accurate and hit a dummy. Then switch to Aggressive, then Defensive. Every hit trains Hitpoints, your health, as well.',
     'Here you can practise on chickens, cows, rats and goblins. Wolves, bandits and worse wait on the mainland.'], [['bronze_dagger', 1]]],
-  ranged: [['A bow lets you fight from a distance. Wield the bow, then wield your arrows, and they go in your ammo slot.', 'Click a target to shoot it. Most arrows can be picked up from the ground afterwards.', 'On the Combat tab, Rapid shoots faster and Longrange lets you stand further back. The targets stop teaching you at level 10.'], [['shortbow', 1], ['bronze_arrow', 30]]],
+  ranged: [['A bow lets you fight from a distance. Here is a shortbow and a quiver of arrows.', 'Open your items with the bag button, tap the bow and pick Wield. Then tap the arrows and pick Wield too: they go in your ammo slot.', 'Tap one of the archery targets and pick Attack to shoot it. Most arrows can be picked up from the ground afterwards.', 'On the Combat tab, Rapid shoots faster and Longrange lets you stand further back. When you want to fight up close again, wield your dagger.'], [['shortbow', 1], ['bronze_arrow', 30]]],
   mining: [['Rocks hold ore. Copper and tin, on the west side of the mine, are where everyone starts.', 'Click a rock to mine it. When it runs dry, it grows back in a little while. Iron (level 15) and coal (30) are found on the mainland.', 'Take your ore to Brenna at the smithy and she will show you how to smelt it.', 'Now and then you will find a gem in the rock. Della at the market buys them, and cut ones fetch double.'], [['bronze_pickaxe', 1]]],
   smithing: [['Smelt ore into bars at my furnace: one copper and one tin make bronze.', 'Then hammer bars into weapons, armour and arrowtips at the anvil. Better metals need more skill.'], []],
   fishing: [['Shrimp bite right here on the north shore. Click the ripples with a small net in your pack.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
@@ -1380,7 +1380,7 @@ function teach(type) {
   const ls = LESSONS.filter(l => l[1] === type), N = NPCS[type].name, [L, kit] = TEACH[ls[0][0]], lines = typeof L === 'function' ? L() : L; // (lines may depend on what you have)
   UI.talk(N, lines, () => {
     const got = [];
-    for (const [id, n] of kit) if (!invCount(id) && !P.bank.some(b => b.id === id) && !(P.equip.weapon === id || P.equip.ammo === id)) { giveItem(id, n); got.push((n > 1 ? n + ' ' : '') + ITEMS[id].name.toLowerCase()); }
+    for (const [id, n] of kit) if (!invCount(id) && !P.bank.some(b => b.id === id) && !(P.equip.weapon === id || P.equip.ammo === id)) { giveItem(id, n); const nm = ITEMS[id].name.toLowerCase(); got.push(n > 1 ? n + ' ' + nm : /s$/.test(nm) ? 'some ' + nm : an(nm)); }
     if (got.length) msg(`${N} gives you ${got.join(' and ')}.`, 'quest');
     for (const [sk] of ls) if (!P.lessons[sk]) { P.lessons[sk] = 1; questMsg(`Lesson started: ${SKILL_NAME[sk]}. ${LESSONS.find(l => l[0] === sk)[3]}`); }
   });
