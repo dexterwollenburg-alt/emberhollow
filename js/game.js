@@ -1357,7 +1357,14 @@ const TEACH = {
   woodcutting: [['Trees give logs, and logs are the start of half the skills on this island.', 'Click a tree to chop it. A better axe, and a higher level, cut faster. Oaks, willows, maples and yews grow on the mainland: oaks need level 15, willows 30.', 'Logs go in your pack. Burn them, carve them, or sell them.', 'Keep an eye out: birds nest in these trees, and a nest sometimes falls while you chop. Search it, there is often something shiny inside.'], [['bronze_axe', 1]]],
   firemaking: [['A fire keeps you warm and cooks your supper. Use your tinderbox on logs, or right-click the logs and choose Light.', 'You cannot light fires on floors, cobbles or bridges. Out here on the dirt is perfect.', 'After each fire you step aside, so you can lay a whole line of them. Better logs need a higher level and give more xp.', 'Or pick a fire, any fire, and choose Add-logs. Stand and feed it log after log, like I do with this one.'], [['tinderbox', 1], ['logs', 1]]],
   fletching: [['Use a knife on logs to carve them. One log makes fifteen arrow shafts, or a bow if you are skilled enough.', 'Add feathers to shafts to make headless arrows, then add arrowtips. Brenna will tell you how to smith tips at the anvil.', 'Chickens on the farm drop feathers, and Odd sells them too.'], [['knife', 1], ['logs', 1]]],
-  attack: [['Welcome to the yard. Fighting trains four skills at once, and your combat style picks which.', 'Accurate trains Attack: you hit more often. Aggressive trains Strength: you hit harder. Defensive trains Defence: you get hit less.', 'Every hit also trains Hitpoints, your health. Change style on the Combat tab and try each one on a dummy.', 'Here you can practise on chickens, cows, rats and goblins. Wolves, bandits and worse wait on the mainland.'], [['bronze_dagger', 1]]],
+  attack: [() => ['Welcome to the yard. Fighting trains four skills at once, and your combat style picks which.',
+    P.equip.weapon ? `Good, you already have ${an(ITEMS[P.equip.weapon].name.toLowerCase())} in your hand.`
+      : invCount('bronze_dagger') ? 'I see you have a bronze dagger from your starter kit. Open your items with the bag button at the bottom right, tap the dagger and pick Wield. Fists will not get you far.'
+      : 'Here, take this bronze dagger. Open your items with the bag button at the bottom right, tap the dagger and pick Wield.',
+    'Accurate trains Attack: you hit more often. Aggressive trains Strength: you hit harder. Defensive trains Defence: you get hit less.',
+    'To change style, open the bag button, then the Combat tab. Three buttons there, Accurate, Aggressive and Defensive: tap one and it stays on until you change it.',
+    'Start with Accurate and hit a dummy. Then switch to Aggressive, then Defensive. Every hit trains Hitpoints, your health, as well.',
+    'Here you can practise on chickens, cows, rats and goblins. Wolves, bandits and worse wait on the mainland.'], [['bronze_dagger', 1]]],
   ranged: [['A bow lets you fight from a distance. Wield the bow, then wield your arrows, and they go in your ammo slot.', 'Click a target to shoot it. Most arrows can be picked up from the ground afterwards.', 'On the Combat tab, Rapid shoots faster and Longrange lets you stand further back. The targets stop teaching you at level 10.'], [['shortbow', 1], ['bronze_arrow', 30]]],
   mining: [['Rocks hold ore. Copper and tin, on the west side of the mine, are where everyone starts.', 'Click a rock to mine it. When it runs dry, it grows back in a little while. Iron (level 15) and coal (30) are found on the mainland.', 'Take your ore to Brenna at the smithy and she will show you how to smelt it.', 'Now and then you will find a gem in the rock. Della at the market buys them, and cut ones fetch double.'], [['bronze_pickaxe', 1]]],
   smithing: [['Smelt ore into bars at my furnace: one copper and one tin make bronze.', 'Then hammer bars into weapons, armour and arrowtips at the anvil. Better metals need more skill.'], []],
@@ -1370,7 +1377,7 @@ const TEACH = {
 TEACH.foraging = [['The woods feed anyone who knows where to look. Brambles give berries, and toadstool rings give mushrooms to cook.', 'Higher up you will find wild herbs, hazel bushes, golden honeyblooms and crab apple trees. Every plant is picked clean in time, then grows back.', 'Keep the seeds that come away in your hand. Seeds are for planting, and the farmers are always glad of them.', 'And if you ever reach the Old Grove with real skill, look for emberroot glowing among the standing stones.'], []];
 TEACH.strength = TEACH.defence = TEACH.hitpoints = TEACH.attack;
 function teach(type) {
-  const ls = LESSONS.filter(l => l[1] === type), N = NPCS[type].name, [lines, kit] = TEACH[ls[0][0]];
+  const ls = LESSONS.filter(l => l[1] === type), N = NPCS[type].name, [L, kit] = TEACH[ls[0][0]], lines = typeof L === 'function' ? L() : L; // (lines may depend on what you have)
   UI.talk(N, lines, () => {
     const got = [];
     for (const [id, n] of kit) if (!invCount(id) && !P.bank.some(b => b.id === id) && !(P.equip.weapon === id || P.equip.ammo === id)) { giveItem(id, n); got.push((n > 1 ? n + ' ' : '') + ITEMS[id].name.toLowerCase()); }
@@ -1378,8 +1385,15 @@ function teach(type) {
     for (const [sk] of ls) if (!P.lessons[sk]) { P.lessons[sk] = 1; questMsg(`Lesson started: ${SKILL_NAME[sk]}. ${LESSONS.find(l => l[0] === sk)[3]}`); }
   });
 }
+// after some lessons the teacher tells you what to try next
+const LESSON_NEXT = {
+  attack: () => P.lessons.strength !== 2 && 'Sergeant Bram: Well hit! Now open the Combat tab and switch to Aggressive, and hit the dummy again to train Strength.',
+  strength: () => P.lessons.defence !== 2 && 'Sergeant Bram: Harder already! Now switch to Defensive on the Combat tab and hit it once more for Defence.',
+  defence: () => P.lessons.attack !== 2 ? 'Sergeant Bram: Good. Switch to Accurate on the Combat tab and land a hit to finish Attack.' : P.lessons.strength !== 2 ? 'Sergeant Bram: Good. Switch to Aggressive on the Combat tab and land a hit to finish Strength.' : 'Sergeant Bram: That is all three styles. Pick whichever you like on the Combat tab from now on.',
+};
 function lessonDone(skill) {
   P.lessons[skill] = 2; questMsg(`Lesson complete: ${SKILL_NAME[skill]}!`); if (!G.fast) Sfx.play('chime');
+  { const t = LESSON_NEXT[skill] && LESSON_NEXT[skill](); if (t) msg(t, 'quest'); }
   if (!P.flags.graduated && islandLessons().every(([sk]) => P.lessons[sk] === 2)) {
     P.flags.graduated = 1; questMsg('You have finished every lesson on Tutorial Island! When the ships to the mainland start sailing, you can leave from the east dock.');
     questMsg('You will take only the starter tools the teachers gave you. Everything else stays behind.'); if (!G.fast) Sfx.play('level');
