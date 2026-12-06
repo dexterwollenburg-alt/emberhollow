@@ -219,7 +219,7 @@ def('nails', 'Nails', ['nails'], 2, { stack: true, desc: 'Plenty of nails. Build
 def('plank', 'Plank', ['plank', '#c9965a'], 20, { desc: 'A plain wooden plank, sawn from logs.' });
 def('oak_plank', 'Oak plank', ['plank', '#a8733a'], 60, { desc: 'A sturdy oak plank.' });
 def('maple_plank', 'Maple plank', ['plank', '#d8a860'], 180, { desc: 'A fine maple plank, pale and smooth.' });
-RECIPES.push({ id: 'smith_bronze_nails', station: 'anvil', skill: 'smithing', lvl: 4, xp: 12.5, in: [['bronze_bar', 1]], out: ['nails', 15], ticks: 5, verb: 'smith' },
+RECIPES.push({ id: 'smith_bronze_nails', station: 'anvil', skill: 'smithing', lvl: 1, xp: 12.5, in: [['bronze_bar', 1]], out: ['nails', 15], ticks: 5, verb: 'smith' },
   { id: 'smith_iron_nails', station: 'anvil', skill: 'smithing', lvl: 19, xp: 25, in: [['iron_bar', 1]], out: ['nails', 25], ticks: 5, verb: 'smith' });
 // the sawyer's price for each plank
 const SAW = [['logs', 'plank', 5], ['oak_logs', 'oak_plank', 15], ['maple_logs', 'maple_plank', 40]];
@@ -339,19 +339,19 @@ function sawLogs() {
 // ============================== shops, teachers and the hooks ==============================
 SHOPS.runes2 = { name: "Corvin's Stones", stock: ['rune_essence', 'bronze_pickaxe'] };
 SHOPS.hunter = { name: "Brack's Hunting Supplies", stock: ['snare', 'box_trap', 'knife', 'cooked_rabbit'] };
-SHOPS.builder = { name: "Moss's Timber Yard", stock: ['saw', 'nails', 'plank', 'oak_plank'] };
+SHOPS.builder = { name: "Moss's Timber Yard", stock: ['saw'] }; // (planks and nails come from your own logs and bars)
 SHOPS.general.stock.push('saw', 'snare');
 
 LESSONS.push(
   ['runecraft', 'runewright', 'Rune Circle, west of the mine', 'Bind some gale runes at the gale altar.'],
   ['hunter', 'huntsman', "Hunter's lean-to, West Woods", 'Catch something in a snare.'],
   ['slayer', 'slayer', 'Practice Yard, west of the village', 'Kill a monster on your slayer task.'],
-  ['construction', 'builder', 'The homestead plot, east of the village', 'Build a wooden bench on your plot.'],
+  ['construction', 'builder', 'The building yard, east of the village', 'Saw a crafting bench, set it down in the yard, then make a piece of furniture at it and place it.'],
 );
 TEACH.runecraft = [['Every rune in Emberhollow is made at an altar like these. Mine rune essence from the rocks in the middle of the circle, any pickaxe will do.', 'Then take the essence to an altar and bind it. Each altar makes its own kind of rune: gale, spirit, tide, stone and ember are all here.', 'The storm altar stands out on the eastern meadows, and the weave altar is hidden in the Old Grove. Both need more skill.', 'As you get better, each essence makes two runes, then three. Magus Ilse will be sorry to lose your custom. Here, some essence to start.'], [['rune_essence', 5]]];
 TEACH.hunter = [['Snares catch rabbits, and grouse once you know what you are doing. Lay one on open grass, anywhere outside the village.', 'Then step back and wait. When something blunders in, check the trap to take your catch and the trap back.', 'At level 20 you can use box traps for foxes, then badgers, and one day the cinder salamanders. The better you get, the more traps you can watch at once.', 'Fox and badger fur stitch into good warm gear at a workbench. Take this snare.'], [['snare', 1]]];
 TEACH.slayer = [['I hand out tasks: kill so many of one kind of beast. Do it, and you learn where every creature is weakest. That is Slayer.', 'Only kills on your task count. Each one gives you Slayer xp, and a finished task earns you points for my rewards.', 'Some things, like the gloom crawlers in the tunnels under the mine, cannot be hurt at all until you have the Slayer level to know how.', 'Ask me for a task whenever you have none. Your Quests tab keeps count.'], []];
-TEACH.construction = [['This is my building yard. On the island you start small: a bench, a chair and a nightstand, each on its own marked square on the paving.', 'Everything is built from planks and nails, with a saw. I saw logs into planks for a few coins, and the smithy can hammer bars into nails. Or buy mine.', 'Tap a marked square, or hold your finger anywhere on the paving and pick Build, to see what goes there. Knock things down and build them again to keep learning.', 'Tables, hearths, workbenches and the rest wait for when you have more skill, out on the mainland. Here is a saw and enough for a bench. Build it on the square by the path.'], [['saw', 1], ['plank', 2], ['nails', 2]]];
+TEACH.construction = [['This is my building yard. Every builder starts the same way: with a crafting bench of their own.', 'Saw one together at my sawhorse here, from three planks and two nails. Then set it down anywhere you like on the paving.', 'At your bench you make furniture: a bench, a chair or a nightstand. Each one you can set down wherever you want in the yard, turn round, or pick up and move.', 'I will not sell you timber. Chop your own logs and saw them into planks at the sawhorse, and hammer nails out of a bronze bar at the anvil. Here is a saw, and enough for your bench.'], [['saw', 1], ['plank', 3], ['nails', 2]]];
 Object.assign(NPCS, {
   runewright: { name: 'Runewright Corvin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Tiny glowing signs are tattooed up both his arms.',
     act: [() => teach('runewright'), () => UI.openShop('runes2'), () => UI.talk('Runewright Corvin', ['Essence from the rocks, a moment at the altar, and there you are: runes. The ancients made it look hard on purpose.', 'If you cannot be bothered to mine, I sell essence. Not cheaply.'])] },
@@ -360,7 +360,7 @@ Object.assign(NPCS, {
   slayer: { name: 'Slayer Master Vey', opts: ['Get-task', 'Rewards', 'Learn', 'Talk-to'], desc: 'A scar runs from her eyebrow to her jaw. She does not seem to mind it.',
     act: [() => getTask(), () => slayShop(), () => teach('slayer'), () => UI.talk('Slayer Master Vey', [task() ? `You are on ${TASK_BY[task().id].name}: ${task().left} left.` : 'You have no task. Ask me for one.', `You have ${slayPts()} slayer points, and ${P.flags.slayN || 0} tasks done. Every tenth task earns extra.`])] },
   builder: { name: 'Builder Moss', opts: ['Learn', 'Trade', 'Saw-logs', 'Talk-to'], desc: 'Sawdust in his hair, a pencil behind his ear.',
-    act: [() => teach('builder'), () => UI.openShop('builder'), () => sawLogs(), () => UI.talk('Builder Moss', ['Bring me logs and I will saw them into planks. A bench, a chair and a nightstand are all you need to learn the trade here.', 'The smithy hammers nails from bronze or iron bars. Or buy mine, if you are in a hurry.'])] },
+    act: [() => teach('builder'), () => UI.openShop('builder'), () => sawLogs(), () => UI.talk('Builder Moss', ['Saw your own planks at the sawhorse, or bring me the logs and I will do it for a few coins.', 'Nails you hammer out at the anvil, fifteen from one bronze bar. A builder who cannot make their own nails is not much of a builder.', 'On the mainland there is far more to build: tables, hearths, whole houses one day.'])] },
 });
 Object.assign(OBJ_NAME, { lumber: 'Stack of planks', sawhorse: 'Sawhorse' });
 Object.assign(OBJ_DESC, { lumber: 'Planks stacked to dry, ready for building.', sawhorse: 'A trestle for sawing planks on.' });
@@ -380,8 +380,90 @@ Object.assign(OBJ_DESC, { lumber: 'Planks stacked to dry, ready for building.', 
       case 'runecraft': return 'Mine rune essence at the Rune Circle, west of the mine, and bind it at a runic altar to make runes. With more skill, each essence makes more than one rune. ' + nx([...Object.values(RC).map(r => [r.lvl, r.name + ' runes']), ...Object.values(RC).flatMap(r => [1, 2].map(m => [r.step * m, `${m + 1} ${r.name.toLowerCase()} runes per essence`]))]);
       case 'hunter': return `Lay snares and box traps on open grass outside the village, wait, then check them. You can look after ${maxTraps()} trap${maxTraps() > 1 ? 's' : ''} at once. ` + nx([...Object.values(PREY).map(p => [p.lvl, p.name.toLowerCase() + 's']), [20, 'box traps, and a second trap'], [40, 'a third trap'], [60, 'a fourth trap'], [80, 'a fifth trap']]);
       case 'slayer': return 'Get a task from Slayer Master Vey at the Practice Yard, and kill the monsters she names for Slayer xp and points. ' + nx(TASKS.filter(t => t.slayer).map(t => [t.slayer, t.name]));
-      case 'construction': return 'Build furniture on your plot east of the village with planks, nails and a saw. Builder Moss saws logs into planks. ' + nx(Object.values(TIER).map(t => [t.lvl, t.name.toLowerCase()]));
+      case 'construction': return 'Saw a crafting bench at the sawhorse in the building yard east of the village, set it down, then make furniture at it and place it where you like. Planks come from your own logs, nails from bronze bars at the anvil. ' + nx(Object.values(TIER).map(t => [t.lvl, t.name.toLowerCase()]));
     }
     return tips.call(this, s);
   };
 }
+
+// ============================== the building yard: make it, then place it where you like ==============================
+// Builder Moss's yard on the island (the paving east of the village). You saw a crafting bench together at the
+// sawhorse, set it down anywhere on the paving, make furniture at it, and set each piece down wherever you like:
+// turn it, pick it up again, move it. Everything is made from other skills' work: planks from logs (Woodcutting,
+// sawn at the sawhorse or by Moss), nails from bronze bars (Mining, Smithing). What stands in the yard is kept in
+// your save (P.flags.yard) and stands in the world as objects of type 'yardpiece'.
+const YARD = { x0: 81, y0: 51, x1: 85, y1: 56 };
+const inYard = (x, y) => x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1;
+def('craft_bench', 'Crafting bench', ['plank', '#7d5230'], 0, { desc: 'A crafting bench, ready to set down in the building yard. Furniture is made at it.' });
+// what can stand in the yard: the item it is carried as, and what you do with it once it is down
+const PIECES = { craft_bench: { verb: 'Make-furniture' }, f_bench: { verb: 'Rest', heal: 1 }, f_chair: { verb: 'Rest', heal: 1 }, f_nightstand: { verb: null } };
+RECIPES.push(
+  { id: 'saw_plank', station: 'sawhorse', skill: 'construction', lvl: 1, xp: 8, in: [['logs', 1]], out: ['plank', 1], tool: 'saw', ticks: 3, verb: 'saw' },
+  { id: 'saw_oak_plank', station: 'sawhorse', skill: 'construction', lvl: 15, xp: 16, in: [['oak_logs', 1]], out: ['oak_plank', 1], tool: 'saw', ticks: 3, verb: 'saw' },
+  { id: 'make_craft_bench', station: 'sawhorse', skill: 'construction', lvl: 1, xp: 30, in: [['plank', 3], ['nails', 2]], out: ['craft_bench', 1], tool: 'saw', ticks: 5, verb: 'build' });
+for (const id of ['bench', 'chair', 'nightstand']) { const t = TIER[id]; RECIPES.push({ id: 'furn_' + id, station: 'craftbench', skill: 'construction', lvl: t.lvl, xp: t.xp, in: t.mats, out: ['f_' + id, 1], tool: 'saw', ticks: 5, verb: 'build' }); }
+// the lesson is done once a piece of furniture you made stands in the yard (not for sawing, or for the bench itself)
+LESSON_GATE.construction = () => yard().some(p => p.id !== 'craft_bench');
+// any sawhorse will do for sawing planks; Moss's, by the yard, is where the crafting bench is put together
+XOBJ.sawhorse = {
+  name: () => 'Sawhorse', verb: () => 'Saw', desc: () => 'A trestle for sawing on: planks from logs, and a crafting bench from planks and nails.',
+  use: o => { if (!invCount('saw')) { msg('You need a saw. Builder Moss sells them.'); return; } UI.openMake({ t: 'sawhorse', x: o.x, y: o.y, obj: o, title: 'Sawhorse - what will you saw?' }); },
+};
+const yard = () => P.flags.yard || (P.flags.yard = []);
+function placePiece(p) { const o = { x: p.x, y: p.y, t: 'yardpiece', k: p.id, p }; World.objs[World.idx(p.x, p.y)] = o; G.yard.push(o); return o; }
+function liftPiece(o) { if (World.obj(o.x, o.y) === o) World.objs[World.idx(o.x, o.y)] = null; G.yard.splice(G.yard.indexOf(o), 1); yard().splice(yard().indexOf(o.p), 1); }
+const yardFree = (x, y) => inYard(x, y) && !World.obj(x, y) && !(P.x === x && P.y === y) && !G.npcs.some(n => n.x === x && n.y === y) && !G.ground.some(g => g.x === x && g.y === y);
+function yardTick() {
+  if (G.yard) return;
+  G.yard = [];
+  // the old marked squares (before build 147): whatever stood on them stays where it was
+  const OLD = { seat: ['f_bench', 'bench'], chair: ['f_chair', 'chair'], stand: ['f_nightstand', 'nightstand'] }, h = P.flags.house;
+  if (h) for (const k in OLD) if (h[k] === OLD[k][1]) { const [x, y] = HOUSE[k].at; yard().push({ id: OLD[k][0], x, y, r: 0 }); delete h[k]; }
+  for (const p of [...yard()]) { if (World.obj(p.x, p.y)) { yard().splice(yard().indexOf(p), 1); giveItem(p.id); } else placePiece(p); }
+}
+XTICK.push(yardTick);
+function setDown(id, x, y) {
+  if (!invCount(id)) return;
+  if (!yardFree(x, y)) { msg('Something is in the way there. Pick an empty spot on the paving.'); return; }
+  if (id === 'craft_bench' && yard().some(p => p.id === 'craft_bench')) { msg('You already have a crafting bench in the yard. One is plenty.'); return; }
+  removeItem(id, 1); face(P, x, y); P.anim = G.tick;
+  const r = ((Math.round(Math.atan2(P.x - x, P.y - y) / (Math.PI / 2)) % 4) + 4) % 4; // facing you as you put it down
+  const p = { id, x, y, r }; yard().push(p); placePiece(p);
+  Sfx.play('thud'); fx(x, y, 'puff', 8); UI.dirty = true;
+  msg(`You set down the ${ITEMS[id].name.toLowerCase()}.${id === 'craft_bench' ? ' Now make some furniture at it.' : ''}`, 'dim');
+  if (P.lessons.construction === 1 && LESSON_GATE.construction()) lessonDone('construction');
+}
+// a spot on the paving, to walk up to and set something down on
+XOBJ.yardspot = { name: () => 'Building yard', verb: () => null, desc: () => '', use: (o, g) => setDown(g.place, o.x, o.y) };
+function yardOptions(tx, ty, out) {
+  if (!inYard(tx, ty) || World.obj(tx, ty)) return;
+  const held = Object.keys(PIECES).filter(id => invCount(id));
+  for (const id of held) out.push({ label: 'Place', name: ITEMS[id].name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: { x: tx, y: ty, t: 'yardspot' }, place: id }) });
+  if (!held.length && !yard().some(p => p.id === 'craft_bench')) out.push({ label: 'Help', name: 'Building yard', col: '#6fe0e8', fn: () => msg('First saw a crafting bench together at the sawhorse by Builder Moss (3 planks, 2 nails and a saw). Then set it down here, wherever you like.') });
+}
+XINV.push((s, i, o, nm) => {
+  if (!PIECES[s.id]) return;
+  o.push({ label: 'Place', ...nm, fn: () => {
+    if (!inYard(P.x, P.y) && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => inYard(P.x + a, P.y + b))) { msg('Furniture goes in the building yard, the paving east of the village. Tap an empty spot there to set it down.'); return; }
+    const spot = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([a, b]) => [P.x + a, P.y + b]).find(([x, y]) => yardFree(x, y));
+    if (!spot) { msg('There is no room right beside you. Tap an empty spot on the paving instead.'); return; }
+    setDown(s.id, spot[0], spot[1]);
+  } });
+});
+XOBJ.yardpiece = {
+  name: o => ITEMS[o.k].name, verb: o => PIECES[o.k].verb,
+  desc: o => o.k === 'craft_bench' ? 'Your crafting bench. Make furniture here, then set it down wherever you like.' : `Your ${ITEMS[o.k].name.toLowerCase()}. You can turn it, or pick it up and put it somewhere else.`,
+  use: (o, g) => {
+    if (g.opt === 'turn') { o.p.r = (o.p.r + 1) % 4; Sfx.play('thud'); msg(`You turn the ${ITEMS[o.k].name.toLowerCase()}.`, 'dim'); return; }
+    if (g.opt === 'lift') {
+      if (!canHold(o.k)) { msg('Your inventory is too full to pick that up.'); return; }
+      liftPiece(o); giveItem(o.k); Sfx.play('get'); fx(o.x, o.y, 'puff', 6); msg(`You pick up the ${ITEMS[o.k].name.toLowerCase()}.`, 'dim'); UI.dirty = true; return;
+    }
+    if (o.k === 'craft_bench') { if (!invCount('saw')) { msg('You need a saw to make furniture.'); return; } UI.openMake({ t: 'craftbench', x: o.x, y: o.y, obj: o, title: 'Crafting bench - make furniture' }); return; }
+    if (PIECES[o.k].heal) { face(P, o.x, o.y); P.action = { kind: 'rest', obj: o, heal: PIECES[o.k].heal }; msg('You sit down for a rest.', 'dim'); }
+  },
+  more: (o, out, name) => {
+    const go = opt => () => setGoal({ kind: 'obj', obj: o, opt });
+    out.push({ label: 'Turn', name, col: '#6fe0e8', fn: go('turn') }, { label: 'Pick-up', name, col: '#6fe0e8', fn: go('lift') });
+  },
+};

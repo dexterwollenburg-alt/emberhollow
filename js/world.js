@@ -384,8 +384,8 @@ const World = (() => {
     wipe(SLAYER_AT[0], SLAYER_AT[1]); spawn(['slayer', SLAYER_AT[0], SLAYER_AT[1]]); wipe(31, 51); deco(31, 51, 'sign', 'Slayer Master Vey. Tasks, rewards, and Slayer lessons.');
     // the homestead plot east of the village: a paved floor with a space for each piece of furniture
     for (let y = 51; y <= 56; y++) for (let x = 81; x <= 85; x++) { wipe(x, y); set(x, y, T.STONE); }
-    for (const k of ['seat', 'chair', 'stand']) { const [x, y] = HOUSE[k].at; put(x, y, 'hotspot', k); }
-    spawn(['builder', 80, 54]); wipe(80, 52); deco(80, 52, 'sign', 'Homestead plot. Construction lessons from Builder Moss.'); wipe(80, 57); deco(80, 57, 'lumber'); wipe(79, 56); deco(79, 56, 'sawhorse');
+    // (no marked squares: you make a crafting bench and set it and your furniture down where you like, see skills2.js)
+    spawn(['builder', 80, 54]); wipe(80, 52); deco(80, 52, 'sign', 'Building yard. Construction lessons from Builder Moss. Saw at the sawhorse, build at your own crafting bench.'); wipe(80, 57); deco(80, 57, 'lumber'); wipe(79, 56); put(79, 56, 'sawhorse');
     // the practice pit, west of the Practice Yard: a fenced square of rats that bite first (see PIT in game.js)
     for (let y = 52; y <= 58; y++) for (let x = 21; x <= 25; x++) { wipe(x, y); set(x, y, y === 52 || y === 58 || x === 21 || x === 25 ? T.GRASS : T.SAND); }
     for (let x = 21; x <= 25; x++) { if (x !== 23) put(x, 52, 'fence'); put(x, 58, 'fence'); }

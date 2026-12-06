@@ -87,9 +87,12 @@ const an = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
 function fx(x, y, kind, n, col) { if (!G.fast && typeof Render !== 'undefined') Render.burst(x, y, kind, n, col); }
 function msg(text, cls) { if (!G.fast) UI.log(text, cls); }
 
+// a lesson that is done by something other than earning xp in its skill says so here (skill -> test)
+const LESSON_GATE = {};
+const lessonReady = skill => P.lessons[skill] === 1 && (!LESSON_GATE[skill] || LESSON_GATE[skill]());
 function addXp(skill, amt) {
   if (onIsland(P.x, P.y)) {
-    if (P.lessons[skill] === 1) lessonDone(skill);
+    if (lessonReady(skill)) lessonDone(skill);
     if (amt > 0 && !G.fast && !G.islandNote) { G.islandNote = 1; msg('Nothing done on Tutorial Island counts towards your levels. The islands only teach: your levels start on the mainland.', 'dim'); }
     return;
   }
@@ -98,7 +101,7 @@ function addXp(skill, amt) {
   P.xp[skill] = Math.min(2e8, P.xp[skill] + amt);
   const after = baseLvl(skill);
   if (!G.fast) UI.xpDrop(skill, amt);
-  if (P.lessons[skill] === 1) lessonDone(skill);
+  if (lessonReady(skill)) lessonDone(skill);
   if (after > before) {
     if (skill === 'hitpoints') P.hp += after - before;
     msg(`Congratulations! Your ${SKILL_NAME[skill]} level is now ${after}.`, 'lvl');
@@ -331,12 +334,8 @@ function optionsAt(tx, ty) {
     if (o.t === 'altar' && (invCount('bones') || invCount('big_bones'))) out.push({ label: 'Offer-bones', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'offer' }) });
     ex.push({ label: 'Examine', name, col: '#6fe0e8', fn: () => msg(objDesc(o)) });
   }
-  // anywhere on the homestead plot's floor: build on the nearest furniture space
-  if (!o && typeof HOUSE !== 'undefined' && tx >= 81 && tx <= 85 && ty >= 51 && ty <= 56) {
-    let best = null, bd = 1e9;
-    for (const k in HOUSE) { const [hx, hy] = HOUSE[k].at, h = World.obj(hx, hy), d = Math.hypot(hx - tx, hy - ty); if (h && h.t === 'hotspot' && d < bd) { bd = d; best = h; } }
-    if (best && best.t === 'hotspot') out.push({ label: 'Build', name: objName(best), col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: best, opt: 'build' }) });
-  }
+  // the building yard's paving: set down furniture you are carrying (skills2.js)
+  if (!o && typeof yardOptions === 'function') yardOptions(tx, ty, out);
   for (const g of G.ground) if (g.x === tx && g.y === ty) out.push({ label: 'Take', name: ITEMS[g.id].name + (g.n > 1 ? ` (${g.n})` : ''), col: '#ffa94a', fn: () => setGoal({ kind: 'ground', item: g }) });
   out.push({ label: 'Walk here', name: '', fn: () => walkTo(tx, ty) });
   return out.concat(ex);

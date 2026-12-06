@@ -3989,7 +3989,7 @@ const Render = (() => {
     const tgt = fightTarget();
     ring.visible = !!tgt;
     if (tgt) { const [x, z] = entPos(tgt, t); ring.position.set(x, heightAt(x, z) + .03, z); }
-    ground.sync(); syncFires(); syncTraps();
+    ground.sync(); syncFires(); syncTraps(); syncYard();
 
     placeLights(now, px, pz);
     if (!warmed) warmUp(px, pz);
@@ -4051,6 +4051,29 @@ const Render = (() => {
     for (const [o, r] of litFires) if (!G.fires.includes(o)) {
       scene.remove(r.g, r.f.a, r.f.b); r.g.geometry.dispose(); r.g.material.dispose();
       anim.fires.splice(anim.fires.indexOf(r.f), 1); LIGHT_SRC.splice(LIGHT_SRC.indexOf(r.light), 1); litFires.delete(o);
+    }
+  }
+  // the building yard: the crafting bench and furniture you have set down (skills2.js), each turned the way you put it
+  // (built round its own middle, front towards +z, so turning it is only a turn of its group)
+  const yardMeshes = new Map();
+  function yardPiece(k) {
+    const b = new Builder(), legs = (c, w, d, hh, t = .06) => { for (const a of [-w / 2, w / 2]) for (const e of [-d / 2, d / 2]) b.box(c, a, hh / 2, e, t, hh, t); };
+    if (k === 'craft_bench') {
+      legs('#6b4423', .8, .46, .5, .08); b.box('#b58445', 0, .53, 0, .98, .08, .62).box('#7d5230', 0, .16, 0, .84, .04, .5).box('#a8733a', 0, .22, -.24, .84, .1, .04);
+      b.box('#6b4423', -.36, .62, -.22, .14, .1, .1).box('#8b8a94', -.36, .69, -.22, .1, .04, .14).box('#d5d5e0', .22, .58, .06, .3, .02, .07).box('#6b4423', .4, .58, .06, .1, .03, .08);
+      b.box('#c9965a', -.1, .59, .1, .26, .04, .1).box('#c9965a', .05, .63, .1, .22, .04, .1);
+    } else if (k === 'f_bench') { legs('#8a5a2b', .7, .24, .26); b.box('#c9965a', 0, .29, 0, .86, .06, .32); }
+    else if (k === 'f_chair') {
+      legs('#8a5a2b', .36, .34, .26); b.box('#b07a40', 0, .29, 0, .44, .05, .42).box('#8a5a2b', -.19, .55, -.18, .05, .5, .05).box('#8a5a2b', .19, .55, -.18, .05, .5, .05).box('#b07a40', 0, .66, -.18, .4, .08, .04).box('#b07a40', 0, .5, -.18, .4, .06, .04);
+    } else { legs('#7a4e28', .36, .36, .1); b.box('#9a6a3a', 0, .3, 0, .44, .34, .4).box('#6b4423', 0, .34, .205, .34, .12, .01).box('#e8b923', 0, .34, .215, .05, .03, .02); }
+    const m = new THREE.Mesh(b.geometry(), VC()); m.castShadow = true; m.receiveShadow = true; return m;
+  }
+  function syncYard() {
+    const list = G.yard || [];
+    for (const o of list) if (!yardMeshes.has(o)) { const g = new THREE.Group(); g.add(yardPiece(o.k)); g.position.set(o.x, heightAt(o.x, o.y), o.y); scene.add(g); yardMeshes.set(o, g); }
+    for (const [o, g] of yardMeshes) {
+      if (!list.includes(o)) { scene.remove(g); g.traverse(m => { if (m.geometry) m.geometry.dispose(); }); yardMeshes.delete(o); continue; }
+      const want = o.p.r * Math.PI / 2; let d = want - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += Math.abs(d) < .01 ? d : d * .25;
     }
   }
   // hunting traps the player lays: a snare or a box trap, and whatever it has caught

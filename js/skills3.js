@@ -539,7 +539,7 @@ XOBJ.gullnest = {
 };
 
 // ============================== shops, teachers and the hooks ==============================
-SHOPS.ships = { name: "Odell's Chandlery", stock: ['nails', 'plank', 'oak_plank', 'lobster_cage', 'harpoon', 'cooked_trout'] };
+SHOPS.ships = { name: "Odell's Chandlery", stock: ['lobster_cage', 'harpoon', 'cooked_trout'] };
 SHOPS.digs = { name: "Fenn's Field Supplies", stock: ['spade', 'knife', 'bread'] };
 SHOPS.brews = { name: "Hollis's Brewhouse", stock: ['barley', 'hops', 'barley_seed', 'hop_seed', 'barley_ale'] };
 SHOPS.beasts = { name: "Wren's Menagerie", stock: ['hound_pup', 'magpie_egg', 'otter_kit', 'mole_kit', 'raw_beef', 'raw_chicken'] };
