@@ -37,10 +37,12 @@ const patchKey = o => o.x + ',' + o.y;
 // what is growing in a patch: the seed, how far grown (0 to 1), and whether it is ready
 function patchState(o) {
   const s = P && P.farm && P.farm[patchKey(o)]; if (!s || !FARM[s.seed]) return null;
-  const F = FARM[s.seed], g = Math.min(1, (Date.now() - s.at) / (F.mins * 60000));
-  return { s, F, g, ripe: g >= 1 };
+  const F = FARM[s.seed], mins = s.mins || F.mins, g = Math.min(1, (Date.now() - s.at) / (mins * 60000));
+  return { s, F, g, mins, ripe: g >= 1 };
 }
-const minsLeft = st => Math.max(1, Math.ceil(st.F.mins * (1 - st.g)));
+const minsLeft = st => Math.max(1, Math.ceil(st.mins * (1 - st.g)));
+// on the island everything grows ten times as fast (a minute for brambles), so you can see a crop through to the end
+const growMins = (F, o) => onIsland(o.x, o.y) ? Math.max(1, Math.round(F.mins / 10)) : F.mins;
 const plantable = () => SEEDS.map(([id]) => id).filter(id => invCount(id) && lvl('farming') >= FARM[id].lvl);
 function patchVerb(o) { const st = patchState(o); return !st ? 'Plant' : st.ripe ? 'Harvest' : 'Inspect'; }
 function patchName(o) { const st = patchState(o); return st ? st.F.name + ' patch' : 'Garden patch'; }
@@ -68,9 +70,11 @@ function plantTick(a) {
   if (patchState(a.obj) || !invCount(a.seed)) return;
   const F = FARM[a.seed];
   removeItem(a.seed, 1);
-  P.farm[patchKey(a.obj)] = { seed: a.seed, at: Date.now(), left: 3 + Math.floor(Math.random() * 4) + Math.floor(lvl('farming') / 25) };
+  const mins = growMins(F, a.obj);
+  P.farm[patchKey(a.obj)] = { seed: a.seed, at: Date.now(), mins, left: 3 + Math.floor(Math.random() * 4) + Math.floor(lvl('farming') / 25) };
   addXp('farming', F.pxp); Sfx.play('get'); fx(a.obj.x, a.obj.y, 'leaf', 8); maybeMote('farming', F.pxp);
-  msg(`You plant the seed. ${F.name} will be ready in about ${F.mins} minutes, even if you leave the game.`, 'dim');
+  msg(`You plant the seed. ${F.name} will be ready in about ${mins} minute${mins > 1 ? 's' : ''}, even if you leave the game.`, 'dim');
+  lessonStep('farming', 'plant');
 }
 function useFarmPatch(o, seed) {
   const st = patchState(o);
@@ -84,7 +88,7 @@ function harvestTick(a) {
   const st = patchState(a.obj); if (!st || !st.ripe) { P.action = null; return; }
   P.anim = G.tick; if (--a.cd > 0) return; a.cd = 2;
   if (!canHold(st.F.item)) { msg('Your inventory is too full to hold any more.'); P.action = null; return; }
-  addItem(st.F.item, 1); addXp('farming', st.F.hxp); Sfx.play('get'); fx(a.obj.x, a.obj.y, 'leaf', 5);
+  addItem(st.F.item, 1); addXp('farming', st.F.hxp); Sfx.play('get'); fx(a.obj.x, a.obj.y, 'leaf', 5); lessonStep('farming', 'harvest');
   { const nm = ITEMS[st.F.item].name.toLowerCase(); msg(`You pick ${nm.endsWith('s') ? 'some ' + nm : an(nm)}.`, 'dim'); } maybeMote('farming', st.F.hxp);
   if (Math.random() < 1 / 10) { giveItem(st.s.seed); msg(`A seed comes away in your hand: ${an(ITEMS[st.s.seed].name.toLowerCase())}.`, 'dim'); }
   if (--st.s.left <= 0) { delete P.farm[patchKey(a.obj)]; msg('The patch is bare now. Plant something new!', 'quest'); P.action = null; }
@@ -295,7 +299,7 @@ LESSONS.push(
   ['magic', 'mage', 'Practice Yard, west of the village', 'Cast Gale Spark at a warding post (pick it on the Magic tab).'],
   ['agility', 'runner', 'Pondside Course, west of the chapel', 'Run one whole lap of the course, starting at the balance log.'],
   ['herblore', 'apothecary', 'Herb garden, beside the chapel', 'Mix a mending draught.'],
-  ['farming', 'gardener', 'The allotments, east of the farm', 'Plant a seed in a garden patch.'],
+  ['farming', 'gardener', 'The allotments, east of the farm', 'Plant a seed in a garden patch, then harvest what grows.'],
 );
 TEACH.magic = [['Magic is a third way to fight, and a handful of useful tricks besides. Every spell burns runes: each Gale Spark costs one gale rune and one spirit rune.', 'Open the Magic tab and pick Gale Spark. From then on, attacking casts it instead of swinging your weapon. Pick it again to go back to your weapon.', 'Try it on the warding posts here. They swallow spells harmlessly.', 'A staff helps your aim, and an elemental staff gives you its rune for free. I sell both, and runes besides. Later on you will learn spells that weaken a foe, and handy ones too, like a little light to follow you about. Magic never carries you anywhere, though: prayers that take you home belong to Brother Oswin and his chapel.'], [['gale_rune', 30], ['spirit_rune', 30]]];
 TEACH.agility = [['This is the Pondside Course. Walk the log, climb the net, swing over the pond, hop the wall, walk the last log, and you are back where you started.', 'Start at the balance log just north of here: tap it and pick Walk-across. Then the next obstacle, and the next, in order.', 'Run me one whole lap and you have the way of it. Out in the world every obstacle gives you xp, and a lap done in order gives a bonus on top.', 'Better Agility makes you quicker on your feet, and opens harder courses with better rewards.'], []];
@@ -303,7 +307,12 @@ TEACH.herblore = [['A potion needs three things: a vial of water, a herb, and on
   'Tap my mixing bench and pick Mix, or mix anywhere you like: tap a herb or a vial in your pack and choose Mix. A wild herb and a handful of berries make a mending draught. Bring it to me when it is done.',
   'To use a potion, tap it in your pack and pick Drink. Mending draughts heal. Tonics lift a skill for a while and then wear off: some your fighting, some your trades, like a steady hand for cutting gems.',
   'Wild herbs grow out on the mainland, and you can grow your own from herb seeds: Gardener Tamsin at the allotments will show you how. Moonleaf and bloodthistle make the stronger potions.'], [['pestle', 1], ['vial', 1], ['wild_herb', 1], ['berries', 1]]];
-TEACH.farming = [['Every seed you forage can be planted. Dig it into one of these patches with a trowel, and it grows on its own, even while you are away.', 'Come back when it is ripe and harvest a good handful. Herbs for the apothecary, berries, nuts, flowers, all sorts.', 'Better seeds need more skill. Moonleaf and bloodthistle make the strongest potions, and emberroot is the finest crop of all.'], [['trowel', 1], ['berry_seed', 3]]];
+TEACH.farming = [['Every seed can be planted: the ones you find foraging, and the ones I sell. Here is a trowel and a few bramble seeds to start you off.',
+  'Tap one of these patches and pick Plant. It grows on its own, even while you are away from the game. Tap it again to see how it is coming along.',
+  'Here on the island my patches grow quick, a minute or so. Out on the mainland a crop takes real time: ten minutes for brambles, an hour for the best of them. When it is ripe, tap it and pick Harvest. You get a good handful, and now and then a seed back.',
+  'Herbs go to Sorrel for her potions, berries to Pim for the pot. Better seeds need more skill: moonleaf and bloodthistle make the strongest potions, and emberroot is the finest crop of all.'], [['trowel', 1], ['berry_seed', 3]]];
+LESSON_STEPS.farming = { f: 'fa_', steps: [['plant', 'plant a bramble seed in a garden patch (tap the patch, pick Plant)'], ['harvest', 'wait a minute for it to ripen, then pick it (tap the patch, pick Harvest)']] };
+LESSON_GATE.farming = () => false;
 Object.assign(NPCS, {
   mage: { name: 'Magus Ilse', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Her robes crackle faintly when she moves.',
     act: [() => teach('mage'), () => UI.openShop('magic'), () => UI.talk('Magus Ilse', ['Runes, staffs, robes. Everything a young mage needs, at prices only slightly outrageous.', 'Out on the mainland, goblin shamans carry runes too, if you would rather fight for them.'])] },
@@ -312,7 +321,7 @@ Object.assign(NPCS, {
   apothecary: { name: 'Apothecary Sorrel', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Smells of mint, and of something stronger underneath.',
     act: [() => teach('apothecary'), () => UI.openShop('apothecary'), () => UI.talk('Apothecary Sorrel', ['Vials, pestles, and the rarer herbs. Bring me a steady hand and I will make an apothecary of you yet.', 'The herbs in my garden here are for my own brews. Buy what you need from me, or grow your own: Tamsin at the allotments sells herb seeds.', 'Every potion is the same three things: water, a herb, and something to wake it up. Berries for mending, a mushroom for a keen eye, hazelnuts for strength.', 'A tonic will not last. Your skill creeps back down, a level a minute, so drink it just before you need it.'])] },
   gardener: { name: 'Gardener Tamsin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'There is soil under every one of her fingernails.',
-    act: [() => teach('gardener'), () => UI.openShop('seeds'), () => UI.talk('Gardener Tamsin', ['These patches are free for anyone who will tend them. Plant, wait, harvest. That is all there is to it.', 'Seeds turn up when you forage. I sell the commoner ones, and a trowel if you need one.'])] },
+    act: [() => teach('gardener'), () => UI.openShop('seeds'), () => UI.talk('Gardener Tamsin', ['These patches are free for anyone who will tend them. Plant, wait, harvest. That is all there is to it.', 'Seeds turn up when you forage. I sell the commoner ones, and a trowel if you need one.', 'A patch gives you a few pickings and then it is bare. Dig it over and plant again.', 'Herb seeds will give Sorrel something to work with. Spores grow mushrooms, if you like that sort of thing. I do not.'])] },
 });
 // a herb, a vial or a second ingredient in your pack can be mixed into a potion anywhere
 const MIX_ITEMS = new Set(); RECIPES.filter(r => r.station === 'mix').forEach(r => r.in.forEach(([id]) => { if (['vial', 'wild_herb', 'moonleaf', 'bloodthistle'].includes(id)) MIX_ITEMS.add(id); })); MIX_ITEMS.add('pestle');
