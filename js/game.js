@@ -1438,7 +1438,11 @@ const TEACH = {
     "Logs feed the whole camp: Ash burns them, Fenn carves them into arrow shafts, and Rowan saws them into planks.",
     "Now and then a bird's nest falls while you chop. Pick it up, tap it and pick Search: there is often something shiny inside.",
     'A better axe, and a higher level, cut faster. Oaks, willows, maples and yews grow on the mainland: oaks need level 15, willows 30.'], [['bronze_axe', 1]]],
-  firemaking: [['A fire keeps you warm and cooks your supper. Use your tinderbox on logs, or right-click the logs and choose Light.', 'You cannot light fires on floors, cobbles or bridges. Out here on the dirt is perfect.', 'After each fire you step aside, so you can lay a whole line of them. Better logs need a higher level and give more xp.', 'Or pick a fire, any fire, and choose Add-logs. Stand and feed it log after log, like I do with this one.'], [['tinderbox', 1], ['logs', 1]]],
+  firemaking: [['A fire keeps you warm and cooks your supper.',
+    'Stand on open ground, open your bag, tap the logs and pick Light. Your tinderbox works straight from your bag.',
+    'You cannot light fires on floors, cobbles or bridges. Out here on the dirt is perfect.',
+    'After each fire you step aside, so with more logs you can lay a whole line of them. Better logs need a higher level and give more xp.',
+    'Or tap any fire and pick Add-logs, and stand and feed it log after log, like I do with this one. You can cook on any fire, too.'], [['tinderbox', 1], ['logs', 1]]],
   fletching: [['Use a knife on logs to carve them. One log makes fifteen arrow shafts, or a bow if you are skilled enough.', 'Add feathers to shafts to make headless arrows, then add arrowtips. Brenna will tell you how to smith tips at the anvil.', 'Chickens on the farm drop feathers, and Odd sells them too.'], [['knife', 1], ['logs', 1]]],
   attack: [() => ['Welcome to the yard. Fighting trains four skills at once, and your combat style picks which.',
     P.equip.weapon ? `Good, you already have ${an(ITEMS[P.equip.weapon].name.toLowerCase())} in your hand.`
@@ -1588,7 +1592,8 @@ const NPCS = {
   guide: { name: 'Guide Esk', opts: ['Talk-to', 'Lessons'], act: [() => guideTalk(), () => { UI.tab = 'quests'; UI.dirty = true; guideTalk(); }], desc: 'She knows every corner of the island.' },
   forester: { name: 'Forester Hale', opts: ['Learn', 'Talk-to'], desc: 'Smells of sawdust and pine.',
     act: [() => teach('forester'), () => UI.talk('Forester Hale', ['Fell what you need and no more. The woods grow back, but only if you let them.', 'Lost your axe? Odd at the general store sells them, by the village square.', 'Every tree on this island is plain timber. The oaks and yews are all on the mainland.', 'Logs are heavy. Bank them, burn them or carve them before your pack fills up.', "Fenn says the feathers in a bird's nest make good fletching. I just like the shiny bits."])] },
-  firekeeper: { name: 'Firekeeper Ash', opts: ['Learn'], act: [() => teach('firekeeper')], desc: 'Her eyebrows have been singed more than once.' },
+  firekeeper: { name: 'Firekeeper Ash', opts: ['Learn', 'Talk-to'], desc: 'Her eyebrows have been singed more than once.',
+    act: [() => teach('firekeeper'), () => UI.talk('Firekeeper Ash', ['This fire has not gone out in eleven years. I will not be the one to let it.', 'Hale chops, I burn. It is a good arrangement.', 'A fire you light burns out after a while. Feed it if you want it to last.', 'Lost your tinderbox? Odd sells them at the general store.', 'Never light one on a floor. Wood burns, and so do houses.'])] },
   bowyer: { name: 'Bowyer Fenn', opts: ['Learn'], act: [() => teach('bowyer')], desc: 'Always whittling something.' },
   instructor: { name: 'Sergeant Bram', opts: ['Learn', 'Fighting tips'], act: [() => teach('instructor'), () => UI.talk('Sergeant Bram', Combat.on ? [
     'Out there, a fight does not wait for you. Every monster has its own rhythm of quick swings and big moves, and you swing as fast as you press: the action button (F on a keyboard). Hit it three times running and the third blow lands heavy.',
