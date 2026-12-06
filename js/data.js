@@ -59,6 +59,7 @@ def('burnt_food', 'Burnt food', ['fish', '#2b2622'], 0, { desc: 'Oops.' });
 
 def('cowhide', 'Cowhide', ['hide', '#e9e4da', '#3a3530'], 6);
 def('leather', 'Leather', ['hide', '#a8703c', '#8f5c2e'], 12);
+ITEMS.leather.one = 'a piece of leather'; ITEMS.leather.many = 'pieces of leather';
 def('fang', 'Fang', ['fang'], 20, { desc: 'Sharp. A shopkeeper might want it.' });
 
 // Smithed gear for every metal tier: key, name, bars, level offset
