@@ -434,7 +434,8 @@ XACT.observe = a => {
   P.anim = G.tick; if ((G.tick - a.start) % 5 !== 4) return;
   const night = Render.night > .5, L = lvl('astronomy'), bonus = owns('spyglass') ? .12 : 0;
   if (Math.random() > .45 + bonus + L * .004) return;
-  if (!night) { addXp('astronomy', 4 + L * .25); msg('You sketch the sun and the pale moons.', 'dim'); return; }
+  // (in the day you can still take notes on the sun and the pale moons, just less often and for less)
+  if (!night) { addXp('astronomy', 4 + L * .25); if (Math.random() < .5) { giveItem('star_notes'); msg('You sketch the sun and the pale moons, and jot down a note.', 'dim'); } else msg('You watch the sun creep across the dark glass.', 'dim'); return; }
   const can = STARS.filter(s => L >= s[2]), [k, name, l, sk] = can[Math.floor(Math.random() * can.length)], xp = 10 + l * 1.4;
   addXp('astronomy', xp); maybeMote('astronomy', xp); giveItem('star_notes'); Sfx.play('get'); fx(P.x, P.y, 'level', 6, '#c8d8ff');
   if (!stars()[k]) {
@@ -444,6 +445,9 @@ XACT.observe = a => {
   } else msg(`You spot ${name} and jot it down.`, 'dim');
 };
 def('stargazer_hat', "Stargazer's hat", ['hat', '#3a4a8a'], 400, { equip: { slot: 'head', def: 2, mag: 4 }, col: '#3a4a8a', hat: true, desc: 'Pointed, dark blue and sewn with silver stars.' });
+// a quick sketch of the sky from one page of notes: the first thing Orrin has you draw
+item('sky_sketch', 'Sky sketch', ['map', '#6a7ab8'], 15, 'A rough sketch of the sky from your star notes.');
+RECIPES.push({ id: 'sky_sketch', station: 'stardesk', skill: 'astronomy', lvl: 1, xp: 12, in: [['star_notes', 1], ['paper', 1], ['ink', 1]], out: ['sky_sketch', 1], ticks: 4, verb: 'draw' });
 RECIPES.push({ id: 'star_chart', station: 'stardesk', skill: 'astronomy', lvl: 5, xp: 40, in: [['star_notes', 5], ['paper', 1], ['ink', 1]], out: ['star_chart', 1], ticks: 5, verb: 'draw' });
 station('stardesk', 'Star desk', 'A wide desk under a round window, covered in charts.', 'Star desk - what would you like to draw?');
 
@@ -604,6 +608,7 @@ Object.assign(SHOPS, {
   caves: { name: "Dunstan's Caving Gear", stock: ['tallow_candle', 'beeswax_candle', 'bronze_pickaxe', 'bread'] },
   shrooms: { name: "Thistle's Spores", stock: ['button_spores', 'inkcap_spores', 'chanterelle_spores'] },
   bard: { name: "Lirra's Instruments", stock: ['reed_pipe', 'lute', 'fiddle', 'harp'] },
+  stars: { name: "Orrin's Star Supplies", stock: ['paper', 'ink', 'star_notes'] },
   wards: { name: "Sefa's Wards", stock: ['chalk', 'sea_salt', 'paper', 'ink', 'chalk_ward'] },
 });
 LESSONS.push(
@@ -617,7 +622,7 @@ LESSONS.push(
   ['diving', 'diver', 'The lagoon pier, past the Glassworks', 'Dive in the shallows off the pier until you bring up an oyster, then open it with your knife.'],
   ['spelunking', 'caver', 'The cave mouth, in the Highland Quarry', 'Go down into the caves and make a whole loop of the upper passages: the squeeze, the boulder and the ledge.'],
   ['mycology', 'mycologist', 'Thistle\'s hut, in the Mistfen', 'Pick some button mushrooms.'],
-  ['astronomy', 'stargazer', 'The observatory on Star Hill, east of Larkford', 'Look through a telescope.'],
+  ['astronomy', 'stargazer', 'The observatory on Star Hill, east of Larkford', 'Observe through a telescope until you have a star note, then draw a sky sketch at the star desk.'],
   ['performance', 'bard', 'The bandstand, Larkford square', 'Play a tune at the bandstand.'],
   ['warding', 'warden', "The warden's hut, at the edge of the Hollows", 'Banish a faint light with a chalk ward.'],
   ['merchanting', 'factor', 'The trading post, Larkford', 'Carry goods between Larkford and Emberhollow, and sell them.'],
@@ -653,7 +658,12 @@ Object.assign(TEACH, {
     'Every chamber has a low passage back to the main cavern, if you get stuck, and the knotted rope there takes you back up to daylight.',
     'The lower and deep passages are dark, so carry a light: here are two candles. Candles gutter out down there; a lantern lasts. Watch for crystals in the walls, and glowcaps.'], [['tallow_candle', 2]]],
   mycology: [['The Mistfen is the best mushroom ground on the island. Button mushrooms near my hut, inkcaps and chanterelles further in, ghostcaps by the Hollows.', 'Now and then you will shake loose some spores. Sow them in my beds, come back later, and pick a whole crop.', 'Glowcaps grow only in the caves, and ember fungus deeper still.'], [['button_spores', 2]]],
-  astronomy: [['The sky is a map, if you know how to read it.', 'Use my telescopes at night to find the constellations. Each one you chart for the first time lends you a little of its luck.', 'In the day there is only the sun and moons to study. Write up your star notes into charts at my desk. A spyglass helps you see more.'], [['paper', 1], ['ink', 1]]],
+  astronomy: [['The sky is a map, if you know how to read it.',
+    'Tap one of my telescopes and pick Observe. Keep looking: every so often you will spot something worth writing down, and you get a star note.',
+    'At night you will find the constellations. The first time you chart one, its light lifts one of your skills for a while. The Lantern is the first; the rest need a sharper eye.',
+    'In the day there is only the sun and the pale moons to study through the dark glass. You will get notes now and then, but fewer.',
+    'Once you have a note, take it to my desk with this paper and ink and draw a sky sketch. Bring the sketch to me.',
+    'Later, five notes make a proper star chart, and a spyglass from the tinkers helps you see further.'], [['paper', 1], ['ink', 1]]],
   performance: [['Folk will pay for a good tune. Folk will pay you to stop a bad one, too.', 'Stand at the bandstand and play. Start on a reed pipe; a lute, fiddle and harp as you improve. Better instruments earn more.', 'Practise, practise, practise.'], [['reed_pipe', 1]]],
   warding: [['Lights drift over the Hollows at dusk. Old islanders, they say, who never went to their rest.', 'Draw a ward at my table and hold it up to a light to banish it. Chalk wards for faint lights; salt, iron, ghost and orb wards for stronger ones.', 'Each ward is used up when you banish with it. Chalk comes from limestone, salt from the pans on the dunes.'], [['chalk_ward', 3], ['chalk', 4]]],
   merchanting: [['Buy where it is cheap, sell where it is dear. That is the whole of trade.', 'Buy goods at my counter here and carry them to the trading post in Emberhollow square, then buy their goods and carry them back.', 'Better goods cost more and pay more, and need a merchant who knows what they are doing.'], [['coins', 40]]],
@@ -679,8 +689,8 @@ Object.assign(NPCS, {
     act: [() => teach('caver'), () => UI.openShop('caves'), () => UI.talk('Caver Dunstan', ['If you get stuck down there, look for a low passage back to the main cavern. There is always one.', 'Squeezing and climbing work your legs as much as your nerve. You will find your Agility comes along too.', 'Chip the crystal clusters with a pickaxe. Glassblower Ione sets the clear shards in her finest work.', 'The deep passages start past the sump in the lower caves. Bring a good light.'])] },
   mycologist: { name: 'Mycologist Thistle', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A tiny, mossy person with a basket of mushrooms.',
     act: [() => teach('mycologist'), () => UI.openShop('shrooms'), () => UI.talk('Mycologist Thistle', ['My beds are behind the hut. Sow, wait, pick. Mushrooms are patient things.', 'Ghostcaps grow where the Hollows begin. Do not linger after dark.'])] },
-  stargazer: { name: 'Stargazer Orrin', opts: ['Learn', 'Talk-to'], desc: 'He squints at you as if you were very far away.',
-    act: [() => teach('stargazer'), () => UI.talk('Stargazer Orrin', [`You have charted ${Object.keys(stars()).length} of ${STARS.length} constellations.`, 'Come back at night. The sky is wasted on the daytime.'])] },
+  stargazer: { name: 'Stargazer Orrin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'He squints at you as if you were very far away.',
+    act: [() => teach('stargazer'), () => UI.openShop('stars'), () => UI.talk('Stargazer Orrin', [`You have charted ${Object.keys(stars()).length} of ${STARS.length} constellations.`, 'Come back at night. The sky is wasted on the daytime.', 'Each constellation looks after a trade: the Heron for fishers, the Anvil for smiths, the Kettle for cooks. Chart one and it lends you a little of its luck.', 'Star charts go to the scribes. They bind them into atlases.', 'A clear-eye draught from the herbalist sharpens your sight for the stars. Scribes swear by it too.'])] },
   bard: { name: 'Bard Lirra', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She hums constantly, and always in tune.',
     act: [() => teach('bard'), () => UI.openShop('bard'), () => UI.talk('Bard Lirra', ['The bandstand is yours whenever I am resting my fingers.', 'A harp, now. A harp will make them weep.'])] },
   warden: { name: 'Warden Sefa', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Pale, calm, and wrapped in a grey cloak.',

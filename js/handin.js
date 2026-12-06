@@ -10,7 +10,7 @@ const HANDIN = {
   cooking: id => RECIPES.some(r => r.skill === 'cooking' && r.out[0] === id),
   leatherworking: id => RECIPES.some(r => r.skill === 'leatherworking' && r.out[0] === id),
   herblore: 'mend_draught', runecraft: 'gale_rune', brewing: 'barley_ale', glassblowing: 'glass_bead', masonry: 'stone_brick',
-  weaving: 'yarn', gemcutting: 'opal', tinkering: 'cog', scribing: 'field_notes', candlemaking: 'tallow_candle',
+  weaving: 'yarn', gemcutting: 'opal', tinkering: 'cog', scribing: 'field_notes', candlemaking: 'tallow_candle', astronomy: 'sky_sketch',
 };
 const handinFits = (sk, id) => typeof HANDIN[sk] === 'function' ? HANDIN[sk](id) : HANDIN[sk] === id;
 // the thing in your pack that will do (the first one found)
