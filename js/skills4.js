@@ -330,7 +330,9 @@ const CAVES = {
     { at: [173, 104], t: 'squeeze', name: 'Crystal crawl', verb: 'Crawl-through', xp: 54, from: [176, 104], path: [[175, 104, -.2], [174, 104, -.25], [173, 104, -.25], [172, 104, -.2], [171, 104, 0]], say: 'You crawl between crystals sharp as glass...' },
   ] },
 };
-const CAVE_LVL = { upper: [1, 3, 6], lower: [20, 26, 32], deep: [40, 47, 54] };
+// the Spelunking lesson: a whole loop of the upper passages
+LESSON_GATE.spelunking = () => !!P.flags.caveLoop;
+const CAVE_LVL = { upper: [1, 1, 1], lower: [20, 26, 32], deep: [40, 47, 54] };
 for (const id in CAVES) CAVES[id].obs.forEach((ob, i) => { ob.c = CAVES[id]; ob.cid = id; ob.i = i; ob.lvl = CAVE_LVL[id][i]; });
 for (const t of ['squeeze', 'caveboulder', 'ledge', 'ropedrop', 'chimney', 'sump']) XOBJ[t] = {
   name: o => o.cave.name, verb: o => o.cave.verb, desc: o => `${o.cave.name}. Needs Spelunking level ${o.cave.lvl}${o.cave.c.dark ? ', and a light' : ''}.`,
@@ -353,7 +355,7 @@ XACT.cave = a => {
   if (lt && lt !== 'lantern' && lt !== 'glow_candle' && Math.random() < .12) { removeItem(lt); msg(`Your ${ITEMS[lt].name.toLowerCase()} gutters out. ${lightHeld() ? 'You light another.' : 'You will need another light to go deeper.'}`); }
   const lap = (P.flags.caveLap && P.flags.caveLap.c === ob.cid) ? P.flags.caveLap : { c: ob.cid, n: 0 };
   lap.n = ob.i === lap.n ? lap.n + 1 : ob.i === 0 ? 1 : 0;
-  if (lap.n >= ob.c.obs.length) { lap.n = 0; addXp('spelunking', ob.c.lap); fx(P.x, P.y, 'level', 16); Sfx.play('chime'); msg(`You finish a loop of the ${ob.c.name}! Bonus xp.`, 'quest'); }
+  if (lap.n >= ob.c.obs.length) { lap.n = 0; P.flags.caveLoop = 1; addXp('spelunking', ob.c.lap); fx(P.x, P.y, 'level', 16); Sfx.play('chime'); msg(`You finish a loop of the ${ob.c.name}! Bonus xp.`, 'quest'); }
   else msg('...and come out the other side.', 'dim');
   P.flags.caveLap = lap;
 };
@@ -613,7 +615,7 @@ LESSONS.push(
   ['scribing', 'scribe', 'The scriptorium, Larkford', 'Write some field notes at a scribe\'s desk.'],
   ['candlemaking', 'chandler', 'The chandlery, Larkford', 'Render raw beef into tallow in the rendering pot, then dip a tallow candle at the dipping vat.'],
   ['diving', 'diver', 'The lagoon pier, past the Glassworks', 'Dive in the shallows off the pier until you bring up an oyster, then open it with your knife.'],
-  ['spelunking', 'caver', 'The cave mouth, in the Highland Quarry', 'Squeeze through the first passage in the caves.'],
+  ['spelunking', 'caver', 'The cave mouth, in the Highland Quarry', 'Go down into the caves and make a whole loop of the upper passages: the squeeze, the boulder and the ledge.'],
   ['mycology', 'mycologist', 'Thistle\'s hut, in the Mistfen', 'Pick some button mushrooms.'],
   ['astronomy', 'stargazer', 'The observatory on Star Hill, east of Larkford', 'Look through a telescope.'],
   ['performance', 'bard', 'The bandstand, Larkford square', 'Play a tune at the bandstand.'],
@@ -645,7 +647,11 @@ Object.assign(TEACH, {
     'You will come up for air now and then, and dive again by yourself. Sand, weed, sea glass and sponges come up, and oysters.',
     'When you bring up an oyster, tap it in your pack and pick Open, with this knife. Sometimes there is a pearl inside. Open one for me.',
     'Further out are the kelp, the coral, the drop-off and the trench. The deepest two need a diving helmet.'], [['knife', 1]]],
-  spelunking: [['Down there it is cold, tight and dark, and I love every inch of it.', 'The cave mouth is just here. The upper passages are easy: squeeze, climb, edge along a ledge, and you are back in the main cavern.', 'The lower and deep passages need a light, so bring candles or a lantern. Watch for crystals in the walls, and glowcaps.'], [['tallow_candle', 2]]],
+  spelunking: [['Down there it is cold, tight and dark, and I love every inch of it.',
+    'The cave mouth is just here: tap it and pick Enter. The upper passages are a loop. Tap the squeeze and pick Squeeze-through, climb over the fallen boulder, then edge along the narrow ledge.',
+    'Do all three in a row and you have made a loop. Loops are where the real learning is. Make one for me.',
+    'Every chamber has a low passage back to the main cavern, if you get stuck, and the knotted rope there takes you back up to daylight.',
+    'The lower and deep passages are dark, so carry a light: here are two candles. Candles gutter out down there; a lantern lasts. Watch for crystals in the walls, and glowcaps.'], [['tallow_candle', 2]]],
   mycology: [['The Mistfen is the best mushroom ground on the island. Button mushrooms near my hut, inkcaps and chanterelles further in, ghostcaps by the Hollows.', 'Now and then you will shake loose some spores. Sow them in my beds, come back later, and pick a whole crop.', 'Glowcaps grow only in the caves, and ember fungus deeper still.'], [['button_spores', 2]]],
   astronomy: [['The sky is a map, if you know how to read it.', 'Use my telescopes at night to find the constellations. Each one you chart for the first time lends you a little of its luck.', 'In the day there is only the sun and moons to study. Write up your star notes into charts at my desk. A spyglass helps you see more.'], [['paper', 1], ['ink', 1]]],
   performance: [['Folk will pay for a good tune. Folk will pay you to stop a bad one, too.', 'Stand at the bandstand and play. Start on a reed pipe; a lute, fiddle and harp as you improve. Better instruments earn more.', 'Practise, practise, practise.'], [['reed_pipe', 1]]],
@@ -670,7 +676,7 @@ Object.assign(NPCS, {
   diver: { name: 'Diver Marisol', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Salt in her hair and a shell on a string round her neck.',
     act: [() => teach('diver'), () => UI.openShop('dive'), () => UI.talk('Diver Marisol', ['The dive spots get deeper the further out along the pier you go.', 'A strong swimmer stays down longer. Agility helps your breath, they say.', 'Oyster meat cooks up nicely, and a pearl is worth a good deal to a jeweller.', 'Tinker Nodd makes diving helmets. You will want one for the drop-off.'])] },
   caver: { name: 'Caver Dunstan', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Muddy from boots to helmet, and grinning.',
-    act: [() => teach('caver'), () => UI.openShop('caves'), () => UI.talk('Caver Dunstan', ['If you get stuck down there, look for a low passage back to the main cavern. There is always one.', 'The deep passages start past the sump in the lower caves. Bring a good light.'])] },
+    act: [() => teach('caver'), () => UI.openShop('caves'), () => UI.talk('Caver Dunstan', ['If you get stuck down there, look for a low passage back to the main cavern. There is always one.', 'Squeezing and climbing work your legs as much as your nerve. You will find your Agility comes along too.', 'Chip the crystal clusters with a pickaxe. Glassblower Ione sets the clear shards in her finest work.', 'The deep passages start past the sump in the lower caves. Bring a good light.'])] },
   mycologist: { name: 'Mycologist Thistle', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A tiny, mossy person with a basket of mushrooms.',
     act: [() => teach('mycologist'), () => UI.openShop('shrooms'), () => UI.talk('Mycologist Thistle', ['My beds are behind the hut. Sow, wait, pick. Mushrooms are patient things.', 'Ghostcaps grow where the Hollows begin. Do not linger after dark.'])] },
   stargazer: { name: 'Stargazer Orrin', opts: ['Learn', 'Talk-to'], desc: 'He squints at you as if you were very far away.',

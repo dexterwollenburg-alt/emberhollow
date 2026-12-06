@@ -1204,6 +1204,15 @@ const Render = (() => {
       if (near) (C && x >= C.x && y >= C.y && x < C.x + C.w && y < C.y + C.h ? built : list).push([x, y, 0]);
     }
     const g = new THREE.Group(); wallBoxes(list, CAVE_H, 'cave', g); wallBoxes(built, CAVE_H, 'stone', g); scene.add(g);
+    // the solid rock between passages: every other empty tile down here is filled to the same height, so thick rock
+    // reads as solid instead of a hollow ring of wall around an open dark floor (one instanced draw for all of it)
+    { const wall = new Set([...list, ...built].map(([x, y]) => x + ',' + y)), fill = [];
+      for (let y = 0; y < World.H; y++) for (let x = 141; x < World.W; x++) if (World.get(x, y) === T.VOID && !wall.has(x + ',' + y)) fill.push([x, y]);
+      if (fill.length) {
+        const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, CAVE_H, 1), wallMat('cave', 0), fill.length), mx = new THREE.Matrix4();
+        fill.forEach(([x, y], i) => im.setMatrixAt(i, mx.makeTranslation(x, CAVE_H / 2, y)));
+        im.receiveShadow = true; g.add(im);
+      } }
     // underground pools: the sea's water is hidden down here, so each pool gets a still, dark surface of its own
     { const PW = new Builder();
       for (let y = 0; y < World.H; y++) for (let x = 141; x < World.W; x++) if (World.get(x, y) === T.WATER) PW.box(depth(x, y) >= 2 ? '#0c2a38' : '#143f50', x, -.13, y, 1, .02, 1);
