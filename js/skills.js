@@ -145,8 +145,22 @@ const COURSES = {
 for (const id in COURSES) COURSES[id].obs.forEach((ob, i) => { ob.c = COURSES[id]; ob.cid = id; ob.i = i; });
 Object.assign(OBJ_DESC, { agilog: 'A log laid across the course. Mind your footing.', agilnet: 'A climbing net, strung tight between two posts.', agilrope: 'A rope hanging over the pond. Hold on tight.', agilwall: 'A low stone wall. Nothing a nimble person cannot get over.' });
 const agilBusy = () => !!(P && P.action && P.action.kind === 'agil');
+// the wall, the logs and the net can be crossed from either end: the same steps mirrored about the middle, starting
+// from the far end. The rope swing only goes one way, out over the pond.
+function agilBack(ob) {
+  if (ob.back !== undefined) return ob.back;
+  if (ob.t === 'agilrope') return ob.back = null;
+  const end = ob.path[ob.path.length - 1], cx = ob.from[0] + end[0], cy = ob.from[1] + end[1];
+  return ob.back = Object.assign(Object.create(ob), { from: [end[0], end[1]], path: ob.path.map(([x, y, l]) => [cx - x, cy - y, l]), back: null });
+}
+// whichever end you are nearer to
+function agilSide(ob) {
+  const b = agilBack(ob); if (!b) return ob;
+  const d = f => Math.hypot(f[0] - P.x, f[1] - P.y);
+  return d(b.from) < d(ob.from) ? b : ob;
+}
 function startAgility(o) {
-  const ob = o.agil; if (!ob) return;
+  const ob = o.agil && agilSide(o.agil); if (!ob) return;
   if (lvl('agility') < ob.c.lvl) { msg(`You need an Agility level of ${ob.c.lvl} to use the ${ob.c.name}.`); return; }
   if (P.x !== ob.from[0] || P.y !== ob.from[1]) { P.goal = { kind: 'obj', obj: o, at: ob.from }; return; }
   P.action = { kind: 'agil', ob, i: 0 }; P.agilBase = ob.from;

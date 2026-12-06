@@ -208,7 +208,7 @@ function sell(i, q) {
 // ---------- movement and goals ----------
 function clearActivity() { P.goal = null; P.action = null; UI.closeModal(); }
 function walkTo(x, y) { if (agilBusy()) return; clearActivity(); P.path = World.findPath(P.x, P.y, (a, b) => a === x && b === y, x, y) || []; }
-function setGoal(g) { if (agilBusy()) return; clearActivity(); P.path = []; if (g.obj && g.obj.agil && !g.at) g.at = g.obj.agil.from; P.goal = g; }
+function setGoal(g) { if (agilBusy()) return; clearActivity(); P.path = []; if (g.obj && g.obj.agil && !g.at) g.at = agilSide(g.obj.agil).from; P.goal = g; }
 const adj = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by) === 1;
 // nothing is used through a wall: no wall (or nothing at all) on the line between where you stand and the thing (the
 // thing's own tile and yours do not count, so a door or a trapdoor in a wall still works)
