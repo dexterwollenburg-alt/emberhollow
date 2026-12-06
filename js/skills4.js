@@ -491,13 +491,16 @@ function tipPerformer(n) {
   if (!a || !near(n, 1)) { if (Math.random() < .5) say(n, 'Oh, they stopped.'); n.wait = G.tick + rnd(2, 6); return; }
   face(n, P.x, P.y); const L = lvl('performance');
   const c = Math.max(1, Math.round((1 + Math.random() * (2 + L / 4)) * a.ins[3] * (a.stage ? 1.3 : 1)));
-  giveItem('coins', c); Sfx.play('coin'); a.tips += c; qEvent('tip'); say(n, TIP_SAY[Math.floor(Math.random() * TIP_SAY.length)]);
+  giveItem('coins', c); Sfx.play('coin'); a.tips += c; qEvent('tip');
+  // (the Performance lesson ends with your first tip at the bandstand)
+  if (a.stage && !P.flags.firstTip) { P.flags.firstTip = 1; if (lessonReady('performance')) lessonLater('performance'); } say(n, TIP_SAY[Math.floor(Math.random() * TIP_SAY.length)]);
   msg(`${(NPCS[n.type] && NPCS[n.type].name) || 'Someone'} drops ${c} coin${c > 1 ? 's' : ''} in your hat.`, 'dim');
   n.tipped = G.tick; n.target = { linger: [6, 14], face: [P.x, P.y], listen: true }; n.wait = G.tick + rnd(6, 14);
   // step back into the crowd after a moment
   const t = [[2, 0], [0, 2], [-2, 0], [0, -2], [2, 2], [-2, 2], [2, -2], [-2, -2]].map(([x, y]) => [P.x + x, P.y + y]).find(([x, y]) => standable(x, y, n));
   if (t) setTimeout(() => { if (!n.path && !n.sleep) goTo(n, t); }, 1200);
 }
+LESSON_GATE.performance = () => !!P.flags.firstTip;
 XACT.perform = a => {
   P.anim = G.tick; const ins = a.ins, t = G.tick - a.start;
   if (Sfx.on && Sfx.ctx && !G.fast) try { Sfx.tone(NOTES[(t * 3 + (t >> 2)) % NOTES.length] * (ins[0] === 'harp' ? 1 : .5), .35, ins[5], .025); } catch (e) {}
@@ -607,7 +610,7 @@ Object.assign(SHOPS, {
   dive: { name: "Marisol's Dive Shed", stock: ['knife', 'cooked_trout'] },
   caves: { name: "Dunstan's Caving Gear", stock: ['tallow_candle', 'beeswax_candle', 'bronze_pickaxe', 'bread'] },
   shrooms: { name: "Thistle's Spores", stock: ['button_spores', 'inkcap_spores', 'chanterelle_spores'] },
-  bard: { name: "Lirra's Instruments", stock: ['reed_pipe', 'lute', 'fiddle', 'harp'] },
+  bard: { name: "Lirra's Instruments", stock: ['reed_pipe', 'bread'] },
   stars: { name: "Orrin's Star Supplies", stock: ['paper', 'ink', 'star_notes'] },
   wards: { name: "Sefa's Wards", stock: ['chalk', 'sea_salt', 'paper', 'ink', 'chalk_ward'] },
 });
@@ -623,7 +626,7 @@ LESSONS.push(
   ['spelunking', 'caver', 'The cave mouth, in the Highland Quarry', 'Go down into the caves and make a whole loop of the upper passages: the squeeze, the boulder and the ledge.'],
   ['mycology', 'mycologist', 'Thistle\'s hut, in the Mistfen', 'Pick some button mushrooms.'],
   ['astronomy', 'stargazer', 'The observatory on Star Hill, east of Larkford', 'Observe through a telescope until you have a star note, then draw a sky sketch at the star desk.'],
-  ['performance', 'bard', 'The bandstand, Larkford square', 'Play a tune at the bandstand.'],
+  ['performance', 'bard', 'The bandstand, Larkford square', 'Play your reed pipe at the bandstand until someone in the crowd tips you.'],
   ['warding', 'warden', "The warden's hut, at the edge of the Hollows", 'Banish a faint light with a chalk ward.'],
   ['merchanting', 'factor', 'The trading post, Larkford', 'Carry goods between Larkford and Emberhollow, and sell them.'],
 );
@@ -664,7 +667,12 @@ Object.assign(TEACH, {
     'In the day there is only the sun and the pale moons to study through the dark glass. You will get notes now and then, but fewer.',
     'Once you have a note, take it to my desk with this paper and ink and draw a sky sketch. Bring the sketch to me.',
     'Later, five notes make a proper star chart, and a spyglass from the tinkers helps you see further.'], [['paper', 1], ['ink', 1]]],
-  performance: [['Folk will pay for a good tune. Folk will pay you to stop a bad one, too.', 'Stand at the bandstand and play. Start on a reed pipe; a lute, fiddle and harp as you improve. Better instruments earn more.', 'Practise, practise, practise.'], [['reed_pipe', 1]]],
+  performance: [['Folk will pay for a good tune. Folk will pay you to stop a bad one, too.',
+    'Tap the bandstand and pick Perform. Up there the whole square can hear you, and folk come over from further off.',
+    'Keep playing. Now and then you will fumble a note; do not stop, just carry on. The people listening drift closer, and when one has heard enough they walk up and drop a coin in your hat.',
+    'Earn one tip up there and I will call you a musician. You can play anywhere, too: tap your instrument in your bag and pick Play. But coins only come from people who can hear you.',
+    'This reed pipe is all you need to start. Later come the lute, the fiddle and the harp, each sweeter and better paid. The joiners make the pipes and lute bodies, and the tinkers string them.',
+    'Practise, practise, practise.'], [['reed_pipe', 1]]],
   warding: [['Lights drift over the Hollows at dusk. Old islanders, they say, who never went to their rest.', 'Draw a ward at my table and hold it up to a light to banish it. Chalk wards for faint lights; salt, iron, ghost and orb wards for stronger ones.', 'Each ward is used up when you banish with it. Chalk comes from limestone, salt from the pans on the dunes.'], [['chalk_ward', 3], ['chalk', 4]]],
   merchanting: [['Buy where it is cheap, sell where it is dear. That is the whole of trade.', 'Buy goods at my counter here and carry them to the trading post in Emberhollow square, then buy their goods and carry them back.', 'Better goods cost more and pay more, and need a merchant who knows what they are doing.'], [['coins', 40]]],
 });
@@ -692,7 +700,7 @@ Object.assign(NPCS, {
   stargazer: { name: 'Stargazer Orrin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'He squints at you as if you were very far away.',
     act: [() => teach('stargazer'), () => UI.openShop('stars'), () => UI.talk('Stargazer Orrin', [`You have charted ${Object.keys(stars()).length} of ${STARS.length} constellations.`, 'Come back at night. The sky is wasted on the daytime.', 'Each constellation looks after a trade: the Heron for fishers, the Anvil for smiths, the Kettle for cooks. Chart one and it lends you a little of its luck.', 'Star charts go to the scribes. They bind them into atlases.', 'A clear-eye draught from the herbalist sharpens your sight for the stars. Scribes swear by it too.'])] },
   bard: { name: 'Bard Lirra', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She hums constantly, and always in tune.',
-    act: [() => teach('bard'), () => UI.openShop('bard'), () => UI.talk('Bard Lirra', ['The bandstand is yours whenever I am resting my fingers.', 'A harp, now. A harp will make them weep.'])] },
+    act: [() => teach('bard'), () => UI.openShop('bard'), () => UI.talk('Bard Lirra', ['The bandstand is yours whenever I am resting my fingers.', 'A harp, now. A harp will make them weep.', 'Play where people are. A tune in an empty field earns you nothing but sore lips.', 'The better you get, the better the tune: a jig first, then a fishing song, a ballad, a reel. One day, a song of your own.', 'Lose that pipe and I will sell you another. Out in the world the joiners carve them from reeds.', 'A good crowd tips more at the bandstand than anywhere else. Folk like a stage.'])] },
   warden: { name: 'Warden Sefa', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Pale, calm, and wrapped in a grey cloak.',
     act: [() => teach('warden'), () => UI.openShop('wards'), () => UI.talk('Warden Sefa', ['The faint lights are near the hut. The stronger ones drift further in, by the old graves.', 'They come back. They always come back.'])] },
   factor: { name: 'Factor Quill', opts: ['Learn', 'Trade-goods', 'Talk-to'], desc: 'A ledger under one arm, a pen behind each ear.',
