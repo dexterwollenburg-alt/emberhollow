@@ -366,7 +366,13 @@ const World = (() => {
     spawn(['runner', 31, 27]); deco(28, 25, 'sign', 'Pondside Course. Agility lessons from Coach Pell. Log, net, rope, wall, log!');
     // the apothecary's herb garden, between the chapel and the road
     spawn(['apothecary', 53, 30]);
-    deco(52, 28, 'potshelf'); deco(54, 28, 'herbtable'); deco(53, 33, 'patch'); deco(55, 33, 'patch'); deco(52, 32, 'planter');
+    // her working corner by the chapel wall: the mixing bench in front of her, the potion shelf and a basket of cuttings
+    // beside it, a cauldron simmering on her left; drying racks hung with herbs behind, and raised beds of herbs to the
+    // south with a path down the middle
+    deco(53, 29, 'herbtable'); deco(52, 28, 'potshelf'); deco(54, 28, 'basket'); deco(52, 30, 'brewpot'); deco(52, 31, 'bucket');
+    deco(53, 26, 'dryrack'); deco(54, 26, 'dryrack'); deco(52, 26, 'sacks');
+    for (const [x, y] of [[52, 32], [52, 33], [52, 34], [54, 32], [54, 33], [54, 34]]) deco(x, y, 'herbbed');
+    deco(55, 34, 'compost'); deco(55, 32, 'planter');
     deco(55, 30, 'sign', 'Herb garden. Herblore lessons from Apothecary Sorrel.');
     // the allotments east of the farm: free garden patches for anyone who will tend them
     spawn(['gardener', 95, 35]);

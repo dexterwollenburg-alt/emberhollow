@@ -1417,7 +1417,7 @@ const Render = (() => {
   function slopeAt(x, z, r = .4) { return [(heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r), (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r)]; }
   // Tall upright things (posts, poles, towers) stay plumb and are set down to the low side so they never float;
   // everything else is tipped to lie flat against the hillside.
-  const UPRIGHT = new Set(['way', 'telescope', 'loom', 'spinwheel', 'bandstand', 'tradepost', 'paperpress', 'cavemouth', 'caverope', 'dipvat', 'tallowpot', 'glassfurnace', 'wisp', 'reedbed', 'flax', 'berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'taskboard', 'toolboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
+  const UPRIGHT = new Set(['way', 'telescope', 'loom', 'spinwheel', 'bandstand', 'tradepost', 'paperpress', 'cavemouth', 'caverope', 'dipvat', 'tallowpot', 'glassfurnace', 'wisp', 'reedbed', 'flax', 'berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'dryrack', 'brewpot', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'taskboard', 'toolboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
   function slopeMatrix(t, x, y, z) {
     const [sx, sz] = slopeAt(x, z); if (Math.abs(sx) + Math.abs(sz) < .03) return null;
     if (UPRIGHT.has(t)) { const low = Math.min(heightAt(x - .35, z - .35), heightAt(x + .35, z - .35), heightAt(x - .35, z + .35), heightAt(x + .35, z + .35)); return new THREE.Matrix4().makeTranslation(0, low - y, 0); }
@@ -2077,6 +2077,36 @@ const Render = (() => {
           B.box('#7d5230', x, y + .16, z, .84, .03, .5).add(CYL12, '#a5a2a8', M(x - .22, y + .58, z, .2, .1, .2)).add(CYL12, '#5e5b62', M(x - .22, y + .63, z, .16, .01, .16)).box('#8a857e', x - .17, y + .66, z, .04, .16, .04, 0, 0, -.5);
           [['#e04848', .05, -.1], ['#4aa8e0', .17, .08], ['#d08a3a', .3, -.06], ['#6a9a48', .36, .14]].forEach(([c, a, b]) => B.add(CYL12, c, M(x + a, y + .6, z + b, .08, .14, .08)).add(CYL12, '#d8eaf0', M(x + a, y + .7, z + b, .035, .06, .035)));
           B.box('#4c9a3a', x - .02, y + .55, z + .2, .18, .03, .08).box('#8ab0d8', x + .1, y + .55, z - .22, .14, .03, .07); break;
+        }
+        // the apothecary's raised herb bed: a plank frame of dark soil, three rows of herbs, each row its own kind
+        case 'herbbed': {
+          const wd = '#7d5230';
+          B.box(wd, x, y + .14, z - .42, .9, .28, .06).box(wd, x, y + .14, z + .42, .9, .28, .06).box(wd, x - .42, y + .14, z, .06, .28, .9).box(wd, x + .42, y + .14, z, .06, .28, .9)
+            .box('#4a3524', x, y + .25, z, .8, .02, .8);
+          // sage, lavender, chamomile, mint, marigold, thyme: leaf colour and flower colour
+          const HERB = [['#8aa880', null], ['#6a8a5a', '#8a6ac8'], ['#5f9a48', '#f1ede4'], ['#4f9f4a', null], ['#4f8f3a', '#e8962a'], ['#6f8a4a', '#c8a8e0']];
+          for (let r = 0; r < 3; r++) { const [lc, fc] = HERB[(h + r * 2) % HERB.length];
+            for (let c = 0; c < 3; c++) { const fx = x - .26 + c * .26, fz = z - .26 + r * .26, sz = .17 + ((h >> (r + c)) & 1) * .04;
+              B.add(ICO, lc, M(fx, y + .32, fz, sz, sz * .9, sz, r + c)).add(ICO, Art.shade(lc, -.15), M(fx + .04, y + .29, fz - .03, sz * .7, sz * .6, sz * .7, c));
+              if (fc) for (let k = 0; k < 3; k++) B.box(fc, fx - .05 + k * .05, y + .41 + (k % 2) * .03, fz + (k - 1) * .04, .035, .035, .035); } }
+          break;
+        }
+        // a drying rack: bunches of herbs tied upside down along a pole between two posts
+        case 'dryrack': {
+          B.box(woodD, x - .44, y + .65, z, .07, 1.3, .07).box(woodD, x + .44, y + .65, z, .07, 1.3, .07).box(woodD, x, y + 1.25, z, 1, .05, .05)
+            .box(woodD, x - .44, y + .03, z, .09, .06, .4).box(woodD, x + .44, y + .03, z, .09, .06, .4);
+          ['#5f9a48', '#8a6ac8', '#8aa880', '#4f8f3a', '#c8a03a', '#6a8a5a'].forEach((c, i) => { const a = x - .33 + i * .132, d = .02 * ((i + h) % 3);
+            B.box('#d8c89a', a, y + 1.17, z, .012, .12, .012).box('#8a6a3a', a, y + 1.08 - d, z, .05, .08, .05).box(c, a, y + .95 - d, z, .11, .2, .1).box(Art.shade(c, -.2), a, y + .82 - d, z, .07, .08, .07); });
+          break;
+        }
+        // a little cauldron simmering on a ring of stones over a low fire, something green in it
+        case 'brewpot': {
+          for (let i = 0; i < 6; i++) B.add(DODE, '#6f6a66', M(x + Math.cos(i) * .3, y + .05, z + Math.sin(i) * .3, .13, .1, .13));
+          B.add(CYL, woodD, M(x, y + .05, z, .08, .5, .08, 0, Math.PI / 2, .5)).add(CYL, '#553319', M(x, y + .05, z, .08, .5, .08, 0, Math.PI / 2, -.7));
+          B.add(CYL12, '#2e2e34', M(x, y + .36, z, .46, .3, .46)).add(CYL12, '#3a3a42', M(x, y + .52, z, .5, .04, .5)).add(CYL12, '#5ac048', M(x, y + .53, z, .4, .02, .4))
+            .box('#2e2e34', x - .18, y + .17, z - .1, .05, .14, .05).box('#2e2e34', x + .18, y + .17, z - .1, .05, .14, .05).box('#2e2e34', x, y + .17, z + .2, .05, .14, .05)
+            .box('#8a6a3a', x + .12, y + .62, z + .05, .03, .3, .03, 0, 0, -.4);
+          addFlame(x, y + .02, z, .55); LIGHT_SRC.push([x, y + .4, z, 0xff9040, 1.6]); break;
         }
         case 'potshelf':
           B.box('#6b4423', x - .42, y + .55, z, .06, 1.1, .3).box('#6b4423', x + .42, y + .55, z, .06, 1.1, .3).box('#8a5a2b', x, y + .3, z, .86, .04, .3).box('#8a5a2b', x, y + .7, z, .86, .04, .3).box('#8a5a2b', x, y + 1.08, z, .9, .05, .32);

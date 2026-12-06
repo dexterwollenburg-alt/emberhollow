@@ -29,7 +29,8 @@ const FARM = {};
  ['apple_seed', 32, 33, 36, 'crab_apple', 40, 'Crab apples', '#c8302a'], ['thistle_seed', 38, 40, 45, 'bloodthistle', 40, 'Bloodthistle', '#c8304a'],
  ['ember_seed', 45, 55, 60, 'ember_root', 60, 'Emberroot', '#ff8a3a']]
   .forEach(([id, lvl, pxp, hxp, item, mins, name, col]) => FARM[id] = { id, lvl, pxp, hxp, item, mins, name, col });
-Object.assign(OBJ_NAME, { patch: 'Garden patch', compost: 'Compost heap', herbtable: 'Mixing bench', potshelf: 'Potion shelf' });
+Object.assign(OBJ_NAME, { patch: 'Garden patch', compost: 'Compost heap', herbtable: 'Mixing bench', potshelf: 'Potion shelf', herbbed: 'Herb bed', dryrack: 'Drying rack', brewpot: 'Cauldron' });
+Object.assign(OBJ_DESC, { herbbed: 'A raised bed of herbs: sage, lavender, chamomile, mint. Sorrel keeps them for her own brews.', dryrack: 'Bunches of herbs hung upside down to dry. The whole garden smells of them.', brewpot: 'A little cauldron simmering over the coals. Something green and bubbling.' });
 Object.assign(OBJ_DESC, { compost: 'A heap of compost, steaming gently. It smells like hard work.', herbtable: 'A bench for mixing potions, stained every colour there is.', potshelf: 'Rows of little bottles, every one labelled in tiny writing.' });
 
 const patchKey = o => o.x + ',' + o.y;
