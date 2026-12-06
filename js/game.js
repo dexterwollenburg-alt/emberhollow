@@ -1433,7 +1433,11 @@ const LESSONS = [
 ];
 // what each teacher says, and the tools they hand you if you have none
 const TEACH = {
-  woodcutting: [['Trees give logs, and logs are the start of half the skills on this island.', 'Click a tree to chop it. A better axe, and a higher level, cut faster. Oaks, willows, maples and yews grow on the mainland: oaks need level 15, willows 30.', 'Logs go in your pack. Burn them, carve them, or sell them.', 'Keep an eye out: birds nest in these trees, and a nest sometimes falls while you chop. Search it, there is often something shiny inside.'], [['bronze_axe', 1]]],
+  woodcutting: [['Trees give logs, and logs are the start of half the skills on this island.',
+    'Tap any tree and pick Chop down. You keep swinging, and logs drop into your pack. Sooner or later the tree comes down, and a new one grows from the stump in a little while.',
+    "Logs feed the whole camp: Ash burns them, Fenn carves them into arrow shafts, and Rowan saws them into planks.",
+    "Now and then a bird's nest falls while you chop. Pick it up, tap it and pick Search: there is often something shiny inside.",
+    'A better axe, and a higher level, cut faster. Oaks, willows, maples and yews grow on the mainland: oaks need level 15, willows 30.'], [['bronze_axe', 1]]],
   firemaking: [['A fire keeps you warm and cooks your supper. Use your tinderbox on logs, or right-click the logs and choose Light.', 'You cannot light fires on floors, cobbles or bridges. Out here on the dirt is perfect.', 'After each fire you step aside, so you can lay a whole line of them. Better logs need a higher level and give more xp.', 'Or pick a fire, any fire, and choose Add-logs. Stand and feed it log after log, like I do with this one.'], [['tinderbox', 1], ['logs', 1]]],
   fletching: [['Use a knife on logs to carve them. One log makes fifteen arrow shafts, or a bow if you are skilled enough.', 'Add feathers to shafts to make headless arrows, then add arrowtips. Brenna will tell you how to smith tips at the anvil.', 'Chickens on the farm drop feathers, and Odd sells them too.'], [['knife', 1], ['logs', 1]]],
   attack: [() => ['Welcome to the yard. Fighting trains four skills at once, and your combat style picks which.',
@@ -1582,7 +1586,8 @@ const NPCS = {
     act: [() => UI.openShop('fishing'), () => UI.talk('Old Gil', ['Shrimp bite right here on the north shore. All you need is a net.', 'Trout, salmon, lobster and swordfish are for the mainland, when you get there.']), () => teach('fisher')] },
   captain: { name: 'Captain Rhoswen', opts: ['Talk-to'], act: [() => captainTalk()], desc: 'She keeps one hand on her sword.' },
   guide: { name: 'Guide Esk', opts: ['Talk-to', 'Lessons'], act: [() => guideTalk(), () => { UI.tab = 'quests'; UI.dirty = true; guideTalk(); }], desc: 'She knows every corner of the island.' },
-  forester: { name: 'Forester Hale', opts: ['Learn'], act: [() => teach('forester')], desc: 'Smells of sawdust and pine.' },
+  forester: { name: 'Forester Hale', opts: ['Learn', 'Talk-to'], desc: 'Smells of sawdust and pine.',
+    act: [() => teach('forester'), () => UI.talk('Forester Hale', ['Fell what you need and no more. The woods grow back, but only if you let them.', 'Lost your axe? Odd at the general store sells them, by the village square.', 'Every tree on this island is plain timber. The oaks and yews are all on the mainland.', 'Logs are heavy. Bank them, burn them or carve them before your pack fills up.', "Fenn says the feathers in a bird's nest make good fletching. I just like the shiny bits."])] },
   firekeeper: { name: 'Firekeeper Ash', opts: ['Learn'], act: [() => teach('firekeeper')], desc: 'Her eyebrows have been singed more than once.' },
   bowyer: { name: 'Bowyer Fenn', opts: ['Learn'], act: [() => teach('bowyer')], desc: 'Always whittling something.' },
   instructor: { name: 'Sergeant Bram', opts: ['Learn', 'Fighting tips'], act: [() => teach('instructor'), () => UI.talk('Sergeant Bram', Combat.on ? [
