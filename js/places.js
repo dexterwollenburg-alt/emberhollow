@@ -9,11 +9,13 @@
 const WAYS = {
   cellar_down: { look: 'trapdoor', name: 'Trapdoor', verb: 'Climb-down', to: [146, 141], desc: 'A trapdoor by the ale barrels, where the casks go down to the cellar. Cool air comes up through the cracks.', say: 'You lift the trapdoor and climb down the steps into the cellars.' },
   cellar_up: { look: 'up', name: 'Cellar steps', verb: 'Climb-up', to: [49, 54], desc: 'Steps back up to the inn.', say: 'You climb back up into the warm inn.' },
+  inn_up: { look: 'stairs', name: 'Staircase', verb: 'Climb-up', to: [154, 4], desc: 'Stairs up to the bunk room.', say: 'You climb the stairs to the bunk room.' },
+  inn_down: { look: 'stairsdown', name: 'Staircase', verb: 'Climb-down', to: [46, 54], desc: 'Stairs down to the common room.', say: 'You go down the stairs into the common room.' },
   grotto_in: { look: 'cavemouth', name: 'Cave mouth', verb: 'Enter', to: [169, 141], desc: 'A crack at the edge of the mine. Something glows faintly down there.', say: 'You squeeze through the crack and climb down into a glowing cave.' },
   grotto_out: { look: 'rope', name: 'Rope', verb: 'Climb-up', to: [66, 11], desc: 'A knotted rope back up to the mine.', say: 'You climb the rope back up into the mine.' },
 };
 // which place a tile belongs to: the first region that holds it, else the island
-const PLACE_ORDER = ['cellars', 'grotto', 'depths'];
+const PLACE_ORDER = ['cellars', 'innup', 'grotto', 'depths'];
 function placeAt(x, y) {
   for (const k of PLACE_ORDER) { const r = World.REGIONS[k]; if (r && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h) return r; }
   return World.REGIONS.surface;

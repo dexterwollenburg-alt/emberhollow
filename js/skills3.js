@@ -60,7 +60,7 @@ function board(o) {
   if (!boatTier()) { msg('You have no boat. Shipwright Odell, by the east dock, will lend you his old skiff.'); return; }
   clearActivity(); P.flags.afloat = 1; P.flags.moored = o.k; teleport(B.sea[0], B.sea[1]); P.flags.seaAt = [P.x, P.y];
   Sfx.play('whoosh'); fx(P.x, P.y, 'water', 12);
-  msg(`You climb into your ${BOATS[boatTier()].name.toLowerCase()} and cast off. Click the water to sail, and a mooring to come ashore.`, 'dim');
+  msg(`You climb into your ${BOATS[boatTier()].name.toLowerCase()} and cast off. Tap the water to sail, and a mooring post to come ashore.`, 'dim');
 }
 XOBJ.berth = {
   name: o => BERTHS[o.k].name + ' mooring',
@@ -105,7 +105,7 @@ XACT.salvage = a => {
   P.anim = G.tick; if ((G.tick - a.start) % 2 === 0) fx(o.x, o.y, 'water', 3);
   if ((G.tick - a.start) % 4 !== 3) return;
   if (Math.random() >= Math.min(.75, W.base + (lvl('sailing') - W.lvl) * .005)) return;
-  addItem('salvage_' + o.k); addXp('sailing', W.xp); Sfx.play('get'); fx(o.x, o.y, 'water', 10); maybeMote('sailing', W.xp);
+  addItem('salvage_' + o.k); P.flags.salvaged = 1; addXp('sailing', W.xp); Sfx.play('get'); fx(o.x, o.y, 'water', 10); maybeMote('sailing', W.xp);
   msg(`You haul up some salvage.`, 'dim');
   if (petIs('eagle') && Math.random() < petPower(.2) && invFree()) { addItem('salvage_' + o.k); addXp('beastcraft', 15); msg('Your sea eagle spots more salvage bobbing nearby and fetches it.', 'dim'); }
   if (Math.random() < .14) { o.dead = G.tick + W.respawn; G.depleted.push(o); P.action = null; msg('The wreck is picked clean, for now.', 'dim'); }
@@ -189,6 +189,7 @@ function sailTick() {
   P.flags.seaAt = [P.x, P.y];
 }
 XTICK.push(sailTick);
+LESSON_GATE.sailing = () => !!P.flags.salvaged || Object.keys(charts()).length > 0;
 // no fighting from a rocking boat
 XATK.push(() => { if (afloat()) { msg('You cannot fight from your boat.'); return false; } return true; });
 
@@ -545,19 +546,23 @@ SHOPS.brews = { name: "Hollis's Brewhouse", stock: ['barley', 'hops', 'barley_se
 SHOPS.beasts = { name: "Wren's Menagerie", stock: ['hound_pup', 'magpie_egg', 'otter_kit', 'mole_kit', 'raw_beef', 'raw_chicken'] };
 SHOPS.general.stock.push('spade');
 LESSONS.push(
-  ['sailing', 'shipwright', 'The east dock, below the lighthouse', 'Sail out and chart the Seal Rocks buoy, or salvage a wreck.'],
+  ['sailing', 'shipwright', 'The east dock, below the lighthouse', 'Board the skiff at the end of the dock and salvage the driftwood tangle just north of it, or chart a buoy.'],
   ['archaeology', 'antiquarian', 'The Barrow Field, south of the West Woods', 'Excavate a find at the old midden.'],
   ['brewing', 'brewer', 'The brewhouse, north of the chapel', 'Brew a vat of barley ale.'],
   ['beastcraft', 'beastkeeper', 'The beast pens, on the eastern meadows', 'Raise your hound pup in the nest box.'],
 );
-TEACH.sailing = [['Every islander should know how to handle a boat. I will lend you my old skiff: board it at the mooring at the end of the dock.', 'Click the water to sail. The coast is safe enough. The outer waters need a cutter, and the far reaches a sloop, and more skill for both.', 'Salvage wrecks for planks, metal and the odd treasure, chart the buoys and cairns for your sea map, and run cargo out to the islets for me.', 'When you are ready, bring me planks, nails and bars, and we will build you something faster. Tie up at a mooring to come ashore.'], []];
+TEACH.sailing = [['Every islander should know how to handle a boat. I will lend you my old skiff. Tap the mooring post at the end of the dock and pick Board.',
+  'Tap the water to sail there. There is a tangle of driftwood a little way north: tap it and pick Salvage, and haul up whatever is caught in it. Tap the crate in your pack and pick Sort to see what you got.',
+  'Buoys you tap and Chart for your sea map. When you want to come ashore, tap a mooring post and pick Moor.',
+  'The coast is safe enough. Past the yellow buoys the outer waters need a cutter, and past the red ones the far reaches need a sloop, and more skill for both.',
+  'Once you know the ropes I send cargo out to the islets: ask me for a Cargo-run. And bring me timber, nails and bars one day, and we will build you something faster.'], []];
 TEACH.archaeology = [['This field is full of the old islanders: their rubbish, their walls, their graves. All of it tells a story.', 'Dig at the old midden first. Everything comes up filthy, so clean your finds at my bench there.', 'Wall footings, then the barrows, then the sunken vault, as you learn. There is a wreckers\' cache out on Lantern Isle, too, if you can sail that far.', 'Bring me anything you clean up. The first of each goes in my collection, and I pay well for it. Here is a spade.'], [['spade', 1]]];
 TEACH.brewing = [['Brewing is patience. Put the makings in a vat, seal it, and come back when it has worked.', 'Barley ale needs only barley. Hops come later, then cider, mead, stout, and stronger things still.', 'Grow barley and hops in any garden patch, pick hops off my vines, or buy them from me. The farm\'s beehives give honeycomb, if you can stand the stings.', 'A good drink lifts your skills for a while. Here, two sheaves of barley for your first vat.'], [['barley', 2]]];
 TEACH.beastcraft = [['Every creature in these pens was raised from an egg or a scrap of a thing. Raise one yourself and it will stay by you.', 'Put an egg or a young animal in the nest box, wait, and it is yours. Only one comes out with you at a time; the rest wait in the kennel.', 'Feed your companion raw meat or fish to train it. Each one helps its own way: hounds fight, magpies find shiny things, otters fish.', 'Here is a pup. Put it in the nest box and it will be ready in a minute.'], [['hound_pup', 1]]];
 Object.assign(NPCS, {
-  shipwright: { name: 'Shipwright Odell', opts: ['Learn', 'Boats', 'Cargo-run', 'Trade', 'Talk-to'], desc: 'Tar on his hands and a pencil behind each ear.',
-    act: [() => { if (!P.flags.boat) P.flags.boat = 1; teach('shipwright'); }, () => { if (!boatTier()) { UI.talk('Shipwright Odell', ['Learn the ropes from me first.']); return; } UI.openMake({ t: 'shipyard', title: `Boats - you sail ${an(BOATS[boatTier()].name.toLowerCase())}` }); }, () => cargoRun(), () => UI.openShop('ships'),
-      () => UI.talk('Shipwright Odell', [`You have charted ${Object.keys(charts()).length} of ${Object.keys(CHARTS).length} marks.`, 'The outer waters start at the yellow buoys, the far reaches at the red ones. Do not go past them in a boat that cannot take it.'])] },
+  shipwright: { name: 'Shipwright Odell', opts: ['Learn', 'Boats', 'Cargo-run', 'Talk-to'], desc: 'Tar on his hands and a pencil behind each ear.',
+    act: [() => { if (!P.flags.boat) P.flags.boat = 1; teach('shipwright'); }, () => { if (!boatTier()) { UI.talk('Shipwright Odell', ['Learn the ropes from me first.']); return; } UI.openMake({ t: 'shipyard', title: `Boats - you sail ${an(BOATS[boatTier()].name.toLowerCase())}` }); }, () => cargoRun(),
+      () => UI.talk('Shipwright Odell', [`You have charted ${Object.keys(charts()).length} of ${Object.keys(CHARTS).length} marks.`, 'The outer waters start at the yellow buoys, the far reaches at the red ones. Do not go past them in a boat that cannot take it.', 'Salvage is mostly driftwood and nails, but now and then a wreck gives up coins, or a casket.', 'You can board at any mooring post, here or out on the islets. Fighting from a boat is no good, mind: come ashore for that.'])] },
   antiquarian: { name: 'Antiquarian Fenn', opts: ['Learn', 'Donate', 'Trade', 'Talk-to'], desc: 'Dirt under her nails and a magnifying glass on a chain.',
     act: [() => teach('antiquarian'), () => donate(), () => UI.openShop('digs'), () => UI.talk('Antiquarian Fenn', [`My collection has ${Object.keys(museum()).length} of ${Object.keys(RELIC).length} pieces.`, 'The old islanders buried their chiefs in those barrows. Mind your manners down there.'])] },
   brewer: { name: 'Brewmaster Hollis', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Round, red-cheeked and smelling faintly of malt.',

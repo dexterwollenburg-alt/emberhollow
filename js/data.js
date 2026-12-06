@@ -262,7 +262,7 @@ const OBJ_DESC = {
   pew: 'A wooden pew.', ruin: 'What is left of an old watchtower.', fountain: 'The village fountain. Coins glint at the bottom.',
   menhir: 'An ancient standing stone, carved with worn spirals.', boulder: 'A big mossy boulder.', log: 'A fallen tree, slowly turning back into earth.',
 };
-const OBJ_NAME = { hiderack: 'Drying rack', leatherbench: 'Leatherworking bench', ruin: 'Ruined wall', grave: 'Gravestone', bank: 'Bank chest', fish: 'Fishing spot', lamp: 'Lamp post', sign: 'Signpost', woodpile: 'Log pile', stall: 'Market stall', dummy: 'Training dummy', target: 'Archery target', rack: 'Weapon rack', crop: 'Vegetable patch', haybale: 'Hay bale', coop: 'Hen house', hive: 'Beehive', netrack: 'Drying nets', menhir: 'Standing stone', log: 'Fallen log' };
+const OBJ_NAME = { bunk: 'Bunk bed', stairpart: 'Staircase', hiderack: 'Drying rack', leatherbench: 'Leatherworking bench', ruin: 'Ruined wall', grave: 'Gravestone', bank: 'Bank chest', fish: 'Fishing spot', lamp: 'Lamp post', sign: 'Signpost', woodpile: 'Log pile', stall: 'Market stall', dummy: 'Training dummy', target: 'Archery target', rack: 'Weapon rack', crop: 'Vegetable patch', haybale: 'Hay bale', coop: 'Hen house', hive: 'Beehive', netrack: 'Drying nets', menhir: 'Standing stone', log: 'Fallen log' };
 
 // ---------- extra depth for the skills ----------
 // Gems turn up now and then while mining. Cut them with a chisel at a gem bench (Gemcutting, js/skills4.js).

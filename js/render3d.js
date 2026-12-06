@@ -333,7 +333,7 @@ const Render = (() => {
     });
   }
   // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
-  const SOLID = new Set(['leatherbench', 'runebench', 'jewelbench', 'table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'taskboard', 'toolboard', 'shrine', 'berrybush', 'nutbush', 'crabtree']);
+  const SOLID = new Set(['leatherbench', 'runebench', 'jewelbench', 'table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'bunk', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'taskboard', 'toolboard', 'shrine', 'berrybush', 'nutbush', 'crabtree']);
   function ao(i, j) {
     let n = 0;
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
@@ -1016,7 +1016,8 @@ const Render = (() => {
     }
     // the door: a frame, a lintel above it and an open door leaf
     const doorKey = K('t' + (b.dy * World.W + b.dx), b.dx, b.dy);
-    {
+    // (an upper floor has no door of its own: you come up the stairs)
+    if (b.dx >= 0) {
       const p = partOf(b.dx, b.dy), kind = p.kind || baseKind, h = p.ht || WALL_H;
       const [ox, oz] = !isIn(b.dx + 1, b.dy) ? [1, 0] : !isIn(b.dx, b.dy + 1) ? [0, 1] : !isIn(b.dx - 1, b.dy) ? [-1, 0] : [0, -1];
       // in the split copy the whole doorway (frame, door leaf, the wall over it) goes when it is cut, with no stub and
@@ -1594,6 +1595,19 @@ const Render = (() => {
             for (const a of [-.24, 0, .24]) B.box('#5e3e22', x + a, y + .07, z, .02, .01, .74);
             for (const a of [-.26, .26]) B.box('#4a4a52', x, y + .075, z + a, .78, .015, .07);
             B.add(CYL12, '#8a8a94', M(x + .2, y + .085, z, .1, .015, .1)).add(CYL12, '#5e3e22', M(x + .2, y + .09, z, .06, .016, .06));
+          } else if (L === 'stairs') {
+            // a staircase climbing west from this tile over the two beside it, up to the ceiling, with a handrail on its open side
+            const N = 8, run = 3 / N, top = 1.9;
+            for (let i = 0; i < N; i++) { const hh = (i + 1) * top / N, cx = x + .5 - run * (i + .5);
+              B.box('#6b4423', cx, y + hh / 2, z, run, hh, .8).box('#a8733a', cx, y + hh - .02, z, run + .02, .04, .84); }
+            for (const i of [0, 3, 6]) { const hh = (i + 1) * top / N; B.box('#5a3a1e', x + .5 - run * (i + .5), y + hh + .3, z + .44, .05, .6, .05); }
+            B.box('#7d5230', x - 1, y + top / 2 + .62, z + .44, Math.hypot(3, top), .05, .06, 0, 0, -Math.atan2(top, 3));
+          } else if (L === 'stairsdown') {
+            // the stairwell: an opening in the boards over the stairs, the top steps showing as they drop away east, and a rail round it
+            B.box('#140c06', x - 1, y + .012, z, 3, .02, .9);
+            for (let i = 0; i < 6; i++) B.box(Art.shade('#8a5a32', -i * .12), x - 2.3 + i * .36, y + .02, z, .3, .01, .82);
+            for (const sz of [-.48, .48]) { for (const a of [-2.45, -1, .45]) B.box('#5a3a1e', x + a, y + .35, z + sz, .05, .7, .05); B.box('#7d5230', x - 1, y + .7, z + sz, 3, .05, .06); }
+            B.box('#5a3a1e', x + .45, y + .35, z, .05, .7, .05).box('#7d5230', x + .45, y + .7, z, .06, .05, 1);
           } else buildObj(Object.assign({}, o, { t: { up: 'ladder', cavemouth: 'cavemouth', rope: 'caverope' }[L], k: 'up' }), x, y, z);
           break;
         }
@@ -1664,6 +1678,16 @@ const Render = (() => {
         case 'bush':
           B.add(ICO, '#2f6e2a', M(x, y + .25, z, .7, .55, .7, h)).add(ICO, '#3f8a35', M(x - .1, y + .35, z - .05, .45, .4, .45)).add(ICO, '#58a548', M(x - .14, y + .45, z - .1, .2, .16, .2));
           for (let i = 0; i < 4; i++) B.box('#d33b3b', x + Math.cos(i * 1.7 + h) * .26, y + .3 + i % 2 * .1, z + Math.sin(i * 1.7 + h) * .26, .06, .06, .06); break;
+        // a bunk bed: four tall posts, two beds one over the other, a guard rail along the top one and a ladder up the side
+        case 'bunk': {
+          const wd = '#6b4423', bl = ['#a83c3c', '#3c6aa8', '#5a8a3a', '#8a5aa8'][h % 4];
+          for (const [a, c] of [[-.33, -.45], [.33, -.45], [-.33, .45], [.33, .45]]) B.box(wd, x + a, y + .68, z + c, .07, 1.36, .07);
+          for (const t of [.22, .82]) B.box('#7a5230', x, y + t, z, .7, .08, .95).box('#d8d0c0', x, y + t + .07, z, .62, .06, .88)
+            .box(bl, x, y + t + .11, z + .1, .64, .04, .66).box('#f1ede4', x, y + t + .13, z - .33, .44, .07, .18);
+          B.box(wd, x + .34, y + 1.02, z + .1, .04, .05, .7);
+          for (const k of [.35, .55, .75, .95]) B.box(wd, x - .37, y + k, z + .3, .03, .03, .22);
+          break;
+        }
         case 'bed':
           B.box('#7a5230', x, y + .15, z, .7, .3, .95).box('#a83c3c', x, y + .33, z + .1, .64, .08, .7).box('#f1ede4', x, y + .34, z - .33, .5, .1, .2); break;
         case 'fence': {
@@ -4219,7 +4243,7 @@ const Render = (() => {
       // asleep: lying on their back, in bed (head on the pillow) or on a bedroll on the floor
       const asleep = work && work.kind === 'sleep';
       if (asleep) {
-        const [cx, cz] = work.bed || [x, z], yaw = work.bed ? 0 : m.yaw, top = work.bed ? .5 : .2;
+        const [cx, cz] = work.bed || [x, z], yaw = work.bed ? 0 : m.yaw, top = work.bed ? (work.top || .5) : .2;
         m.root.rotation.order = 'YXZ'; m.root.rotation.set(-Math.PI / 2, yaw, 0);
         m.root.position.set(cx + Math.sin(yaw) * .62, heightAt(cx, cz) + top + Math.sin(now / 900) * .008, cz + Math.cos(yaw) * .62);
         if (!work.bed) { if (!m.roll) { m.roll = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({ color: 0x6a4a8a })); m.roll.scale.set(.62, 1.5, .06); m.roll.position.set(0, .62, -.2); m.root.add(m.roll); } m.roll.visible = true; }

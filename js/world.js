@@ -4,6 +4,7 @@ const World = (() => {
   // the map: the island and the eastern sea (x below 140) with the caves beyond; the island first filled rows 0-95,
   // and the Southreach was added below it (OH keeps the old island's own generation exactly as it was)
   const W = 200, H = 160, OH = 96;
+  const INN_UP = [108, -50];  // the inn's upper floor is built this far from the inn (out past the island, x 150-159)
   // the empty strip between the old island and the Southreach is cut out once everything is placed: rows CUT0 to
   // CUT0 + CUT - 1 go, and everything south of them (west of x 140) slides up by CUT rows
   const CUT0 = 89, CUT = 10;
@@ -44,7 +45,8 @@ const World = (() => {
       let edge = false; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (!tiles.has(idx(x + a, y + b))) edge = true;
       set(x, y, edge ? T.WALL : spec.floor);
     }
-    const [dx, dy] = spec.door; set(dx, dy, spec.floor);
+    // (an upper floor, a place of its own reached by stairs, has no door: spec.door is left out)
+    const [dx, dy] = spec.door || [-1, -1]; if (spec.door) set(dx, dy, spec.floor);
     const b = { ...spec, tiles, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, dx, dy, alpha: 1 };
     buildings.push(b); return b;
   }
@@ -108,7 +110,7 @@ const World = (() => {
     const bank = building({ parts: [{ x: 44, y: 38, w: 9, h: 6 }, { x: 44, y: 38, w: 5, h: 9 }], floor: T.STONE, door: [50, 43], roof: '#56688c', sign: ['coins'] });
     const shop = building({ parts: [{ x: 60, y: 37, w: 7, h: 6 }, { x: 65, y: 38, w: 4, h: 4, ridge: 'z' }], floor: T.WOOD, door: [63, 42], roof: '#3f7a5a', sign: ['bag'], porch: { x: 62, y: 43, w: 3, h: 1 } });
     const smithy = building({ parts: [{ x: 61, y: 51, w: 8, h: 6 }], floor: T.STONE, door: [64, 51], roof: '#5a5560', sign: ['sword', '#cfd5dd'], chimney: [61, 55] });
-    const inn = building({ parts: [{ x: 42, y: 51, w: 10, h: 7, ht: 2.3 }, { x: 42, y: 51, w: 5, h: 11, ht: 2.3 }], floor: T.WOOD, door: [48, 51], roof: '#a8463a', sign: ['meat', '#a5602f'], chimney: [42, 53], porch: { x: 47, y: 50, w: 3, h: 1 } });
+    const inn = building({ parts: [{ x: 42, y: 51, w: 10, h: 7, ht: 4 }, { x: 42, y: 51, w: 5, h: 11, ht: 4 }], floor: T.WOOD, door: [48, 51], roof: '#a8463a', sign: ['meat', '#a5602f'], chimney: [42, 53], porch: { x: 47, y: 50, w: 3, h: 1 } });
     const tannery = building({ parts: [{ x: 71, y: 51, w: 6, h: 6, ridge: 'z' }], floor: T.WOOD, door: [73, 51], roof: '#8a5a2b', sign: ['hide', '#a8703c', '#8f5c2e'] });
     const elder = building({ parts: [{ x: 34, y: 39, w: 7, h: 6 }, { cx: 33.5, cy: 41.5, r: 2.4, ht: 2.7 }], floor: T.WOOD, door: [38, 44], roof: '#c9a24f', sign: ['scroll'], chimney: [37, 39] });
     const chapel = building({ parts: [{ x: 46, y: 27, w: 6, h: 9, ridge: 'z' }, { x: 46, y: 33, w: 3, h: 3, ht: 3.6, roof: 'spire' }], floor: T.STONE, door: [50, 35], roof: '#4a4a5a', kind: 'stone' });
@@ -129,6 +131,8 @@ const World = (() => {
     put(62, 55, 'furnace'); put(66, 54, 'anvil'); furn(67, 52, 'barrel'); furn(67, 55, 'rack'); furn(62, 52, 'chest'); deco_later.push([69, 53, 'grindstone']);
     put(43, 52, 'range'); furn(50, 52, 'barrel'); furn(50, 53, 'barrel'); furn(44, 52, 'counter'); furn(48, 55, 'table', 'food'); furn(47, 55, 'chair', 'e'); furn(49, 55, 'chair', 'w');
     furn(44, 58, 'table', 'candle'); furn(45, 58, 'chair', 'w'); furn(43, 60, 'fireplace'); furn(45, 60, 'pots'); furn(50, 56, 'shelf', 'jars');
+    // the inn is two storeys: stairs beside the kitchen climb to the bunk room upstairs (a place of its own, below)
+    { const st = put(45, 54, 'way', 'inn_up'); for (const x of [43, 44]) put(x, 54, 'stairpart').part = st; }
     rugs.push([44, 55, 2, 3, '#4a5a2a']);
     put(72, 55, 'leatherbench'); furn(75, 52, 'crate'); furn(72, 52, 'hiderack'); deco_later.push([77, 53, 'hiderack'], [77, 55, 'hiderack']);
     furn(32, 41, 'bed'); furn(33, 43, 'shelf', 'books'); furn(39, 40, 'table', 'map'); furn(38, 40, 'chair', 'e'); furn(35, 43, 'fireplace'); furn(39, 43, 'plant'); furn(36, 40, 'chest');
@@ -771,6 +775,7 @@ const World = (() => {
     }
     // --- doorways: nothing may stand in or in front of a door, and every door gets a path to the nearest road ---
     for (const b of buildings) {
+      if (!b.door) continue;
       const ins = (x, y) => b.tiles.has(idx(x, y));
       const [ox, oy] = !ins(b.dx + 1, b.dy) ? [1, 0] : !ins(b.dx, b.dy + 1) ? [0, 1] : !ins(b.dx - 1, b.dy) ? [-1, 0] : [0, -1];
       const fx = b.dx + ox, fy = b.dy + oy;
@@ -884,6 +889,19 @@ const World = (() => {
       put(150, 146, 'vat', 6); put(157, 145, 'fungus', 'button'); put(155, 145, 'fungus', 'button');
       mobs('rat', [[149, 143], [156, 143], [147, 145]]);
     }
+    // the inn's upper floor: the bunk room, a place of its own laid out over the inn's floor plan (shifted by INN_UP).
+    // As in RuneScape you click the stairs and arrive at the top. Twenty bunk beds, two to a bunk, for everyone who
+    // sleeps at the inn, with candles on a table or two and a chest at the end of the wing
+    {
+      const [OX, OY] = INN_UP, at = (x, y) => [x + OX, y + OY];
+      building({ parts: [{ x: 42 + OX, y: 51 + OY, w: 10, h: 7 }, { x: 42 + OX, y: 51 + OY, w: 5, h: 11 }], floor: T.WOOD, roof: '#a8463a', upper: true });
+      const st = put(...at(45, 54), 'way', 'inn_down'); for (const x of [43, 44]) put(...at(x, 54), 'stairpart').part = st;
+      for (let x = 43; x <= 50; x++) put(...at(x, 52), 'bunk');
+      for (let x = 46; x <= 50; x++) put(...at(x, 56), 'bunk');
+      for (let y = 56; y <= 60; y++) put(...at(43, y), 'bunk');
+      for (const y of [58, 59]) put(...at(45, y), 'bunk');
+      put(...at(50, 54), 'table', 'candle'); put(...at(45, 60), 'table', 'candle'); put(...at(45, 57), 'chest');
+    }
     // the Glowworm Grotto, off the north side of the mine: copper and tin, button mushrooms, and a still pool with fish
     {
       const cave = (cx, cy, rx, ry) => ellipse(cx, cy, rx, ry, (x, y, v) => { if (v <= 1) set(x, y, T.CAVE); });
@@ -939,8 +957,9 @@ const World = (() => {
     surface: { x: 0, y: 0, w: 118, h: 158, name: 'Tutorial Island', labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Pondside Course', 32, 21], ['Allotments', 95, 26], ['Dock', 106, 44],
       ['Larkford', 60, 107], ['Mistfen', 20, 103], ['The Hollows', 15, 121], ['Highland Quarry', 20, 133], ['Pastures', 62, 149], ['Star Hill', 92, 100], ['Glassworks', 95, 120], ['Lagoon', 112, 131]] },
     cellars: { x: 142, y: 138, w: 18, h: 11, name: 'Village Cellars', labels: [['Cellar', 148, 139], ['Storeroom', 156, 140]] },
+    innup: { x: 149, y: 0, w: 12, h: 12, name: 'The inn, upstairs', labels: [['Bunk room', 154, 2]] },
     grotto: { x: 164, y: 135, w: 32, h: 22, name: 'Glowworm Grotto', labels: [['Glowworm Grotto', 178, 138], ['Still Pool', 190, 147]] },
     depths: { x: 147, y: 12, w: 46, h: 122, name: 'The Depths', labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63], ['Main Cavern', 154, 98], ['Crystal Gallery', 182, 98], ['Sump Cavern', 182, 116]] },
   };
-  return { bunting: [[54, 45, 59, 45], [54, 48, 59, 48], [54, 45, 54, 48], [59, 45, 59, 48]], W, H, T, build, get, obj, blocked, findPath, setSea: f => { sea = f; }, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
+  return { INN_UP, bunting: [[54, 45, 59, 45], [54, 48, 59, 48], [54, 45, 54, 48], [59, 45, 59, 48]], W, H, T, build, get, obj, blocked, findPath, setSea: f => { sea = f; }, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
 })();
