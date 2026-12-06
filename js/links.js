@@ -18,6 +18,9 @@ item('chanterelle_stew', 'Chanterelle stew', ['tankard', '#e8a040'], 30, 'Golden
 link({ id: 'cook_oyster', station: 'range', skill: 'cooking', lvl: 12, xp: 40, in: [['oyster_meat', 1]], out: ['cooked_oyster', 1], verb: 'cook', stop: 34 });
 link({ id: 'cook_skewer', station: 'range', skill: 'cooking', lvl: 6, xp: 30, in: [['button', 3]], out: ['mushroom_skewer', 1], verb: 'cook', stop: 26 });
 link({ id: 'cook_stew', station: 'range', skill: 'cooking', lvl: 28, xp: 90, in: [['chanterelle', 2], ['raw_beef', 1]], out: ['chanterelle_stew', 1], verb: 'cook', stop: 52 });
+// ---------- Foraging feeds Cooking: berries stewed on a range ----------
+item('stewed_berries', 'Stewed berries', ['apple', '#7a2a4a'], 10, 'Three handfuls of berries, stewed down soft and sweet.', { heal: 6 });
+link({ id: 'cook_berries', station: 'range', skill: 'cooking', lvl: 1, xp: 15, in: [['berries', 3]], out: ['stewed_berries', 1], verb: 'cook', stop: 20 });
 if (typeof FEED !== 'undefined') Object.assign(FEED, { oyster_meat: 12, button: 4 });
 
 // ---------- Diving feeds Firemaking, which feeds Glassblowing: burn seaweed down to soda ash on any fire ----------

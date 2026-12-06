@@ -91,10 +91,12 @@ function msg(text, cls) { if (!G.fast) UI.log(text, cls); }
 
 // a lesson that is done by something other than earning xp in its skill says so here (skill -> test)
 const LESSON_GATE = {};
+// (said after the line about what you just did, not before it)
+const lessonLater = skill => setTimeout(() => { if (lessonReady(skill)) lessonDone(skill); }, 0);
 const lessonReady = skill => P.lessons[skill] === 1 && (!LESSON_GATE[skill] || LESSON_GATE[skill]());
 function addXp(skill, amt) {
   if (onIsland(P.x, P.y)) {
-    if (lessonReady(skill)) lessonDone(skill);
+    if (lessonReady(skill)) lessonLater(skill);
     if (amt > 0 && !G.fast && !G.islandNote) { G.islandNote = 1; msg('Nothing done on Tutorial Island counts towards your levels. The islands only teach: your levels start on the mainland.', 'dim'); }
     return;
   }
@@ -103,7 +105,7 @@ function addXp(skill, amt) {
   P.xp[skill] = Math.min(2e8, P.xp[skill] + amt);
   const after = baseLvl(skill);
   if (!G.fast) UI.xpDrop(skill, amt);
-  if (lessonReady(skill)) lessonDone(skill);
+  if (lessonReady(skill)) lessonLater(skill);
   if (after > before) {
     if (skill === 'hitpoints') P.hp += after - before;
     msg(`Congratulations! Your ${SKILL_NAME[skill]} level is now ${after}.`, 'lvl');
@@ -158,7 +160,7 @@ function eat(i) {
   const s = P.inv[i], it = ITEMS[s.id];
   if (G.tick < P.eatAt) return;
   P.inv[i] = null; P.hp = Math.min(maxHp(), P.hp + it.heal); P.eatAt = G.tick + 3; P.atkCd = Math.max(P.atkCd, 3);
-  msg(`You eat the ${it.name.toLowerCase()}. It heals some health.`); Sfx.play('eat'); UI.dirty = true; firstStep('eat'); qEvent('eat', s.id);
+  msg(`You eat the ${it.name.toLowerCase()}. It heals some health.`); Sfx.play('eat'); UI.dirty = true; firstStep('eat'); qEvent('eat', s.id); if (s.id === 'berries') lessonStep('foraging', 'eat');
 }
 function playerLook() {
   const c = s => P.equip[s] && ITEMS[P.equip[s]].col;
@@ -420,7 +422,7 @@ function gatherTick(a) {
   let item = R.item, xp = R.xp;
   if (R.fish) { const ok = R.fish.filter(f => L >= f[1]), f = ok[Math.floor(Math.random() * ok.length)]; item = f[0]; xp = f[2]; }
   addItem(item, 1); addXp(a.skill, xp); Sfx.play(o.t === 'fish' ? 'fish' : 'get'); fx(o.x, o.y, kind, 8, col); if (o.t === 'tree') fx(o.x, o.y, 'leaf', 4);
-  msg(R.msg ? R.msg : o.t === 'fish' ? `You catch ${an(ITEMS[item].name.toLowerCase().replace('raw ', ''))}.` : `You get some ${ITEMS[item].name.toLowerCase()}.`, 'dim');
+  msg(R.msg ? R.msg : o.t === 'fish' ? `You catch ${an(ITEMS[item].name.toLowerCase().replace('raw ', ''))}.` : `You get some ${ITEMS[item].name.toLowerCase()}.`, 'dim'); if (item === 'berries') lessonStep('foraging', 'pick');
   gatherBonus(o, a.skill, xp);
   if ((o.t === 'rock' && !R.endless) || ((o.t === 'tree' || R.act) && Math.random() < R.fell)) { o.dead = G.tick + R.respawn; G.depleted.push(o); nextResource(a); }
 }
@@ -755,6 +757,7 @@ function offerTick(a) {
 const LESSON_STEPS = {
   prayer: { f: 'pr_', steps: [['bury', 'bury a bone (tap it in your bag, pick Bury)'], ['offer', 'offer a bone at the altar (tap it, pick Offer-bones)'], ['on', 'turn on Stoneskin on the Prayer tab'], ['kneel', 'kneel at the altar to recharge (tap it, pick Pray)']],
     more: left => !invCount('bones') && !invCount('big_bones') && left.some(([s]) => s === 'bury' || s === 'offer') ? ` ${NPCS.priest.name} will give you more bones.` : '' },
+  foraging: { f: 'fo_', steps: [['pick', 'pick berries from a bramble (tap it, pick Pick)'], ['eat', 'eat a handful of berries (tap them in your bag, pick Eat)']] },
   thieving: { f: 'th_', steps: [['stall', 'steal an apple from a fruit stall (tap it, pick Steal-from)'], ['pocket', "pick a villager's pocket (tap them, pick Pickpocket)"]] },
 };
 function lessonStep(sk, k) {
@@ -1383,7 +1386,7 @@ const LESSONS = [
   ['leatherworking', 'tanner', 'The Tannery, east of the smithy', 'Stitch something from leather at the leatherworking bench.'],
   ['prayer', 'priest', 'The Chapel, north of the bank', 'Bury a bone, offer one at the altar, turn on Stoneskin on the Prayer tab, then kneel at the altar to recharge.'],
   ['thieving', 'thief', 'The village square', "Steal an apple from a fruit stall, and pick a villager's pocket."],
-  ['foraging', 'forager', "Forager's Glade, south-west woods", 'Pick some berries from a bramble.'],
+  ['foraging', 'forager', "Forager's Glade, south-west woods", 'Pick berries from a bramble, then eat a handful.'],
 ];
 // what each teacher says, and the tools they hand you if you have none
 const TEACH = {
@@ -1416,7 +1419,7 @@ const TEACH = {
   prayer: [['Bones of the fallen should be laid to rest. Out in the world, burying them raises your Prayer, and offering them at an altar raises it twice as fast.', 'Here is a pair to practise with. Tap one in your bag and pick Bury. Then tap my altar and pick Offer-bones for the other.', 'Next open the Prayer tab and tap Stoneskin. A prayer lends you strength in a fight, but it drains your prayer points while it is on.', 'When your points run low, kneel at the altar: tap it and pick Pray. Do all four and you have the way of it.'], [['bones', 2]]],
   thieving: [['Psst. Those stallholders turn their backs, and a quick hand can take a little something. Tap a fruit stall and pick Steal-from.', 'And watch the guards! If one is standing within a few steps of a stall, wait for the guard to wander off before you reach for it.', 'Villagers have a few coins in their pockets too. Tap one and pick Pickpocket. Get caught and you will be stunned and slapped, so mind your health.', 'Lift an apple and a few coins and I will call you a natural. Out in the world, farmers and guards carry more, and goblin camps keep loot chests. Cheap locks. Very angry goblins.'], []],
 };
-TEACH.foraging = [['The woods feed anyone who knows where to look. Brambles give berries, and toadstool rings give mushrooms to cook.', 'Higher up you will find wild herbs, hazel bushes, golden honeyblooms and crab apple trees. Every plant is picked clean in time, then grows back.', 'Keep the seeds that come away in your hand. Seeds are for planting, and the farmers are always glad of them.', 'And if you ever reach the Old Grove with real skill, look for emberroot glowing among the standing stones.'], []];
+TEACH.foraging = [['The woods feed anyone who knows where to look. On this island it is brambles: tap one and pick Pick for a handful of berries.', 'Berries are food. Not much, but they heal a little: tap them in your bag and pick Eat. Pick some, eat some, and you have the way of it.', 'A bush gets picked clean after a while, then grows back. Move on to the next one meanwhile.', 'What you pick is not only for eating raw. Three handfuls of berries stew down on a range into something far more filling, and Cook Pim can show you how. Brewers turn them into bramble wine, and the herb-wise mix them into mending draughts.', 'Keep the seeds that come away in your hand, too. A bramble seed planted in a farming patch grows into a bush of your own, so you never have to walk this far for berries. Gardener Tamsin at the allotments east of the farm will show you how. And the farmers on the east road buy any seeds you do not want.', 'Out in the world there is far more: toadstool rings, wild herbs, hazel bushes, honeyblooms, crab apple trees, and emberroot glowing among old standing stones.'], []];
 TEACH.strength = TEACH.defence = TEACH.hitpoints = TEACH.attack;
 function teach(type) {
   const ls = LESSONS.filter(l => l[1] === type), N = NPCS[type].name, [L, kit] = TEACH[ls[0][0]];
@@ -1551,7 +1554,7 @@ const NPCS = {
   miner: { name: 'Miner Dunn', opts: ['Learn'], act: [() => teach('miner')], desc: 'There is rock dust in his beard.' },
   priest: { name: 'Brother Oswin', opts: ['Learn', 'Talk-to'], act: [() => teach('priest'), () => UI.talk('Brother Oswin', ['Peace be with you. The chapel is always open, and the altar never turns anyone away.', 'Higher prayers will come to you out in the world: stronger blessings, and in time, prayers that carry you home.'])], desc: 'Keeper of the chapel.' },
   thief: { name: 'Nimble Nim', opts: ['Learn', 'Talk-to'], act: [() => teach('thief'), () => UI.talk('Nimble Nim', ['Me? Just standing here. Admiring the fruit.', 'Tip for free: the guards walk the square in a slow loop. Count their steps and you will know when to reach.'])], desc: 'Hands in pockets. Probably not his own.' },
-  forager: { name: 'Forager Wren', opts: ['Learn', 'Talk-to'], act: [() => teach('forager'), () => UI.talk('Forager Wren', ['Everything in this glade can be picked: brambles, toadstools, herbs, hazel. Try them all as you get better.', 'Seeds? Hold on to them. The farmers on the east road buy them, and they say one day you will grow your own.'])], desc: 'Her pockets are full of seeds and her hair is full of leaves.' },
+  forager: { name: 'Forager Wren', opts: ['Learn', 'Talk-to'], act: [() => teach('forager'), () => UI.talk('Forager Wren', ['The brambles here are all the island grows wild. On the mainland the woods are full of toadstools, herbs and hazel. Try them all as you get better.', 'Seeds? Hold on to them. Plant them in a farming patch and grow your own, or sell them to the farmers on the east road.'])], desc: 'Her pockets are full of seeds and her hair is full of leaves.' },
   gemtrader: { name: 'Della the Gem Trader', opts: ['Trade', 'Talk-to'], desc: 'She squints at everything through a little glass.',
     act: [() => UI.openShop('gems'), () => UI.talk('Della the Gem Trader', ['Gems! Sapphires, emeralds, rubies, and once in a blue moon a diamond. The mine gives them up now and then, and so do birds\' nests and old caskets.', 'Bring me a chisel and a workbench and you can cut them yourself. Cut gems sell for twice as much. I buy either.', 'And keep your fingers off my stall. The guards know me.'])] },
   stallholder: { name: 'Stallholder', opts: ['Trade', 'Talk-to'], desc: 'Minding the stall, and its takings.',
