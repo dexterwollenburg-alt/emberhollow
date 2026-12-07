@@ -22,7 +22,7 @@ const Music = (() => {
   });
   const FIFTH = { D: 'A', F: 'C', G: 'D', A: 'E', C: 'G' };
 
-  let on = true, ctx = null, bus = null, timer = 0, bar = 0, barAt = 0, drone = null, noiseBuf = null;
+  let on = true, vol = (() => { try { const v = localStorage.getItem('emberhollow-musicvol'); return v == null ? 1 : Math.max(0, Math.min(1, +v || 0)); } catch (e) { return 1; } })(), ctx = null, bus = null, timer = 0, bar = 0, barAt = 0, drone = null, noiseBuf = null;
   const cave = () => typeof P !== 'undefined' && P && P.x >= 141;
 
   function audio() {
@@ -101,7 +101,7 @@ const Music = (() => {
     if (ctx.state === 'suspended') ctx.resume();
     if (timer) return;
     bar = 0; barAt = ctx.currentTime + .3;
-    bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setValueAtTime(bus.gain.value, ctx.currentTime); bus.gain.linearRampToValueAtTime(.55, ctx.currentTime + 2);
+    bus.gain.cancelScheduledValues(ctx.currentTime); bus.gain.setValueAtTime(bus.gain.value, ctx.currentTime); bus.gain.linearRampToValueAtTime(.55 * vol, ctx.currentTime + 2);
     startDrone(); timer = setInterval(tick, 120); tick();
   }
   function stop() {
@@ -116,6 +116,11 @@ const Music = (() => {
     start, stop,
     get on() { return on; },
     set on(v) { on = v; if (!v) stop(); },
+    get vol() { return vol; },
+    set vol(v) {
+      vol = Math.max(0, Math.min(1, v)); try { localStorage.setItem('emberhollow-musicvol', vol); } catch (e) {}
+      if (timer && bus) { const t = ctx.currentTime; bus.gain.cancelScheduledValues(t); bus.gain.setValueAtTime(bus.gain.value, t); bus.gain.linearRampToValueAtTime(.55 * vol, t + .15); }
+    },
     get playing() { return !!timer; },
   };
 })();

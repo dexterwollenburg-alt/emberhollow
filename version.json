@@ -1,5 +1,5 @@
 {
-  "build": 254,
-  "date": "2026-12-07 02:44",
-  "note": "Saving and menus: Start over no longer brings the old game back from its backup; if the game cannot save (storage full or blocked) it now tells you, and Save now only says saved when it did; your zoom is remembered; the phone's Back button closes the open menu, map, shop, bank or bag instead of leaving the game; the leftover View option (PC camera modes) is gone"
+  "build": 255,
+  "date": "2026-12-07 02:50",
+  "note": "Volume sliders for sound and music; save a backup file and load one back from the Menu"
 }

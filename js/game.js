@@ -9,12 +9,16 @@ const SPAWN = [55, 49];
 
 // ---------- sound ----------
 const Sfx = {
-  on: true, ctx: null,
+  on: true, ctx: null, master: null,
+  vol: (() => { try { const v = localStorage.getItem('emberhollow-sfxvol'); return v == null ? 1 : Math.max(0, Math.min(1, +v || 0)); } catch (e) { return 1; } })(),
+  // every sound goes through one gain node, so the volume slider turns them all up or down together
+  out() { const c = this.ctx; if (!this.master || this.master.context !== c) { this.master = c.createGain(); this.master.connect(c.destination); } this.master.gain.value = this.vol; return this.master; },
+  setVol(v) { this.vol = Math.max(0, Math.min(1, v)); try { localStorage.setItem('emberhollow-sfxvol', this.vol); } catch (e) {} if (this.master) this.master.gain.value = this.vol; },
   tone(f, d, type, vol, at) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + (at || 0);
     o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
     g.gain.setValueAtTime(vol || .05, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
-    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d);
+    o.connect(g); g.connect(this.out()); o.start(t); o.stop(t + d);
   },
   // a burst of hiss through a filter that slides from f0 to f1 (whooshes, crackles, rumbles)
   noise(d, vol, f0, f1, at) {
@@ -23,7 +27,7 @@ const Sfx = {
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = b; f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(.04, d / 4)); g.gain.exponentialRampToValueAtTime(.0001, t + d);
-    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + d);
+    s.connect(f); f.connect(g); g.connect(this.out()); s.start(t); s.stop(t + d);
   },
   play(n) {
     if (!this.on || (typeof G !== 'undefined' && G.fast)) return;

@@ -77,6 +77,9 @@ body.convo #lbox i { height: 9vh; }
 .maketabs button { padding: 4px 9px; font-size: 12px; }
 .wide { display: block; width: 100%; margin: 6px 0; padding: 8px; }
 .danger { background: #8a1c16; border-color: #e85a4a; }
+.vol { display: flex; align-items: center; gap: 8px; margin: -1px 2px 6px; color: #b9ad94; font-size: 12px; }
+.vol input { flex: 1; min-width: 0; height: 26px; accent-color: #d08a3a; touch-action: none; }
+.vol b { width: 34px; text-align: right; color: #e8dcc0; font-weight: normal; }
 .hint { color: #b9ad94; font-size: 12px; margin: 6px 2px; }
 .dev { color: #b9ad94; font-size: 12px; margin: 14px 2px 2px; border-top: 1px solid #3a3226; padding-top: 10px; }
 .dev b:first-child { color: #ffe9a8; font-size: 13px; }

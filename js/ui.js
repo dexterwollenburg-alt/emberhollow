@@ -409,8 +409,20 @@ const UI = {
   tab_opts(p) {
     const btn = (label, fn) => { const b = el('button', 'wide', label); b.onclick = fn; p.appendChild(b); return b; };
     btn("Adventurer's Handbook", () => this.open('handbook'));
+    // a volume slider under each sound button. The panel is not redrawn while a finger is on a slider, so the drag is not cut off
+    const slider = (get, set, test) => {
+      const row = el('div', 'vol'), r = el('input'), pc = el('b', '', Math.round(get() * 100) + '%');
+      r.type = 'range'; r.min = 0; r.max = 100; r.step = 5; r.value = Math.round(get() * 100); r.setAttribute('aria-label', 'Volume');
+      const end = () => { if (!this.sliding) return; this.sliding = false; removeEventListener('pointerup', end); removeEventListener('pointercancel', end); };
+      r.addEventListener('pointerdown', () => { this.sliding = true; addEventListener('pointerup', end); addEventListener('pointercancel', end); });
+      r.oninput = () => { set(r.value / 100); pc.textContent = r.value + '%'; };
+      r.onchange = () => { end(); if (test) test(); };
+      row.append(el('span', '', 'Volume'), r, pc); p.appendChild(row);
+    };
     btn('Sound effects: ' + (Sfx.on ? 'On' : 'Off'), () => { Sfx.on = !Sfx.on; this.dirty = true; Save.save(); });
+    if (Sfx.on) slider(() => Sfx.vol, v => Sfx.setVol(v), () => Sfx.play('fish'));
     btn('Music: ' + (Music.on ? 'On' : 'Off'), () => { Music.on = !Music.on; if (Music.on) Music.start(); this.dirty = true; Save.save(); });
+    if (Music.on) slider(() => Music.vol, v => { Music.vol = v; });
     btn('Zoom in', () => Render.setZoom(Render.zoom + 1));
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
     btn('Pixel look: ' + ['Off', 'Fine', 'Chunky'][Render.pixel], () => { Render.setPixel((Render.pixel + 2) % 3); this.dirty = true; });
@@ -418,6 +430,12 @@ const UI = {
     if (Combat.on) btn('Auto-fight: ' + (Combat.auto ? 'On' : 'Off'), () => Combat.setAuto(!Combat.auto));
     if (Combat.on) btn('Lock-on: ' + (Combat.lockOn ? 'On' : 'Off'), () => Combat.setLock(!Combat.lockOn));
     btn('Save now', () => { if (Save.save()) msg('Game saved.'); });
+    btn('Save a backup file', () => Save.exportFile());
+    if (this.pendingLoad) {
+      p.appendChild(el('div', 'hint', `Load the backup from <b>${this.pendingLoad.label}</b>? Your game now will be replaced by it.`));
+      btn('Yes, load this backup', () => Save.loadFile(this.pendingLoad.d)).classList.add('danger');
+      btn('Cancel', () => { this.pendingLoad = null; this.dirty = true; });
+    } else btn('Load a backup file', () => Save.pickFile());
     btn(this.resetArmed ? 'Really erase everything? Tap again' : 'Start over (erase save)', () => { if (this.resetArmed) Save.reset(); else { this.resetArmed = true; this.dirty = true; } }).classList.toggle('danger', this.resetArmed);
     if (isApp()) p.appendChild(el('div', 'hint', 'Running as an installed app.'));
     else if (installEvt) btn('Install as an app', () => installApp());

@@ -41,6 +41,40 @@ const Save = {
     d.innerHTML = '<div><b>Emberhollow is open somewhere else</b><p>Your game is being played in another tab or window, so this one has stopped, to keep your progress safe.</p><button>Play here instead</button></div>';
     d.querySelector('button').onclick = () => location.reload();
   },
+  // ----- a backup file: download the save, and load one back (on a new phone, or after clearing the browser) -----
+  exportFile() {
+    this.save();
+    const raw = localStorage.getItem(this.KEY);
+    if (!this.read(raw)) { msg('There is no save to back up yet.', 'bad'); return; }
+    const t = new Date(), pad = n => String(n).padStart(2, '0');
+    const name = `emberhollow-save-${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}.json`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    msg(`Backup saved as ${name}. Keep it somewhere safe (your Downloads folder, or send it to yourself).`, 'quest');
+  },
+  pickFile() {
+    const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json,text/plain';
+    f.onchange = () => {
+      const file = f.files && f.files[0]; if (!file) return;
+      if (file.size > 5e6) { msg('That file is far too big to be an Emberhollow save.', 'bad'); return; }
+      file.text().then(raw => {
+        const d = this.read(raw);
+        if (!d) { msg('That file is not an Emberhollow save, or it is damaged.', 'bad'); return; }
+        const tl = SKILLS.reduce((a, s) => a + levelForXp(d.xp[s.id] || 0), 0);
+        UI.pendingLoad = { d, label: `${d.t ? new Date(d.t).toLocaleString() : 'unknown date'}, total level ${tl}` }; UI.tab = 'opts'; UI.dirty = true;
+      }).catch(() => msg('That file could not be read.', 'bad'));
+    };
+    f.click();
+  },
+  // swap in the chosen backup: the game as it is now is kept aside (emberhollow-save-v1-before-load), then the page reloads into the backup
+  loadFile(d) {
+    const now = localStorage.getItem(this.KEY), json = JSON.stringify(d);
+    try { if (this.read(now)) localStorage.setItem(this.KEY + '-before-load', now); } catch (e) { /* no room for the spare */ }
+    try { localStorage.removeItem(this.KEY + '-bak'); localStorage.setItem(this.KEY, json); }
+    catch (e) { msg('The backup could not be loaded: this browser has no room to store it.', 'bad'); return; }
+    this.other = true; // no more saving from this copy, so it cannot write the old game back over the loaded one
+    location.reload();
+  },
   read(raw) { try { const d = JSON.parse(raw); return d && d.v === 1 && Array.isArray(d.inv) && d.xp ? d : null; } catch (e) { return null; } },
   // Load the save; if it cannot be read, load the backup copy instead and say so. A save that cannot be read at all is
   // kept aside (emberhollow-save-v1-broken) rather than written over by a new game.
@@ -95,7 +129,7 @@ const Save = {
     return true;
   },
   // (the backup goes too, or the next start would bring the old game back from it)
-  reset() { P = null; for (const k of ['', '-bak', '-broken']) try { localStorage.removeItem(this.KEY + k); } catch (e) { /* blocked */ } location.reload(); },
+  reset() { P = null; for (const k of ['', '-bak', '-broken', '-before-load']) try { localStorage.removeItem(this.KEY + k); } catch (e) { /* blocked */ } location.reload(); },
 };
 
 // Crops, mushroom beds, brews, hatching eggs and the larder run on the real clock. If the device clock is put back,
@@ -188,7 +222,7 @@ function frame(now) {
   { const fdt = Math.min(.05, (now - (G.lastFrame || now)) / 1000); safe('moving', () => freeMove(fdt, now)); safe('fighting', () => combatFrame(fdt, now)); } G.lastFrame = now;
   safe('drawing', () => Render.draw(now, (now - G.lastTick) / TICK_MS)); safe('run energy', () => UI.runOrb());
   if (G.whenReady) { const b = $('#play'); if (Render.warmed) { G.whenReady(); G.whenReady = null; window.__ready = true; } else { const l = $('#loadbar'); if (l) { const k = Math.round(Render.warmProgress * 100); l.querySelector('i').style.width = k + '%'; l.querySelector('span').textContent = `Loading the world... ${k}%`; } } }
-  if (UI.dirty && !UI.held) safe('the side panel', () => UI.refresh());
+  if (UI.dirty && !UI.held && !UI.sliding) safe('the side panel', () => UI.refresh());
   requestAnimationFrame(frame);
 }
 // Installing as an app. Chrome says when it can install the game (beforeinstallprompt); the title screen and the
