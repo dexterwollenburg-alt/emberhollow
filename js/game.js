@@ -201,7 +201,7 @@ function sell(i, q) {
   const s = P.inv[i]; if (!s || s.id === 'coins') return;
   const id = s.id, n = Math.min(q, invCount(id)), price = sellPrice(id);
   if (n > 1 || ITEMS[id].stack) removeItem(id, n); else P.inv[i] = null;
-  if (price) addItem('coins', price * n);
+  if (price) giveItem('coins', price * n);
   Sfx.play('coin'); UI.dirty = true; qEvent('sell', id);
 }
 
@@ -534,6 +534,10 @@ function makeTick(a) {
   a.cd = r.ticks;
   if (!canMake(r)) { msg('You have run out of materials.'); P.action = null; return; }
   const k = units(r);
+  // stop before using anything up if what you make will not fit (when it is more than one thing, or the inputs stack)
+  { const O = ITEMS[r.out[0]], need = O.stack ? (invCount(r.out[0]) ? 0 : 1) : r.out[1] * k;
+    const freed = r.in.reduce((t, [id, n]) => t + (ITEMS[id].stack ? (invCount(id) === n * k ? 1 : 0) : n * k), 0);
+    if (invFree() + freed < need) { msg('Your inventory is too full to hold any more.'); P.action = null; return; } }
   r.in.forEach(([id, n]) => removeItem(id, n * k));
   const name = ITEMS[r.out[0]].name.toLowerCase();
   if (r.out[1] * k > 1) {
@@ -662,7 +666,7 @@ function mobAttack(m, mul = 1, acc = 1, scale = 1) {
 function die() {
   const pit = inPit(P.x, P.y);
   msg(pit ? 'The rats get the better of you! You come round at the pit gate, with everything you had. In the practice pit nothing is ever lost.' : 'Oh dear, you have been knocked out! You wake up back in the village.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
-  if (pit) teleport(PIT.gate[0], PIT.gate[1]); else teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2; P.roll = null; Combat.focus = null; Combat.lock = null; Combat.bolts = [];
+  if (pit) teleport(PIT.gate[0], PIT.gate[1]); else teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2; P.roll = null; P.lift = null; P.agilBase = null; P._onRope = null; Combat.focus = null; Combat.lock = null; Combat.bolts = [];
   for (const m of G.mobs) m.target = false;
   UI.closeModal(); UI.dirty = true;
 }
@@ -909,6 +913,7 @@ function pickTick(a) {
   if (!adj(P.x, P.y, n.x, n.y)) { P.action = null; P.goal = { kind: 'npc', npc: n, opt: 1 }; return; }
   face(P, n.x, n.y); P.anim = G.tick;
   if (--a.cd > 0) return; a.cd = 2;
+  if (!canHold('coins')) { msg('You have no room for any coins. Make some space first.'); P.action = null; return; }
   if (Math.random() < Math.min(.95, .5 + (lvl('thieving') - T.lvl) * .012)) {
     addItem('coins', T.coins); addXp('thieving', T.xp); Sfx.play('coin'); msg(`You pick the ${name}'s pocket.`, 'dim'); lessonStep('thieving', 'pocket');
     return;
@@ -1411,6 +1416,10 @@ function fastForward(n) {
   G.fast = true;
   while (done < n && (P.action || (P.goal && P.goal.kind === 'obj') || P.path.length)) { tick(); done++; }
   G.fast = false;
+  // the rest of the time away you stood idle, but the world went on: the clock moves on, so felled trees, mined rocks,
+  // beaten monsters and dropped things come back or go as they would have, fires burn down, and you get your breath back
+  const idle = n - done;
+  if (idle > 0 && !(P.goal && P.goal.kind === 'mob')) { G.tick += idle; P.hp = Math.min(maxHp(), P.hp + Math.floor(idle / (P.prayers.includes('mend') ? 10 : 20))); tick(); }
   P.trail = [[P.x, P.y]];
   const gains = SKILLS.filter(s => P.xp[s.id] > before[s.id]).map(s => `${Math.round(P.xp[s.id] - before[s.id]).toLocaleString()} ${s.name} xp`);
   if (done > 20 && gains.length) msg(`While you were away you kept working and gained ${gains.join(', ')}.`, 'quest');
