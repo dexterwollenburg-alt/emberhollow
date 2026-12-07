@@ -442,122 +442,137 @@ body.softlook #world, body.softlook #fx { cursor: none; }
 #stuck small { display: block; margin-top: 10px; font-size: 11px; opacity: .7; word-break: break-word; }
 #stuck button { margin: 4px; }
 
-/* ================= Ember iron: the UI look (Dec 2026) =================
-   blackened forge iron with rivets; bars and whatever is chosen glow like coals. Comes last so it wins over the passes above. */
-:root { --i0: #0c0a09; --i1: #171413; --i2: #221e1c; --i3: #332e2b; --i4: #4d4641; --i5: #6e655d; --txt: #ecdfcb; --dim: #a8998a;
-  --em: #ff8a2a; --em2: #ffb24a; --emd: #b0400c; --glow: rgba(255,120,30,.55); --rivet: radial-gradient(circle at 35% 35%, #9a8f86, #4a433e 60%, #1a1615); }
+/* ================= Crypt stone: the UI look (Dec 2026) =================
+   rough dark stone in a wrought-iron frame, lit by candlelight: amber where something is chosen, bone-white text,
+   blood-red health. Tabs are pointed arches; windows have iron corner fittings and blackletter titles.
+   Comes last so it wins over the passes above. The --em names stay (now candle amber) so later rules follow along. */
+:root { --i0: #0a0908; --i1: #131211; --i2: #1c1a19; --i3: #2a2725; --i4: #3d3936; --i5: #5e5853; --txt: #e8dfcb; --dim: #9d9384;
+  --em: #e0a050; --em2: #ffcf80; --emd: #7a4c1c; --glow: rgba(255,175,80,.45);
+  --iron: #34302d; --ironl: #57514c; --blood: #a8261a; --bone: #e8dfcb;
+  --stone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.1 0 0 0 -.42'/%3E%3C/filter%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.3 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23b)'/%3E%3Crect width='180' height='180' filter='url(%23a)'/%3E%3C/svg%3E"), radial-gradient(ellipse at 18% 12%, rgba(255,255,255,.03), transparent 45%);
+  --fit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg transform=''%3E%3Cpath d='M1 1h12l-3 2.5H3.5V10L1 13z' fill='%232e2a28' stroke='%23000' stroke-width='.8'/%3E%3Cpath d='M2 2h9' stroke='%23615a54' stroke-width='.7'/%3E%3Ccircle cx='13.6' cy='2.2' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='2.2' cy='13.6' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='4.6' cy='4.6' r='1.2' fill='%238a827a'/%3E%3C/g%3E%3C/svg%3E");
+  --fitr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg transform='matrix(-1 0 0 1 18 0)'%3E%3Cpath d='M1 1h12l-3 2.5H3.5V10L1 13z' fill='%232e2a28' stroke='%23000' stroke-width='.8'/%3E%3Cpath d='M2 2h9' stroke='%23615a54' stroke-width='.7'/%3E%3Ccircle cx='13.6' cy='2.2' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='2.2' cy='13.6' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='4.6' cy='4.6' r='1.2' fill='%238a827a'/%3E%3C/g%3E%3C/svg%3E");
+  --fitbl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg transform='matrix(1 0 0 -1 0 18)'%3E%3Cpath d='M1 1h12l-3 2.5H3.5V10L1 13z' fill='%232e2a28' stroke='%23000' stroke-width='.8'/%3E%3Cpath d='M2 2h9' stroke='%23615a54' stroke-width='.7'/%3E%3Ccircle cx='13.6' cy='2.2' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='2.2' cy='13.6' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='4.6' cy='4.6' r='1.2' fill='%238a827a'/%3E%3C/g%3E%3C/svg%3E");
+  --fitbr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg transform='matrix(-1 0 0 -1 18 18)'%3E%3Cpath d='M1 1h12l-3 2.5H3.5V10L1 13z' fill='%232e2a28' stroke='%23000' stroke-width='.8'/%3E%3Cpath d='M2 2h9' stroke='%23615a54' stroke-width='.7'/%3E%3Ccircle cx='13.6' cy='2.2' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='2.2' cy='13.6' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='4.6' cy='4.6' r='1.2' fill='%238a827a'/%3E%3C/g%3E%3C/svg%3E");
+  --title: 'RFTannenberg', 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif; --serif: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; }
 html, body { color: var(--txt); }
-/* plates: a hammered iron face with a faint warm cast from the coals below */
-#side { background: linear-gradient(180deg, rgba(255,110,30,0) 55%, rgba(255,110,30,.06)), repeating-linear-gradient(115deg, rgba(255,255,255,.012) 0 2px, transparent 2px 7px), linear-gradient(#26221f, #1a1716 30%, #141110);
-  border: 0; box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #3e3834, -2px 0 12px rgba(0,0,0,.6); }
+/* the side panel: a slab of dark stone in an iron frame, a faint warm light from above */
+#side { background: radial-gradient(ellipse at 50% -10%, rgba(255,170,80,.08), transparent 55%), var(--stone), linear-gradient(170deg, #22201e, #171514 45%, #121110);
+  border: 0; box-shadow: inset 0 0 0 1px #000, inset 0 0 0 3px #2a2725, inset 0 0 0 4px #000, -2px 0 14px rgba(0,0,0,.7); }
 #side::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
-  background: var(--rivet) 5px 5px / 6px 6px no-repeat, var(--rivet) calc(100% - 5px) 5px / 6px 6px no-repeat; }
-#status { background: linear-gradient(#2c2724, #1d1a18); border-bottom: 1px solid #000; box-shadow: 0 1px 0 #3a3430; padding: 8px 14px 6px; }
-#status::after { background: linear-gradient(90deg, transparent, rgba(255,138,42,.55), transparent); }
-/* bars: a hexagonal iron trough with molten fill */
-.hpbar { height: 20px; border: 0; border-radius: 0; background: #120c0a; box-shadow: none; overflow: hidden;
-  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); outline: 0; }
-.hpbar::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 2px 4px #000, inset 0 0 0 1px #3e3834; z-index: 1; pointer-events: none; }
-.hpbar div { border-radius: 0; background: linear-gradient(#ffb47a, #ff5a26 48%, #b0200a); box-shadow: 0 0 10px rgba(255,90,30,.8); }
-.hpbar div::after { border-radius: 0; background: linear-gradient(rgba(255,240,200,.45), rgba(255,255,255,0)); }
-.hpbar span { z-index: 2; text-shadow: 1px 1px 0 #000, 0 0 4px #000; }
-.hpbar.pp { height: 15px; background: #0a0e16; }
-.hpbar.pp div { background: linear-gradient(#c8ecff, #3a9cff 50%, #1a4ab0); box-shadow: 0 0 10px rgba(60,150,255,.7); }
-.cb { color: var(--dim); text-transform: uppercase; letter-spacing: 1px; font-size: 10.5px; }
-.cb b { color: var(--em2); text-shadow: 0 0 6px var(--glow); }
-/* tabs: iron tabs with clipped top corners; the open one is lit from inside */
-#tabs { background: #0e0c0b; border-bottom: 1px solid #000; box-shadow: 0 1px 0 #3a3430; padding: 5px 5px 0; gap: 3px; }
-.tab { border: 1px solid #000; border-bottom: 0; border-radius: 0; background: linear-gradient(#3a3532, #221f1d); box-shadow: inset 0 1px 0 #5a544e; color: var(--dim);
-  clip-path: polygon(0 5px, 5px 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%); }
-.tab:hover { background: linear-gradient(#45403c, #2a2624); }
-.tab.on { background: linear-gradient(#5a2a10, #2a120a); color: var(--em2); box-shadow: inset 0 -3px 0 var(--em), inset 0 0 12px rgba(255,120,30,.55); }
-.tab.on img { filter: drop-shadow(0 0 4px rgba(255,150,60,.8)); }
-#panel, .mbody { scrollbar-color: #5a4a40 #0e0c0b; }
-#panel::-webkit-scrollbar-track, .mbody::-webkit-scrollbar-track { background: #0e0c0b; }
-#panel::-webkit-scrollbar-thumb, .mbody::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #5a524c, #3a3430); border-color: #0e0c0b; }
-/* buttons: iron plates with a coal line along the bottom */
-button { color: #f0dcc0; border: 1px solid #000; border-radius: 2px; background: linear-gradient(#3e3936, #25211f); box-shadow: inset 0 1px 0 #5e5650, inset 0 -2px 0 rgba(255,120,30,.32), 0 1px 0 rgba(0,0,0,.6); }
-button:hover { background: linear-gradient(#48423e, #2c2826); }
-button:active { box-shadow: inset 0 2px 3px #000, inset 0 -2px 0 rgba(255,120,30,.5); }
-button.on { color: #fff2dc; background: linear-gradient(#6a3212, #331608); box-shadow: inset 0 1px 0 rgba(255,190,120,.35), inset 0 -2px 0 var(--em), inset 0 0 10px rgba(255,120,30,.45); border-color: #000; }
-.wide { font-family: Georgia, "Times New Roman", serif; letter-spacing: .3px; }
-.danger, button.danger { color: #fff; background: linear-gradient(#a02a14, #5a1206); box-shadow: inset 0 1px 0 rgba(255,180,140,.35), 0 0 10px rgba(255,60,20,.4); }
+  background: var(--fit) 2px 2px / 18px 18px no-repeat, var(--fitr) calc(100% - 2px) 2px / 18px 18px no-repeat, var(--fitbl) 2px calc(100% - 2px) / 18px 18px no-repeat, var(--fitbr) calc(100% - 2px) calc(100% - 2px) / 18px 18px no-repeat; }
+#status { background: linear-gradient(#1f1d1b, #151413); border-bottom: 1px solid #000; box-shadow: 0 1px 0 #34302d; padding: 8px 14px 6px; }
+#status::after { background: linear-gradient(90deg, transparent, rgba(224,160,80,.45), transparent); }
+/* bars: a long iron trough, cut to points at each end */
+.hpbar { height: 20px; border: 0; border-radius: 0; background: #0d0807; box-shadow: none; overflow: hidden;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); outline: 0; }
+.hpbar::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 2px 4px #000, inset 0 0 0 1px #3a3634; z-index: 1; pointer-events: none; }
+.hpbar div { border-radius: 0; background: linear-gradient(#d8564a, #a8261a 50%, #5e0e08); box-shadow: none; }
+.hpbar div::after { border-radius: 0; background: linear-gradient(rgba(255,220,200,.3), rgba(255,255,255,0) 60%); }
+.hpbar span { z-index: 2; color: #fff6ea; text-shadow: 1px 1px 0 #000, 0 0 4px #000; font-family: var(--serif); letter-spacing: .5px; }
+.hpbar.pp { height: 15px; background: #0b0a0a; }
+.hpbar.pp div { background: linear-gradient(#f2ecdc, #bdb39c 50%, #7a7262); box-shadow: none; }
+.hpbar.pp span { color: #1a1612; text-shadow: 0 0 3px rgba(255,250,235,.8); }
+.cb { color: var(--dim); text-transform: uppercase; letter-spacing: 1.4px; font-size: 10.5px; font-family: var(--serif); }
+.cb b { color: var(--em2); text-shadow: none; }
+/* tabs: pointed stone arches; the open one is a lit niche */
+#tabs { background: linear-gradient(#121110, #0c0b0a); border-bottom: 1px solid #000; box-shadow: 0 1px 0 #3a3634; padding: 6px 5px 0; gap: 3px; }
+.tab { border: 0; border-radius: 0; background: var(--stone), linear-gradient(#2c2927, #1c1a19); box-shadow: inset 0 0 0 1px #000; color: var(--dim);
+  clip-path: polygon(0 100%, 0 42%, 9% 24%, 21% 11%, 35% 3%, 50% 0, 65% 3%, 79% 11%, 91% 24%, 100% 42%, 100% 100%); }
+.tab:hover { background: var(--stone), linear-gradient(#35312f, #222020); }
+.tab.on { background: radial-gradient(ellipse at 50% 110%, rgba(255,180,90,.6), rgba(120,60,20,.35) 55%, transparent 80%), linear-gradient(#2a1e14, #1a120c); color: var(--em2); box-shadow: inset 0 0 0 1px #000, inset 0 -2px 0 var(--em); }
+.tab.on img { filter: drop-shadow(0 0 3px rgba(255,190,100,.7)); }
+#panel, .mbody { scrollbar-color: #4a4540 #0c0b0a; }
+#panel::-webkit-scrollbar-track, .mbody::-webkit-scrollbar-track { background: #0c0b0a; }
+#panel::-webkit-scrollbar-thumb, .mbody::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #57514c, #34302d); border-color: #0c0b0a; }
+/* buttons: carved stone slabs with a bevel; chosen ones hold a candle glow */
+button { color: var(--bone); border: 1px solid #000; border-radius: 1px; background: var(--stone), linear-gradient(#2e2b29, #1d1b1a); box-shadow: inset 0 1px 0 #4a4540, inset 0 -1px 0 #0e0d0c, inset 0 0 0 1px #24211f, 0 1px 0 rgba(0,0,0,.6); }
+button:hover { background: var(--stone), linear-gradient(#383432, #242120); }
+button:active { box-shadow: inset 0 2px 4px #000; }
+button.on { color: #fff3dc; background: radial-gradient(ellipse at 50% 120%, rgba(255,170,80,.45), transparent 70%), linear-gradient(#33261a, #1e160e); box-shadow: inset 0 0 0 1px var(--emd), inset 0 1px 0 rgba(255,210,150,.25); border-color: #000; }
+.wide { font-family: var(--serif); letter-spacing: 1.2px; text-transform: uppercase; font-size: 12px; }
+.danger, button.danger { color: #fff; background: linear-gradient(#8a1e14, #4a0a06); box-shadow: inset 0 0 0 1px #c04a3a, inset 0 1px 0 rgba(255,180,150,.3); }
 .vol input { accent-color: var(--em); }
 .hint, .dev, .skillinfo small, .skillinfo p, .quest small, .rinfo small, .eq small { color: var(--dim); }
-.sub { color: var(--em2); text-transform: uppercase; letter-spacing: 1.2px; font-size: 11.5px; border-bottom: 1px solid #2e2a27; padding-bottom: 3px; }
-.dev { border-top-color: #2e2a27; } .dev b:first-child { color: var(--em2); }
-/* item slots: sockets sunk into the iron */
-.slot { background: linear-gradient(#1c1918, #121010); border: 1px solid #000; border-radius: 2px; box-shadow: inset 0 1px 3px #000, inset 0 0 0 1px #2e2a27, 0 1px 0 rgba(255,255,255,.04); }
-.slot:hover { border-color: #000; box-shadow: inset 0 1px 3px #000, inset 0 0 0 1px #8a4a1e, 0 0 6px rgba(255,120,30,.4); }
-.slot .n, .slot .price { color: #ffd36a; text-shadow: 1px 1px 0 #000, 0 0 3px #000; }
-.slot img { width: 82%; height: 82%; }
-/* cards and rows */
-.skill, .eq, .skillinfo, .quest, .lesson { background: linear-gradient(#211d1b, #171413); border: 1px solid #000; border-radius: 2px; box-shadow: inset 0 1px 0 #3a3532, inset 0 0 0 1px #2a2624; }
-.skill:hover, .eq:hover { border-color: #000; box-shadow: inset 0 1px 0 #3a3532, inset 0 0 0 1px #6a3a1a; }
-.skill.on { background: linear-gradient(#3a1c0c, #1e0f08); box-shadow: inset 0 0 0 1px var(--emd), inset 0 0 10px rgba(255,120,30,.35); }
-.skill b { color: #ffd36a; }
-.skill i { background: linear-gradient(90deg, var(--emd), var(--em2)); box-shadow: 0 0 5px var(--glow); }
+/* headings: small caps between two fading iron rules */
+.sub { color: var(--em2); text-transform: uppercase; letter-spacing: 1.6px; font: bold 11px var(--serif); border-bottom: 0; padding-bottom: 4px;
+  background: linear-gradient(90deg, var(--emd), rgba(122,76,28,0) 85%) bottom / 100% 1px no-repeat; }
+.dev { border-top-color: #2a2725; } .dev b:first-child { color: var(--em2); }
+/* item slots: sockets cut into the stone, with an iron rim */
+.slot { background: radial-gradient(circle at 50% 38%, #1d1b1a, #0e0d0c 80%); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 0 0 1px #2c2927, inset 0 2px 4px #000, 0 1px 0 rgba(255,255,255,.04); }
+.slot:hover { border-color: #000; box-shadow: inset 0 0 0 1px var(--emd), inset 0 2px 4px #000, 0 0 6px rgba(255,170,80,.3); }
+.slot .n, .slot .price { color: #ffd88a; text-shadow: 1px 1px 0 #000, 0 0 3px #000; }
+/* cards and rows: thin stone tablets */
+.skill, .eq, .skillinfo, .quest, .lesson { background: var(--stone), linear-gradient(#1f1d1c, #151413); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 1px 0 #34302d, inset 0 0 0 1px #24211f; }
+.skill:hover, .eq:hover { border-color: #000; box-shadow: inset 0 1px 0 #34302d, inset 0 0 0 1px var(--emd); }
+.skill.on { background: radial-gradient(ellipse at 50% 120%, rgba(255,170,80,.3), transparent 70%), linear-gradient(#2a2016, #18120c); box-shadow: inset 0 0 0 1px var(--emd); }
+.skill b { color: var(--em2); }
+.skill i { background: linear-gradient(90deg, var(--emd), var(--em2)); box-shadow: none; }
 .skillinfo b { color: var(--em2); }
-.bar { background: #0c0a09; border: 1px solid #000; box-shadow: inset 0 1px 3px #000, 0 0 0 1px #2e2a27; border-radius: 0; }
-.bar div { border-radius: 0; background: linear-gradient(#ffd06a, #ff7a1a 55%, #b0300a); box-shadow: 0 0 8px rgba(255,120,30,.7); }
+.bar { background: #0b0a09; border: 1px solid #000; box-shadow: inset 0 1px 3px #000, 0 0 0 1px #2a2725; border-radius: 0; }
+.bar div { border-radius: 0; background: linear-gradient(#ffd890, #e0a050 55%, #8a5a20); box-shadow: none; }
 .quest { border-left: 3px solid; }
-.q0 { border-left-color: #8a2a1a; } .q1 { border-left-color: var(--em); } .q2 { border-left-color: #4aa84a; }
-.lesson { border-left: 3px solid #4d4641; } .lesson.l1 { border-left-color: var(--em); }
-.eq .slot { background: linear-gradient(#1c1918, #121010); }
-.prayer.on { background: linear-gradient(#1a3060, #0e1a36); box-shadow: inset 0 0 0 1px #3a7ad0, inset 0 0 10px rgba(80,160,255,.5); }
-.spell.on { background: linear-gradient(#3a1a60, #1c0e36); box-shadow: inset 0 0 0 1px #8a5ad0, inset 0 0 10px rgba(170,120,255,.5); }
+.q0 { border-left-color: #5e5853; } .q1 { border-left-color: var(--em); } .q2 { border-left-color: #6a9a4a; }
+.quest b { font-family: var(--serif); letter-spacing: .4px; } .q0 b { color: var(--bone); } .q1 b { color: var(--em2); } .q2 b { color: #9cc47a; } .q2 { opacity: .8; }
+.lesson { border-left: 3px solid #3d3936; } .lesson.l1 { border-left-color: var(--em); } .lesson.l2 { border-left-color: #6a9a4a; }
+.eq .slot { background: radial-gradient(circle at 50% 38%, #1d1b1a, #0e0d0c 80%); }
+.prayer.on { background: radial-gradient(ellipse at 50% 120%, rgba(240,230,200,.35), transparent 70%), linear-gradient(#2a2a2e, #18181c); box-shadow: inset 0 0 0 1px #b8b0a0; }
+.spell.on { background: radial-gradient(ellipse at 50% 120%, rgba(170,120,255,.35), transparent 70%), linear-gradient(#24182e, #140e1c); box-shadow: inset 0 0 0 1px #7a5aa8; }
 .dslot { border-color: #000; }
-/* windows: an iron plate with rivets in each corner and a coal-lit title bar */
-#modal, #bigmap { background: linear-gradient(#24201e, #161312); border: 1px solid #000; border-radius: 3px; box-shadow: inset 0 0 0 1px #3e3834, 0 0 0 1px #000, 0 10px 34px rgba(0,0,0,.85); }
+/* windows: a stone slab with iron fittings in each corner and a blackletter title */
+#modal, #bigmap { background: var(--stone), linear-gradient(#1f1d1c, #131211); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 0 0 2px #2c2927, inset 0 0 0 3px #000, 0 0 0 1px #3a3634, 0 10px 34px rgba(0,0,0,.85); }
 #modal::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
-  background: var(--rivet) 5px 5px / 6px 6px no-repeat, var(--rivet) calc(100% - 5px) 5px / 6px 6px no-repeat, var(--rivet) 5px calc(100% - 5px) / 6px 6px no-repeat, var(--rivet) calc(100% - 5px) calc(100% - 5px) / 6px 6px no-repeat; }
-.mhead { padding: 8px 14px; background: linear-gradient(#3a1c0e, #1e0f08); border-bottom: 1px solid #000; box-shadow: inset 0 -2px 0 rgba(255,120,30,.5), 0 1px 0 #3a3430; color: var(--em2); text-shadow: 0 0 8px rgba(255,120,30,.6), 0 1px 0 #000; }
-.mhead .x { padding: 2px 9px; }
-.recipe { border-bottom-color: #2a2624; }
-.recipe:not(.off):hover { background: rgba(255,120,30,.08); }
-.maphint { background: #0e0c0b; color: var(--dim); }
+  background: var(--fit) 2px 2px / 18px 18px no-repeat, var(--fitr) calc(100% - 2px) 2px / 18px 18px no-repeat, var(--fitbl) 2px calc(100% - 2px) / 18px 18px no-repeat, var(--fitbr) calc(100% - 2px) calc(100% - 2px) / 18px 18px no-repeat; }
+.mhead { padding: 7px 14px 6px 24px; background: linear-gradient(#1a1817, #121110); border-bottom: 1px solid #000; box-shadow: 0 1px 0 #3a3634, inset 0 -1px 0 rgba(224,160,80,.35);
+  color: var(--em2); font-family: var(--title); font-size: 21px; font-weight: normal; letter-spacing: .5px; text-shadow: 0 1px 0 #000, 0 0 10px rgba(255,170,80,.25); }
+.mhead .x { padding: 2px 9px; font-family: var(--serif); font-size: 14px; }
+.recipe { border-bottom-color: #24211f; }
+.recipe:not(.off):hover { background: rgba(255,170,80,.07); }
+.maphint { background: #0c0b0a; color: var(--dim); }
 /* hold menu */
-#ctx { border: 1px solid #000; border-radius: 2px; background: linear-gradient(#262220, #171413); box-shadow: inset 0 0 0 1px #3e3834, 0 6px 18px rgba(0,0,0,.8); }
-.ctxhead { color: var(--em2); background: linear-gradient(#3a1c0e, #1e0f08); border-bottom: 1px solid #000; }
-.ctxopt:hover { background: linear-gradient(90deg, rgba(255,120,30,.3), rgba(255,120,30,.04)); }
+#ctx { border: 1px solid #000; border-radius: 1px; background: var(--stone), linear-gradient(#1f1d1c, #141312); box-shadow: inset 0 0 0 1px #34302d, 0 6px 18px rgba(0,0,0,.8); }
+.ctxhead { color: var(--em2); background: linear-gradient(#1a1817, #121110); border-bottom: 1px solid #000; box-shadow: inset 0 -1px 0 rgba(224,160,80,.3); }
+.ctxopt:hover { background: linear-gradient(90deg, rgba(255,170,80,.22), rgba(255,170,80,.02)); }
 /* level-up toast */
-#toast { background: linear-gradient(#2a2522, #171413); border: 1px solid #000; border-radius: 3px; box-shadow: inset 0 0 0 1px #3e3834, inset 0 -3px 0 var(--em), 0 0 26px rgba(255,120,30,.4), 0 6px 20px #000; }
-#toast b { color: var(--em2); text-shadow: 0 0 8px var(--glow); }
-/* conversations: an iron plate; the speaker's name glows */
-#dialog, #dialog.withface { color: var(--txt); border: 1px solid #000; border-radius: 3px; box-shadow: inset 0 0 0 1px #3e3834, 0 6px 22px rgba(0,0,0,.8); }
-#dialog { background: linear-gradient(#26221f, #171413); }
-#dialog.withface { background: linear-gradient(#26221f, #171413) 104px 0 / calc(100% - 104px) 100% no-repeat, linear-gradient(#26221f, #171413) 0 104px / 104px calc(100% - 104px) no-repeat; }
-#dialog.withface::before { border: 2px solid #000; border-radius: 2px; box-shadow: 0 0 0 9px #201c1a, 0 0 0 10px #3e3834, inset 0 0 8px rgba(0,0,0,.6); }
-#dialog b { color: var(--em2); text-shadow: 0 0 8px var(--glow); background: linear-gradient(90deg, transparent, rgba(255,120,30,.5), transparent) bottom / 100% 1px no-repeat; }
-#dialog i { color: #8ac0ff; } #dialog i em { color: var(--dim); }
-#dialog .choices button { font: 14px Georgia, serif; color: var(--txt); background: linear-gradient(#332e2b, #1e1b19); border: 1px solid #000; border-radius: 2px; box-shadow: inset 0 1px 0 #4d4641, inset 0 -2px 0 rgba(255,120,30,.3); }
-#dialog .choices button:hover, #dialog .choices button:active { background: linear-gradient(#5a2a10, #2a120a); color: #fff2dc; border-color: #000; }
+#toast { background: var(--stone), linear-gradient(#211f1d, #141312); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 0 0 1px #3a3634, inset 0 -2px 0 var(--em), 0 0 22px rgba(255,170,80,.25), 0 6px 20px #000; }
+#toast b { color: var(--em2); text-shadow: 0 0 8px var(--glow); font-family: var(--title); font-weight: normal; font-size: 1.25em; }
+/* conversations: a stone tablet; the speaker's name in amber over a fading rule */
+#dialog, #dialog.withface { color: var(--txt); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 0 0 2px #2c2927, inset 0 0 0 3px #000, 0 6px 22px rgba(0,0,0,.8); }
+#dialog { background: var(--stone), linear-gradient(#1f1d1c, #131211); }
+#dialog.withface { background: linear-gradient(#1f1d1c, #131211) 104px 0 / calc(100% - 104px) 100% no-repeat, linear-gradient(#1f1d1c, #131211) 0 104px / 104px calc(100% - 104px) no-repeat; }
+#dialog.withface::before { border: 2px solid #000; border-radius: 1px; box-shadow: 0 0 0 9px #1a1817, 0 0 0 10px #3a3634, inset 0 0 8px rgba(0,0,0,.6); }
+#dialog b { color: var(--em2); text-shadow: none; font-family: var(--serif); letter-spacing: 1px; background: linear-gradient(90deg, var(--emd), transparent) bottom / 100% 1px no-repeat; }
+#dialog p, #dialog span { font-family: var(--serif); }
+#dialog i { color: #c8bfae; } #dialog i em { color: var(--dim); }
+#dialog .choices button { font: 14px var(--serif); color: var(--txt); background: var(--stone), linear-gradient(#2a2725, #1a1817); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 1px 0 #423d39, inset 0 0 0 1px #24211f; }
+#dialog .choices button:hover, #dialog .choices button:active { background: radial-gradient(ellipse at 50% 120%, rgba(255,170,80,.4), transparent 70%), linear-gradient(#2e2218, #1a120c); color: #fff3dc; border-color: #000; }
 /* chat */
-#chattog { border: 1px solid #000; background: linear-gradient(rgba(50,45,42,.92), rgba(22,19,18,.92)); box-shadow: inset 0 1px 0 #5a544e, 0 1px 4px rgba(0,0,0,.6); }
-#chattog i { background: var(--em); color: #1a0a04; box-shadow: 0 0 6px var(--glow); }
-#chat { background: linear-gradient(rgba(22,19,18,.55), rgba(12,10,9,.82)); border: 1px solid rgba(0,0,0,.8); border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(80,72,66,.6); }
-body.chatmin #chat div.fresh { background: rgba(14,12,11,.7); border-radius: 2px; }
-.xpdrop { background: rgba(14,12,11,.7); box-shadow: 0 0 0 1px rgba(255,120,30,.35); }
-/* round controls on the view: iron rings */
-#paneltog { border: 2px solid #000; background: radial-gradient(circle at 50% 30%, #4a4440, #1a1716 75%); box-shadow: 0 0 0 2px #5a524c, 0 0 10px rgba(255,120,30,.35), 0 3px 8px rgba(0,0,0,.7); }
-#actbtn { border: 3px solid #1a0a04; background: radial-gradient(circle at 50% 30%, #ffa040, #d0500e 45%, #6a1e06); box-shadow: 0 0 0 2px #6e655d, 0 0 18px rgba(255,110,30,.6), 0 3px 8px rgba(0,0,0,.7), inset 0 0 0 2px rgba(255,220,150,.3), inset 0 6px 10px rgba(255,255,255,.18); }
-@keyframes actpulse { 50% { box-shadow: 0 0 0 2px #6e655d, 0 0 30px rgba(255,140,40,.95), 0 3px 8px rgba(0,0,0,.7); } }
-#minimap { border: 3px solid #2a2624; box-shadow: 0 0 0 1px #000, 0 0 0 3px #5a524c, 0 0 12px rgba(255,120,30,.25), 0 3px 10px #000; }
-#orb { border: 2px solid #000; box-shadow: 0 0 0 2px #5a524c, 0 0 8px rgba(255,70,30,.5); background: radial-gradient(circle at 35% 30%, #ff8a5a, #c0280e 55%, #5a0c04); }
-#runorb { border: 2px solid #000; box-shadow: 0 0 0 2px #5a524c; }
-#runorb.on { box-shadow: 0 0 0 2px #ffb24a, 0 0 10px #ff9a2a; }
-#compass, #wallsbtn, #mapbtn { border: 2px solid #000; background: radial-gradient(circle at 40% 30%, #4a4440, #1a1716); box-shadow: 0 0 0 1px #5a524c, 0 1px 4px #000; color: var(--em2); }
+#chattog { border: 1px solid #000; border-radius: 1px; background: linear-gradient(rgba(36,33,31,.94), rgba(18,17,16,.94)); box-shadow: inset 0 0 0 1px #3a3634, 0 1px 4px rgba(0,0,0,.6);
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); padding-left: 12px; padding-right: 12px; font-family: var(--serif); }
+#chattog i { background: var(--em); color: #1a0e04; box-shadow: none; }
+#chat { background: linear-gradient(rgba(18,17,16,.55), rgba(10,9,8,.84)); border: 1px solid rgba(0,0,0,.8); border-radius: 1px; box-shadow: inset 0 0 0 1px rgba(70,64,60,.6); }
+body.chatmin #chat div.fresh { background: rgba(12,11,10,.72); border-radius: 1px; }
+.xpdrop { background: rgba(12,11,10,.72); box-shadow: 0 0 0 1px rgba(224,160,80,.35); }
+/* round controls on the view: wrought-iron rings */
+#paneltog { border: 2px solid #000; background: radial-gradient(circle at 50% 30%, #3a3634, #141312 75%); box-shadow: 0 0 0 2px #4a4540, 0 0 0 3px #000, 0 3px 8px rgba(0,0,0,.7); }
+#actbtn { border: 3px solid #120a04; background: radial-gradient(circle at 50% 35%, #ffe0a0, #e09a40 40%, #8a4a14 75%, #3a1e08); box-shadow: 0 0 0 2px #4a4540, 0 0 0 4px #000, 0 0 16px rgba(255,170,80,.45), 0 3px 8px rgba(0,0,0,.7), inset 0 6px 10px rgba(255,255,255,.15); }
+@keyframes actpulse { 50% { box-shadow: 0 0 0 2px #4a4540, 0 0 0 4px #000, 0 0 28px rgba(255,180,90,.85), 0 3px 8px rgba(0,0,0,.7); } }
+#minimap { border: 3px solid #1c1a19; box-shadow: 0 0 0 1px #000, 0 0 0 3px #4a4540, 0 0 0 4px #000, 0 3px 10px #000; }
+#orb { border: 2px solid #000; box-shadow: 0 0 0 2px #4a4540; background: radial-gradient(circle at 35% 30%, #e0645a, #a8261a 55%, #4a0a06); }
+#runorb { border: 2px solid #000; box-shadow: 0 0 0 2px #4a4540; }
+#runorb.on { box-shadow: 0 0 0 2px var(--em2), 0 0 8px var(--glow); }
+#compass, #wallsbtn, #mapbtn { border: 2px solid #000; background: radial-gradient(circle at 40% 30%, #3a3634, #141312); box-shadow: 0 0 0 1px #4a4540, 0 1px 4px #000; color: var(--em2); font-family: var(--serif); }
 #compass i { color: var(--em2); }
 /* title screen card */
-.tcard { background: linear-gradient(#26221ff2, #141110f2); border: 1px solid #000; border-radius: 4px; box-shadow: inset 0 0 0 1px #3e3834, 0 0 0 1px #000, 0 0 40px rgba(255,110,30,.18), 0 12px 40px #000; }
-.tcard::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: var(--rivet) 6px 6px / 7px 7px no-repeat, var(--rivet) calc(100% - 6px) 6px / 7px 7px no-repeat, var(--rivet) 6px calc(100% - 6px) / 7px 7px no-repeat, var(--rivet) calc(100% - 6px) calc(100% - 6px) / 7px 7px no-repeat; }
-#play { border: 2px solid #1a0a04; border-radius: 3px; background: linear-gradient(#ff9a3a, #c8500e 50%, #7a2406); box-shadow: 0 0 0 2px #6e655d, 0 0 22px rgba(255,120,30,.55), inset 0 1px 0 rgba(255,230,180,.5); }
-#play:hover { background: linear-gradient(#ffb04a, #d85e14 50%, #8a2c08); }
-#loadbar .lbar { border: 1px solid #000; border-radius: 0; background: #0c0a09; box-shadow: inset 0 1px 3px #000, 0 0 0 1px #3e3834; }
-#loadbar i { background: linear-gradient(#ffd06a, #ff7a1a 55%, #b0300a); box-shadow: 0 0 8px rgba(255,120,30,.7); }
-#elsewhere > div, #stuck > div { background: linear-gradient(#26221f, #171413); border: 1px solid #000; border-radius: 3px; box-shadow: inset 0 0 0 1px #3e3834, 0 8px 30px #000; }
-#elsewhere button, #stuck button { background: linear-gradient(#ff9a3a, #c8500e 50%, #7a2406); border: 1px solid #000; border-radius: 2px; }
+.tcard { background: var(--stone), linear-gradient(#1f1d1cf4, #121110f4); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 0 0 2px #2c2927, inset 0 0 0 3px #000, 0 0 0 1px #3a3634, 0 12px 40px #000; }
+.tcard::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--fit) 3px 3px / 20px 20px no-repeat, var(--fitr) calc(100% - 3px) 3px / 20px 20px no-repeat, var(--fitbl) 3px calc(100% - 3px) / 20px 20px no-repeat, var(--fitbr) calc(100% - 3px) calc(100% - 3px) / 20px 20px no-repeat; }
+#play { border: 2px solid #120a04; border-radius: 1px; color: #1e1206; text-shadow: 0 1px 0 rgba(255,230,180,.6); font-family: var(--serif); letter-spacing: 1.5px; text-transform: uppercase;
+  background: linear-gradient(#ffd890, #e0a050 50%, #9a5e1c); box-shadow: 0 0 0 2px #4a4540, 0 0 0 3px #000, 0 0 18px rgba(255,170,80,.35), inset 0 1px 0 rgba(255,240,200,.6); }
+#play:hover { background: linear-gradient(#ffe2a4, #eab060 50%, #a8681e); }
+#loadbar .lbar { border: 1px solid #000; border-radius: 0; background: #0b0a09; box-shadow: inset 0 1px 3px #000, 0 0 0 1px #34302d; }
+#loadbar i { background: linear-gradient(#ffd890, #e0a050 55%, #8a5a20); box-shadow: none; }
+#elsewhere > div, #stuck > div { background: var(--stone), linear-gradient(#1f1d1c, #131211); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 0 0 1px #34302d, 0 8px 30px #000; }
+#elsewhere button, #stuck button { background: linear-gradient(#ffd890, #e0a050 50%, #9a5e1c); color: #1e1206; border: 1px solid #000; border-radius: 1px; }
 
 /* ---------- top bar: Chat, then health and run energy beside it (the minimap keeps only the compass and Map) ---------- */
 :root { --sideh: 40%; }
@@ -611,3 +626,23 @@ body.chatmin #chat div.fresh { background: rgba(14,12,11,.7); border-radius: 2px
 .eqstyles .style small { font-size: 10.5px; }
 .stylewhat { margin-top: 6px; padding: 6px 7px; font-size: 11.5px; line-height: 1.35; color: var(--dim); background: rgba(0,0,0,.25); border-left: 2px solid var(--emd); }
 .stylewhat b { display: block; color: var(--em2); margin-bottom: 2px; }
+
+/* Crypt stone touches for the later blocks: top-bar pills cut to points, quest groups and the style box as stone tablets */
+#topbar #orb, #topbar #runorb { border-radius: 0; clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%); padding: 0 9px 0 8px; font-family: var(--serif); }
+#topbar #orb { background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0) 50%), linear-gradient(90deg, #a8261a var(--e), #1e0907 var(--e)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.8); }
+#topbar #runorb { background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0) 50%), linear-gradient(90deg, #b88a3a var(--e), #1e1808 var(--e)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.8); }
+#topbar #runorb.on { box-shadow: inset 0 0 0 1px var(--em2); }
+@keyframes hplow { 50% { filter: brightness(1.45); } }
+.qgroup { background: var(--stone), linear-gradient(#24211f, #171514); border-radius: 1px; box-shadow: inset 0 1px 0 #3a3634, inset 0 0 0 1px #24211f; }
+.qgroup b { font: bold 13px var(--serif); letter-spacing: .6px; }
+.qgroup.open { box-shadow: inset 0 1px 0 #3a3634, inset 0 0 0 1px var(--emd); background: radial-gradient(ellipse at 0% 50%, rgba(255,170,80,.16), transparent 60%), linear-gradient(#24211f, #171514); }
+.qgroup.busy b::after { box-shadow: none; }
+.qbody { border-left-color: #2a2725; }
+.qsplit { font-family: var(--serif); }
+.stylewhat { background: rgba(0,0,0,.3); border-left-color: var(--emd); font-family: var(--serif); }
+/* windows open below the top bar (Chat, health, run) so their title is never covered */
+#modal { border-radius: 1px; }
+@media (orientation: portrait) {
+  body:not(.closed) #modal { top: calc((100% - var(--sideh)) / 2 + 18px); max-height: calc(100% - var(--sideh) - 48px); }
+  body.closed #modal { top: calc(50% + 18px); max-height: calc(100% - 52px); }
+}
