@@ -121,12 +121,30 @@ const UI = {
     const t = $('#toast'); t.innerHTML = `${img(SKILL_ICON[skill])}<div><b>Level up!</b><br>${SKILL_NAME[skill]} is now level ${level}</div>`;
     t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
   },
+  // XP drops, as in the old RuneScape: each gain rises up into the XP counter under the minimap, and the counter ticks
+  // up as it lands. Tap the counter to switch: total XP, the skill you trained last (with a bar to its next level), or
+  // hidden (drops still show). The choice is kept on this phone.
+  xpMode() { if (this._xpm == null) { try { this._xpm = +localStorage.getItem('emberhollow-xpctr') || 0; } catch (e) { this._xpm = 0; } } return this._xpm; },
+  xpCounter(pulse) {
+    const c = $('#xpctr'); if (!c || !P) return;
+    if (!c.onclick) c.onclick = () => { this._xpm = (this.xpMode() + 1) % 3; try { localStorage.setItem('emberhollow-xpctr', this._xpm); } catch (e) { } this.xpCounter(); msg(['XP counter: total XP.', 'XP counter: your last skill, with a bar to its next level.', 'XP counter hidden. Tap the spot again to bring it back.'][this._xpm], 'dim'); };
+    const m = this.xpMode(), fmt = n => Math.floor(n).toLocaleString('en-GB');
+    c.classList.toggle('off', m === 2);
+    if (m === 2) { c.innerHTML = ''; return; }
+    if (m === 0) { const tot = SKILLS.reduce((a, s) => a + (P.xp[s.id] || 0), 0); c.innerHTML = `<b>Total</b><span>${fmt(tot)}</span>`; c.title = 'Total XP. Tap to switch.'; }
+    else {
+      const s = this.xpLast || 'attack', L = baseLvl(s), a = XP_TABLE[L], b = XP_TABLE[L + 1], xp = P.xp[s] || 0, pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (xp - a) / (b - a)));
+      c.innerHTML = `${img(SKILL_ICON[s])}<span>${fmt(xp)}</span><i style="width:${pc}%"></i>`;
+      c.title = L >= 99 ? `${SKILL_NAME[s]}: ${fmt(xp)} XP, level 99.` : `${SKILL_NAME[s]} level ${L}: ${fmt(b - xp)} XP to level ${L + 1}. Tap to switch.`;
+    }
+    if (pulse) { c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
+  },
   xpDrop(skill, amt) {
-    const box = $('#xpdrops'), last = box.lastChild;
-    if (last && last.dataset.skill === skill && performance.now() - last.dataset.t < 250) { last.dataset.amt = +last.dataset.amt + amt; last.lastChild.textContent = '+' + Math.round(last.dataset.amt); return; }
+    const box = $('#xpdrops'), last = box.lastChild; this.xpLast = skill;
+    if (last && last.dataset && last.dataset.skill === skill && performance.now() - last.dataset.t < 250) { last.dataset.amt = +last.dataset.amt + amt; last.lastChild.textContent = '+' + Math.round(last.dataset.amt); return; }
     const d = el('div', 'xpdrop', `${img(SKILL_ICON[skill])}<span>+${Math.round(amt)}</span>`);
     d.dataset.skill = skill; d.dataset.t = performance.now(); d.dataset.amt = amt;
-    box.appendChild(d); setTimeout(() => d.remove(), 1600);
+    box.appendChild(d); setTimeout(() => { d.remove(); this.xpCounter(true); }, 1200);
   },
 
   // ----- right-click menu -----
@@ -287,7 +305,7 @@ const UI = {
     const pp = Math.ceil(P.pp), pm = lvl('prayer');
     $('#status').innerHTML = `<div class="hpbar"><div style="width:${100 * hp / mh}%"></div><span>HP ${hp} / ${mh}</span></div><div class="hpbar pp"><div style="width:${100 * pp / pm}%"></div><span>Prayer ${pp} / ${pm}</span></div><div class="cb">Combat level <b>${combatLevel()}</b> · Total level <b>${totalLevel()}</b></div>`;
     { const o = $('#orb'); o.textContent = hp; o.style.setProperty('--e', Math.max(0, Math.min(100, 100 * hp / mh)) + '%'); o.classList.toggle('low', hp <= mh * .3); }
-    this.runOrb();
+    this.runOrb(); this.xpCounter();
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === this.tab));
     const p = $('#panel'), top = p.scrollTop; p.innerHTML = '';
     this['tab_' + this.tab](p);
