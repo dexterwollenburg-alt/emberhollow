@@ -13,7 +13,7 @@ const World = (() => {
   const MINI = ['#0d0b10', '#4c8a3a', '#57963f', '#b89a62', '#dccb8c', '#3b78c2', '#9b6b3c', '#8b8a94', '#3a3840', '#8c8475', '#5a5262', '#8f6238', '#a59a88'];
   // decorations show on the minimap only when they are big
   const MINI_OBJ = { wreck: '#5a3a1e', berth: '#8a5a2b', seamark: '#e8b923', zonebuoy: '#e8b923', cargodrop: '#a8733a', digspot: '#6a4a2a', vat: '#a8733a', hopvine: '#5a8a3a', nestbox: '#c9a84a', kennel: '#8a5a2b', runealtar: '#b080e0', hotspot: '#c9965a', htrap: '#c9b98a', lumber: '#c9965a', patch: '#5a3a1e', agilog: '#8a5a2b', agilpart: '#8a5a2b', fountainpart: '#6aa5e2', agilwall: '#8b8a94', stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
-  const DECOR = new Set(['basket', 'stake', 'gobtower', 'totem', 'cage', 'gobhut', 'banner', 'bonepile', 'drum', 'hedge', 'washline', 'den', 'stump', 'mushrooms', 'hunterhut', 'trap', 'rockpile', 'wagon', 'table', 'chair', 'shelf', 'cupboard', 'fireplace', 'pots', 'plant', 'chest', 'altar', 'counter', 'hiderack', 'grindstone', 'grave', 'pew', 'ruin', 'fountain', 'lamp', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
+  const DECOR = new Set(['basket', 'stake', 'gobtower', 'totem', 'cage', 'gobhut', 'banner', 'bonepile', 'drum', 'hedge', 'washline', 'den', 'stump', 'mushrooms', 'hunterhut', 'trap', 'rockpile', 'wagon', 'table', 'chair', 'shelf', 'cupboard', 'fireplace', 'pots', 'plant', 'chest', 'altar', 'counter', 'hiderack', 'grindstone', 'grave', 'pew', 'ruin', 'fountain', 'lamp', 'waylantern', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
   const ter = new Uint8Array(W * H), objs = new Array(W * H).fill(null);
   const mobSpawns = [], npcSpawns = [], reserved = new Set();
   let mini = null;
@@ -942,6 +942,14 @@ const World = (() => {
       for (const [x, y, k] of [[176, 143, 'copper'], [180, 143, 'copper'], [175, 149, 'copper'], [182, 147, 'tin'], [178, 150, 'tin'], [173, 146, 'tin']]) put(x, y, 'rock', k);
       for (const [x, y] of [[186, 147], [176, 151], [183, 143]]) put(x, y, 'fungus', 'button');
       for (const [x, y] of [[171, 139], [179, 142], [185, 147], [188, 147]]) put(x, y, 'torch');
+    }
+    // --- more light where people live, and a little out on the roads ---
+    // The same spots as the PC game's WayLamps (worked out there from this map as it loads): iron street lamps beside the
+    // ways in the towns about every five or six tiles, and in the open middle of a paved square; out in the wild, now and
+    // then, a timber lantern post (o.dir: the way its arm reaches out over the path). [x, y, lantern post?, dir x, dir y]
+    for (const [x, y, post, dx, dy] of [[20,47,1,-1,0],[97,123,0,1,0],[56,43,0,1,0],[49,21,0,1,0],[56,110,0,-1,0],[44,119,0,-1,0],[70,69,0,0,1],[87,114,0,1,0],[59,27,0,0,-1],[14,126,1,0,1],[73,101,0,0,1],[57,50,0,1,0],[62,59,0,0,-1],[73,115,0,1,0],[84,99,0,0,1],[39,59,0,-1,0],[44,102,0,-1,0],[26,113,0,1,0],[29,44,0,0,1],[37,100,0,0,-1],[34,84,0,1,0],[39,17,0,0,1],[62,47,0,1,0],[73,23,0,0,-1],[65,24,0,0,1],[74,80,1,1,0],[50,113,0,1,0],[69,89,0,1,0],[23,86,1,1,0],[37,121,0,1,0],[52,64,0,0,1],[29,96,0,1,0],[40,83,0,0,1],[88,103,0,0,-1],[29,106,0,1,0],[63,98,0,1,0],[51,104,0,0,-1],[68,112,0,1,0],[18,57,0,1,0],[35,73,0,-1,0],[59,118,0,1,0],[67,102,0,0,1]]) {
+      if (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || !WALK[get(x, y)] || get(x, y) === T.BRIDGE) continue;
+      const o = put(x, y, post ? 'waylantern' : 'lamp'); if (post) o.dir = [dx, dy];
     }
     // --- minimap picture ---
     mini = document.createElement('canvas'); mini.width = W; mini.height = H;

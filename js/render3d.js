@@ -1471,7 +1471,7 @@ const Render = (() => {
   function slopeAt(x, z, r = .4) { return [(heightAt(x + r, z) - heightAt(x - r, z)) / (2 * r), (heightAt(x, z + r) - heightAt(x, z - r)) / (2 * r)]; }
   // Tall upright things (posts, poles, towers) stay plumb and are set down to the low side so they never float;
   // everything else is tipped to lie flat against the hillside.
-  const UPRIGHT = new Set(['way', 'telescope', 'loom', 'spinwheel', 'bandstand', 'tradepost', 'paperpress', 'cavemouth', 'caverope', 'dipvat', 'tallowpot', 'glassfurnace', 'wisp', 'reedbed', 'flax', 'berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'dryrack', 'brewpot', 'lamp', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'taskboard', 'toolboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
+  const UPRIGHT = new Set(['way', 'telescope', 'loom', 'spinwheel', 'bandstand', 'tradepost', 'paperpress', 'cavemouth', 'caverope', 'dipvat', 'tallowpot', 'glassfurnace', 'wisp', 'reedbed', 'flax', 'berth', 'wreck', 'seamark', 'zonebuoy', 'cargodrop', 'hopvine', 'kennel', 'nestbox', 'vat', 'slipway', 'findbench', 'sieve', 'runealtar', 'hotspot', 'lumber', 'agilnet', 'agilrope', 'potshelf', 'dryrack', 'brewpot', 'lamp', 'waylantern', 'sign', 'banner', 'totem', 'gobtower', 'windmill', 'lighthouse', 'menhir', 'statue', 'scarecrow', 'fence', 'stake', 'washline', 'noticeboard', 'taskboard', 'toolboard', 'rack', 'dummy', 'target', 'netrack', 'ladder', 'torch', 'hiderack', 'cage', 'shrine', 'well', 'coop', 'hunterhut', 'tent', 'gobhut', 'stall', 'cart', 'wagon', 'minelamp']);
   function slopeMatrix(t, x, y, z) {
     const [sx, sz] = slopeAt(x, z); if (Math.abs(sx) + Math.abs(sz) < .03) return null;
     if (UPRIGHT.has(t)) { const low = Math.min(heightAt(x - .35, z - .35), heightAt(x + .35, z - .35), heightAt(x - .35, z + .35), heightAt(x + .35, z + .35)); return new THREE.Matrix4().makeTranslation(0, low - y, 0); }
@@ -1893,6 +1893,16 @@ const Render = (() => {
           for (const [a, b] of [[-.46, -.3], [.46, -.3], [-.46, .38], [.46, .38]]) S.box(woodD, x + a, y + .7, z + b, .06, 1.4, .06);
           for (let i = 0; i < 5; i++) S.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.38, z + .04, .2, .04, .92, 0, -.22);
           for (let i = 0; i < 5; i++) S.box(i % 2 ? '#f1ede4' : c, x - .4 + i * .2, y + 1.22, z - .44, .2, .18, .03);
+          { // a lantern hung under the awning by the front corner, lit after dark: an iron frame of four panes under a little
+            // pointed cap, on a hook from a bar between the front post and the back one (as in the PC game)
+            const lx = x - .3, lz = z - .24;
+            S.box(iron, x - .46, y + 1.3, z + .04, .04, .04, .72).box(iron, lx, y + 1.25, lz, .015, .1, .015).box(iron, x - .38, y + 1.3, lz, .16, .025, .025)
+              .box(iron, lx, y + 1.18, lz, .13, .02, .13).box(iron, lx, y + .99, lz, .13, .02, .13);
+            for (const [qa, qb] of [[-.055, -.055], [.055, -.055], [-.055, .055], [.055, .055]]) S.box(iron, lx + qa, y + 1.085, lz + qb, .015, .18, .015);
+            S.add(CONE, iron, M(lx, y + 1.22, lz, .16, .06, .16, Math.PI / 4));
+            L.add(BOX, '#ffe2a0', R.clone().multiply(M(lx, y + 1.085, lz, .1, .17, .1)));
+            const lp = new V3(lx, y + .97, lz).applyMatrix4(R); LIGHT_SRC.push([lp.x, lp.y, lp.z, 0xffc070, 2.6, 1]);
+          }
           const T = y + .615; // the counter top
           if (ware === 'stall_baker') {
             // loaves, a round cob, a tray of buns, a pie, and a jug of ale
@@ -2686,6 +2696,24 @@ const Render = (() => {
           B.box('#a8733a', x, y + .25, z - .1, .5, .5, .44).box('#7d5230', x, y + .25, z + .121, .52, .08, .01).box('#7d5230', x, y + .501, z - .1, .52, .01, .08);
           for (const [a, r] of [[-.12, .25], [.14, -.2]]) B.box('#8a5a2b', x + a, y + .38, z + .2, .05, .72, .05, 0, .3, r).box('#7d7a80', x + a - r * .7, y + .72, z + .3, .38, .06, .06, 0, .3, r);
           B.add(CYL12, '#8a5a2b', M(x + .28, y + .55, z - .2, .1, .1, .1)); break;
+        case 'waylantern': {
+          // a lantern post out on the roads (the iron street lamps are the towns'): a rough timber post sunk in a heap of
+          // field stones, an arm out over the way with a brace under it, and a lantern hanging from an iron hook at its
+          // end, lit after dark. The arm reaches towards the path beside it (o.dir). (As in the PC game.)
+          const d = o.dir || [0, 1], a = Math.atan2(-d[0], -d[1]), Tn = turned(B, x, y, z, a), post = '#5e4028', arm = '#6b4a2c', I2 = '#3a3a44';
+          for (let i = 0; i < 5; i++) { const sa = i * Math.PI * 2 / 5 + (o.x * 7 + o.y) % 7; B.add(DODE, ['#8a8780', '#98958f', '#7f7c76'][i % 3], M(x + Math.cos(sa) * .11, y + .03, z + Math.sin(sa) * .11, .13, .09, .12, sa)); }
+          Tn.box(post, 0, .85, 0, .11, 1.8, .11).box(arm, 0, 1.68, -.24, .07, .08, .52).box(post, 0, 1.79, 0, .14, .03, .14);
+          { // the brace, from the post up under the arm
+            const b0 = new V3(0, 1.36, -.05), b1 = new V3(0, 1.645, -.33), bd = b1.clone().sub(b0), mid = b0.clone().add(b1).multiplyScalar(.5).applyAxisAngle(new V3(0, 1, 0), a);
+            const m = new THREE.Matrix4().makeTranslation(x + mid.x, y + mid.y, z + mid.z).multiply(new THREE.Matrix4().makeRotationY(a)).multiply(new THREE.Matrix4().makeRotationX(Math.atan2(-bd.y, bd.z) + Math.PI)).multiply(new THREE.Matrix4().makeScale(.05, .05, bd.length() + .03));
+            B.add(BOX, arm, m); }
+          Tn.box(iron, 0, 1.6, -.44, .015, .1, .015).box(iron, 0, 1.54, -.44, .14, .02, .14).box(iron, 0, 1.33, -.44, .14, .02, .14);
+          for (const [qa, qb] of [[-.06, -.06], [.06, -.06], [-.06, .06], [.06, .06]]) Tn.box(iron, qa, 1.435, -.44 + qb, .015, .2, .015);
+          Tn.add(CONE, I2, 0, 1.6, -.44, .17, .07, .17, Math.PI / 4);
+          const cx = x - .44 * Math.sin(a), cz = z - .44 * Math.cos(a);
+          L.box('#ffe2a0', cx, y + 1.435, cz, .11, .19, .11);
+          LIGHT_SRC.push([cx, y + 1.21, cz, 0xffc070, 2, 1]); break; // (just under the lantern: the post, arm and lantern cast shadows, the cage's bars none)
+        }
         case 'minelamp':
           B.box(woodD, x, y + .7, z, .1, 1.4, .1).box(woodD, x + .2, y + 1.34, z, .44, .07, .07).box(iron, x + .38, y + 1.24, z, .02, .14, .02)
             .box(iron, x + .38, y + 1.04, z, .16, .03, .16).box(iron, x + .38, y + 1.2, z, .17, .03, .17);

@@ -1,5 +1,5 @@
 {
-  "build": 250,
-  "date": "2026-12-07 02:21",
-  "note": "Lamp shadows: walking between lamps no longer glitches (each lamp keeps its own shadow light, and a shadow fades in and out instead of jumping to another lamp). Lamp shadows on hillsides are smoother: finer, softer and never pitch black, with no stripes on slopes"
+  "build": 251,
+  "date": "2026-12-07 02:26",
+  "note": "Lamps as in the PC game: 38 more iron street lamps through the towns and squares, 4 timber lantern posts out on the roads (a post in a heap of stones, an arm over the path, a hanging lantern), and a lantern under the awning of every market stall, all lit after dark"
 }
