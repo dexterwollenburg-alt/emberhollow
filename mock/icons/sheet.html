@@ -30,7 +30,7 @@ p.note { margin: 0 12px 8px; color: #a89c90; }
 <script src="items.js?v=1"></script>
 <script src="base.js?v=1"></script>
 <script>
-const parts = ['part1', 'part2', 'part3', 'part4', 'part5', 'part6', 'part7', 'part8'];
+const parts = ['part1', 'part2', 'part3', 'part4', 'part5', 'part6', 'part7', 'part8', 'part9'];
 let left = parts.length;
 for (const p of parts) { const s = document.createElement('script'); s.src = p + '.js?t=' + Date.now(); s.onload = s.onerror = () => { if (!--left) build(); }; document.body.appendChild(s); }
 function build() {

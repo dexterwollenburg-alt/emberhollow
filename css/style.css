@@ -600,3 +600,14 @@ body.chatmin #chat div.fresh { background: rgba(14,12,11,.7); border-radius: 2px
 .qsplit small { color: var(--dim); letter-spacing: 0; }
 .qbody .lessons { margin-bottom: 2px; }
 .qlist .quest:last-child { margin-bottom: 2px; }
+
+/* combat tab: paper doll left, combat styles right with what the chosen one does under them */
+.eqtop { display: flex; gap: 8px; align-items: flex-start; }
+.eqtop .doll { flex: none; margin: 2px 0 6px; }
+.eqstyles { flex: 1; min-width: 0; }
+.eqstyles .sub { margin-top: 2px; }
+.eqstyles .style { display: block; text-align: left; padding: 6px 8px; margin-bottom: 4px; }
+.eqstyles .style b, .eqstyles .style small { display: block; }
+.eqstyles .style small { font-size: 10.5px; }
+.stylewhat { margin-top: 6px; padding: 6px 7px; font-size: 11.5px; line-height: 1.35; color: var(--dim); background: rgba(0,0,0,.25); border-left: 2px solid var(--emd); }
+.stylewhat b { display: block; color: var(--em2); margin-bottom: 2px; }

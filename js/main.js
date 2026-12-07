@@ -100,7 +100,7 @@ const Save = {
     Object.assign(P.xp, d.xp);
     P.inv = d.inv.map(s => { if (!s) return null; if (ok(s.id)) return { ...s, id: fix(s.id) }; put(s.id, s.n || 1); return null; }).slice(0, INV_SIZE); while (P.inv.length < INV_SIZE) P.inv.push(null);
     P.bank = []; for (const b of d.bank || []) { if (!ok(b.id)) { put(b.id, b.n || 1); continue; } const id = fix(b.id), h = P.bank.find(x => x.id === id); if (h) h.n += b.n; else P.bank.push({ id, n: b.n }); }
-    P.equip = {}; for (const k in d.equip) { if (ok(d.equip[k])) P.equip[k] = fix(d.equip[k]); else if (d.equip[k]) put(d.equip[k], k === 'ammo' ? d.ammo || 1 : 1); }
+    P.equip = {}; for (const k in d.equip) { const sl = ok(d.equip[k]) && ITEMS[fix(d.equip[k])].equip ? ITEMS[fix(d.equip[k])].equip.slot : k; /* an item whose slot has moved (the sash went from neck to cape) goes to its new slot */ if (ok(d.equip[k]) && !P.equip[sl]) P.equip[sl] = fix(d.equip[k]); else if (d.equip[k]) put(d.equip[k], k === 'ammo' ? d.ammo || 1 : 1); }
     for (const a of [...aside]) if (ok(a.id)) { const id = fix(a.id), h = P.bank.find(x => x.id === id); if (h) h.n += a.n; else P.bank.push({ id, n: a.n }); aside.splice(aside.indexOf(a), 1); setTimeout(() => msg(`Your ${ITEMS[id].name.toLowerCase()} (${a.n}) has been put back in your bank.`, 'quest'), 0); }
     if (aside.length) (d.flags || (d.flags = {})).keptAside = aside; else if (d.flags) delete d.flags.keptAside;
     P.style = d.style || 'accurate'; P.quests = d.quests || {}; P.flags = d.flags || {};

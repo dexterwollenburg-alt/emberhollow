@@ -4,8 +4,9 @@ const $ = s => document.querySelector(s);
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 const fmt = n => n >= 1e7 ? Math.floor(n / 1e6) + 'M' : n >= 1e5 ? Math.floor(n / 1e3) + 'K' : String(n);
 // where each equipment slot sits on the paper doll: [column, row]
-const DOLL = { head: [1, 0], neck: [1, 1], ammo: [2, 1], weapon: [0, 2], body: [1, 2], shield: [2, 2], legs: [1, 3], hands: [0, 4], feet: [1, 4] };
-const DOLL_EMPTY = { head: ['helm', '#4a4034'], neck: ['amulet', '#4a4034'], ammo: ['arrow', '#4a4034'], weapon: ['sword', '#4a4034'], body: ['body', '#4a4034'], shield: ['shield', '#4a4034'], legs: ['legs', '#4a4034'], hands: ['gloves', '#4a4034'], feet: ['boots', '#4a4034'] };
+const DOLL = { head: [1, 0], cape: [0, 1], neck: [1, 1], ammo: [2, 1], weapon: [0, 2], body: [1, 2], shield: [2, 2], belt: [0, 3], legs: [1, 3], trinket: [2, 3], hands: [0, 4], feet: [1, 4], ring: [2, 4] };
+const DOLL_EMPTY = { head: ['helm', '#4a4034'], cape: ['cape', '#4a4034'], neck: ['amulet', '#4a4034'], ammo: ['arrow', '#4a4034'], weapon: ['sword', '#4a4034'], body: ['body', '#4a4034'], shield: ['shield', '#4a4034'],
+  belt: ['belt', '#4a4034'], legs: ['legs', '#4a4034'], trinket: ['trinket', '#4a4034'], hands: ['gloves', '#4a4034'], feet: ['boots', '#4a4034'], ring: ['copper_ring', '#4a4034'] };
 const img = spec => `<img src="${Art.iconUrl(spec)}" alt="" draggable="false">`;
 
 const UI = {
@@ -343,7 +344,7 @@ const UI = {
     // the lines joining the slots, like stitching on a pattern
     const C = [26, 80, 134], R = [22, 72, 122, 172, 222], at = s => DOLL[s];
     g.strokeStyle = '#5a4a38'; g.lineWidth = 3;
-    [['head', 'feet'], ['weapon', 'shield'], ['neck', 'ammo'], ['hands', 'feet']].forEach(([a, b]) => { const [c1, r1] = at(a), [c2, r2] = at(b); g.beginPath(); g.moveTo(C[c1], R[r1]); g.lineTo(C[c2], R[r2]); g.stroke(); });
+    [['head', 'feet'], ['weapon', 'shield'], ['cape', 'ammo'], ['belt', 'trinket'], ['hands', 'ring']].forEach(([a, b]) => { const [c1, r1] = at(a), [c2, r2] = at(b); g.beginPath(); g.moveTo(C[c1], R[r1]); g.lineTo(C[c2], R[r2]); g.stroke(); });
     g.globalAlpha = .45; g.drawImage(Art.human(playerLook(), 2, 0), 16, 14, 128, 200);
     doll.appendChild(fig);
     EQUIP_SLOTS.forEach(([slot, name]) => {
@@ -356,19 +357,28 @@ const UI = {
       d.oncontextmenu = e => { e.preventDefault(); if (id) this.menu(e.clientX, e.clientY, [{ label: 'Remove', name: ITEMS[id].name, col: '#ffa94a', fn: () => unequip(slot) }, { label: 'Examine', name: ITEMS[id].name, col: '#ffa94a', fn: () => msg(itemDesc(ITEMS[id])) }]); };
       doll.appendChild(d);
     });
-    p.appendChild(doll);
+    // the doll on the left, the combat styles on the right, and what the chosen style does under them
+    const top = el('div', 'eqtop'), right = el('div', 'eqstyles');
+    top.append(doll, right); p.appendChild(top);
+    const bow = weaponBow();
+    right.appendChild(el('div', 'sub', 'Combat style' + (bow ? ' (bow)' : '')));
+    const STY = bow ? [['accurate', 'Accurate', 'Trains Ranged', 'Your arrows hit more often and a little harder. Every hit trains Ranged.'],
+                       ['aggressive', 'Rapid', 'Trains Ranged', 'You shoot a beat faster, so more arrows fly. Every hit trains Ranged.'],
+                       ['defensive', 'Longrange', 'Ranged and Defence', 'You can shoot from 2 squares further away. Hits train Ranged and Defence.']]
+                    : [['accurate', 'Accurate', 'Trains Attack', 'You hit more often. Every hit trains Attack, which lets you wield better weapons and land more hits.'],
+                       ['aggressive', 'Aggressive', 'Trains Strength', 'Your hits can be bigger. Every hit trains Strength, which raises your biggest hit.'],
+                       ['defensive', 'Defensive', 'Trains Defence', 'You are harder to hit. Every hit trains Defence, which lets you wear better armour and be hit less.']];
+    STY.forEach(([id, name, d]) => {
+      const bt = el('button', 'style' + (P.style === id ? ' on' : ''), `<b>${name}</b><small>${d}</small>`); bt.onclick = () => { P.style = id; this.dirty = true; }; right.appendChild(bt);
+    });
+    const cur = STY.find(x => x[0] === P.style) || STY[0];
+    right.appendChild(el('div', 'stylewhat', `<b>${cur[1]}</b> ${cur[3]}`));
+    const sp = autoSpell();
+    if (sp) { const c = el('div', 'hint cast', `Casting <b>${sp.name}</b> when you attack. <u>Stop casting</u>`); c.onclick = () => clickSpell(sp); right.appendChild(c); }
+    const b = bonuses();
+    p.appendChild(el('div', 'hint', `Bonuses: <b>+${b.atk}</b> attack · <b>+${b.str}</b> strength · <b>+${b.def}</b> defence` + (b.rng || b.rstr ? ` · <b>+${b.rng}</b> ranged · <b>+${b.rstr}</b> arrow strength` : '') + (b.mag ? ` · <b>+${b.mag}</b> magic` : '')));
     const worn = EQUIP_SLOTS.filter(([s]) => P.equip[s]).map(([s]) => ITEMS[P.equip[s]].name);
     p.appendChild(el('div', 'hint', worn.length ? `Wearing: ${worn.join(', ')}. Tap a piece to take it off.` : 'You are wearing nothing special. Equip things from your items.'));
-    const b = bonuses();
-    const bow = weaponBow();
-    p.appendChild(el('div', 'hint', `Bonuses: <b>+${b.atk}</b> attack · <b>+${b.str}</b> strength · <b>+${b.def}</b> defence` + (b.rng || b.rstr ? ` · <b>+${b.rng}</b> ranged · <b>+${b.rstr}</b> arrow strength` : '') + (b.mag ? ` · <b>+${b.mag}</b> magic` : '')));
-    const sp = autoSpell();
-    if (sp) { const c = el('div', 'hint cast', `Casting <b>${sp.name}</b> when you attack. <u>Stop casting</u>`); c.onclick = () => clickSpell(sp); p.appendChild(c); }
-    p.appendChild(el('div', 'sub', 'Combat style' + (bow ? ' (bow)' : '')));
-    (bow ? [['accurate', 'Accurate', 'Trains Ranged, hits more often'], ['aggressive', 'Rapid', 'Trains Ranged, shoots faster'], ['defensive', 'Longrange', 'Trains Ranged and Defence, reaches 2 further']]
-         : [['accurate', 'Accurate', 'Trains Attack'], ['aggressive', 'Aggressive', 'Trains Strength'], ['defensive', 'Defensive', 'Trains Defence']]).forEach(([id, name, d]) => {
-      const bt = el('button', 'style' + (P.style === id ? ' on' : ''), `<b>${name}</b><small>${d}</small>`); bt.onclick = () => { P.style = id; this.dirty = true; }; p.appendChild(bt);
-    });
   },
   tab_pray(p) {
     p.appendChild(el('div', 'sub', `Prayers <small>${Math.ceil(P.pp)} / ${lvl('prayer')} points</small>`));

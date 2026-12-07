@@ -172,7 +172,7 @@ function playerLook() {
   if (c('head')) { if (ITEMS[P.equip.head].hat) L.hat = c('head'); else L.helm = c('head'); } if (c('feet')) L.boots = Art.shade(c('feet'), -.3);
   if (weaponBow()) { L.bow = c('weapon'); L.bowLong = weaponBow().long; } else if (P.equip.weapon && ITEMS[P.equip.weapon].staff) L.staff = c('weapon'); else if (P.equip.weapon) L.weapon = c('weapon') || '#cfd5dd';
   if (c('shield')) L.shield = c('shield');
-  if (P.equip.neck && ITEMS[P.equip.neck].sash) L.sash = ITEMS[P.equip.neck].sash;
+  for (const s of ['cape', 'neck']) if (P.equip[s] && ITEMS[P.equip[s]].sash) L.sash = ITEMS[P.equip[s]].sash;
   return L;
 }
 

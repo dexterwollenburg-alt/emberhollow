@@ -1,4 +1,4 @@
-// Emberhollow - the 24x24 item, tab and skill icons. Built from mock/icons (base.js + part1-8.js) by tools/build-icons.sh: edit the parts there and rebuild.
+// Emberhollow - the 24x24 item, tab and skill icons. Built from mock/icons (base.js + part1-9.js) by tools/build-icons.sh: edit the parts there and rebuild.
 
 // New 24x24 item icons, drawn as pixel maps. Each icon is 24 strings of 24 characters; each character is a colour:
 //   .  empty
@@ -9186,6 +9186,87 @@ ICON24_ADD({
   ] },
 });
 Object.assign(ICON24_FOR, { star_lens: 'star_lens', beeswax_candle: 'beeswax_candle', scented_candle: 'scented_candle', storm_candle: 'storm_candle', glow_candle: 'glow_candle', altar_candle: 'altar_candle', brass_compass: 'brass_compass', tinker_tools: 'tinker_tools', star_notes: 'star_notes', smugglers_ledger: 'smugglers_ledger', dig_journal: 'dig_journal', star_atlas: 'star_atlas', star_chart: 'star_chart', sky_sketch: 'sky_sketch', sealed_scroll: 'sealed_scroll', task_skip: 'task_skip', lute_body: 'lute_body', fiddle_body: 'fiddle_body', harp_frame: 'harp_frame' });
+
+ICON24_ADD({
+  cape: { col: '#8a2a2a', map: [
+    '........................',
+    '..........oYoo..........',
+    '.......555oyyo555.......',
+    '.......555oooo555.......',
+    '........23334333........',
+    '.......2233343334.......',
+    '.......2233343334.......',
+    '.......2233343333.......',
+    '......223234433334......',
+    '......223233433334......',
+    '......223233433334......',
+    '.....2222233433333......',
+    '.....22223334333334.....',
+    '.....22323334333334.....',
+    '.....22323344333334.....',
+    '....2223233443333334....',
+    '....2223233443333334....',
+    '....2222333443333334....',
+    '...222323334433333344...',
+    '...222323333433333334...',
+    '............4...........',
+    '...3333.4444.3333.444...',
+    '........................',
+    '........................',
+  ] },
+  belt: { map: [
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '............l...........',
+    '......lllllllllllll.....',
+    '....llllllll.llllllll...',
+    '...llll...........llll..',
+    '...ll...............ll..',
+    '..lll...............lll.',
+    '...ll...........llllll..',
+    '...LLLl..siiiii.lllllL..',
+    '....LLLlli..I.ilLLLLL...',
+    '......LLLi..I.iLLLoLL...',
+    '.........iiiiii.LLLLL...',
+    '................LLLLL...',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+  ] },
+  trinket: { col: '#8a6a4a', map: [
+    '........................',
+    '........................',
+    '.......t.........T......',
+    '.......tt.......TT......',
+    '........t.......T.......',
+    '.........t.....T........',
+    '..........t...TT........',
+    '..........tt.TT.........',
+    '...........yoo..........',
+    '...........ooo..........',
+    '.........1111223........',
+    '........111112233.......',
+    '.......11111422334......',
+    '.......11144e44334......',
+    '.......1114eze4334......',
+    '......2114eZeee4445.....',
+    '.......2224eee4344......',
+    '.......22244e44445......',
+    '.......33333434455......',
+    '........333344455.......',
+    '.........4444455........',
+    '............5...........',
+    '........................',
+    '........................',
+  ] },
+});
 
 // Point every item (and every skill) at its new icon. Runs once all the item files have loaded (from main.js).
 // An item's icon becomes [key, colour, colour2]: its own entry in ICON24_FOR, else the drawing named after its old
