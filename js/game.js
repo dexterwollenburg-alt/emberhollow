@@ -1334,7 +1334,7 @@ function freeMove(dt, now) {
   else if (freeClear(P.fx + ux, P.fy + uy)) { P.fx += ux; P.fy += uy; }
   else if (freeClear(P.fx + ux, P.fy)) P.fx += ux;
   else if (freeClear(P.fx, P.fy + uy)) P.fy += uy;
-  if (G.sprint && P.energy >= 1) P.energy = Math.max(0, P.energy - 2.7 * dt);
+  if (G.sprint && P.energy >= 1) P.energy = Math.max(0, P.energy - 3.7 * dt);
   P.yaw = Math.atan2(vx, vy); P.dir = dirOf(vx, vy, P.dir); P.movedAt = now;
   lockFace(); // locked on to a monster: keep facing it while you move round it (js/combat.js)
   const tx = Math.round(P.fx), ty = Math.round(P.fy);
@@ -1398,8 +1398,8 @@ function playerTick() {
     if (g && reached(g)) { P.path = []; break; }
   }
   { const moved = P.x !== x0 || P.y !== y0 || (P.free && performance.now() - (P.movedAt || 0) < 700);
-    if (P.running && moved) P.energy = Math.max(0, P.energy - 1.6);
-    else if (!(P.free && G.sprint && moved)) P.energy = Math.min(100, P.energy + (moved ? .35 : .9));
+    if (P.running && moved) P.energy = Math.max(0, P.energy - 2.2);
+    else if (!(P.free && G.sprint && moved)) P.energy = Math.min(100, P.energy + (moved ? .25 : .65));
     if (P.energy >= 10) P.tiredSaid = false;}
   if (g && reached(g)) arrive(g);
   if (P.goal && P.goal.kind === 'mob') {
@@ -1430,7 +1430,7 @@ function fastForward(n) {
   // the rest of the time away you stood idle, but the world went on: the clock moves on, so felled trees, mined rocks,
   // beaten monsters and dropped things come back or go as they would have, fires burn down, and you get your breath back
   const idle = n - done;
-  if (idle > 0 && !(P.goal && P.goal.kind === 'mob')) { G.tick += idle; P.energy = Math.min(100, (P.energy || 0) + idle * .9); P.hp = Math.min(maxHp(), P.hp + Math.floor(idle / (P.prayers.includes('mend') ? 10 : 20))); tick(); }
+  if (idle > 0 && !(P.goal && P.goal.kind === 'mob')) { G.tick += idle; P.energy = Math.min(100, (P.energy || 0) + idle * .65); P.hp = Math.min(maxHp(), P.hp + Math.floor(idle / (P.prayers.includes('mend') ? 10 : 20))); tick(); }
   P.trail = [[P.x, P.y]];
   const gains = SKILLS.filter(s => P.xp[s.id] > before[s.id]).map(s => `${Math.round(P.xp[s.id] - before[s.id]).toLocaleString()} ${s.name} xp`);
   if (done > 20 && gains.length) msg(`While you were away you kept working and gained ${gains.join(', ')}.`, 'quest');

@@ -1,5 +1,5 @@
 {
-  "build": 240,
-  "date": "2026-12-07 00:30",
-  "note": "Sprinting keeps full speed right to the spot, then stops; yellow run-energy circle by the health one: running uses it, walking refills it slowly, standing still faster"
+  "build": 241,
+  "date": "2026-12-07 00:31",
+  "note": "Run energy runs out faster and comes back slower"
 }
