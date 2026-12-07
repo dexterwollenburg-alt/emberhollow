@@ -122,33 +122,42 @@ const UI = {
     t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
   },
   // XP drops, as in the old RuneScape: each gain rises up into the XP counter under the minimap, and the counter ticks
-  // up as it lands. Tap the counter to switch: total XP, the skill you trained last (with a bar to its next level), or
-  // hidden (drops still show). The choice is kept on this phone.
+  // up as it lands. Tap the counter to switch: every skill you are training (the default), total XP, or hidden (drops
+  // still show). The choice is kept on this phone.
+  // Every skill gaining XP gets its own row (a hit gives Attack and Hitpoints: two rows), as many as are going at once.
+  // Each row fades away 10 seconds after that skill's last XP; when none are left the counter is gone too.
   xpMode() { if (this._xpm == null) { try { const v = localStorage.getItem('emberhollow-xpctr'); this._xpm = v == null ? 1 : +v || 0; } catch (e) { this._xpm = 1; } } return this._xpm; },
   xpCounter(pulse) {
     const c = $('#xpctr'); if (!c || !P) return;
-    if (!c.onclick) c.onclick = () => { this._xpm = (this.xpMode() + 1) % 3; try { localStorage.setItem('emberhollow-xpctr', this._xpm); } catch (e) { } this.xpCounter(); msg(['XP counter: total XP.', 'XP counter: your last skill, with a bar to its next level.', 'XP counter hidden. Tap the spot again to bring it back.'][this._xpm], 'dim'); };
-    const m = this.xpMode(), fmt = n => Math.floor(n).toLocaleString('en-GB');
-    c.classList.toggle('off', m === 2);
+    if (!c.onclick) c.onclick = () => { this._xpm = (this.xpMode() + 1) % 3; try { localStorage.setItem('emberhollow-xpctr', this._xpm); } catch (e) { } this.xpCounter(); msg(['XP counter: total XP.', 'XP counter: every skill you are training, each with a bar to its next level.', 'XP counter hidden. Tap the spot again to bring it back.'][this._xpm], 'dim'); };
+    const m = this.xpMode(), fmt = n => Math.floor(n).toLocaleString('en-GB'), act = this.xpAct || (this.xpAct = new Map());
+    c.classList.toggle('off', m === 2); c.classList.toggle('rows', m === 1);
     if (m === 2) { c.innerHTML = ''; return; }
     if (m === 0) { const tot = SKILLS.reduce((a, s) => a + (P.xp[s.id] || 0), 0); c.innerHTML = `<b>Total</b><span>${fmt(tot)}</span>`; c.title = 'Total XP. Tap to switch.'; }
     else {
-      const s = this.xpLast || 'attack', L = baseLvl(s), a = XP_TABLE[L], b = XP_TABLE[L + 1], xp = P.xp[s] || 0, pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (xp - a) / (b - a)));
-      // two lines: the skill and its level, then your XP out of what the next level needs
-      c.innerHTML = `${img(SKILL_ICON[s])}<div class="xl"><b>${SKILL_NAME[s]} level ${L}</b><span>${L >= 99 ? fmt(xp) : fmt(xp) + ' / ' + fmt(b)}</span></div><i style="width:${pc}%"></i>`;
-      c.title = L >= 99 ? `${SKILL_NAME[s]}: ${fmt(xp)} XP, level 99.` : `${SKILL_NAME[s]} level ${L}: ${fmt(b - xp)} XP to level ${L + 1}. Tap to switch.`;
+      // one row per skill: its name and level on top, your XP out of what the next level needs below, a bar along the bottom
+      c.innerHTML = [...act.keys()].map(s => {
+        const L = baseLvl(s), a = XP_TABLE[L], b = XP_TABLE[L + 1], xp = P.xp[s] || 0, pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (xp - a) / (b - a)));
+        return `<div class="xprow${act.get(s).fading ? ' idle' : ''}" data-s="${s}" title="${L >= 99 ? `${SKILL_NAME[s]}: ${fmt(xp)} XP, level 99.` : `${SKILL_NAME[s]} level ${L}: ${fmt(b - xp)} XP to level ${L + 1}.`}">${img(SKILL_ICON[s])}<div class="xl"><b>${SKILL_NAME[s]} level ${L}</b><span>${L >= 99 ? fmt(xp) : fmt(xp) + ' / ' + fmt(b)}</span></div><i style="width:${pc}%"></i></div>`;
+      }).join('');
+      c.title = 'Tap to switch the XP counter.';
     }
-    if (pulse) { c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
+    if (pulse) { const r = m === 1 ? c.querySelector(`.xprow[data-s="${pulse}"]`) : c; if (r && r.classList) { r.classList.remove('hit'); void r.offsetWidth; r.classList.add('hit'); } }
   },
-  // practice: a Tutorial Island drop, worth nothing yet. It is marked Practice, and fades out before it reaches the counter
+  // practice: a Tutorial Island drop, worth nothing yet. It is marked Practice
   xpDrop(skill, amt, practice) {
-    const box = $('#xpdrops'), last = box.lastChild; this.xpLast = skill;
-    // the counter shows while you are gaining XP, and fades away after 10 seconds without any
-    const c = $('#xpctr'); if (c) { c.classList.remove('idle'); clearTimeout(this._xpIdle); this._xpIdle = setTimeout(() => c.classList.add('idle'), 10000); }
+    const box = $('#xpdrops'), last = box.lastChild, act = this.xpAct || (this.xpAct = new Map()), c = $('#xpctr');
+    // this skill's row: add it if new, and (re)start its 10 seconds; the counter as a whole shows while any row is left
+    const was = act.get(skill); if (was) { clearTimeout(was.timer); clearTimeout(was.gone); }
+    const row = { fading: false };
+    row.timer = setTimeout(() => { row.fading = true; this.xpCounter(); row.gone = setTimeout(() => { act.delete(skill); if (!act.size && this.xpMode() === 1 && c) c.classList.add('idle'); this.xpCounter(); }, 800); }, 10000);
+    act.set(skill, row);
+    if (c) { c.classList.remove('idle'); clearTimeout(this._xpIdle); if (this.xpMode() !== 1) this._xpIdle = setTimeout(() => c.classList.add('idle'), 10000); }
+    if (!was || was.fading) this.xpCounter();
     if (last && last.dataset && last.dataset.skill === skill && !!last.dataset.pr === !!practice && performance.now() - last.dataset.t < 250) { last.dataset.amt = +last.dataset.amt + amt; last.lastChild.textContent = '+' + Math.round(last.dataset.amt); return; }
     const d = el('div', 'xpdrop' + (practice ? ' practice' : ''), `${img(SKILL_ICON[skill])}<small>${practice ? 'Practice' : SKILL_NAME[skill]}</small><span>+${Math.round(amt)}</span>`);
     d.dataset.skill = skill; d.dataset.t = performance.now(); d.dataset.amt = amt; if (practice) { d.dataset.pr = 1; d.title = `${SKILL_NAME[skill]} practice: worth this much on the mainland. Nothing here counts towards your levels.`; }
-    box.appendChild(d); setTimeout(() => { d.remove(); this.xpCounter(true); }, 1200);
+    box.appendChild(d); setTimeout(() => { d.remove(); this.xpCounter(skill); }, 1200);
   },
 
   // ----- right-click menu -----
