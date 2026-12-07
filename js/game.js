@@ -192,7 +192,7 @@ function buy(id, q) {
   const price = ITEMS[id].value; let got = 0;
   for (; got < q; got++) {
     if (invCount('coins') < price) { if (!got) msg("You don't have enough coins."); break; }
-    if (!canHold(id)) { msg('Your inventory is full.'); break; }
+    if (!canHold(id) && invCount('coins') !== price) { msg('Your inventory is full.'); break; } // paying with your last coins frees their space
     removeItem('coins', price); addItem(id, 1);
   }
   if (got) { Sfx.play('coin'); qEvent('buy', id); }
@@ -1261,7 +1261,7 @@ function mobsTick() {
       else mobStep(m, Math.sign(dx), Math.sign(dy));
     } else {
       if (m.hp < mobMaxHp(m) && G.tick % 8 === 0) m.hp = Math.min(mobMaxHp(m), m.hp + (actOn() ? ACT_HP : 1));
-      if (home > m.def.wander) mobStep(m, Math.sign(m.sx - m.x), Math.sign(m.sy - m.y));
+      if (home > m.def.wander) { if (!mobStep(m, Math.sign(m.sx - m.x), Math.sign(m.sy - m.y)) && Math.random() < .5) mobStep(m, Math.floor(Math.random() * 3) - 1, Math.floor(Math.random() * 3) - 1); } // blocked on the way home: shuffle aside and try again
       else if (Math.random() < .1) { const a = Math.floor(Math.random() * 3) - 1, b = Math.floor(Math.random() * 3) - 1; if (Math.max(Math.abs(m.x + a - m.sx), Math.abs(m.y + b - m.sy)) <= m.def.wander) mobStep(m, a, b); }
     }
   }
