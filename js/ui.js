@@ -405,20 +405,43 @@ const UI = {
     p.appendChild(el('div', 'hint', 'Tap a combat spell to fight with it (tap again to stop). Runes are sold by Magus Ilse at the Practice Yard.'));
   },
   tab_quests(p) {
-    const done = LESSONS.filter(([sk]) => P.lessons[sk] === 2).length;
-    p.appendChild(el('div', 'sub', `Island lessons <small>${done} / ${LESSONS.length} done</small>`));
-    const ll = el('div', 'lessons');
-    LESSONS.forEach(([sk, who, where, what]) => {
+    // every quest sits in a group that folds open and shut; inside, the ones still to do come first, then the finished ones.
+    // Which groups are open is remembered on this phone. A quest's group is its kind: tut, main or side (side if it has none)
+    if (!this.qOpen) { try { this.qOpen = JSON.parse(localStorage.getItem('emberhollow-qopen')); } catch (e) { } if (!this.qOpen) this.qOpen = { tut: true }; }
+    const lessonRow = ([sk, who, where, what]) => {
       const st = P.lessons[sk] || 0, d = el('div', 'lesson l' + st, `${img(SKILL_ICON[sk])}<div><b>${SKILL_NAME[sk]}</b> <small>${st === 2 ? 'Done' : st ? 'In progress' : ''}</small><br><span>${st === 1 ? what : `${NPCS[who].name} · ${where}`}</span></div>`);
-      d.title = `${NPCS[who].name}, ${where}. ${what}`; ll.appendChild(d);
-    });
-    p.appendChild(ll);
-    p.appendChild(el('div', 'sub', 'Quests'));
-    QUESTS.forEach(q => {
-      if (q.giver && !P.quests[q.id] && !G.npcs.some(n => n.type === q.giver)) return; // its giver is not in this world (yet): nothing to start
+      d.title = `${NPCS[who].name}, ${where}. ${what}`; return d;
+    };
+    const questRow = q => {
       const st = P.quests[q.id] || 0, cls = st === 0 ? 'q0' : st >= q.done ? 'q2' : 'q1';
-      p.appendChild(el('div', 'quest ' + cls, `<b>${q.name}</b><small>${st === 0 ? 'Not started' : st >= q.done ? 'Complete' : 'In progress'}</small><p>${q.text[st]}</p>`));
-    });
+      return el('div', 'quest ' + cls, `<b>${q.name}</b><small>${st === 0 ? 'Not started' : st >= q.done ? 'Complete' : 'In progress'}</small><p>${q.text[st]}</p>`);
+    };
+    // its giver is not in this world (yet): nothing to start, so it is not listed
+    const shown = QUESTS.filter(q => !(q.giver && !P.quests[q.id] && !G.npcs.some(n => n.type === q.giver)));
+    const qst = q => P.quests[q.id] || 0;
+    const groups = [
+      { id: 'lessons', name: 'Island lessons', list: LESSONS, row: lessonRow, done: l => P.lessons[l[0]] === 2, going: l => P.lessons[l[0]] === 1, box: 'lessons' },
+      { id: 'tut', name: 'Tutorial quests', list: shown.filter(q => q.kind === 'tut') },
+      { id: 'main', name: 'Main quests', list: shown.filter(q => q.kind === 'main'), none: 'No main quests yet. They begin on the mainland.' },
+      { id: 'side', name: 'Side quests', list: shown.filter(q => !q.kind || q.kind === 'side'), none: 'No side quests found yet.' },
+    ];
+    for (const g of groups) {
+      const isDone = g.done || (q => qst(q) >= q.done), going = g.going || (q => qst(q) > 0 && qst(q) < q.done), row = g.row || questRow;
+      const fin = g.list.filter(isDone), todo = g.list.filter(x => !isDone(x)).sort((a, b) => going(b) - going(a)), open = !!this.qOpen[g.id];
+      const head = el('button', 'qgroup' + (open ? ' open' : '') + (todo.some(going) ? ' busy' : ''), `<i></i><b>${g.name}</b><small>${fin.length} / ${g.list.length}</small>`);
+      head.setAttribute('aria-expanded', open);
+      head.onclick = () => { this.qOpen[g.id] = !open; try { localStorage.setItem('emberhollow-qopen', JSON.stringify(this.qOpen)); } catch (e) { } this.dirty = true; };
+      p.appendChild(head);
+      if (!open) continue;
+      const body = el('div', 'qbody');
+      if (!g.list.length) body.appendChild(el('div', 'hint', g.none || 'None yet.'));
+      for (const [label, list] of [['To do', todo], ['Completed', fin]]) {
+        if (!list.length) continue;
+        body.appendChild(el('div', 'qsplit', `${label} <small>${list.length}</small>`));
+        const box = el('div', g.box || 'qlist'); list.forEach(x => box.appendChild(row(x))); body.appendChild(box);
+      }
+      p.appendChild(body);
+    }
     p.appendChild(el('div', 'hint', 'Tip: a tap does the first action. Hold your finger on anything to see every option.'));
   },
   tab_opts(p) {

@@ -219,7 +219,7 @@ function objLevel(o) {
 // ---------- linked-skill lessons: three little quests on Tutorial Island where one skill feeds the next ----------
 // Each is a list of steps; a step finishes when its event happens (qEvent, called from addItem, equipItem, eat, the
 // fire catching and a busking tip). They open once First Steps is done, from the giver's Talk-to.
-QUESTS.push({ id: 'grad', name: "The Islander's trial", done: 3, text: ['Finish the island task board, then speak to Harbourmaster Quint on the east dock.',
+QUESTS.push({ id: 'grad', name: "The Islander's trial", kind: 'tut', done: 3, text: ['Finish the island task board, then speak to Harbourmaster Quint on the east dock.',
   'Beat the goblin chief at his hut in Redfang Camp, in the hills to the north-east. Bring food!', 'Bring Harbourmaster Quint something cooked to eat, a bronze bar and some logs.', "Complete! Reward: the Islander's sash, and a place on the first ship to the mainland."] });
 const LINKED = [
   { id: 'ore', name: 'Ore to armour', giver: 'smith', where: 'at the smithy', reward: [['bronze_shield', 1], ['coins', 60]],
@@ -260,7 +260,7 @@ const LINKED = [
 for (const L of LINKED) {
   const who = NPCS[L.giver].name, rw = L.reward.map(([id, n]) => `${n > 1 ? n + ' ' : ''}${ITEMS[id].name.toLowerCase()}`).join(' and ');
   // states: 0 not started, 1..n on step n, n+1 go back to the giver, n+2 done
-  QUESTS.push({ id: L.id, name: L.name, done: L.steps.length + 2, linked: L,
+  QUESTS.push({ id: L.id, name: L.name, kind: 'tut', done: L.steps.length + 2, linked: L,
     text: [`Speak to ${who} ${L.where} to begin (after First Steps).`, ...L.steps.map(s => s[2]), `Go back to ${who} ${L.where}.`, `Complete! Reward: ${rw}.`] });
   // the giver's Talk-to offers the quest, reminds you of the step you're on, and hands over the reward
   const d = NPCS[L.giver], ti = d.opts.indexOf('Talk-to'), talk0 = d.act[ti];
