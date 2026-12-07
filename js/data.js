@@ -135,6 +135,8 @@ const PRAYERS = [
   ['falcon', 'Falcon Aim', 26, 'rng', .1, 30], ['stonewall', 'Stone Wall', 28, 'def', .15, 15], ['titan', 'Titan Strength', 31, 'str', .15, 15], ['eagle', 'Eagle Eye', 34, 'atk', .15, 15],
   ['ward', 'Ward of Iron', 43, 'ward', .5, 10], ['deadeye', 'Deadeye', 44, 'rng', .15, 15],
 ].map(([id, name, lvl, stat, amt, every]) => ({ id, name, lvl, stat, amt, drain: 1 / every }));
+// the colour each kind of prayer glows: the ring and motes round you while it is on, and the prayer pill in the top bar
+const PRAYER_COL = { def: '#9cc0ec', str: '#ff6e4a', atk: '#ffd45a', rng: '#96e06a', mend: '#ffb2cc', ward: '#78b8ff' };
 const PRAYER_TEXT = { def: 'Defence', str: 'Strength', atk: 'Attack', rng: 'Ranged' };
 
 // Thieving: market stalls (by their awning colour) and pockets

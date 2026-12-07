@@ -3618,6 +3618,27 @@ const Render = (() => {
     if (parts.length > 900) parts.splice(0, parts.length - 900);
   }
   function burst(tx, ty, kind, n, col) { burstAt(tx, heightAt(tx, ty), ty, kind, n, col); }
+  // a prayer at work: while one is on, a soft ring of light at your feet with six slow-turning arcs round it, and motes
+  // drifting up, in the prayer's colour (PRAYER_COL). With more than one on, the colour moves from one to the next.
+  // Turning a prayer on sends up a little burst. It fades in and out rather than popping.
+  PK.pray = { cols: ['#ffffff'], vy: [.45, .85], vx: .12, g: -.35, life: 1.4, oy: .05, size: 1.4 };
+  PK.prayon = { cols: ['#ffffff'], vy: [1.2, 2.4], vx: .9, g: 1, life: .9, oy: .3, size: 1.5 };
+  const amat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false });
+  const aura = new THREE.Group(), auraGlow = new THREE.Mesh(new THREE.RingGeometry(.2, .5, 32).rotateX(-Math.PI / 2), amat()), auraArcs = new THREE.Group(), arcMat = amat();
+  for (let i = 0; i < 6; i++) auraArcs.add(new THREE.Mesh(new THREE.RingGeometry(.53, .59, 8, 1, i * Math.PI / 3 + .14, Math.PI / 3 - .28).rotateX(-Math.PI / 2), arcMat));
+  aura.add(auraGlow, auraArcs); aura.renderOrder = 4; aura.visible = false; scene.add(aura);
+  let auraK = 0, auraNext = 0, auraLast = 0; const auraCol = new THREE.Color();
+  function prayAura(now, dt, x, y, z) {
+    const ids = P.prayers || [], want = ids.length ? 1 : 0;
+    auraK += (want - auraK) * Math.min(1, dt * 5); if (auraK < .01 && !want) { aura.visible = false; auraLast = 0; return; }
+    if (ids.length) { const pr = PRAYER_BY[ids[Math.floor(now / 1600) % ids.length]]; auraCol.lerp(new THREE.Color(PRAYER_COL[pr.stat] || '#ffffff'), Math.min(1, dt * 4)); }
+    aura.visible = true; aura.position.set(x, y + .04, z); auraArcs.rotation.y += dt * .7;
+    auraGlow.material.color.copy(auraCol); arcMat.color.copy(auraCol);
+    auraGlow.material.opacity = auraK * (.3 + .1 * Math.sin(now / 420)); arcMat.opacity = auraK * .9;
+    const hex = '#' + auraCol.getHexString(); PK.pray.cols = [hex, '#ffffff']; PK.prayon.cols = [hex, '#ffffff'];
+    if (ids.length > auraLast) burstAt(x, y, z, 'prayon', 18); auraLast = ids.length;
+    if (want && now > auraNext) { auraNext = now + 170; const a = Math.random() * 6.283; burstAt(x + Math.cos(a) * .42, y, z + Math.sin(a) * .42, 'pray', 1); }
+  }
   // the particles are square points in the 3D scene (not on the flat layer over it), so a house in front hides the
   // smoke from a chimney behind it
   const PMAX = 1000, pGeo = new THREE.BufferGeometry(), pPos = new Float32Array(PMAX * 3), pCol = new Float32Array(PMAX * 4), pSz = new Float32Array(PMAX);
@@ -4322,6 +4343,7 @@ const Render = (() => {
       else { px = P.fx; pz = P.fy; }
     }
     const py = P.flags.afloat ? -.14 : heightAt(px, pz), dark = deep();
+    prayAura(now, dt, px, py, pz);
     // the dungeon lies past the east edge of the world: each side is cut away while you are in the other
     renderer.clippingPlanes = dark ? DEEP_CLIP : SURFACE_CLIP;
     camTarget.lerp(new V3(px, py, pz), camTarget.lengthSq() ? Math.min(1, dt * 12) : 1);

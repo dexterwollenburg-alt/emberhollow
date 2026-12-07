@@ -675,3 +675,15 @@ button.on, .skill.on, .qgroup.open, #dialog .choices button:active { background:
 #topbar #runorb::after { background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0) 50%), linear-gradient(90deg, #b88a3a var(--e), #1e1808 var(--e)); }
 #topbar #runorb.on { background: var(--em2); box-shadow: none; }
 #topbar #orb.low { animation: hplow 1s ease-in-out infinite; }
+
+/* the prayer pill in the top bar: bone-white points; while a prayer is on, it fills and glows in that prayer's colour */
+#topbar #prayorb { position: relative; inset: auto; margin: 0; isolation: isolate; border: 0; box-shadow: none; width: 54px; height: 24px; padding: 0 9px 0 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 2px; font: bold 12px var(--serif); line-height: 1; color: #fff; text-shadow: 1px 1px 0 #000, 0 0 3px #000;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); background: #8a6a3a; --e: 100%; --pc: #e8dfcb; }
+#topbar #prayorb::before { content: '\2726'; font-size: 13px; color: #f4ecd8; }
+#topbar #prayorb::after { content: ''; position: absolute; inset: 1px; z-index: -1; clip-path: polygon(6.6px 0, calc(100% - 6.6px) 0, 100% 50%, calc(100% - 6.6px) 100%, 6.6px 100%, 0 50%);
+  background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0) 50%), linear-gradient(90deg, #7a7262 var(--e), #15140f var(--e)); }
+#topbar #prayorb.on { background: var(--pc); animation: praypulse 1.6s ease-in-out infinite; }
+#topbar #prayorb.on::after { background: linear-gradient(rgba(255,255,255,.22), rgba(255,255,255,0) 50%), linear-gradient(90deg, color-mix(in srgb, var(--pc) 70%, #000) var(--e), #15140f var(--e)); }
+#topbar #prayorb.on::before { color: #fff; text-shadow: 0 0 6px var(--pc), 1px 1px 0 #000; }
+@keyframes praypulse { 50% { filter: brightness(1.3) drop-shadow(0 0 4px var(--pc)); } }

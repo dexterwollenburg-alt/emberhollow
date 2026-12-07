@@ -265,10 +265,20 @@ const UI = {
 
   // the yellow circle by the health one: run energy. Kept up to date every frame (main.js), without redrawing the panel
   runOrb() {
-    const r = $('#runorb'); if (!r || !P) return;
+    this.prayOrb(); const r = $('#runorb'); if (!r || !P) return;
     const en = Math.floor(P.energy != null ? P.energy : 100), on = !!((P.runPath || G.sprint) && P.energy >= 1);
     if (r._en === en && r._on === on) return; r._en = en; r._on = on;
     r.textContent = en; r.style.setProperty('--e', en + '%'); r.classList.toggle('on', on);
+  },
+  // the prayer pill beside it: points left, and while a prayer is on it glows in that prayer's colour
+  prayOrb() {
+    const o = $('#prayorb'); if (!o || !P) return;
+    const pm = lvl('prayer'), pp = Math.ceil(P.pp), ids = P.prayers || [], col = ids.length ? PRAYER_COL[PRAYER_BY[ids[ids.length - 1]].stat] : '';
+    if (o._pp === pp && o._col === col && o._pm === pm) return; o._pp = pp; o._col = col; o._pm = pm;
+    if (!o.onclick) o.onclick = () => { this.tab = 'pray'; if (document.body.classList.contains('closed')) this.setPanel(true); this.dirty = true; };
+    o.textContent = pp; o.style.setProperty('--e', Math.max(0, Math.min(100, 100 * P.pp / pm)) + '%');
+    o.classList.toggle('on', !!col); if (col) o.style.setProperty('--pc', col);
+    o.title = ids.length ? `Praying: ${ids.map(id => PRAYER_BY[id].name).join(', ')}. ${pp} of ${pm} points left.` : `Prayer points: ${pp} of ${pm}. Tap for the Prayer tab.`;
   },
   // ----- side panel -----
   refresh() {

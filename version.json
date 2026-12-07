@@ -1,5 +1,5 @@
 {
-  "build": 265,
-  "date": "2026-12-07 04:21",
-  "note": "Fix: prayer change broke loading"
+  "build": 266,
+  "date": "2026-12-07 04:29",
+  "note": "Prayers show on your character, and a prayer pill in the top bar"
 }
