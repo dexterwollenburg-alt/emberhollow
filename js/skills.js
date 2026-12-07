@@ -282,7 +282,7 @@ function castOnItem(i) {
   if (P.pp < sp.pp) { msg('You do not have enough prayer points. Pray at an altar to recharge them.'); UI.castItem = null; UI.dirty = true; return; }
   const it = ITEMS[s.id]; P.pp -= sp.pp;
   if (P.inv[i] && P.inv[i].id === s.id) { if (it.stack) removeItem(s.id, 1); else P.inv[i] = null; } else removeItem(s.id, 1);
-  const coins = Math.max(1, Math.floor(it.value * sp.mult)); giveItem('coins', coins);
+  const coins = payOut(s.id, sp.mult); giveItem('coins', coins);
   addXp('prayer', sp.xp); P.castCd = G.tick + 4; P.kneel = performance.now();
   Sfx.play('coin'); fx(P.x, P.y, 'level', 12, '#e8b923'); msg(`You pray over the ${it.name.toLowerCase()}, and it melts into ${coins} coins.`, 'dim');
   UI.castItem = P.pp >= sp.pp ? sp.id : null; UI.dirty = true;

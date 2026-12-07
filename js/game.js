@@ -187,7 +187,9 @@ function withdraw(bi, q) {
   if (got < want) msg('Your inventory is full.');
   UI.dirty = true;
 }
-const sellPrice = id => ITEMS[id].value > 0 ? Math.max(1, Math.floor(ITEMS[id].value * .4)) : 0;
+// what you are paid for something: a share of its value, but never more than it costs to make from shop goods (priceGuard in main.js)
+const payOut = (id, mult) => { const it = ITEMS[id]; return it.value > 0 ? Math.max(1, Math.floor(Math.min(it.value * mult, it.payCap != null ? it.payCap : Infinity))) : 0; };
+const sellPrice = id => payOut(id, .4);
 function buy(id, q) {
   const price = ITEMS[id].value; let got = 0;
   for (; got < q; got++) {

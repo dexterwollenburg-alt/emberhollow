@@ -79,32 +79,25 @@ const Save = {
   reset() { P = null; localStorage.removeItem(this.KEY); location.reload(); },
 };
 
-// No money for nothing: a thing you can make wholly from goods a shop sells must not be worth more than those goods,
-// or you could buy, make and sell (or transmute) round and round. Shops sell at full value, buy at 40%, and Greater
-// Transmute pays 60%, so the made thing's value is held under what its bought parts cost. Runs over every recipe,
-// a few times so chains settle, and so it also catches anything added later.
-// Crops, mushroom beds, brews, hatching eggs and the larder run on the real clock. If the device clock is put back,
-// nothing should be left waiting longer than it takes from scratch: each timer is held to its own full length.
-function clockGuard() {
-  if (!P) return; const now = Date.now(), F = P.flags;
-  for (const k in P.farm || {}) { const s = P.farm[k]; if (s && s.at > now) s.at = now; }
-  for (const k in F.vats || {}) { const v = F.vats[k], B = typeof BREW !== 'undefined' && BREW[v.id]; if (B) v.at = Math.min(v.at, now + B.mins * 60000); }
-  for (const k in F.beds || {}) { const b = F.beds[k], S = typeof SPORE !== 'undefined' && SPORE[b.id]; if (S) b.at = Math.min(b.at, now + S.mins * 60000); }
-  if (F.hatch && typeof BEASTS !== 'undefined' && BEASTS[F.hatch.id]) F.hatch.at = Math.min(F.hatch.at, now + BEASTS[F.hatch.id].mins * 60000);
-  if (F.larderAt) F.larderAt = Math.min(F.larderAt, now + 10 * 60000);
-}
+// No money for nothing. Things keep their full value (what a shop would charge for them, so the good brews and scrolls
+// stay dear to buy), but anything you can make wholly from goods shops sell (directly, or through other things made
+// that way) never pays back more than those goods cost: selling it, transmuting it and trading it at a post are all
+// held under that (payOut). So you cannot buy, make and sell round and round; making from what you gather or grow is
+// where the money is. Worked out over every recipe at start-up, so it also covers anything added later.
 function priceGuard() {
-  const stock = new Set(Object.values(SHOPS).flatMap(s => s.stock || []));
-  for (let pass = 0; pass < 4; pass++) {
+  const cost = {}; // cheapest cost in shop coins of one, for whatever can be had from shops alone
+  for (const s of Object.values(SHOPS)) for (const id of s.stock || []) if (ITEMS[id]) cost[id] = ITEMS[id].value;
+  for (let pass = 0; pass < 6; pass++) {
     let changed = false;
     for (const r of RECIPES) {
-      if (!r.in || !r.in.length || !r.out || r.station === 'slayshop' || !r.in.every(([id]) => stock.has(id) && ITEMS[id])) continue;
-      const [o, n] = Array.isArray(r.out) ? r.out : [r.out, 1], it = ITEMS[o]; if (!it || o === 'coins') continue;
-      const cost = r.in.reduce((t, [id, k]) => t + ITEMS[id].value * k, 0), cap = Math.max(1, Math.floor(cost * .95 / ((n || 1) * .6)));
-      if (it.value > cap) { it.value = cap; changed = true; }
+      if (!r.in || !r.in.length || !r.out || r.station === 'slayshop' || !r.in.every(([id]) => cost[id] != null)) continue;
+      const [o, n] = Array.isArray(r.out) ? r.out : [r.out, 1]; if (!ITEMS[o] || o === 'coins') continue;
+      const c = r.in.reduce((t, [id, k]) => t + cost[id] * k, 0) / (n || 1);
+      if (cost[o] == null || c < cost[o]) { cost[o] = c; changed = true; }
     }
     if (!changed) break;
   }
+  for (const id in cost) ITEMS[id].payCap = cost[id] * .95;
 }
 function boot() {
   priceGuard();

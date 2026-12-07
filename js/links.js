@@ -151,7 +151,7 @@ const WANTS = {
 const SHOP_STOCK = new Set(Object.values(SHOPS).flatMap(sh => (sh.stock || []).map(x => Array.isArray(x) ? x[0] : x)));
 for (const k in WANTS) WANTS[k] = WANTS[k].filter(id => ITEMS[id] && !SHOP_STOCK.has(id));
 const wantedHere = o => [...new Set(P.inv.filter(s => s && WANTS[o.k] && WANTS[o.k].includes(s.id)).map(s => s.id))];
-const wareCoins = id => Math.round((ITEMS[id].value || 1) * (1.5 + lvl('merchanting') * .004 + lvl('performance') * .002));
+const wareCoins = id => Math.max(1, payOut(id, 1.5 + lvl('merchanting') * .004 + lvl('performance') * .002));
 // you pick each kind of thing to sell from the trading post's menu, so nothing you meant to keep goes by accident
 function sellWares(o, id) {
   const n = invCount(id); if (!n || !wantedHere(o).includes(id)) { msg('You have none of that to sell here.'); return; }
