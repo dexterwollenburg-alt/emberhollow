@@ -756,7 +756,7 @@ function togglePrayer(id) {
   if (P.prayers.includes(id)) P.prayers = P.prayers.filter(x => x !== id);
   else {
     if (lvl('prayer') < p.lvl) { msg(`You need a Prayer level of ${p.lvl} to use ${p.name}.`); return; }
-    if (P.pp < 1) { msg('You have run out of prayer points. Pray at an altar to recharge them.'); return; }
+    if (P.pp <= 0) { // any part of a point left will do: the bar shows points rounded up, so 0.4 reads as 1 msg('You have run out of prayer points. Pray at an altar to recharge them.'); return; }
     P.prayers = P.prayers.filter(x => PRAYER_BY[x].stat !== p.stat); P.prayers.push(id); firstStep('pray'); prayStep('on');
   }
   Sfx.play('blip'); UI.dirty = true;
