@@ -14,7 +14,7 @@ const UI = {
 
   init() {
     const tabs = $('#tabs');
-    const TI = { inv: ['bag'], skills: ['star'], equip: ['sword', '#cfd5dd'], pray: ['prayer'], magic: ['staff', '#7fa8ff'], quests: ['scroll'], opts: ['gear'] };
+    const TI = { inv: ['ui_bag'], skills: ['ui_skills'], equip: ['ui_combat'], pray: ['ui_prayer'], magic: ['ui_magic'], quests: ['ui_quests'], opts: ['ui_menu'] };
     this.TABS.forEach(([id, name]) => { const b = el('button', 'tab', `${img(TI[id])}<span>${name}</span>`); b.title = name; b.dataset.tab = id; b.onclick = () => { this.tab = id; this.resetArmed = false; if (id !== 'inv') this.castItem = null; this.dirty = true; }; tabs.appendChild(b); });
     document.addEventListener('pointerdown', e => { this.held = true; if (!e.target.closest('#ctx')) this.closeMenu(); }, true);
     ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { setTimeout(() => this.held = false, 0); }, true));
@@ -28,7 +28,7 @@ const UI = {
     const touch = matchMedia('(pointer: coarse)').matches;
     const saved = localStorage.getItem('emberhollow-panel');
     this.setPanel(saved ? saved === 'open' : (!touch && innerWidth >= 1000), true);
-    $('#paneltog').innerHTML = img(['bag']);
+    $('#paneltog').innerHTML = img(['ui_bag']);
     $('#paneltog').onclick = () => this.setPanel(document.body.classList.contains('closed'));
     document.addEventListener('keydown', e => { if ((e.key === 'i' || e.key === 'I' || e.key === 'Tab') && !e.ctrlKey && !e.altKey) { e.preventDefault(); this.setPanel(document.body.classList.contains('closed')); } });
     // controls: tap the world to walk and act, or a joystick on the left and an action button on the right

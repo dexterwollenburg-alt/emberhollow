@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Icon sheet</title>
+<style>
+body { margin: 0; background: #1a1716; color: #e8dcc0; font: 12px system-ui, sans-serif; }
+h1 { font: bold 18px Georgia, serif; margin: 12px; color: #ffb04a; }
+h2 { font: bold 14px Georgia, serif; margin: 16px 12px 6px; color: #f0d8b8; border-bottom: 1px solid #4a4440; padding-bottom: 3px; }
+p.note { margin: 0 12px 8px; color: #a89c90; }
+.cards { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px; }
+.card { width: 92px; background: #262220; border: 1px solid #3a3532; border-radius: 4px; padding: 5px; text-align: center; }
+.card.missing { opacity: .45; }
+.card .pair { display: flex; justify-content: center; align-items: center; gap: 4px; }
+.card canvas, .card img { image-rendering: pixelated; }
+.card .old { width: 32px; height: 32px; opacity: .8; }
+.card .new { width: 64px; height: 64px; background: radial-gradient(#2e2a27, #141211); border-radius: 4px; }
+.card b { display: block; font-weight: normal; margin-top: 3px; line-height: 1.2; min-height: 28px; }
+.card i { display: block; color: #8a7e72; font-size: 10px; font-style: normal; }
+.card .err { color: #ff6a4a; font-size: 10px; }
+.slots { display: flex; gap: 4px; padding: 0 12px; flex-wrap: wrap; }
+.slots div { width: 40px; height: 40px; background: linear-gradient(#1c1918, #141211); box-shadow: inset 0 1px 2px #000, inset 0 0 0 1px #2e2a27; display: grid; place-items: center; }
+.slots canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+</style></head><body>
+<h1>Emberhollow icons, 24×24</h1>
+<p class="note">Each card: today's icon (small, left) and the new one (big, right), with the item's number on the sheet. Faded cards have no new icon yet.</p>
+<h2>At phone size, in item slots</h2>
+<div class="slots" id="slots"></div>
+<div id="sections"></div>
+<script src="../../js/data.js?v=sheet"></script>
+<script src="../../js/art.js?v=sheet"></script>
+<script src="items.js?v=1"></script>
+<script src="base.js?v=1"></script>
+<script>
+const parts = ['part1', 'part2', 'part3', 'part4', 'part5', 'part6', 'part7', 'part8'];
+let left = parts.length;
+for (const p of parts) { const s = document.createElement('script'); s.src = p + '.js?t=' + Date.now(); s.onload = s.onerror = () => { if (!--left) build(); }; document.body.appendChild(s); }
+function build() {
+  // tab and skill icons on the sheet
+  Object.assign(ICON24_FOR, { tab_bag: 'ui_bag', tab_star: 'ui_skills', tab_combat: 'ui_combat', tab_prayer: 'ui_prayer', tab_magic: 'ui_magic', tab_quests: 'ui_quests', tab_menu: 'ui_menu',
+    sk_strength: 'ui_strength', sk_defence: 'ui_defence', sk_hitpoints: 'ui_hitpoints', sk_firemaking: 'ui_firemaking', sk_thieving: 'ui_thieving',
+    sk_attack: 'ui_attack', sk_farming: 'ui_farming', sk_slayer: 'ui_slayer', sk_scribing: 'ui_scribing', sk_spelunking: 'ui_spelunking', sk_astronomy: 'ui_astronomy', sk_agility: 'ui_agility' });
+  const T = 'Tabs and skills', at = SHEET_ITEMS.findIndex(r => r[0] === 'sk_thieving') + 1;
+  SHEET_ITEMS.splice(at, 0, ['sk_attack', 'Attack', ['sword', '#cfd5dd'], T], ['sk_agility', 'Agility', ['boots', '#8a5a2b'], T], ['sk_farming', 'Farming', ['sprout'], T], ['sk_slayer', 'Slayer', ['skull'], T],
+    ['sk_scribing', 'Scribing', ['feather'], T], ['sk_spelunking', 'Spelunking', ['rope'], T], ['sk_astronomy', 'Astronomy', ['star'], T]);
+  const FOR = ICON24_FOR;
+  const only = new URLSearchParams(location.search).get('only'), want = only && new Set(only.split(',')), used = new Set();
+  const sections = {}; let num = 0;
+  for (const [id, name, spec, group] of SHEET_ITEMS) {
+    // which new icon this item uses: its own entry in ICON24_FOR, else the same kind of icon as today, in its own colour
+    const f = FOR[id], key = f ? (Array.isArray(f) ? f[0] : f) : spec[0];
+    const col = f && Array.isArray(f) && f[1] ? f[1] : (typeof spec[1] === 'string' && spec[1][0] === '#' ? spec[1] : undefined);
+    const col2 = f && Array.isArray(f) && f[2] ? f[2] : (typeof spec[2] === 'string' && spec[2][0] === '#' ? spec[2] : undefined);
+    ++num; if (want && !want.has(key)) continue; used.add(key);
+    (sections[group] = sections[group] || []).push({ id, name, spec, key, col, col2, n: num });
+  }
+  if (want) for (const k of want) if (!used.has(k) && ICON24[k]) (sections['Not used by an item yet'] = sections['Not used by an item yet'] || []).push({ id: k, name: k, spec: ['coins'], key: k, n: '' });
+  const root = document.getElementById('sections');
+  for (const [g, list] of Object.entries(sections)) {
+    root.insertAdjacentHTML('beforeend', `<h2>${g}</h2>`);
+    const box = document.createElement('div'); box.className = 'cards'; root.appendChild(box);
+    for (const it of list) {
+      const has = !!ICON24[it.key], card = document.createElement('div'); card.className = 'card' + (has ? '' : ' missing');
+      const pair = document.createElement('div'); pair.className = 'pair';
+      try { const o = Art.icon(it.spec); o.className = 'old'; pair.appendChild(o); } catch (e) { }
+      const c = Icon24.draw(it.key, it.col, it.col2); c.className = 'new'; pair.appendChild(c);
+      card.appendChild(pair);
+      const bad = has ? Icon24.check(it.key) : [];
+      card.insertAdjacentHTML('beforeend', `<b>${it.n}. ${it.name}</b><i>${it.key}</i>${bad.length ? `<div class="err">${bad.slice(0, 2).join(', ')}</div>` : ''}`);
+      box.appendChild(card);
+      if (has && document.getElementById('slots').children.length < 40) { const s = document.createElement('div'); s.appendChild(Icon24.draw(it.key, it.col, it.col2)); document.getElementById('slots').appendChild(s); }
+    }
+  }
+}
+</script></body></html>

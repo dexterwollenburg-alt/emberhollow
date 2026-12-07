@@ -456,7 +456,11 @@ const Art = (() => {
     scarf(r, c) { const d = shade(c, -.25); r(3, 2, 10, 2, c); r(2, 4, 2, 3, c); r(12, 4, 2, 3, c); r(3, 7, 10, 2, d); r(3, 2, 10, 1, shade(c, .25)); r(8, 8, 3, 6, c); r(11, 8, 2, 5, d); r(8, 10, 3, 1, d); r(11, 10, 2, 1, c); r(8, 14, 1, 1, c); r(10, 14, 1, 1, c); r(11, 13, 1, 1, d); },
     fist(r) { const c = '#e3b58c'; r(4, 5, 8, 7, c); r(3, 8, 1, 3, c); r(4, 5, 8, 1, shade(c, .3)); for (let x = 6; x < 12; x += 2) r(x, 6, 1, 3, shade(c, -.25)); r(5, 12, 6, 2, '#8a5a2b'); },
   };
-  function icon(spec) { return memo('i' + spec.join(), () => polish(mk(16, 16, r => ICON[spec[0]](r, spec[1], spec[2])))); }
+  // the 24x24 icons (js/icons24.js) where there is one; otherwise the old 16-pixel drawing below
+  function icon(spec) {
+    if (typeof ICON24 !== 'undefined' && ICON24[spec[0]]) { const hx = v => typeof v === 'string' && v[0] === '#' ? v : undefined; return memo('n' + spec.join(), () => Icon24.draw(spec[0], hx(spec[1]), hx(spec[2]))); }
+    return memo('i' + spec.join(), () => polish(mk(16, 16, r => (ICON[spec[0]] || ICON.coins)(r, spec[1], spec[2]))));
+  }
   // Item icons are 16-pixel art, kept blocky: each pixel on the top or left edge is lit, each on the bottom or right edge
   // shaded, then a 1-pixel outline in a deep shade of the colour it touches (not plain black), and a faint drop shadow.
   function polish(src) {

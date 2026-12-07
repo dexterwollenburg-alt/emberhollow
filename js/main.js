@@ -1,4 +1,6 @@
 'use strict';
+// every item file has loaded by now: point items and skills at the new 24x24 icons (js/icons24.js)
+if (typeof useIcons24 === 'function') useIcons24();
 // Emberhollow - saving, start-up and the main loop.
 const Save = {
   KEY: 'emberhollow-save-v1',
