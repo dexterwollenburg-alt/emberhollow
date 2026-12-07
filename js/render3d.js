@@ -773,6 +773,61 @@ const Render = (() => {
     }
     if (list.length) { const sm = new THREE.Mesh(SB.geometry(), SHADOW_ONLY); sm.castShadow = true; sm.receiveShadow = false; sm.renderOrder = -5; parent.add(sm); }
   }
+  // A textured box (a wall tile, a piece round a window) has a material per face, so on its own it is six draws. Boxes
+  // side by side in one group that share a material set are joined into one mesh with a draw per material (the sides
+  // and the tops: two), which takes a busy town from hundreds of wall draws a frame to a few dozen. Each stays in its
+  // own group, so cut-away walls still go as before
+  const _nm = new THREE.Matrix3();
+  function mergeTextured(root) {
+    const parents = []; root.traverse(o => { if (o.children.length > 1) parents.push(o); });
+    for (const par of parents) {
+      const by = new Map();
+      for (const m of par.children) if (m.isMesh && !m.isInstancedMesh && Array.isArray(m.material) && m.geometry.groups.length && !m.children.length) {
+        if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(m); }
+      for (const [mats, list] of by) {
+        // (a box alone in its group, such as a wall tile of the split copy, still goes from six draws to two)
+        if (list.length < 2 && new Set(mats).size === list[0].geometry.groups.length) continue;
+        const uniq = [...new Set(mats)], buf = uniq.map(() => ({ p: [], n: [], u: [] }));
+        for (const m of list) {
+          m.updateMatrix(); _nm.getNormalMatrix(m.matrix);
+          const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, I = g.index;
+          for (const gr of g.groups) { const b = buf[uniq.indexOf(mats[gr.materialIndex])];
+            for (let k = gr.start; k < gr.start + gr.count; k++) { const i = I ? I.getX(k) : k;
+              _rv.fromBufferAttribute(P, i).applyMatrix4(m.matrix); b.p.push(_rv.x, _rv.y, _rv.z);
+              _rv.fromBufferAttribute(N, i).applyMatrix3(_nm).normalize(); b.n.push(_rv.x, _rv.y, _rv.z);
+              b.u.push(U.getX(i), U.getY(i)); } }
+          par.remove(m); g.dispose();
+        }
+        const geo = new THREE.BufferGeometry(); let p = [], n = [], u = [], at = 0;
+        buf.forEach((b, j) => { p = p.concat(b.p); n = n.concat(b.n); u = u.concat(b.u); geo.addGroup(at, b.p.length / 3, j); at += b.p.length / 3; });
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+        const out = new THREE.Mesh(geo, uniq); out.castShadow = list.some(m => m.castShadow); out.receiveShadow = true; par.add(out);
+      }
+      // small flat pieces marked to be joined (window glass, roof slopes and gable ends): those in one group that share a
+      // material and the same set of attributes become one mesh, one draw
+      const same = new Map();
+      for (const m of par.children) if (m.isMesh && m.userData.join && !m.children.length) {
+        const k = m.material.uuid + '|' + Object.keys(m.geometry.attributes).sort().join() + '|' + m.castShadow + m.receiveShadow;
+        if (!same.has(k)) same.set(k, []); same.get(k).push(m); }
+      for (const list of same.values()) {
+        if (list.length < 2) continue;
+        const names = Object.keys(list[0].geometry.attributes), arr = {}; for (const a of names) arr[a] = [];
+        for (const m of list) {
+          m.updateMatrix(); _nm.getNormalMatrix(m.matrix);
+          const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+          for (const a of names) { const A = g.attributes[a], out = arr[a];
+            for (let i = 0; i < A.count; i++) {
+              if (a === 'position') { _rv.fromBufferAttribute(A, i).applyMatrix4(m.matrix); out.push(_rv.x, _rv.y, _rv.z); }
+              else if (a === 'normal') { _rv.fromBufferAttribute(A, i).applyMatrix3(_nm).normalize(); out.push(_rv.x, _rv.y, _rv.z); }
+              else for (let c = 0; c < A.itemSize; c++) out.push(A.array[i * A.itemSize + c]); } }
+          par.remove(m); m.geometry.dispose(); if (g !== m.geometry) g.dispose();
+        }
+        const geo = new THREE.BufferGeometry(); for (const a of names) geo.setAttribute(a, new THREE.Float32BufferAttribute(arr[a], list[0].geometry.attributes[a].itemSize));
+        const out = new THREE.Mesh(geo, list[0].material); out.castShadow = list[0].castShadow; out.receiveShadow = list[0].receiveShadow;
+        out.renderOrder = list[0].renderOrder; out.userData.keepShadow = list.some(m => m.userData.keepShadow); par.add(out);
+      }
+    }
+  }
   // ---------- windows: a real opening through the wall, with a glazed casement set in the middle of its thickness ----------
   const glassMat = new THREE.MeshLambertMaterial({ color: 0xcfe6f7, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide, emissive: 0xffb050, emissiveIntensity: 0 });
   windowMats.push(glassMat);
@@ -795,7 +850,7 @@ const Render = (() => {
       m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; parent.add(m); };
     piece(-.5, .5, y0, sill); piece(-.5, .5, top, y1); piece(-.5, -ow / 2, sill, top); piece(ow / 2, .5, sill, top);
     // the glass, then its frame and glazing bars, all in the middle of the wall's thickness
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow, top - sill), glassMat); glass.position.set(x, (sill + top) / 2, z); if (!alongX) glass.rotation.y = Math.PI / 2; parent.add(glass);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow, top - sill), glassMat); glass.position.set(x, (sill + top) / 2, z); if (!alongX) glass.rotation.y = Math.PI / 2; glass.userData.join = true; parent.add(glass);
     const fc = kind.startsWith('stone') ? '#7d5230' : '#6b4423', bx = (a, y, w, h, d) => alongX ? D.box(fc, x + a, y, z, w, h, d) : D.box(fc, x, y, z + a, d, h, w);
     const fw = .045, cyy = (sill + top) / 2;
     bx(0, sill + fw / 2, ow, fw, .1); bx(0, top - fw / 2, ow, fw, .1); bx(-ow / 2 + fw / 2, cyy, fw, top - sill, .1); bx(ow / 2 - fw / 2, cyy, fw, top - sill, .1);
@@ -923,6 +978,30 @@ const Render = (() => {
   // a second copy is built with every wall tile and tower slice as a piece of its own (split), so the cutaway can lower
   // each piece by itself: the ones on the camera's side of you drop to a low stub, the ones behind you stay up, from
   // any camera angle. K(key, x, z) names the piece a part belongs to and remembers where that piece stands.
+  // what hangs on a shop's peg rails, by its sign: each draws one thing hanging from a peg tip at (x, y, z)
+  const TALL_FURN = new Set(['shelf', 'cupboard', 'rack', 'range', 'furnace', 'fireplace', 'hiderack', 'bunk', 'potshelf', 'dryrack', 'loom']);
+  const hang = (D, x, y, z, w, h, col) => D.box('#c9b98a', x, y - .03, z, .012, .06, .012).box(col, x, y - .06 - h / 2, z, w, h, .04);
+  const PEG_GOODS = {
+    bag: [(D, x, y, z) => D.add(CYL12, '#c9b98a', M(x, y - .14, z, .17, .05, .17, 0, Math.PI / 2)),             // a coil of rope
+      (D, x, y, z) => hang(D, x, y, z, .06, .08, '#6b4423').box('#a8b0b8', x, y - .26, z, .09, .22, .01),         // a saw
+      (D, x, y, z) => hang(D, x, y, z, .1, .14, '#2a2622').box('#ffd890', x, y - .13, z + .01, .07, .08, .07),    // a lantern
+      (D, x, y, z) => hang(D, x, y, z, .14, .12, '#a87a46')],                                                      // a basket
+    meat: [(D, x, y, z) => hang(D, x, y, z, .16, .02, '#3a3a40').add(CYL12, '#2a2a30', M(x, y - .2, z, .16, .02, .16, 0, Math.PI / 2)), // a pan
+      (D, x, y, z) => hang(D, x, y, z, .02, .2, '#8a8a92').add(ICO, '#8a8a92', M(x, y - .28, z, .06, .04, .06)), // a ladle
+      (D, x, y, z) => { for (let i = 0; i < 4; i++) D.add(ICO, i % 2 ? '#d8b878' : '#c8a060', M(x + (i % 2 - .5) * .04, y - .08 - i * .07, z, .06, .06, .06)); }, // onions
+      (D, x, y, z) => hang(D, x, y, z, .04, .04, '#c9b98a').add(ICO, '#a8503a', M(x, y - .22, z, .12, .17, .09))], // a ham
+    shroom: [(D, x, y, z) => { for (let i = 0; i < 5; i++) D.box(['#6a8a3a', '#8aa04a', '#7a6a3a'][i % 3], x + (i - 2) * .02, y - .14, z, .02, .2, .02, 0, 0, (i - 2) * .15); D.box('#c9b98a', x, y - .05, z, .05, .03, .03); }],
+    fish: [(D, x, y, z) => { for (let i = 0; i < 3; i++) D.box('#8a7a5a', x, y - .1 - i * .08, z, .16 - i * .02, .01, .01); D.add(ICO, '#e85a3a', M(x, y - .33, z, .05, .05, .05)); }, // a net with a float
+      (D, x, y, z) => hang(D, x, y, z, .05, .2, '#a8906a')],                                                       // dried fish
+    candle: [(D, x, y, z) => D.box('#c9b98a', x, y - .03, z, .06, .02, .01).box('#f1ede4', x - .03, y - .14, z, .025, .18, .025).box('#f1ede4', x + .03, y - .14, z, .025, .18, .025)],
+    gear: [(D, x, y, z) => D.add(CYL12, '#8a7a5a', M(x, y - .12, z, .13, .02, .13, 0, Math.PI / 2)).add(CYL12, '#6a5a3a', M(x, y - .12, z + .01, .05, .03, .05, 0, Math.PI / 2)), // a gear
+      (D, x, y, z) => hang(D, x, y, z, .03, .22, '#7a7a82'),                                                       // a spanner
+      (D, x, y, z) => D.add(CYL12, '#c87533', M(x, y - .1, z, .12, .02, .12, 0, Math.PI / 2))],                // a coil of wire
+    hide: [(D, x, y, z) => hang(D, x, y, z, .035, .32, '#7a4a26'), (D, x, y, z) => hang(D, x, y, z, .035, .26, '#5a3420')], // straps
+    yarn: [(D, x, y, z) => hang(D, x, y, z, .07, .2, '#c8443a'), (D, x, y, z) => hang(D, x, y, z, .07, .2, '#e8e0d0'), (D, x, y, z) => hang(D, x, y, z, .07, .2, '#3f6aa8')], // skeins
+    sword: [(D, x, y, z) => D.box('#4a4a52', x - .025, y - .14, z, .02, .22, .02, 0, 0, .12).box('#4a4a52', x + .025, y - .14, z, .02, .22, .02, 0, 0, -.12), // tongs
+      (D, x, y, z) => D.add(CYL12, '#5a5a62', M(x, y - .1, z, .12, .025, .12, 0, Math.PI / 2))],               // a horseshoe
+  };
   function buildHouse(b, split = false) {
     const grp = new THREE.Group(), walls = new THREE.Group(), roof = new THREE.Group(), lintel = new THREE.Group(); grp.add(walls);
     const ctr = {}, K = split ? (key, x, z) => { if (!ctr[key]) ctr[key] = [x, z]; return key; } : () => 'all';
@@ -945,6 +1024,7 @@ const Render = (() => {
     const shadeWin = (x, z, y0, y1, alongX, up) => { const sill = y0 + (up ? .18 : .42), top = y1 - (up ? .2 : .36), ow = up ? .44 : .52, sw = (1 - ow) / 2;
       SH.box('#000', x, (y0 + sill) / 2, z, 1, sill - y0, 1).box('#000', x, (top + y1) / 2, z, 1, y1 - top, 1);
       for (const s2 of [-1, 1]) { const o = s2 * (.5 - sw / 2); if (alongX) SH.box('#000', x + o, (sill + top) / 2, z, sw, top - sill, 1); else SH.box('#000', x, (sill + top) / 2, z + o, 1, top - sill, sw); } };
+    const RAILS = [], railGoods = b.sign && !b.level ? PEG_GOODS[b.sign[0]] : null;
     for (const i of b.tiles) {
       const x = i % World.W, y = (i / World.W) | 0;
       if (World.get(x, y) !== T.WALL) continue;
@@ -961,6 +1041,14 @@ const Render = (() => {
       if (win) shadeWin(x, y, 0, WALL_H, alongX, false); else SH.box('#000', x, WALL_H / 2, y, 1, WALL_H, 1);
       wallRelief(sr(fm), x, y, kind, 0, WALL_H, win, false, faceOk, runOn);
       if (kind === 'wood') D.box('#8b8a94', x, .14, y, 1.05, .28, 1.05);
+      // a shop's peg rails: a dark rail at head height on the back wall, hung with the trade's goods (two or three to a
+      // shop, on a plain straight run of wall with the room in front, away from the door and from tall furniture)
+      if (railGoods && alongX && run && !win && !nearDoor && isRoom(x, y + 1) && RAILS.length < 3 && RAILS.every(r => Math.abs(r[0] - x) + Math.abs(r[1] - y) >= 3)) {
+        const o = World.obj(x, y + 1);
+        if (!o || !TALL_FURN.has(o.t)) { RAILS.push([x, y]); const z = y + .5;
+          D.box('#3a2618', x, 1.55, z + .03, .9, .07, .05);
+          for (let k = 0; k < 4; k++) { const px = x - .33 + k * .22; D.box('#2a1a10', px, 1.53, z + .08, .03, .03, .1); railGoods[(k + x) % railGoods.length](D, px, 1.5, z + .12); } }
+      }
       if (h > WALL_H) {
         const upWin = run && !nearDoor && hash(y, x) % 3 === 0;
         if (upWin) shadeWin(x, y, WALL_H, h, alongX, true); else SH.box('#000', x, (WALL_H + h) / 2, y, 1, h - WALL_H, 1);
@@ -1008,7 +1096,7 @@ const Render = (() => {
             mk(geo, cylMat(kd, 0), p.cx, 0, p.cy, g); };
           part(0, 1, y0, sill); part(0, 1, top, y1); part(0, .22, sill, top); part(.78, 1, sill, top);
           const ow = 2 * R * Math.sin(dt * .28), gx = p.cx + Math.sin(mid) * R, gz = p.cy + Math.cos(mid) * R;
-          const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow, top - sill), glassMat); glass.position.set(gx, (sill + top) / 2, gz); glass.rotation.y = mid; hide(tm).add(glass);
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow, top - sill), glassMat); glass.position.set(gx, (sill + top) / 2, gz); glass.rotation.y = mid; glass.userData.join = true; hide(tm).add(glass);
           const fr = new Builder(), fc = '#6b4423', cyy = (sill + top) / 2, put = (a, y, w, h, d) => { const c = Math.cos(mid), sn = Math.sin(mid); fr.box(fc, gx + c * a, y, gz - sn * a, w, h, d, mid); };
           put(0, sill + .02, ow, .045, .1); put(0, top - .02, ow, .045, .1); put(-ow / 2, cyy, .045, top - sill, .1); put(ow / 2, cyy, .045, top - sill, .1); put(0, cyy, .03, top - sill, .06); put(0, cyy, ow, .03, .06);
           fr.box(kd.startsWith('stone') ? '#8b8a94' : '#7d5230', gx, sill - .02, gz, ow + .12, .05, .3, mid); hide(tm).add(fr.mesh());
@@ -1075,7 +1163,7 @@ const Render = (() => {
       if (HD[m]) walls.add(HD[m]);
       parts.push({ c: ctr[m], g, relief, hide: HD[m] || null, cur: 1 });
     }
-    if (split) { walls.position.y = b.level || 0; scene.add(walls); return { grp: walls, parts }; }
+    if (split) { mergeTextured(walls); walls.position.y = b.level || 0; scene.add(walls); return { grp: walls, parts }; }
     // roofs
     const mat = new THREE.MeshLambertMaterial({ map: roofTex(b.roof), transparent: true, side: THREE.DoubleSide });
     const gmat = new THREE.MeshLambertMaterial({ color: baseKind === 'stone' ? 0x9b96a2 : 0xe4d6b2, transparent: true, side: THREE.DoubleSide });
@@ -1084,14 +1172,17 @@ const Render = (() => {
     const under = mat.clone(); under.color.setScalar(.62);
     const clipU = { uFoot: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1, 1, 0, 0)) }, uRf: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } };
     clipMat(mat, clipU); clipMat(under, clipU); clipMat(gmat, clipU);
+    // a porch roof's board is seen only from underneath: from above its face would cover the shingles laid on it
+    // (which face is the underside depends on the way the porch faces, so there is one of each)
+    const porchUnder = [THREE.FrontSide, THREE.BackSide].map(sd => clipMat(Object.assign(under.clone(), { side: sd }), clipU));
     let curP = -1; const marks = [];
     const partAttr = (g, n) => g.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(n).fill(curP), 1));
     const S = { p: [], c: [] }, RC = new Builder(); RC.noFix = true;
     // the roof seen from inside (in the close views): open timber up to the peak, no flat ceiling
     const BM = new Builder(); BM.noFix = true; const beamCol = '#5a3a20', beamDk = '#46301a';
     const capCol = Art.shade(b.roof, -.22), barge = '#4a2e18';
-    const quad = (pts, uv, m2) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals(); partAttr(g, 4); const m = new THREE.Mesh(g, m2 || mat); m.castShadow = m.receiveShadow = true; roof.add(m); };
-    const tri = pts => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); partAttr(g, 3); const m = new THREE.Mesh(g, gmat); m.castShadow = true; roof.add(m); };
+    const quad = (pts, uv, m2) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 1, 2, 1, 3, 2]); g.computeVertexNormals(); partAttr(g, 4); const m = new THREE.Mesh(g, m2 || mat); m.castShadow = m.receiveShadow = true; m.userData.keepShadow = m.userData.join = true; roof.add(m); };
+    const tri = pts => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); partAttr(g, 3); const m = new THREE.Mesh(g, gmat); m.castShadow = true; m.userData.keepShadow = m.userData.join = true; roof.add(m); };
     for (let pi = 0; pi < b.parts.length; pi++) {
       const p = b.parts[pi], H0 = (p.ht || WALL_H) - .05;
       curP = pi; marks.push([S.p.length, RC.p.length, BM.p.length, pi]);
@@ -1159,12 +1250,16 @@ const Render = (() => {
     }
     if (RC.p.length) { const rm = RC.mesh(clipMat(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }), clipU)); tagged(rm.geometry, 1, RC.p.length); roof.add(rm); }
     const beamClip = BM.p.length ? clipMat(new THREE.MeshLambertMaterial({ vertexColors: true }), clipU) : null, beamLen = BM.p.length;
+    // porches and lean-tos are tiled with the same shingles as the house's own roof, in its colour
+    const PS = { p: [], c: [] };
     // a porch: two posts and a sloping roof over the door
     if (b.porch) {
       const q = b.porch, [ox, oz] = b.out, x0 = q.x - .5, x1 = q.x + q.w - .5, z0 = q.y - .5, z1 = q.y + q.h - .5, PB = new Builder();
       const outer = oz > 0 ? z1 : oz < 0 ? z0 : ox > 0 ? x1 : x0;
-      if (oz) { for (const x of [x0 + .08, x1 - .08]) PB.box('#6b4423', x, .6, outer - oz * .08, .1, 1.2, .1); quad([x0 - .1, WALL_H - .1, outer - oz * (q.h + .1), x1 + .1, WALL_H - .1, outer - oz * (q.h + .1), x0 - .1, 1.15, outer + oz * .12, x1 + .1, 1.15, outer + oz * .12], [0, 0, x1 - x0, 0, 0, 1, x1 - x0, 1]); }
-      else { for (const z of [z0 + .08, z1 - .08]) PB.box('#6b4423', outer - ox * .08, .6, z, .1, 1.2, .1); quad([outer - ox * (q.w + .1), WALL_H - .1, z0 - .1, outer - ox * (q.w + .1), WALL_H - .1, z1 + .1, outer + ox * .12, 1.15, z0 - .1, outer + ox * .12, 1.15, z1 + .1], [0, 0, z1 - z0, 0, 0, 1, z1 - z0, 1]); }
+      if (oz) { for (const x of [x0 + .08, x1 - .08]) PB.box('#6b4423', x, .6, outer - oz * .08, .1, 1.2, .1); quad([x0 - .1, WALL_H - .1, outer - oz * (q.h + .1), x1 + .1, WALL_H - .1, outer - oz * (q.h + .1), x0 - .1, 1.15, outer + oz * .12, x1 + .1, 1.15, outer + oz * .12], [0, 0, x1 - x0, 0, 0, 1, x1 - x0, 1], porchUnder[oz > 0 ? 0 : 1]); }
+      else { for (const z of [z0 + .08, z1 - .08]) PB.box('#6b4423', outer - ox * .08, .6, z, .1, 1.2, .1); quad([outer - ox * (q.w + .1), WALL_H - .1, z0 - .1, outer - ox * (q.w + .1), WALL_H - .1, z1 + .1, outer + ox * .12, 1.15, z0 - .1, outer + ox * .12, 1.15, z1 + .1], [0, 0, z1 - z0, 0, 0, 1, z1 - z0, 1], porchUnder[ox > 0 ? 1 : 0]); }
+      if (oz) shingleSlope(PS, b.roof, true, x0 - .1, x1 + .1, outer + oz * .12, 1.15, outer - oz * (q.h + .1), WALL_H - .1);
+      else shingleSlope(PS, b.roof, false, z0 - .1, z1 + .1, outer + ox * .12, 1.15, outer - ox * (q.w + .1), WALL_H - .1);
       const pm = PB.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true })); roof.add(pm);
     } else if (b.out && !b.level) {
       // a lean-to over the door: a shingled board sloping out from the wall on two brackets, wide enough for a few
@@ -1172,13 +1267,18 @@ const Render = (() => {
       const [ox, oz] = b.out, PB = new Builder(), wx = b.dx + ox * .5, wz = b.dy + oz * .5, a = .3, Wd = 2.7, Dp = 1.05, y0 = WALL_H - .1;
       const at = (dd, s) => [wx + ox * dd + (oz ? s : 0), wz + oz * dd + (ox ? s : 0)], rc = b.roof || '#7a4a30';
       { const [cx, cz] = at(Dp / 2, 0), y = y0 - Math.sin(a) * Dp / 2;
-        PB.box(rc, cx, y, cz, oz ? Wd : Dp, .05, oz ? Dp : Wd, 0, oz ? oz * a : 0, ox ? -ox * a : 0);
-        for (let i = 1; i < 4; i++) { const dd = Dp * i / 4, [sx, sz] = at(dd, 0); PB.box(Art.shade(rc, -.18), sx, y0 - Math.sin(a) * dd + .03, sz, oz ? Wd + .02 : .03, .025, oz ? .03 : Wd + .02); }
+        PB.box(Art.shade(rc, -.38), cx, y, cz, oz ? Wd : Dp, .05, oz ? Dp : Wd, 0, oz ? oz * a : 0, ox ? -ox * a : 0);
+        // the boards' top face runs from the wall (y0 + .025) out and down at the slope a; the shingles lie on it
+        { const run = Math.cos(a) * Dp, drop = Math.sin(a) * Dp, [ex, ez] = at(run, 0);
+          if (oz) shingleSlope(PS, rc, true, wx - Wd / 2, wx + Wd / 2, ez, y0 + .02 - drop, wz, y0 + .02);
+          else shingleSlope(PS, rc, false, wz - Wd / 2, wz + Wd / 2, ex, y0 + .02 - drop, wx, y0 + .02); }
         const [fx, fz] = at(Dp, 0); PB.box('#5a3a1e', fx, y0 - Math.sin(a) * Dp - .03, fz, oz ? Wd + .04 : .05, .09, oz ? .05 : Wd + .04);
         const [rx, rz] = at(.03, 0); PB.box('#5a3a1e', rx, y0 + .02, rz, oz ? Wd + .04 : .06, .08, oz ? .06 : Wd + .04); }
       for (const s of [-1, 1]) { const [cx, cz] = at(.32, s * (Wd / 2 - .15)); PB.box('#5a3a1e', cx, y0 - .32, cz, oz ? .07 : .62, .07, oz ? .62 : .07, 0, oz ? -oz * .75 : 0, ox ? ox * .75 : 0); }
       const pm = PB.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true })); roof.add(pm);
     }
+    if (PS.p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(PS.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(PS.c, 3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true })); m.castShadow = m.receiveShadow = true; roof.add(m); }
     grp.add(roof);
     if (b.sign) {
       // a shop sign hanging from an iron bracket fixed to the wall beside the door, facing out into the street. Where the door
@@ -1328,8 +1428,9 @@ const Render = (() => {
       });
       const set = { k, trees, parts, meshes, base: [] };
       trees.forEach((o, i) => {
-        const h = hash(o.x, o.y), s = (.88 + (h % 100) / 360) * 1.6 * (TREE_SIZE[k] || 1), sy = 2;
-        set.base[i] = M(o.x, Math.min(heightAt(o.x - .2, o.y - .2), heightAt(o.x + .2, o.y - .2), heightAt(o.x - .2, o.y + .2), heightAt(o.x + .2, o.y + .2)) - .02, o.y, s * 1.3, s * sy * (.92 + (h >> 8) % 20 / 100), s * 1.3, (h % 628) / 100);
+        // no two the same size: each its own overall size, and on top of that its own height and spread, so a wood mixes tall slim trees with low broad ones
+        const h = hash(o.x, o.y), u = (hash(o.x * 3 + 1, o.y * 5 + 2) % 1000) / 1000, s = (.8 + .45 * (u * u * .6 + u * .4)) * 1.6 * (TREE_SIZE[k] || 1), sy = 2 * (.86 + (hash(o.x + 37, o.y + 11) % 1000) / 1000 * .32), wd = .9 + (hash(o.x + 71, o.y + 53) % 1000) / 1000 * .22;
+        set.base[i] = M(o.x, Math.min(heightAt(o.x - .2, o.y - .2), heightAt(o.x + .2, o.y - .2), heightAt(o.x - .2, o.y + .2), heightAt(o.x + .2, o.y + .2)) - .02, o.y, s * 1.3 * wd, s * sy, s * 1.3 * wd, (h % 628) / 100);
         o._set = set; o._i = i; o._dead = null;
         parts.forEach((pt, j) => meshes[j].setColorAt(i, new THREE.Color(pt.c).multiplyScalar(.92 + ((h >> (j + 3)) % 16) / 100)));
       });
@@ -1757,6 +1858,7 @@ const Render = (() => {
           for (let i = 0; i < 6; i++) B.add(DODE, '#6f6a66', M(x + Math.cos(i) * .32, y + .05, z + Math.sin(i) * .32, .14, .1, .14));
           addFlame(x, y + .05, z, 1); LIGHT_SRC.push([x, y + .45, z, 0xff9040, 2.6]); break;
         case 'torch':
+          if (o.k === 'post') { B.box(woodD, x, y + .7, z, .09, 1.4, .09).box(iron, x, y + 1.4, z, .14, .06, .14).box('#3a2618', x, y + 1.46, z, .1, .08, .1); addFlame(x, y + 1.5, z, .6); LIGHT_SRC.push([x, y + 1.7, z, 0xffa050, 2.6]); break; }
           B.box(woodD, x, y + .62, z + .52, .06, .3, .06).box(iron, x, y + .78, z + .52, .1, .05, .1);
           addFlame(x, y + .78, z + .52, .55); LIGHT_SRC.push([x, y + .9, z + .8, 0xffa050, 2.8]); break;
         case 'table': {
@@ -1839,6 +1941,10 @@ const Render = (() => {
           const hh = .5 + (h % 5) * .32;
           B.box('#8f8c86', x, y + hh / 2, z, 1, hh, 1).box('#a19e98', x - .1, y + hh + .08, z, .7, .16, .8).box('#5f7d3a', x, y + hh + .17, z + .1, .5, .03, .5);
           for (let i = 0; i < 3; i++) B.add(DODE, '#8b8680', M(x + Math.cos(i * 2 + h) * .6, y + .08, z + Math.sin(i * 2 + h) * .6, .26, .18, .24, i));
+          // joined to a neighbouring piece by a low broken run of wall, its top stepped where it has fallen away
+          for (const [a, b] of [[1, 0], [0, 1]]) { const n = World.obj(x + a, z + b); if (!n || n.t !== 'ruin') continue;
+            const hn = .5 + (hash(x + a, z + b) % 5) * .32, top = Math.min(hh, hn) * (.45 + (h % 3) * .12);
+            B.box('#86837d', x + a * .5, y + top / 2, z + b * .5, a ? .5 : .9, top, b ? .5 : .9).box('#9a968f', x + a * .4, y + top + .06, z + b * .4, a ? .26 : .7, .12, b ? .26 : .7, (h % 3) * .1); }
           break;
         }
         case 'fountain': {
@@ -1932,6 +2038,15 @@ const Render = (() => {
             S.add(CYL12, '#8a5a2b', M(x - .2, T + .05, z + .06, .16, .1, .16)); for (let i = 0; i < 4; i++) S.add(ICO, '#5a2a6a', M(x - .23 + (i % 2) * .06, T + .11, z + .03 + (i >> 1) * .06, .05, .05, .05, i));
             S.add(CYL12, '#c9a26b', M(x + .05, T + .02, z + .07, .14, .03, .14)); for (let i = 0; i < 4; i++) S.add(ICO, '#8a5a2a', M(x + .02 + (i % 2) * .05, T + .05, z + .05 + (i >> 1) * .04, .04, .04, .04, i));
           }
+          // a chalk price slate leaning on the counter's front, and spare stock at the stall's foot
+          S.box('#5a3a1e', x + .3, y + .17, z - .35, .26, .32, .03, 0, -.18).box('#2a2c30', x + .3, y + .18, z - .37, .21, .26, .02, 0, -.18);
+          for (let i = 0; i < 3; i++) S.box('#e8e4da', x + .27 + (i % 2) * .03, y + .26 - i * .07, z - .385, .1 + (i % 2) * .04, .015, .01, 0, -.18);
+          if (ware === 'stall_baker') S.add(ICO, '#e8dcc0', M(x - .62, y + .2, z + .05, .3, .38, .28)).box('#c8b898', x - .62, y + .38, z + .05, .1, .06, .1).box('#a87a46', x - .6, y + .06, z + .32, .3, .12, .22).box('#c98a4a', x - .6, y + .15, z + .32, .22, .07, .14);
+          else if (ware === 'stall_trinkets') S.box('#4a3020', x - .6, y + .12, z + .1, .32, .22, .22).box('#c9a23a', x - .6, y + .12, z - .015, .06, .07, .01).box('#3a2618', x - .6, y + .245, z + .1, .34, .04, .24);
+          else if (ware === 'stall_cloth') for (let i = 0; i < 3; i++) S.add(CYL12, ['#8a3a3a', '#e8e0d0', '#6a8ac8'][i], M(x - .62, y + .08 + (i === 2 ? .14 : 0), z - .05 + (i === 2 ? .1 : i * .2), .15, .5, .15, 0, 0, Math.PI / 2));
+          else { S.box('#a8733a', x - .62, y + .14, z + .05, .34, .26, .3).box('#8a5a2b', x - .62, y + .27, z + .05, .36, .03, .32);
+            for (let i = 0; i < 5; i++) S.add(ICO, i % 2 ? '#d33b3b' : '#c83030', M(x - .72 + (i % 3) * .1, y + .31, z - .02 + (i >> 1) * .07, .09, .08, .09, i));
+            S.add(ICO, '#6fb04f', M(x - .6, y + .12, z + .36, .2, .17, .2)).add(ICO, '#8ac86a', M(x - .62, y + .17, z + .36, .12, .1, .12)); }
           (ware === 'stall_fruit' ? S.box('#7d5230', x + .25, y + .64, z + .05, .22, .06, .16) : S).box(woodD, x, y + 1.8, z, .05, .7, .05).add(CONE, '#e8b923', M(x, y + 2.2, z, .08, .1, .08)); break;
         }
         case 'cart': {
@@ -2013,8 +2128,11 @@ const Render = (() => {
           B.box(c, x, y + .42, z - .24, 1, .06, .66, 0, .85).box(Art.shade(c, -.15), x, y + .42, z + .24, 1, .06, .66, 0, -.85).box('#1d181c', x + .5, y + .3, z, .02, .44, .3)
             .box(woodD, x + .52, y + .45, z, .05, .9, .05).box(woodD, x - .52, y + .45, z, .05, .9, .05).box(woodD, x, y + .86, z, 1.16, .05, .05); break;
         }
-        case 'menhir':
-          B.box('#8f8c86', x, y + .55, z, .36, 1.2, .3, h % 3 * .3, 0, (h % 5 - 2) * .04).box('#a19e98', x, y + 1.16, z, .3, .1, .26, h % 3 * .3).box('#5f7d3a', x, y + .12, z, .42, .1, .36, h % 3 * .3); break;
+        case 'menhir': {
+          // in a ring, each stone turns its broad face to the ring's middle (the altar or the old grove's heart)
+          const ctr = [[15, 9], [39, 11]].find(([cx, cz]) => Math.hypot(x - cx, z - cz) < 6.5), r = ctr ? Math.atan2(ctr[0] - x, ctr[1] - z) : h % 3 * .3, w = ctr ? .46 : .36, d = ctr ? .22 : .3;
+          B.box('#8f8c86', x, y + .55, z, w, 1.2, d, r, (h % 5 - 2) * .04, 0).box('#a19e98', x, y + 1.16, z, w - .06, .1, d - .04, r).box('#5f7d3a', x, y + .12, z, w + .06, .1, d + .06, r); break;
+        }
         case 'boulder':
           B.add(DODE, '#8b8680', M(x, y + .22, z, .95, .62, .85, h % 6)).add(DODE, '#7d7873', M(x + .22, y + .14, z + .2, .46, .34, .42, h % 4)).add(DODE, '#6f8a46', M(x - .1, y + .48, z - .05, .5, .1, .45, h % 3)); break;
         case 'log':
@@ -2026,14 +2144,33 @@ const Render = (() => {
             const hk = hh + (h % 7) * .02;
             B.add(CYL, (h + a * 10) % 2 > 1 ? '#7d5230' : '#6b4423', M(x + a, y + hk / 2, z + b, .2, hk, .2)).add(CONE, '#c9a26b', M(x + a, y + hk + .09, z + b, .2, .2, .2));
           }
-          B.box('#a8834a', x, y + .55, z, .66, .05, .66).box('#5a3a1e', x, y + .3, z, .64, .04, .64); break;
+          B.box('#a8834a', x, y + .55, z, .66, .05, .66).box('#5a3a1e', x, y + .3, z, .64, .04, .64);
+          { // joined to the next stake along: pales filling the gap and the rails carried across, so the wall runs unbroken
+            const isS = (a, b) => { const n = World.obj(a, b); return n && n.t === 'stake'; };
+            let nb = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) if (isS(x + a, z + b)) nb++;
+            for (const [a, b] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+              if (!isS(x + a, z + b) || (a && b && (isS(x + a, z) || isS(x, z + b)))) continue; // a diagonal only where no straight join turns the corner
+              const mx = x + a / 2, mz = z + b / 2, my = (y + heightAt(x + a, z + b)) / 2, ang = Math.atan2(a, b), len = Math.hypot(a, b);
+              for (const t2 of [-.15, .15]) { const hk = .95 + ((h >> 3) % 5) * .04, px = mx + a * t2 / len, pz = mz + b * t2 / len;
+                B.add(CYL, '#74502e', M(px, my + hk / 2, pz, .19, hk, .19)).add(CONE, '#c9a26b', M(px, my + hk + .09, pz, .19, .2, .19)); }
+              B.box('#a8834a', mx, my + .55, mz, .05, .05, len * .9, ang).box('#5a3a1e', mx, my + .3, mz, .04, .04, len * .9, ang);
+            }
+            // a gatepost: the last stake before a gap, taller, with a skull on top and a red rag
+            if (nb === 1) B.box(woodD, x, y + .85, z, .16, 1.7, .16).box('#efe8d6', x, y + 1.82, z, .22, .2, .2).box('#20161a', x - .05, y + 1.84, z + .101, .05, .05, .01).box('#20161a', x + .05, y + 1.84, z + .101, .05, .05, .01).box('#efe8d6', x, y + 1.7, z + .05, .14, .05, .12).box('#a83c3c', x + .09, y + 1.4, z + .02, .03, .3, .12, 0, 0, .2);
+          }
+          break;
         case 'gobtower': {
           for (const [a, b] of [[-.36, -.36], [.36, -.36], [-.36, .36], [.36, .36]]) B.box(woodD, x + a, y + 1.1, z + b, .09, 2.2, .09, 0, a * .06, -b * .06);
           B.box('#8a5a2b', x, y + 2.1, z, 1, .08, 1).box(woodD, x, y + .9, z, .8, .05, .05, 0, 0, .9).box(woodD, x, y + .9, z, .05, .05, .8, 0, .9);
           for (const [a, b, w, d] of [[0, -.48, 1, .05], [0, .48, 1, .05], [-.48, 0, .05, 1], [.48, 0, .05, 1]]) B.box('#7d5230', x + a, y + 2.35, z + b, w, .3, d);
           for (const [a, b] of [[-.45, -.45], [.45, -.45], [-.45, .45], [.45, .45]]) B.box(woodD, x + a, y + 2.7, z + b, .05, .9, .05);
           B.add(CONE, '#8a6a40', M(x, y + 3.35, z, 1.4, .6, 1.4, Math.PI / 4)).box('#a83c3c', x + .2, y + 3.85, z, .3, .18, .02).box(woodD, x, y + 3.8, z, .04, .4, .04);
-          for (let i = 0; i < 6; i++) B.box('#a8733a', x + .5, y + .2 + i * .33, z + .55, .32, .04, .05);
+          { // its ladder on the side facing the camp's middle (the nearest camp fire), so the lookouts climb up from inside
+            let fx = 90, fz = 17, fd = 1e9; for (let b = -9; b <= 9; b++) for (let a = -9; a <= 9; a++) { const n = World.obj(x + a, z + b); if (n && n.t === 'fire' && a * a + b * b < fd) { fd = a * a + b * b; fx = x + a; fz = z + b; } }
+            const dx = fx - x, dz = fz - z, sx = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0, sz = sx ? 0 : Math.sign(dz) || 1;
+            for (const s2 of [-1, 1]) B.box(woodD, x + sx * .56 + sz * s2 * .17, y + 1.05, z + sz * .56 + sx * s2 * .17, .05, 2.1, .05);
+            for (let i = 0; i < 6; i++) B.box('#a8733a', x + sx * .56, y + .2 + i * .33, z + sz * .56, sz ? .34 : .05, .04, sx ? .34 : .05);
+          }
           break;
         }
         case 'totem': {
@@ -2455,6 +2592,16 @@ const Render = (() => {
           if (o.t === 'ropedrop') B.add(CYL, '#b8945a', M(x, y + .3, z, .04, 1.2, .04)).box(iron, x, y + .9, z - .3, .1, .1, .1); else B.box('#5a5262', x, y + .4, z, .3, .06, .3).box('#5a5262', x, y + .9, z, .3, .06, .3);
           break;
         case 'cavemouth':
+          if (x < 140) {
+            B.add(DODE, '#6d6872', M(x - .85, y + .8, z - .1, .9, 1.6, 1.1, h % 4)).add(DODE, '#66616b', M(x + .85, y + .75, z - .1, .9, 1.5, 1.1, h % 3)).add(DODE, '#7d7882', M(x, y + 1.6, z - .15, 2.2, .8, 1.3, h % 5))
+              .box('#0d0b10', x, y + .6, z + .25, .9, 1.2, .1);
+            for (const s2 of [-1, 1]) B.box('#6b4423', x + s2 * .5, y + .65, z + .4, .12, 1.3, .12).box('#5a3a1e', x + s2 * .5, y + .04, z + .4, .18, .08, .18);
+            B.box('#7d5230', x, y + 1.33, z + .4, 1.25, .14, .16).box('#5a3a1e', x, y + 1.33, z + .3, 1.1, .1, .1);
+            for (const s2 of [-1, 1]) B.box(iron, x + s2 * .2, y + .03, z + .7, .04, .03, 1.1);
+            for (let i = 0; i < 3; i++) B.box('#5a3a1e', x, y + .015, z + .3 + i * .35, .6, .03, .08);
+            B.box(woodD, x + .62, y + 1.15, z + .52, .04, .2, .04); addFlame(x + .62, y + .98, z + .52, .35); LIGHT_SRC.push([x + .62, y + 1, z + .8, 0xffa050, 1.6]);
+            break;
+          }
           B.add(DODE, '#6d6872', M(x - .45, y + .6, z, .5, 1.2, .9, h % 4)).add(DODE, '#6d6872', M(x + .45, y + .6, z, .5, 1.2, .9, h % 3)).add(DODE, '#7d7882', M(x, y + 1.2, z, 1.3, .5, 1)).box('#0d0b10', x, y + .45, z + .3, .5, .9, .1)
             .box('#6b4423', x - .3, y + .5, z + .42, .06, 1, .06).box('#6b4423', x + .3, y + .5, z + .42, .06, 1, .06).box('#6b4423', x, y + 1, z + .42, .7, .08, .06);
           break;
@@ -2769,6 +2916,8 @@ const Render = (() => {
       B.box(iron, lx - ox * .1, ly + .22, lz - oz * .1, ox ? .22 : .03, .03, oz ? .22 : .03).box(iron, lx, ly + .14, lz, .02, .12, .02).box(iron, lx, ly + .07, lz, .17, .03, .17).box(iron, lx, ly - .1, lz, .15, .03, .15).add(CONE, iron, M(lx, ly + .12, lz, .16, .08, .16));
       L.box('#ffd890', lx, ly - .02, lz, .11, .14, .11); LIGHT_SRC.push([lx + ox * .3, ly, lz + oz * .3, 0xffc070, 1.5, 1]);
     }
+    // fresh water (a pond or the creek, not the sea): grass close by and no beach sand anywhere near
+    const pondAt = (x, z) => { let g = 0; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const t = World.get(x + a, z + b); if (t === T.SAND) return false; if (GRASSY(t) && Math.abs(a) < 3 && Math.abs(b) < 3) g++; } return g > 0; };
     // small ground details: grass tufts, mushrooms in the woods, reeds and lilies on the lake
     for (let z = 0; z < World.H; z++) for (let x = 0; x < 140; x++) {
       const t = World.get(x, z), h = hash(x, z), q = h % 61, y = heightAt(x, z);
@@ -2778,8 +2927,24 @@ const Render = (() => {
       else if (t === T.WATER && x < 98) {
         const d = depth(x, z), lake = x > 38 && x < 78 && z > 66 && z < 90;
         const bank = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => GRASSY(World.get(x + a, z + b)));
-        if (d === 1 && (lake || bank) && h % (lake ? 5 : 4) === 0) for (let i = 0; i < 5; i++) B.box(['#6f8a3a', '#8fa64a', '#556c2c'][i % 3], x - .3 + i * .15, -.1 + .25, z + (i % 2) * .15 - .1, .04, .55 + (i % 3) * .12, .04, 0, (i - 2) * .06);
-        else if (lake && d >= 2 && h % 23 === 0) B.add(CYL12, '#3f8a35', M(x, -.125, z, .42, .02, .42)).box('#f08ab0', x + .08, -.1, z + .05, .08, .05, .08);
+        // reeds in stands, not dotted singly: a stand takes in a few neighbouring bank tiles (a coarse hash picks them) and is
+        // deep and bushy, thick at the bank and thinning out into the water, with a few brown cattail heads
+        const stand = hash(x >> 1, z >> 1) % (lake ? 4 : 3) === 0;
+        if (d === 1 && (lake || bank) && stand) {
+          let bx = 0, bz = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (World.get(x + a, z + b) !== T.WATER) { bx += a; bz += b; }
+          for (let i = 0; i < 12; i++) { const r = ((h >> (i % 9)) % 7) / 7, u = ((h >> (i + 3)) % 9) / 9 - .5, out = .45 - r * .7, px = x + bx * out + (bz ? u : 0) * .9 + (bx ? 0 : 0), pz = z + bz * out + (bx ? u : 0) * .9, hh = .5 + (1 - r) * .35 + (i % 3) * .08, lean = u * .25;
+            B.box(['#6f8a3a', '#8fa64a', '#556c2c'][i % 3], px, -.12 + hh / 2, pz, .05, hh, .05, 0, lean, -lean);
+            if (i % 3 === 0) B.box('#5a3a22', px - Math.sin(-lean) * 0, -.12 + hh - .06, pz, .065, .15, .065, 0, lean, -lean); }
+        }
+        // lily pads in clusters of mixed sizes near the edges, never out in open water; now and then a pink flower
+        else if (d <= 2 && !stand && hash(x >> 1, (z + 1) >> 1) % 5 === 1 && (lake || pondAt(x, z))) {
+          for (let i = 0; i < 2 + h % 3; i++) { const a = i * 2.4 + h % 7, r = .1 + (i % 2) * .22, s2 = .2 + ((h >> i) % 4) * .08;
+            B.add(CYL12, i % 2 ? '#3f7a35' : '#4c8a3e', M(x + Math.cos(a) * r, -.125, z + Math.sin(a) * r, s2, .012, s2)); }
+          if (h % 4 === 1) B.add(ICO, '#f2b8d0', M(x + .05, -.1, z - .05, .09, .06, .09)).add(ICO, '#fff0c0', M(x + .05, -.075, z - .05, .035, .03, .035));
+        }
+        // grey pebbles scattered down the bank into the shallows
+        else if (d === 1 && bank && h % 3 === 0) for (let i = 0; i < 3; i++) { const a = i * 2.1 + h % 5, r = .15 + i * .1;
+          B.add(DODE, ['#8a8680', '#a09a92', '#77736e'][i], M(x + Math.cos(a) * r, -.13, z + Math.sin(a) * r, .1 + (i % 2) * .05, .06, .09, a)); }
       }
     }
     // the dock: plank decking on posts, with a bollard and a coil of rope
@@ -2788,7 +2953,32 @@ const Render = (() => {
       // which way the bridge runs: planks lie across it, railings run along its sides
       const onto = (a, b) => { const q = World.get(a, b); return q === T.BRIDGE || q === T.PATH || q === T.COBBLE; }, ew = onto(x - 1, z) && onto(x + 1, z) || !(onto(x, z - 1) && onto(x, z + 1));
       for (let i = 0; i < 3; i++) ew ? B.box(['#9b6b3c', '#8f6238', '#a87a46'][(x * 3 + i + z) % 3], x - .33 + i * .33, -.02, z, .31, .1, 1.02) : B.box(['#9b6b3c', '#8f6238', '#a87a46'][(z * 3 + i + x) % 3], x, -.02, z - .33 + i * .33, 1.02, .1, .31);
-      for (const d of [-1, 1]) if (World.get(x, z + d) === T.WATER && x % 2 === 0) B.add(CYL, '#5a3a1e', M(x, -.3, z + d * .5, .16, .8, .16)).add(CYL, '#4a2e18', M(x, .1, z + d * .5, .18, .02, .18));
+      // pilings under the edges (dark and weedy where the water washes them), braced across each bay under the deck
+      const wetT = (a, b) => World.get(a, b) === T.WATER;
+      if (ew) for (const d of [-1, 1]) { if (wetT(x, z + d) && x % 2 === 0) B.add(CYL, '#5a3a1e', M(x, -.3, z + d * .5, .16, .8, .16)).add(CYL, '#3a4a2a', M(x, -.18, z + d * .5, .175, .12, .175)).add(CYL, '#4a2e18', M(x, .1, z + d * .5, .18, .02, .18));
+        if (wetT(x, z + d) && x % 2 === 1) B.box('#4a3020', x, -.22, z + d * .5, 1.1, .06, .05, 0, 0, d * .35); }
+      else for (const d of [-1, 1]) { if (wetT(x + d, z) && z % 2 === 0) B.add(CYL, '#5a3a1e', M(x + d * .5, -.3, z, .16, .8, .16)).add(CYL, '#3a4a2a', M(x + d * .5, -.18, z, .175, .12, .175)).add(CYL, '#4a2e18', M(x + d * .5, .1, z, .18, .02, .18));
+        if (wetT(x + d, z) && z % 2 === 1) B.box('#4a3020', x + d * .5, -.22, z, .05, .06, 1.1, 0, d * .35, 0); }
+      // a pier (it ends out in open water): mooring posts up through the deck along its sides, coils of rope, and at its
+      // far end a ladder down into the water and a lantern on a post, lit at night
+      { const wa = (a, b) => World.get(a, b) === T.WATER;
+        const pier = x >= 98 || depth(x + (ew ? 0 : 1), z + (ew ? 1 : 0)) >= 2;
+        // the far end of a pier: open water straight on along its run, deck or land behind
+        const endA = ew ? (wa(x + 1, z) && !wa(x - 1, z) ? -1 : wa(x - 1, z) && !wa(x + 1, z) ? 1 : 0) : 0, endB = ew ? 0 : (wa(x, z + 1) && !wa(x, z - 1) ? -1 : wa(x, z - 1) && !wa(x, z + 1) ? 1 : 0);
+        // (a lantern only on the end tile at the pier's edge; a wide pier's other end tiles just get the ladder's company)
+        const edge = ew ? wa(x, z - 1) || wa(x, z + 1) : wa(x - 1, z) || wa(x + 1, z), alongEdge = ew ? (wa(x, z - 1) ? -1 : 1) : (wa(x - 1, z) ? -1 : 1);
+        if (pier && (endA || endB)) {
+          const a = endA, b = endB, ex = x - a * .5, ez = z - b * .5, sx = b ? 1 : 0, sz = a ? 1 : 0; // the far edge, and across it
+          for (let i = 0; i < 2; i++) B.box('#6b4423', ex - a * .03 + sx * (i ? .2 : -.2), -.25, ez - b * .03 + sz * (i ? .2 : -.2), .05, .9, .05);
+          for (let i = 0; i < 4; i++) B.box('#8a5a2b', ex - a * .04, -.55 + i * .22, ez - b * .04, sx ? .45 : .05, .04, sz ? .45 : .05);
+          const lx = x + sx * .4 * alongEdge - a * .3, lz = z + sz * .4 * alongEdge - b * .3;
+          if (edge) B.box('#4a3020', lx, .55, lz, .08, 1.1, .08).box('#4a3020', lx - a * .14, 1.08, lz - b * .14, a ? .3 : .05, .05, b ? .3 : .05).box('#2a2622', lx - a * .26, .96, lz - b * .26, .13, .03, .13).box('#2a2622', lx - a * .26, .78, lz - b * .26, .12, .03, .12);
+          if (edge) { L.box('#ffd890', lx - a * .26, .87, lz - b * .26, .09, .15, .09); LIGHT_SRC.push([lx - a * .4, .85, lz - b * .4, 0xffc070, 1.4, 1]); }
+        } else if (pier && edge && (x + z) % 3 === 0) {
+          const sd = alongEdge, px = ew ? x : x + sd * .42, pz = ew ? z + sd * .42 : z;
+          B.add(CYL, '#5a3a1e', M(px, .25, pz, .13, .5, .13)).add(CYL, '#4a2e18', M(px, .5, pz, .15, .04, .15)).add(CYL, '#c9b98a', M(px, .32, pz, .145, .05, .145));
+          if ((x + z) % 2 === 0) B.add(CYL12, '#c9b98a', M(px - (ew ? .3 : 0) * sd, .06, pz - (ew ? 0 : .3) * sd, .2, .05, .2)).add(CYL12, '#8a7a58', M(px - (ew ? .3 : 0) * sd, .085, pz - (ew ? 0 : .3) * sd, .09, .02, .09));
+        } }
       // a footbridge over the creek gets railings along both sides
       if (x < 100 && !ew) for (const d of [-1, 1]) if (World.get(x + d, z) !== T.BRIDGE) B.box('#6b4423', x + d * .44, .35, z - .4, .08, .6, .08).box('#6b4423', x + d * .44, .35, z + .4, .08, .6, .08).box('#8a5a2b', x + d * .44, .62, z, .07, .07, 1.02);
       if (x < 100 && ew) for (const d of [-1, 1]) if (World.get(x, z + d) !== T.BRIDGE) B.box('#6b4423', x - .4, .35, z + d * .44, .08, .6, .08).box('#6b4423', x + .4, .35, z + d * .44, .08, .6, .08).box('#8a5a2b', x, .62, z + d * .44, 1.02, .07, .07);
@@ -2834,6 +3024,13 @@ const Render = (() => {
       else if (t === T.GRASS && h % 11 === 2 && grassKind(x, z) === 'upland') { B.add(DODE, '#8d877e', M(x + .2, y + .04, z - .15, .16, .1, .14, h % 6)).add(DODE, '#9d978e', M(x - .15, y + .03, z + .2, .1, .07, .1, h % 4)); for (let i = 0; i < 3; i++) B.add(CONE, ['#a8a85a', '#b8b070', '#8f9a4e'][i], M(x - .1 + i * .1, y + .1, z - .25, .05, .22, .05, 0, (i - 1) * .3)); }
       else if (t === T.SAND && h % 47 === 0) B.box('#a89070', x + .1, y + .04, z, .6, .07, .1, h % 3).box('#8f7860', x + .3, y + .06, z + .05, .2, .04, .06, 1.2);
       else if (t === T.SAND && h % 43 === 5) B.add(ICO, '#f1e4d0', M(x - .2, y + .03, z + .1, .1, .06, .1)).add(ICO, '#e8b0a0', M(x + .15, y + .03, z - .2, .08, .05, .08));
+      // seashells on the sand near the water: a ribbed scallop, a pointed whelk, or broken bits
+      else if (t === T.SAND && h % 17 === 3 && [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => World.get(x + a, z + b) === T.WATER)) {
+        const a = (h >> 4) % 628 / 100, kind = (h >> 3) % 3, px = x + ((h >> 6) % 5 - 2) * .12, pz = z + ((h >> 9) % 5 - 2) * .12, col = ['#f3e6d2', '#e8c4a8', '#f0d8c8', '#e6dccb'][(h >> 2) % 4];
+        if (kind === 0) for (let i = 0; i < 5; i++) B.box(i % 2 ? col : Art.shade(col, -.12), px + Math.cos(a + (i - 2) * .3) * .06, y + .025, pz + Math.sin(a + (i - 2) * .3) * .06, .035, .03, .13, -(a + (i - 2) * .3) + Math.PI / 2);
+        else if (kind === 1) B.add(CONE, col, M(px, y + .04, pz, .07, .2, .07, a, 0, Math.PI / 2 - .2)).add(ICO, Art.shade(col, -.15), M(px - Math.cos(a) * .05, y + .04, pz, .07, .06, .07));
+        else B.box(col, px, y + .015, pz, .08, .02, .05, a).box(Art.shade(col, -.1), px + .12, y + .015, pz - .06, .05, .02, .04, a + 1);
+      }
       // a few rocks stand out of the open sea
       else if (t === T.WATER && depth(x, z) >= 4 && h % 173 === 0) B.add(DODE, '#6f6a66', M(x, -.25, z, 1.3, 1.2, 1.1, h % 6)).add(DODE, '#7d7873', M(x + .4, -.3, z + .3, .7, .8, .7, h % 4)).add(DODE, '#e8eef2', M(x - .1, .28, z, .3, .06, .3));
     }
@@ -2867,18 +3064,28 @@ const Render = (() => {
     const d = (c, k) => Art.shade(c, k), boots = L.boots || '#4a3020';
     let hh = 0; for (const ch of (L.hair || '') + S + sh + (L.pants || '')) hh = (hh * 31 + ch.charCodeAt(0)) >>> 0;
     // legs: a thigh from the hip, and below the knee a shin and a boot
-    const leg = () => {
-      const th = part(new Builder().box(L.pants, 0, -.1, 0, .115, .215, .13).box(d(L.pants, -.08), 0, -.19, .002, .112, .03, .128), 0, 0, 0, mat);
+    const leg = sx => {
+      const tb = new Builder().box(L.pants, 0, -.1, 0, .115, .215, .13).box(d(L.pants, -.08), 0, -.19, .002, .112, .03, .128);
+      // a skirt in two halves, one hung from each thigh so it swings with the leg instead of the leg poking through it;
+      // each flares a little toward its hem, which falls to mid-shin
+      if (L.skirt) { const sk = L.skirt, inn = -sx * .004; tb.box(sk, inn, -.07, 0, .158, .16, .19).box(sk, inn, -.21, .004, .166, .14, .215).box(d(sk, -.12), inn, -.285, .006, .168, .025, .218); }
+      const th = part(tb, 0, 0, 0, mat);
       const kn = part(new Builder().box(L.pants, 0, -.055, 0, .106, .12, .122).box(d(boots, .14), 0, -.115, .004, .122, .03, .135)
         .box(boots, 0, -.17, .018, .118, .09, .17).box(d(boots, -.15), 0, -.205, .1, .118, .03, .03).box(d(boots, -.3), 0, -.216, .02, .12, .01, .18), 0, -.2, 0, mat);
       th.add(kn); return [th, kn];
     };
-    const [legL, knL] = leg(), [legR, knR] = leg(); legL.position.set(-.075, HIP, 0); legR.position.set(.075, HIP, 0);
+    const [legL, knL] = leg(-.075), [legR, knR] = leg(.075); legL.position.set(-.075, HIP, 0); legR.position.set(.075, HIP, 0);
     // the body, from the hips up (the torso turns and leans at the hips)
-    const body = new Builder().box(L.pants, 0, .02, 0, .27, .1, .17).box(L.belt || '#4a3020', 0, .075, 0, .285, .04, .185).box('#e8b923', 0, .075, .095, .045, .035, .01)
+    const body = new Builder().box(L.skirt || L.pants, 0, .02, 0, L.skirt ? .3 : .27, .1, L.skirt ? .19 : .17).box(L.belt || '#4a3020', 0, .075, 0, .285, .04, .185).box('#e8b923', 0, .075, .095, .045, .035, .01)
       .box(d(sh, -.1), 0, .108, 0, .282, .03, .178).box(sh, 0, .15, 0, .26, .1, .165).box(sh, 0, .245, .004, .31, .13, .19)
       .box(d(sh, -.16), 0, .2, .1, .018, .17, .01).box(d(sh, .08), -.165, .3, 0, .07, .05, .17).box(d(sh, .08), .165, .3, 0, .07, .05, .17)
       .box(d(sh, .16), 0, .318, .004, .2, .02, .198).box(S, 0, .345, 0, .085, .05, .085); // collar (standing just proud of the chest, so the two faces never fight), neck
+    // a woman's chest, kept blocky: a shelf of shirt standing out from the chest, a shaded underside and a faint line down its middle
+    if (L.bust) body.box(sh, 0, .228, .112, .25, .085, .05).box(d(sh, -.14), 0, .188, .11, .24, .012, .04).box(d(sh, -.1), 0, .232, .1375, .012, .05, .002);
+    // a waistcoat: two fronts open down the middle over the shirt, a back, and three buttons down one front
+    if (L.vest) { const v = L.vest; body.box(v, -.09, .2, .1, .12, .21, .012).box(v, .09, .2, .1, .12, .21, .012).box(v, 0, .2, -.1, .3, .21, .012).box(v, -.158, .2, 0, .012, .21, .17).box(v, .158, .2, 0, .012, .21, .17);
+      for (let k = 0; k < 3; k++) body.box('#c9a23a', -.04, .26 - k * .05, .107, .018, .018, .006); }
+    if (L.apron) body.box(L.apron, 0, .06, .1, .24, .3, .01);
     if (L.ribs) body.box('#2a2622', 0, .26, .1, .24, .025, .01).box('#2a2622', 0, .19, .1, .22, .025, .01).box('#cfcbbf', 0, .22, .101, .05, .2, .01);
     // the Islander's sash: a band from the left shoulder to the right hip, front and back, with a gold knot
     // (it runs over the left shoulder: down the chest and down the back to the right hip, joined by a strap over the top)
@@ -2920,7 +3127,20 @@ const Render = (() => {
     // (under a helmet only the beard below its rim shows: the moustache would poke through the face of it)
     if (L.beard) { head.box(L.beard, 0, .03, .1, .2, .09, .035).box(L.beard, 0, -.02, .095, .13, .06, .045); if (!L.helm) head.box(d(L.beard, .1), 0, .066, .121, .09, .018, .015); }
     if (L.mask) head.box('#2a2a33', 0, .07, .107, .21, .09, .02);
-    if (L.hat) head.box(L.hat, 0, .235, 0, .36, .03, .34).add(CONE, L.hat, M(0, .39, -.02, .26, .3, .26)).add(CONE, Art.shade(L.hat, -.15), M(0, .56, -.07, .12, .12, .12, 0, -.4)).box('#e8b923', 0, .26, 0, .25, .03, .24);
+    // a hat of the look's kind: a pointed cone (the default, for star-readers and the like), a wide straw brim, a peaked
+    // cap, a cook's puffed hat, a headscarf knotted at the back, or a red toadstool cap with white spots; and a feather
+    if (L.hat) { const c = L.hat;
+      switch (L.hatKind) {
+        case 'brim': head.box(c, 0, .25, 0, .44, .022, .42).box(c, 0, .3, -.005, .24, .1, .23).box(d(c, -.3), 0, .27, -.005, .245, .025, .235).box(d(c, .1), 0, .352, -.005, .2, .01, .19); break;
+        case 'cap': head.box(c, 0, .27, -.005, .245, .08, .235).box(d(c, .1), 0, .315, -.01, .21, .02, .2).box(d(c, -.2), 0, .245, .135, .2, .02, .08, 0, -.15).box('#c9a23a', 0, .265, .119, .04, .03, .006); break;
+        case 'chef': head.box(c, 0, .265, 0, .24, .06, .23).add(ICO, c, M(0, .35, 0, .3, .18, .29)).box(d(c, -.1), 0, .292, 0, .245, .01, .235); break;
+        case 'scarf': head.box(c, 0, .26, -.01, .25, .075, .24).box(c, 0, .18, -.11, .25, .14, .04).box(c, -.118, .19, -.02, .02, .1, .18).box(c, .118, .19, -.02, .02, .1, .18)
+          .box(d(c, -.15), 0, .2, -.14, .07, .05, .03).box(d(c, -.15), .02, .13, -.145, .04, .09, .015, 0, 0, .3); break;
+        case 'toadstool': head.add(ICO, c, M(0, .3, -.01, .42, .2, .4)).box('#f1ede4', 0, .25, -.01, .3, .03, .29);
+          for (const [a, b] of [[-.1, .1], [.08, .12], [.13, -.06], [-.12, -.08], [0, -.15], [.02, .03]]) head.box('#f4f1e8', a, Math.abs(a) + Math.abs(b) < .1 ? .38 : .35, b, .05, .02, .05); break;
+        default: head.box(c, 0, .235, 0, .36, .03, .34).add(CONE, c, M(0, .39, -.02, .26, .3, .26)).add(CONE, Art.shade(c, -.15), M(0, .56, -.07, .12, .12, .12, 0, -.4)).box('#e8b923', 0, .26, 0, .25, .03, .24);
+      }
+      if (L.feather) head.box(L.feather, .13, .36, -.05, .02, .2, .05, 0, -.5, -.35); }
     if (L.helm) head.box(L.helm, 0, .125, 0, .25, .26, .24).box(d(L.helm, .3), 0, .26, 0, .19, .03, .17).box('#15121a', 0, .13, .121, .17, .03, .01).box('#15121a', 0, .085, .121, .035, .07, .01).box(d(L.helm, -.2), 0, .02, .02, .26, .03, .25);
     if (L.crown) { head.box('#e8b923', 0, .25, 0, .245, .045, .23); for (const [a, b] of [[-.1, .1], [.1, .1], [-.1, -.1], [.1, -.1], [0, .11]]) head.box('#e8b923', a, .29, b, .035, .05, .03); head.box('#7fd8ea', 0, .25, .118, .045, .035, .01); }
     const headG = part(head, 0, .355, 0, mat);
@@ -3106,11 +3326,51 @@ const Render = (() => {
       }
     });
   }
+  // People and animals are built of many small pieces, each on its own joint (hips, knees, elbows, head, eyes), and
+  // every piece was a draw of its own: a busy street cost a couple of hundred. The pieces that share a material are
+  // joined into one skinned mesh with each vertex tied rigidly to the piece it came from, so the joints move them
+  // exactly as before, for one draw. The old pieces stay (hidden) as the joints' handles. Pieces shown and hidden on
+  // their own (mouth shapes, weapons, shields, held tools) stay as they are.
+  const _rigM = new THREE.Matrix4(), _rigI = new THREE.Matrix4();
+  function rigModel(m) {
+    const root = m.root, keep = new Set();
+    for (const k of ['weapon', 'bowG', 'shieldG', 'tool', 'umbG', 'roll', 'markS', 'instG']) if (m[k] && m[k].traverse) m[k].traverse(o => keep.add(o));
+    const shown = o => { for (let p = o; p && p !== root; p = p.parent) if (!p.visible || (p.parent && p.parent.userData.v)) return false; return true; };
+    const by = new Map();
+    root.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || keep.has(o) || o.children.length || Array.isArray(o.material) || o.morphTargetInfluences || !shown(o)) return;
+      const k = o.material.uuid + '|' + Object.keys(o.geometry.attributes).sort().join() + '|' + o.castShadow;
+      if (!by.has(k)) by.set(k, []); by.get(k).push(o); });
+    root.updateMatrixWorld(true); _rigI.copy(root.matrixWorld).invert();
+    for (const list of by.values()) {
+      if (list.length < 2) continue;
+      const names = Object.keys(list[0].geometry.attributes), arr = {}, si = [], sw = [], box = new THREE.Box3();
+      for (const a of names) arr[a] = [];
+      list.forEach((o, b) => {
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
+        _rigM.multiplyMatrices(_rigI, o.matrixWorld);
+        for (const a of names) { const A = g.attributes[a], out = arr[a]; for (let i = 0; i < A.count; i++) for (let c = 0; c < A.itemSize; c++) out.push(A.getComponent(i, c)); }
+        for (let i = 0, P = g.attributes.position; i < P.count; i++) { si.push(b, 0, 0, 0); sw.push(1, 0, 0, 0); box.expandByPoint(_rv.fromBufferAttribute(P, i).applyMatrix4(_rigM)); }
+        if (g !== o.geometry) g.dispose();
+        o.visible = false;
+      });
+      const geo = new THREE.BufferGeometry();
+      for (const a of names) geo.setAttribute(a, new THREE.Float32BufferAttribute(arr[a], list[0].geometry.attributes[a].itemSize));
+      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+      const sk = new THREE.SkinnedMesh(geo, list[0].material);
+      sk.castShadow = list[0].castShadow; sk.receiveShadow = list[0].receiveShadow; sk.bindMode = THREE.AttachedBindMode; // (its own placement is undone, so each joint places its piece in the world)
+      // each piece's own matrix places its vertices, so the bind pose needs no inverse (identity)
+      sk.bind(new THREE.Skeleton(list, list.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+      // (for culling: the pose's bounds, with room for limbs swinging out)
+      sk.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); sk.boundingSphere.radius += .5;
+      root.add(sk);
+    }
+  }
   let playerKey = '';
   function modelOf(e) {
     let m = models.get(e);
     if (e === P) { const k = JSON.stringify(playerLook()); if (k !== playerKey && m) { scene.remove(m.root); m = null; } playerKey = k; }
-    if (!m) { m = modelFor(e); if (e === P) markSeen(m.root); m.ent = e; m.root.userData.ent = e; m.yaw = dirYaw(e.dir); scene.add(m.root); models.set(e, m); }
+    if (!m) { m = modelFor(e); rigModel(m); if (e === P) markSeen(m.root); m.ent = e; m.root.userData.ent = e; m.yaw = dirYaw(e.dir); scene.add(m.root); models.set(e, m); }
     return m;
   }
   function toolMesh(item) {
@@ -3201,6 +3461,22 @@ const Render = (() => {
   // ---------- camera ----------
   const ZOOMS = [0, 11, 9, 7.4, 6.1, 5, 4.1];
   const touchy = !matchMedia('(pointer: fine)').matches;
+  // Cheap shadows (phones): the sun's shadow map holds only what stands still (buildings, trees, rocks, props) and is
+  // redrawn only when it has to be: when the view has moved a couple of tiles (the shadow square is pinned to a grid
+  // and a little bigger than needed, so it can lag behind you), when the sun has crept on, and now and then for doors,
+  // felled trees and cut-away walls. People and animals throw a soft round blob under their feet instead, which costs one
+  // draw for all of them. A computer keeps full shadows redrawn every frame
+  let cheapShadows = touchy; const SH_SNAP = 2, shAnchor = new V3(1e9, 0, 0), shDir = new V3(); let shAge = 0;
+  const BLOBS = 160, _bm = new THREE.Matrix4();
+  const blobMat = new THREE.MeshBasicMaterial({ color: 0x140e08, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    alphaMap: (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 2, 16, 16, 16);
+      g.addColorStop(0, '#fff'); g.addColorStop(.55, '#bbb'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })() });
+  const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), blobMat, BLOBS);
+  blobs.frustumCulled = false; blobs.renderOrder = 2; blobs.count = 0; blobs.visible = false; scene.add(blobs);
+  // (in cheap shadows people and animals stay out of the shadow map: their shadows would freeze between redraws)
+  // (run before every redraw, which is rare, so tools and gear picked up since are caught too)
+  function noEntShadows() { for (const m of models.values()) m.root.traverse(o => { o.castShadow = false; }); }
+  function setCheapShadows(on) { cheapShadows = on; shAnchor.x = 1e9; if (!on) for (const m of models.values()) m.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); resize(); }
   const zSaved = +localStorage.getItem('emberhollow-zoom');
   let zoom = zSaved >= 1 && zSaved <= 6 ? zSaved : 3, userZoom = zSaved >= 1 && zSaved <= 6, pixel = ({ '0': 0, fine: 1 })[localStorage.getItem('emberhollow-pixel')] ?? 2, W = 1, H = 1, dpr = 1;
   const ELEV = 52 * Math.PI / 180, camOff = new V3();
@@ -3300,7 +3576,7 @@ const Render = (() => {
     // the sun's shadows only need to cover what the overhead view can see, plus a margin for long evening shadows cast
     // from just off screen: zoomed in that is a much smaller square than the old fixed 36 tiles, so far fewer things are
     // drawn into the shadow map each frame. A phone gets a smaller map too (the square is smaller, so it stays as sharp)
-    { const hh = ZOOMS[zoom], half = Math.min(18, Math.hypot(hh * 1.75, hh * W / H) + 2.5), ms = touchy || H < 500 ? 1024 : 2048;
+    { const hh = ZOOMS[zoom], half = Math.min(18 + SH_SNAP, Math.hypot(hh * 1.75, hh * W / H) + 2.5 + (cheapShadows ? SH_SNAP : 0)), ms = touchy || H < 500 ? 1024 : 2048;
       Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half }); sun.shadow.camera.updateProjectionMatrix();
       if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
   }
@@ -4360,7 +4636,7 @@ const Render = (() => {
       if (view === 'first' && !(Combat.on && Combat.lockOn && lockOk(Combat.lock))) { const fx = -Math.cos(camYaw), fz = -Math.sin(camYaw); P.yaw = Math.atan2(fx, fz); P.dir = dirOf(fx, fz, P.dir); }
     }
     updateSky();
-    sun.position.copy(camTarget).add(sky.dir); sun.target.position.copy(camTarget);
+    if (!cheapShadows) { sun.position.copy(camTarget).add(sky.dir); sun.target.position.copy(camTarget); }
     const cover = updateWeather(now, view === 'iso' ? camTarget.x : cam.position.x, view === 'iso' ? camTarget.y : cam.position.y, view === 'iso' ? camTarget.z : cam.position.z, dark);
     waterMesh.visible = !dark; // (the open sea reaches under the caves, out east)
     if (dark) { skyDome.visible = false; scene.background = CAVE_BG; hemi.intensity = .38; hemi.color.set(0xdcebff); hemi.groundColor.set(0x5c4a30); sun.intensity = 0; scene.fog = null; }
@@ -4684,6 +4960,18 @@ const Render = (() => {
       if (sweep && !live.has(e)) { scene.remove(m.root); m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); models.delete(e); }
     }
 
+    // blob shadows under people and animals (cheap shadows only), fainter as the sun weakens or hides behind cloud
+    blobs.count = 0;
+    if (cheapShadows && sun.intensity > .05) {
+      // (each blob leans a little away from the sun, the way a real shadow falls)
+      const sl = Math.hypot(sky.dir.x, sky.dir.z) || 1, ox = -sky.dir.x / sl * .12, oz = -sky.dir.z / sl * .12;
+      for (const m of models.values()) { if (!m.root.visible || !m.root.parent || blobs.count >= BLOBS) continue;
+        const r = m.root, s = (r.scale.x || 1) * (m.blob || .34);
+        _bm.makeScale(s, 1, s).setPosition(r.position.x + ox * s * 3, r.position.y + .025, r.position.z + oz * s * 3); blobs.setMatrixAt(blobs.count++, _bm); }
+      blobs.instanceMatrix.needsUpdate = true; blobMat.opacity = .5 * Math.min(1, sun.intensity / 2);
+    }
+    blobs.visible = blobs.count > 0;
+
     // ground markers
     hoverMesh.visible = !!hover && !UI.mode;
     if (hover) hoverMesh.position.set(hover[0], heightAt(hover[0], hover[1]) + .03, hover[1]);
@@ -4717,7 +5005,15 @@ const Render = (() => {
     // the sun's shadow map is redrawn by hand: on a phone every other frame (the world stands still, and a walker's shadow
     // a frame behind can't be seen), on a computer every frame; never for the little face in the chat box
     renderer.shadowMap.autoUpdate = false;
-    if (!touchy || frameNo % 2 === 0) renderer.shadowMap.needsUpdate = true;
+    if (!cheapShadows) { sun.position.copy(camTarget).add(sky.dir); sun.target.position.copy(camTarget); renderer.shadowMap.needsUpdate = true; }
+    else {
+      const ax = Math.round(camTarget.x / SH_SNAP) * SH_SNAP, az = Math.round(camTarget.z / SH_SNAP) * SH_SNAP;
+      _rv.copy(sky.dir).normalize();
+      if (ax !== shAnchor.x || az !== shAnchor.z || Math.abs(camTarget.y - shAnchor.y) > 1 || _rv.dot(shDir) < .99996 || ++shAge > 45) {
+        shAnchor.set(ax, camTarget.y, az); shDir.copy(_rv); shAge = 0; noEntShadows();
+        sun.position.copy(shAnchor).add(sky.dir); sun.target.position.copy(shAnchor); renderer.shadowMap.needsUpdate = true;
+      }
+    }
     if (view === 'iso' && frameNo % 30 === 0) stampStencil();
     renderer.render(scene, cam);
     // a faint outline of the player shows through trees and walls in front of them
@@ -5101,8 +5397,11 @@ const Render = (() => {
   let staticMesh;
   function init() {
     buildHeights(); buildGround(); buildGrass(); buildCobbles(); World.buildings.forEach(b => buildHouse(b)); buildCaveWalls(); buildTrees(); buildRocks(); staticMesh = buildStatics();
-    // flat panels (floors, glass, boards) throw next to no shadow but cost a draw in every shadow pass: they cast none
-    scene.traverse(o => { if (o.isMesh && o.castShadow && o.geometry.attributes.position && o.geometry.attributes.position.count <= 6) o.castShadow = false; });
+    mergeTextured(scene);
+    // flat panels (floors, glass, boards) throw next to no shadow but cost a draw in every shadow pass: they cast none.
+    // Roof gable ends and the roofs of porches are flat too, but the sun would shine straight through a roof without
+    // them, so those keep theirs (keepShadow)
+    scene.traverse(o => { if (o.isMesh && o.castShadow && !o.userData.keepShadow && o.geometry.attributes.position && o.geometry.attributes.position.count <= 6) o.castShadow = false; });
     // textured wall boxes (six draws each in every shadow pass): in each group they share, their shadows are cast by one
     // merged block that draws nothing on screen; it sits in the same group, so a cut-away wall takes its shadow with it
     const groups = []; scene.traverse(o => { if (o.children && o.children.length > 1) groups.push(o); });
@@ -5313,7 +5612,7 @@ const Render = (() => {
     });
   }
 
-  return { get walls() { return wallMode; }, setWalls(m) { if (wallsSet) wallsSet(m); }, get renderer() { return renderer; }, get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get pitch() { return camPitch; }, set pitch(v) { camPitch = v; }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get walls() { return wallMode; }, setWalls(m) { if (wallsSet) wallsSet(m); }, get renderer() { return renderer; }, get cheapShadows() { return cheapShadows; }, set cheapShadows(v) { setCheapShadows(!!v); }, get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get pitch() { return camPitch; }, set pitch(v) { camPitch = v; }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;

@@ -213,7 +213,9 @@ const World = (() => {
     cput(86, 13, 'totem'); cput(95, 21, 'totem');
     cput(84, 14, 'tent', '#7a4a3a'); cput(85, 21, 'tent', '#6a7a3a'); cput(97, 17, 'tent', '#7a6a3a');
     cput(87, 23, 'cage'); cput(92, 20, 'drum'); cput(95, 16, 'rack');
-    cput(83, 19, 'bonepile'); cput(89, 11, 'bonepile'); cput(97, 19, 'bonepile');
+    cput(83, 19, 'bonepile'); cput(89, 11, 'bonepile'); cput(97, 19, 'bonepile'); cput(86, 20, 'bonepile');
+    // torches on poles inside the wall, lighting the camp at night
+    cput(84, 17, 'torch', 'post'); cput(88, 13, 'torch', 'post'); cput(96, 19, 'torch', 'post'); cput(92, 22, 'torch', 'post');
     cput(83, 16, 'banner', '#a83c3c'); cput(83, 20, 'banner', '#a83c3c'); cput(88, 23, 'banner', '#a83c3c'); cput(92, 23, 'banner', '#a83c3c');
     cput(87, 11, 'crate'); cput(88, 11, 'barrel'); cput(96, 20, 'crate');
     // Mudfoot Camp, a smaller, scruffier camp by the south-east shore, its stake wall half fallen down
@@ -804,10 +806,34 @@ const World = (() => {
       need('sandpit', 'dune', 4, (x, y) => !wetBy(x, y));
     }
     // --- doorways: nothing may stand in or in front of a door, and every door gets a path to the nearest road ---
+    // roads in the southern town put right by hand: [tiles made path, tiles given back to the grass]
+    for (const [on, off] of [
+      // east of Moon Lake the lake path ran down to nothing, with a stub into the back of the scribe's house: it now runs straight on down to the east road
+      [[[75, 89], [75, 90], [75, 91], [75, 92], [75, 93], [75, 94], [75, 95], [75, 96], [75, 97], [75, 98], [75, 99], [75, 100], [75, 101]],
+       [[70, 89], [71, 89], [72, 89], [70, 90], [71, 90], [69, 91], [70, 91], [71, 91]]],
+      // the herbalist's hut: the path from the north ran into its side; it comes down to the dirt before its door instead
+      [[[29, 96], [29, 97], [30, 97], [30, 98], [31, 98]], [[30, 94], [30, 95], [30, 96]]],
+      // the gem cutter's: the road down from the town ended at its side wall; it carries on round to the dirt in front
+      [[[36, 124], [36, 125], [36, 126], [35, 127], [34, 127]], []],
+    ]) {
+      for (const [x, y] of off) if (get(x, y) === T.PATH) set(x, y, T.GRASS);
+      for (const [x, y] of on) { const t = get(x, y); if (t === T.WATER || t === T.WALL || t === T.WOOD || t === T.STONE) continue; set(x, y, T.PATH); const o = objs[idx(x, y)]; if (o && (DECOR.has(o.t) || o.t === 'tree' || o.t === 'bush')) objs[idx(x, y)] = null; }
+    }
+    // the path networks: a door's path must reach a real road (a network of 200 tiles or more), not stop at a stub in the grass
+    const roadNet = new Int32Array(W * H).fill(-1), netSize = [];
+    { const isR = t => t === T.PATH || t === T.COBBLE || t === T.BRIDGE;
+      for (let y = 0; y < H; y++) for (let x = 0; x < 140; x++) { const s0 = idx(x, y); if (roadNet[s0] >= 0 || !isR(ter[s0])) continue;
+        const id = netSize.length, st = [s0]; roadNet[s0] = id; let n = 0;
+        while (st.length) { const c = st.pop(), cx = c % W, cy = (c / W) | 0; n++;
+          for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + a, ny = cy + b; if (nx < 0 || nx >= 140 || !inb(nx, ny)) continue; const m = idx(nx, ny); if (roadNet[m] < 0 && isR(ter[m])) { roadNet[m] = id; st.push(m); } } }
+        netSize.push(n); } }
+    const onRoad = i => roadNet[i] >= 0 && netSize[roadNet[i]] >= 200;
+    const servedDoors = new Set([idx(33, 126)]); // the gem cutter's west door: the fixed road above serves it
     for (const b of buildings) {
       if (!b.door) continue;
       const ins = (x, y) => b.tiles.has(idx(x, y));
       for (const [DX, DY] of [[b.dx, b.dy], ...(b.door2 ? [b.door2] : [])]) {
+        if (servedDoors.has(idx(DX, DY))) continue;
         const [ox, oy] = !ins(DX + 1, DY) ? [1, 0] : !ins(DX, DY + 1) ? [0, 1] : !ins(DX - 1, DY) ? [-1, 0] : [0, -1];
         const fx = DX + ox, fy = DY + oy;
         objs[idx(DX, DY)] = null; objs[idx(fx, fy)] = null;
@@ -818,7 +844,7 @@ const World = (() => {
         const from = new Map([[idx(fx, fy), -1]]), q = [idx(fx, fy)]; let hit = -1;
         for (let h = 0; h < q.length && hit < 0; h++) {
           const c = q[h], cx = c % W, cy = (c / W) | 0;
-          if (c !== q[0] && isRoad(get(cx, cy))) { hit = c; break; }
+          if (c !== q[0] && (onRoad(c) || isRoad(get(cx, cy)) && Math.abs(cx - fx) + Math.abs(cy - fy) > 30)) { hit = c; break; }
           if (Math.abs(cx - fx) + Math.abs(cy - fy) > 30) continue;
           for (const [ax, ay] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
             const nx = cx + ax, ny = cy + ay, n = idx(nx, ny);
@@ -826,7 +852,7 @@ const World = (() => {
             from.set(n, c); q.push(n);
           }
         }
-        if (isRoad(get(fx, fy)) && hit < 0) continue;
+        if (onRoad(idx(fx, fy)) || isRoad(get(fx, fy)) && hit < 0) continue;
         for (let c = hit < 0 ? idx(fx, fy) : from.get(hit); c >= 0; c = from.get(c)) {
           const x = c % W, y = (c / W) | 0;
           if (!isRoad(get(x, y))) set(x, y, Math.hypot(x - 56, y - 47) < 13 ? T.COBBLE : T.PATH);
@@ -913,6 +939,16 @@ const World = (() => {
     // --- places: separate maps you step into (js/places.js holds where each way leads) ---
     // the ways in, on the island, and the ways back out, in each place
     put(50, 54, 'way', 'cellar_down'); put(66, 10, 'way', 'grotto_in');
+    // a trodden path from the mine's mouth to the nearest road, over the quarry's rock if need be and round the ore rocks
+    { const f0 = idx(66, 11), from = new Map([[f0, -1]]), q = [f0]; let hit = -1;
+      for (let h = 0; h < q.length && hit < 0; h++) { const c = q[h], cx = c % W, cy = (c / W) | 0;
+        if (onRoad(c)) { hit = c; break; }
+        // wander a little, as a trodden track does: the four ways are tried in an order that shifts from place to place
+        const dirs = [[0, 1], [1, 0], [-1, 0], [0, -1]], r = (cx * 7 + cy * 13) % 4; for (let i = 0; i < 4; i++) { const [ax, ay] = dirs[(i + r) % 4];
+          const nx = cx + ax, ny = cy + ay, n = idx(nx, ny), t = get(nx, ny);
+          if (nx >= 140 || !inb(nx, ny) || from.has(n) || t === T.WATER || t === T.WALL || t === T.CAVE || t === T.VOID || objs[n] && !DECOR.has(objs[n].t)) continue;
+          from.set(n, c); q.push(n); } }
+      for (let c = hit; c >= 0; c = from.get(c)) { const t = ter[c]; if (t !== T.PATH && t !== T.COBBLE && t !== T.BRIDGE) ter[c] = T.PATH; if (objs[c] && DECOR.has(objs[c].t)) objs[c] = null; } }
     // the Village Cellars, under the inn: a stone cellar of barrels and crates, a storeroom, rats, and a spare vat
     {
       rect(144, 140, 10, 7, T.STONE); rect(155, 141, 4, 5, T.STONE); set(154, 143, T.STONE);
