@@ -415,11 +415,9 @@ const UI = {
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
     btn('Pixel look: ' + ['Off', 'Fine', 'Chunky'][Render.pixel], () => { Render.setPixel((Render.pixel + 2) % 3); this.dirty = true; });
     btn('Atmosphere: ' + (Render.post ? 'On' : 'Off'), () => { Render.setPost(!Render.post); this.dirty = true; });
-    { const V = ['iso', 'third', 'first'], N = { iso: 'From above (classic fights)', third: 'Over the shoulder (action fights)', first: 'First person (action fights)' };
-      btn('View: ' + N[Render.view], () => { Render.setView(V[(V.indexOf(Render.view) + 1) % 3]); UI.dirty = true; }); }
     if (Combat.on) btn('Auto-fight: ' + (Combat.auto ? 'On' : 'Off'), () => Combat.setAuto(!Combat.auto));
     if (Combat.on) btn('Lock-on: ' + (Combat.lockOn ? 'On' : 'Off'), () => Combat.setLock(!Combat.lockOn));
-    btn('Save now', () => { Save.save(); msg('Game saved.'); });
+    btn('Save now', () => { if (Save.save()) msg('Game saved.'); });
     btn(this.resetArmed ? 'Really erase everything? Tap again' : 'Start over (erase save)', () => { if (this.resetArmed) Save.reset(); else { this.resetArmed = true; this.dirty = true; } }).classList.toggle('danger', this.resetArmed);
     if (isApp()) p.appendChild(el('div', 'hint', 'Running as an installed app.'));
     else if (installEvt) btn('Install as an app', () => installApp());

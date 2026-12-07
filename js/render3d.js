@@ -3201,7 +3201,8 @@ const Render = (() => {
   // ---------- camera ----------
   const ZOOMS = [0, 11, 9, 7.4, 6.1, 5, 4.1];
   const touchy = !matchMedia('(pointer: fine)').matches;
-  let zoom = 3, userZoom = false, pixel = ({ '0': 0, fine: 1 })[localStorage.getItem('emberhollow-pixel')] ?? 2, W = 1, H = 1, dpr = 1;
+  const zSaved = +localStorage.getItem('emberhollow-zoom');
+  let zoom = zSaved >= 1 && zSaved <= 6 ? zSaved : 3, userZoom = zSaved >= 1 && zSaved <= 6, pixel = ({ '0': 0, fine: 1 })[localStorage.getItem('emberhollow-pixel')] ?? 2, W = 1, H = 1, dpr = 1;
   const ELEV = 52 * Math.PI / 180, camOff = new V3();
   // the camera's angle round you, saved between games: 45 degrees (from the south-east, looking north-west) is the classic view
   const savedYaw = localStorage.getItem('emberhollow-yaw');
@@ -3303,7 +3304,8 @@ const Render = (() => {
       Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half }); sun.shadow.camera.updateProjectionMatrix();
       if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
   }
-  function setZoom(z) { zoom = Math.max(1, Math.min(6, z)); userZoom = true; resize(); }
+  // (your zoom is remembered for next time)
+  function setZoom(z) { zoom = Math.max(1, Math.min(6, z)); userZoom = true; try { localStorage.setItem('emberhollow-zoom', zoom); } catch (e) { /* blocked */ } resize(); }
   // zooming in a close view moves the camera nearer your shoulder (or further back)
   function zoomBy(d) {
     if (view === 'iso') { setZoom(zoom + d); return; }

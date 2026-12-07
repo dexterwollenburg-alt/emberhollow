@@ -1,5 +1,5 @@
 {
-  "build": 253,
-  "date": "2026-12-07 02:38",
-  "note": "Lights in the distance: zoomed right out, every lamp, lantern and fire on screen lights up its surroundings (32 lights instead of 10, those on screen first and those indoors last), street lamps burn brighter and reach further, and still no shadows"
+  "build": 254,
+  "date": "2026-12-07 02:44",
+  "note": "Saving and menus: Start over no longer brings the old game back from its backup; if the game cannot save (storage full or blocked) it now tells you, and Save now only says saved when it did; your zoom is remembered; the phone's Back button closes the open menu, map, shop, bank or bag instead of leaving the game; the leftover View option (PC camera modes) is gone"
 }

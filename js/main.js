@@ -10,14 +10,26 @@ const Save = {
     else if (g && g.kind === 'obj' && g.auto) resume = { k: 'g', x: g.obj.x, y: g.obj.y };
     else if (a && a.kind === 'make') resume = { k: 'm', id: a.r.id, left: a.left, x: a.obj.x, y: a.obj.y };
     const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, pp: P.pp, prayers: P.prayers, ammo: P.ammo, lessons: P.lessons, farm: P.farm, spell: P.spell, energy: Math.round(P.energy), resume, sound: Sfx.on, music: Music.on };
-    if (this.other) return; // another copy of the game took over this save (see claim below): leave it alone
-    if (localStorage.getItem(this.KEY + '-owner') !== this.id) { this.lost(); return; }
+    if (this.other) return false; // another copy of the game took over this save (see claim below): leave it alone
+    if (localStorage.getItem(this.KEY + '-owner') !== this.id) { this.lost(); return false; }
+    // a second copy, refreshed every ten minutes from a save that reads properly, in case the main one is ever spoiled
+    // (if there is no room for it, the main save still comes first)
     try {
-      // a second copy, refreshed every ten minutes from a save that reads properly, in case the main one is ever spoiled
       const old = localStorage.getItem(this.KEY), bak = this.read(localStorage.getItem(this.KEY + '-bak'));
       if (old && (!bak || Date.now() - (bak.t || 0) > 10 * 60000) && this.read(old)) localStorage.setItem(this.KEY + '-bak', old);
-      localStorage.setItem(this.KEY, JSON.stringify(d));
-    } catch (e) { /* storage full or blocked */ }
+    } catch (e) { /* no room for the backup */ }
+    const json = JSON.stringify(d);
+    try { localStorage.setItem(this.KEY, json); }
+    catch (e) {
+      // full: clear the spare copies kept from a spoiled save and the backup, and try once more
+      try { localStorage.removeItem(this.KEY + '-broken'); localStorage.removeItem(this.KEY + '-bak'); localStorage.setItem(this.KEY, json); }
+      catch (e2) {
+        if (!this.failSaid) { this.failSaid = true; msg('Your game could not be saved: this browser will not let it store anything (storage may be full, or blocked in private browsing). Progress from now on may be lost when you close it.', 'bad'); }
+        return false;
+      }
+    }
+    if (this.failSaid) { this.failSaid = false; msg('Saving works again.', 'quest'); }
+    return true;
   },
   // Only one copy of the game may write the save. The newest one to start claims it; any older copy still open
   // (another tab or window) stops saving and pauses, so it can never write old progress over new.
@@ -82,7 +94,8 @@ const Save = {
     }
     return true;
   },
-  reset() { P = null; localStorage.removeItem(this.KEY); location.reload(); },
+  // (the backup goes too, or the next start would bring the old game back from it)
+  reset() { P = null; for (const k of ['', '-bak', '-broken']) try { localStorage.removeItem(this.KEY + k); } catch (e) { /* blocked */ } location.reload(); },
 };
 
 // Crops, mushroom beds, brews, hatching eggs and the larder run on the real clock. If the device clock is put back,
@@ -154,6 +167,7 @@ function boot() {
   clockGuard(); setInterval(clockGuard, 60000);
   window.addEventListener('storage', e => { if (e.key === Save.KEY + '-owner' && e.newValue !== Save.id) Save.lost(); });
   setInterval(() => Save.save(), 8000);
+  backButton();
   document.addEventListener('visibilitychange', () => { if (document.hidden) Save.save(); });
   window.addEventListener('pagehide', () => Save.save());
   requestAnimationFrame(frame);
@@ -222,3 +236,31 @@ wantSideways();
 document.addEventListener('pointerup', wantSideways, { once: true, capture: true });
 // boot() is called by js/render3d.js once the 3D view has loaded.
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// The phone's Back button (or a swipe back) closes whatever is open (a menu, the world map, a shop or the bank, the bag)
+// instead of leaving the game. While something is open the page keeps one extra step in its history for Back to use
+// up; with nothing open, Back leaves as usual. (A conversation is never cut short: Back waits until it ends.)
+function backButton() {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const open = () => { const ctx = $('#ctx'), map = $('#bigmap');
+    if (ctx && !ctx.hidden) return () => UI.closeMenu();
+    if (map && !map.hidden) return () => { const x = $('#bigmap .x'); if (x) x.click(); else map.hidden = true; };
+    if (UI.dlg) return 'wait';
+    if (UI.mode) return () => UI.closeModal();
+    if (touch && !document.body.classList.contains('closed')) return () => UI.setPanel(false);
+    return null; };
+  let armed = false;
+  let dropping = false;
+  setInterval(() => {
+    if (dropping) return; const o = open();
+    if (!armed && o) { try { history.pushState({ eh: 1 }, ''); armed = true; } catch (e) { /* not allowed */ } }
+    // closed some other way (its X, or tapping the world): give the spare step back, so the next Back is not wasted
+    else if (armed && !o && history.state && history.state.eh) { armed = false; dropping = true; history.back(); }
+  }, 250);
+  window.addEventListener('popstate', () => {
+    if (dropping) { dropping = false; return; }
+    armed = false; const f = open();
+    if (f === 'wait') { try { history.pushState({ eh: 1 }, ''); armed = true; } catch (e) { /* not allowed */ } return; }
+    if (f) f();
+  });
+}
