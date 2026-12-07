@@ -137,6 +137,14 @@ const UI = {
     m.style.top = Math.max(2, Math.min(y, innerHeight - r.height - 2)) + 'px';
   },
   closeMenu() { $('#ctx').hidden = true; },
+  // a slot's option menu: right-click, or hold a finger on it (the tap that follows the hold is ignored)
+  hold(d, opts) {
+    d.oncontextmenu = e => { e.preventDefault(); this.menu(e.clientX, e.clientY, opts()); };
+    let timer, shown = false;
+    d.ontouchstart = e => { const t = e.touches[0]; shown = false; timer = setTimeout(() => { shown = true; this.pressed = performance.now(); this.menu(t.clientX, t.clientY, opts()); }, 450); };
+    d.ontouchmove = () => clearTimeout(timer);
+    d.ontouchend = () => { clearTimeout(timer); if (shown) this.pressed = performance.now(); }; // however long the hold, the tap on lifting is ignored
+  },
 
   // ----- dialogue -----
   talk(name, lines, done) { this.closeModal(); this.dlg = { name, lines, i: 0, done }; this.showLine(); },
@@ -198,11 +206,17 @@ const UI = {
       head.innerHTML = '<b>Bank of Emberhollow</b>';
       body.appendChild(this.qtyBar([1, 5, 10, 1e9]));
       const grid = el('div', 'grid');
-      P.bank.forEach((b, i) => { const s = this.slot(ITEMS[b.id].icon, b.n, ITEMS[b.id].name); s.onclick = () => withdraw(i, this.qty); grid.appendChild(s); });
+      P.bank.forEach((b, i) => {
+        const it = ITEMS[b.id], s = this.slot(it.icon, b.n, it.name), nm = { name: it.name, col: '#ffa94a' };
+        s.onclick = () => { if (performance.now() - this.pressed < 700) return; withdraw(i, this.qty); };
+        this.hold(s, () => [1, 5, 10, 1e9].map(k => ({ label: 'Withdraw-' + (k > 1e6 ? 'All' : k), ...nm, fn: () => withdraw(i, k) })).concat([{ label: 'Examine', ...nm, fn: () => msg(itemDesc(it)) }]));
+        grid.appendChild(s);
+      });
       if (!P.bank.length) grid.appendChild(el('div', 'hint', 'Your bank is empty.'));
       body.appendChild(grid);
       const all = el('button', 'wide', 'Deposit whole inventory'); all.onclick = () => depositAll();
-      body.appendChild(all); body.appendChild(el('div', 'hint', 'Tap an item in your bag to deposit it. Tap an item here to take it out.'));
+      const worn = el('button', 'wide', 'Deposit worn items'); worn.onclick = () => depositWorn();
+      body.appendChild(all); body.appendChild(worn); body.appendChild(el('div', 'hint', 'Tap an item in your bag to deposit it. Tap an item here to take it out.'));
     } else if (this.mode === 'handbook') {
       head.innerHTML = "<b>Adventurer's Handbook</b>";
       for (const [h, lines] of HANDBOOK) { body.appendChild(el('div', 'sub', h)); const ul = el('ul', 'hb'); for (const l of lines) ul.appendChild(el('li', '', l)); body.appendChild(ul); }
@@ -210,7 +224,10 @@ const UI = {
       head.innerHTML = `<b>${this.shop.name}</b>`;
       body.appendChild(this.qtyBar([1, 5, 10]));
       const grid = el('div', 'grid shop');
-      this.shop.stock.forEach(id => { const it = ITEMS[id], s = this.slot(it.icon, 1, it.name); s.appendChild(el('span', 'price', it.value)); s.onclick = () => buy(id, this.qty); s.oncontextmenu = e => this.menu(e.clientX, e.clientY, [{ label: 'Examine', name: it.name, col: '#ffa94a', fn: () => msg(itemDesc(it)) }]); grid.appendChild(s); });
+      this.shop.stock.forEach(id => { const it = ITEMS[id], s = this.slot(it.icon, 1, it.name); s.appendChild(el('span', 'price', it.value)); s.onclick = () => { if (performance.now() - this.pressed < 700) return; buy(id, this.qty); };
+        const nm = { name: it.name, col: '#ffa94a' };
+        this.hold(s, () => [1, 5, 10].map(k => ({ label: 'Buy ' + k, ...nm, sub: ` (${it.value} coins each)`, fn: () => buy(id, k) })).concat([{ label: 'Examine', ...nm, fn: () => msg(itemDesc(it)) }]));
+        grid.appendChild(s); });
       body.appendChild(grid);
       body.appendChild(el('div', 'hint', `You have <b>${invCount('coins').toLocaleString()}</b> coins. Tap an item to buy it. Tap an item in your bag to sell it.`));
     } else if (this.mode === 'make') {

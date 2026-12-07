@@ -185,6 +185,17 @@ function deposit(i, q) {
   UI.dirty = true; firstStep('bank');
 }
 function depositAll() { for (let i = 0; i < INV_SIZE; i++) if (P.inv[i]) deposit(i, 1e9); }
+// everything you are wearing and wielding goes into the bank (arrows as the whole stack in the ammo slot)
+function depositWorn() {
+  const slots = Object.keys(P.equip).filter(k => P.equip[k]);
+  if (!slots.length) { msg('You are not wearing anything to deposit.'); return; }
+  for (const k of slots) {
+    const id = P.equip[k], n = k === 'ammo' ? P.ammo : 1;
+    if (n > 0) { const b = P.bank.find(b => b.id === id); if (b) b.n += n; else P.bank.push({ id, n }); }
+    delete P.equip[k]; if (k === 'ammo') P.ammo = 0;
+  }
+  Sfx.play('equip'); UI.dirty = true;
+}
 function withdraw(bi, q) {
   const b = P.bank[bi], want = Math.min(q, b.n), got = addItem(b.id, want);
   b.n -= got; if (!b.n) P.bank.splice(bi, 1);
@@ -206,6 +217,7 @@ function buy(id, q) {
 function sell(i, q) {
   const s = P.inv[i]; if (!s || s.id === 'coins') return;
   const id = s.id, n = Math.min(q, invCount(id)), price = sellPrice(id);
+  if (!price) { msg(`The shopkeeper won't give you anything for the ${ITEMS[id].name.toLowerCase()}.`); return; }
   if (n > 1 || ITEMS[id].stack) removeItem(id, n); else P.inv[i] = null;
   if (price) giveItem('coins', price * n);
   Sfx.play('coin'); UI.dirty = true; qEvent('sell', id);

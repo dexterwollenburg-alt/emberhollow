@@ -1,5 +1,5 @@
 {
-  "build": 255,
-  "date": "2026-12-07 02:50",
-  "note": "Volume sliders for sound and music; save a backup file and load one back from the Menu"
+  "build": 256,
+  "date": "2026-12-07 02:55",
+  "note": "Bank and shops: hold an item for Withdraw/Buy amounts and Examine, Deposit worn items, worthless items can't be sold away"
 }
