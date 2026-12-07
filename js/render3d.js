@@ -3604,21 +3604,24 @@ const Render = (() => {
   // little ahead: straight runs stay straight, corners and kinks become curves, and it still ends right on the tile.
   // The heading comes from the same curve, so the body turns as it walks round things. A short follow hides the small
   // jump when a new route is picked mid-walk.
-  const WALK_W = .85;
+  const WALK_W = .7;
   function entPos(e, t) {
     if (e.free && e !== P) return [e.fx, e.fy]; // a monster in action combat, between the tiles
     const tr = e.trail;
     if (e._wTr !== tr) { // a new tick: keep the tiles just walked, forget them once you stand still or jump
       const old = e._wTr, h = e._wHist || (e._wHist = []);
-      if (old && old.length > 1 && tr.length && Math.abs(old[old.length - 1][0] - tr[0][0]) + Math.abs(old[old.length - 1][1] - tr[0][1]) === 0) { for (let k = 0; k < old.length - 1; k++) h.push(old[k]); if (h.length > 3) h.splice(0, h.length - 3); }
+      if (old && old.length > 1 && tr.length && Math.abs(old[old.length - 1][0] - tr[0][0]) + Math.abs(old[old.length - 1][1] - tr[0][1]) === 0) { const wl = e._wLast; for (let k = 0; k < old.length - 1; k++) h.push(k === 0 && wl && wl[0] === old[0][0] && wl[1] === old[0][1] ? wl : old[k]); if (h.length > 3) h.splice(0, h.length - 3); }
       else h.length = 0;
       if (tr.length <= 1) h.length = 0;
-      e._wTr = tr;
+      e._wLast = old && old.length > 1 ? old[old.length - 1] : null; e._wTr = tr;
     }
     const n = tr.length - 1;
     if (n <= 0) { e._mvYaw = null; return follow(e, e.x, e.y); }
-    const fut = e.path && e.path.length ? e.path : null, H = e._wHist, pts = H.concat(tr);
-    if (fut) for (let k = 0; k < Math.min(3, fut.length); k++) { const q = fut[k], l = pts[pts.length - 1]; if (Math.max(Math.abs(q[0] - l[0]), Math.abs(q[1] - l[1])) !== 1) break; pts.push(q); }
+    const fut = e.path && e.path.length ? e.path : null, H = e._wHist, wl = e._wLast;
+    const raw = H.concat(wl && wl[0] === tr[0][0] && wl[1] === tr[0][1] ? [wl] : [tr[0]], tr.slice(1));
+    if (fut) for (let k = 0; k < Math.min(3, fut.length); k++) { const q = fut[k], l = raw[raw.length - 1]; if (Math.max(Math.abs(q[0] - l[0]), Math.abs(q[1] - l[1])) !== 1) break; raw.push(q); }
+    // the exact spot on the straight line where the route gave one (see lineSteps in world.js), else the tile
+    const pts = raw.map(q => q.sx != null ? [q.sx, q.sy] : q);
     const L = pts.length - 1, s = H.length + Math.min(t * n, n), w = Math.min(WALK_W, s, L - s);
     const at = u => { u = Math.max(0, Math.min(L, u)); const i = Math.min(L - 1, Math.floor(u)), f = u - i; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; };
     let x = 0, z = 0;

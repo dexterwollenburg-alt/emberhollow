@@ -266,8 +266,8 @@ function clickSpell(sp) {
 // Transmutes are prayers, not spells: you pray over a thing and it turns to coins. They cost prayer points (no runes),
 // train Prayer, and live on the Prayer tab. Pick one there, then click an item in your bag.
 const TRANSMUTES = [
-  { id: 'lesser_transmute', name: 'Lesser Transmute', lvl: 21, xp: 31, pp: 2, mult: .6, desc: 'Turns an item into coins, worth over half its value.' },
-  { id: 'greater_transmute', name: 'Greater Transmute', lvl: 55, xp: 65, pp: 3, mult: 1, desc: 'Turns an item into coins, worth its full value.' },
+  { id: 'lesser_transmute', name: 'Lesser Transmute', lvl: 21, xp: 31, pp: 2, mult: .45, desc: 'Turns an item into coins, worth a little under half its value.' },
+  { id: 'greater_transmute', name: 'Greater Transmute', lvl: 55, xp: 65, pp: 3, mult: .6, desc: 'Turns an item into coins, worth over half its value.' },
 ];
 const TRANS_BY = {}; TRANSMUTES.forEach(t => TRANS_BY[t.id] = t);
 function pickTransmute(t) {

@@ -28,6 +28,13 @@ const Save = {
     if (P.quests.first && !P.flags.fs2) { P.quests.first = P.quests.first >= 4 ? 8 : 1; P.flags.fs2 = 1; }
     P.ammo = d.ammo || 0; if (!P.ammo) delete P.equip.ammo; P.lessons = d.lessons || {}; if (P.lessons.crafting != null) { P.lessons.leatherworking = Math.max(P.lessons.leatherworking || 0, P.lessons.crafting); delete P.lessons.crafting; } P.farm = d.farm || {}; P.spell = d.spell && SPELL_BY[d.spell] ? d.spell : null;
     P.pp = d.pp != null ? Math.min(d.pp, lvl('prayer')) : lvl('prayer'); P.prayers = (d.prayers || []).filter(id => PRAYERS.some(p => p.id === id));
+    // saves from before the island was joined into one (build of 5 December): the south slid up 10 rows then
+    if (d.t && d.t < 1796445092000) {
+      const up = (x, y) => x < 140 && y >= 99, k2 = {};
+      if (up(d.x, d.y)) d.y -= 10;
+      for (const k in P.farm) { const [x, y] = k.split(',').map(Number); k2[up(x, y) ? x + ',' + (y - 10) : k] = P.farm[k]; } P.farm = k2;
+      for (const tr of P.flags.traps || []) if (up(tr.x, tr.y)) tr.y -= 10;
+    }
     if (!World.blocked(d.x, d.y)) { P.x = d.x; P.y = d.y; P.trail = [[d.x, d.y]]; }
     P.hp = Math.max(1, Math.min(d.hp, maxHp())); Sfx.on = d.sound !== false; Music.on = d.music !== false;
     const r = d.resume;
@@ -42,7 +49,25 @@ const Save = {
   reset() { P = null; localStorage.removeItem(this.KEY); location.reload(); },
 };
 
+// No money for nothing: a thing you can make wholly from goods a shop sells must not be worth more than those goods,
+// or you could buy, make and sell (or transmute) round and round. Shops sell at full value, buy at 40%, and Greater
+// Transmute pays 60%, so the made thing's value is held under what its bought parts cost. Runs over every recipe,
+// a few times so chains settle, and so it also catches anything added later.
+function priceGuard() {
+  const stock = new Set(Object.values(SHOPS).flatMap(s => s.stock || []));
+  for (let pass = 0; pass < 4; pass++) {
+    let changed = false;
+    for (const r of RECIPES) {
+      if (!r.in || !r.in.length || !r.out || r.station === 'slayshop' || !r.in.every(([id]) => stock.has(id) && ITEMS[id])) continue;
+      const [o, n] = Array.isArray(r.out) ? r.out : [r.out, 1], it = ITEMS[o]; if (!it || o === 'coins') continue;
+      const cost = r.in.reduce((t, [id, k]) => t + ITEMS[id].value * k, 0), cap = Math.max(1, Math.floor(cost * .95 / ((n || 1) * .6)));
+      if (it.value > cap) { it.value = cap; changed = true; }
+    }
+    if (!changed) break;
+  }
+}
 function boot() {
+  priceGuard();
   World.build();
   P = newPlayer();
   G.mobs = World.mobSpawns.map(makeMob);

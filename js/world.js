@@ -988,12 +988,17 @@ const World = (() => {
   // The search above finds a shortest route but a crooked one (all the slanting steps first, then the straight ones).
   // Pull it tight: from each corner, head in a straight line for the farthest point down the route that is in clear
   // view, so you walk the way a person would. A straight line never takes more steps than the route it replaces.
+  // Each step also carries the exact spot on the straight line (sx, sy): the game moves a tile at a time, but you are
+  // drawn on the line itself, so a slanting walk is truly straight. The line must keep a body's width clear of
+  // anything solid all the way along, so the drawn walk never brushes through a wall or a tree.
   function lineSteps(ax, ay, bx, by, blocked) {
     const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)), out = []; let cx = ax, cy = ay;
     for (let k = 1; k <= n; k++) {
       const nx = Math.round(ax + (bx - ax) * k / n), ny = Math.round(ay + (by - ay) * k / n), dx = nx - cx, dy = ny - cy;
       if (blocked(nx, ny) || (dx && dy && (blocked(cx + dx, cy) || blocked(cx, cy + dy)))) return null;
-      out.push([nx, ny]); cx = nx; cy = ny;
+      for (const h of [k - .5, k]) { const fx = ax + (bx - ax) * h / n, fy = ay + (by - ay) * h / n;
+        for (const [ox, oy] of [[-.3, -.3], [.3, -.3], [-.3, .3], [.3, .3]]) if (blocked(Math.round(fx + ox), Math.round(fy + oy))) return null; }
+      const st = [nx, ny]; st.sx = ax + (bx - ax) * k / n; st.sy = ay + (by - ay) * k / n; out.push(st); cx = nx; cy = ny;
     }
     return out;
   }
@@ -1002,7 +1007,7 @@ const World = (() => {
     const pts = [[sx, sy], ...path], out = [], last = pts.length - 1;
     for (let i = 0; i < last;) {
       let j = Math.min(last, i + 24), seg = null;
-      for (; j > i + 1; j--) if ((seg = lineSteps(pts[i][0], pts[i][1], pts[j][0], pts[j][1], blocked)) && seg.length <= j - i) break; else seg = null;
+      for (; j > i; j--) if ((seg = lineSteps(pts[i][0], pts[i][1], pts[j][0], pts[j][1], blocked)) && seg.length <= j - i) break; else seg = null;
       if (!seg) { j = i + 1; seg = [pts[j]]; }
       out.push(...seg); i = j;
     }

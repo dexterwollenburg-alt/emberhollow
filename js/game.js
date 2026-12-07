@@ -1208,7 +1208,7 @@ function lifeStep(n) {
     const free = mobFree(n, x, y) || (n.stuck > 5 && !World.blocked(x, y));
     if (free && !(a && b && (World.blocked(n.x + a, n.y) || World.blocked(n.x, n.y + b)))) {
       const was = World.obj(n.x, n.y);
-      n.x = x; n.y = y; n.trail.push([x, y]); n.dir = dirOf(a, b, n.dir); n.path.shift(); n.stuck = 0;
+      n.x = x; n.y = y; n.trail.push(n.path[0]); n.dir = dirOf(a, b, n.dir); n.path.shift(); n.stuck = 0;
       if (was && was.t === 'gate' && was.npc === n) { was.open = false; was.npc = null; }
       if (!n.path.length) npcArrive(n);
     } else if (++n.stuck === 4) { if (n.path.length <= 2 && !(n.target && n.target.sleep)) npcArrive(n); else { const end = n.path[n.path.length - 1], st = n.stuck; if (!goTo(n, end)) npcArrive(n); else n.stuck = st; } }
@@ -1375,12 +1375,12 @@ function playerTick() {
   if (!P.path.length && !P.goal) P.runPath = false;
   P.running = running && P.path.length > 0;
   for (let i = 0, n = stepsPerTick() + (running ? 1 : 0); i < n && P.path.length && !stunned; i++) {
-    const [nx, ny] = P.path.shift();
+    const st = P.path.shift(), [nx, ny] = st;
     // a closed field gate on the way: lift the latch and swing it open (that takes the step), then walk through
-    { const go = World.obj(nx, ny); if (go && go.t === 'gate' && !go.open) { go.open = true; go.byP = true; face(P, nx, ny); P.anim = G.tick; Sfx.play('thud'); P.path.unshift([nx, ny]); break; } }
+    { const go = World.obj(nx, ny); if (go && go.t === 'gate' && !go.open) { go.open = true; go.byP = true; face(P, nx, ny); P.anim = G.tick; Sfx.play('thud'); P.path.unshift(st); break; } }
     if (World.blocked(nx, ny)) { P.path = []; break; }
     const was = World.obj(P.x, P.y);
-    face(P, nx, ny); P.x = nx; P.y = ny; P.trail.push([nx, ny]);
+    face(P, nx, ny); P.x = nx; P.y = ny; P.trail.push(st);
     // and shut it behind you, so the animals stay in
     if (was && was.t === 'gate' && was.byP && !G.mobs.some(m => !m.dead && m.x === was.x && m.y === was.y)) { was.open = false; was.byP = false; }
     if (g && reached(g)) { P.path = []; break; }
