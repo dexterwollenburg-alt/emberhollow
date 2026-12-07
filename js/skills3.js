@@ -654,15 +654,11 @@ Object.assign(NPCS, {
 Object.assign(OBJ_NAME, { hopbasket: 'Basket of hops', slipway: 'Slipway', zonebuoy: 'Buoy', sieve: 'Sieve', dugsoil: 'Spoil heap' });
 Object.assign(OBJ_DESC, { hopbasket: 'A wicker basket heaped with fresh-picked hops. Hollis counts them, so leave them be.', slipway: 'A boat taking shape on the slipway, all ribs and no planks yet.', zonebuoy: 'A buoy marking the edge of deeper water.', sieve: 'A sieve on a frame, for sifting the spoil.', dugsoil: 'A heap of earth dug out of the trenches.' });
 
-// the Quests tab shows your cargo and your collection; the Skills tab explains the new skills
+// the Quests tab's Ongoing tasks show your cargo and your collection; the Skills tab explains the new skills
 {
-  const quests = UI.tab_quests, tips = UI.skillTips;
-  UI.tab_quests = function (p) {
-    quests.call(this, p);
-    const hint = p.lastChild, add = (on, title, small, text) => p.insertBefore(el('div', 'quest ' + (on ? 'q1' : 'q0'), `<b>${title}</b><small>${small}</small><p>${text}</p>`), hint);
-    if (boatTier()) add(owns('cargo'), 'Sea chart', `${Object.keys(charts()).length} / ${Object.keys(CHARTS).length} charted`, owns('cargo') ? `Deliver your cargo crate to ${ISLES[P.flags.cargo].name}.` : 'Ask Shipwright Odell for a cargo run.');
-    if (Object.keys(museum()).length) add(false, "Fenn's collection", `${Object.keys(museum()).length} / ${Object.keys(RELIC).length} pieces`, 'Clean your finds and bring them to Antiquarian Fenn.');
-  };
+  const tips = UI.skillTips;
+  ONGOING.push(() => boatTier() && { on: owns('cargo'), title: 'Sea chart', small: `${Object.keys(charts()).length} / ${Object.keys(CHARTS).length} charted`, text: owns('cargo') ? `Deliver your cargo crate to ${ISLES[P.flags.cargo].name}.` : 'Ask Shipwright Odell for a cargo run.' });
+  ONGOING.push(() => Object.keys(museum()).length && { on: false, title: "Fenn's collection", small: `${Object.keys(museum()).length} / ${Object.keys(RELIC).length} pieces`, text: 'Clean your finds and bring them to Antiquarian Fenn.' });
   UI.skillTips = function (s) {
     const L = lvl(s), nx = list => { const n = list.filter(x => x[0] > L).sort((a, b) => a[0] - b[0])[0]; return n ? `Next unlock at level ${n[0]}: ${n[1]}.` : 'You have unlocked everything.'; };
     switch (s) {

@@ -781,13 +781,7 @@ Object.assign(OBJ_NAME, { glassworks: 'Glassworks', haypile: 'Hay', gravestone: 
     }
     return tips.call(this, s);
   };
-  const quests = UI.tab_quests;
-  UI.tab_quests = function (p) {
-    quests.call(this, p);
-    if (!Object.keys(stars()).length) return;
-    const hint = p.lastChild;
-    p.insertBefore(el('div', 'quest q0', `<b>The night sky</b><small>${Object.keys(stars()).length} / ${STARS.length} charted</small><p>Observe the stars from Star Hill, at night.</p>`), hint);
-  };
+  ONGOING.push(() => Object.keys(stars()).length && { on: false, title: 'The night sky', small: `${Object.keys(stars()).length} / ${STARS.length} charted`, text: 'Observe the stars from Star Hill, at night.' });
 }
 
 // how a batch of these reads in messages ("You render 2 lumps of tallow.")

@@ -389,15 +389,10 @@ Object.assign(NPCS, {
 Object.assign(OBJ_NAME, { lumber: 'Stack of planks', sawhorse: 'Sawhorse' });
 Object.assign(OBJ_DESC, { lumber: 'Planks stacked to dry, ready for building.', sawhorse: 'A trestle for sawing planks on.' });
 
-// the Quests tab shows your slayer task, and the Skills tab explains the new skills
+// the Quests tab's Ongoing tasks show your slayer task, and the Skills tab explains the new skills
 {
-  const quests = UI.tab_quests, tips = UI.skillTips;
-  UI.tab_quests = function (p) {
-    quests.call(this, p);
-    const t = task(), hint = p.lastChild;
-    const d = el('div', 'quest ' + (t ? 'q1' : 'q0'), `<b>Slayer task</b><small>${slayPts()} points</small><p>${t ? `Kill ${t.left} more ${TASK_BY[t.id].name} (of ${t.n}).` : 'No task. Get one from Slayer Master Vey at the Practice Yard.'}</p>`);
-    p.insertBefore(d, hint);
-  };
+  const tips = UI.skillTips;
+  ONGOING.push(() => { const t = task(); return { on: !!t, title: 'Slayer task', small: `${slayPts()} points`, text: t ? `Kill ${t.left} more ${TASK_BY[t.id].name} (of ${t.n}).` : 'No task. Get one from Slayer Master Vey at the Practice Yard.' }; });
   UI.skillTips = function (s) {
     const L = lvl(s), nx = list => { const n = list.filter(x => x[0] > L).sort((a, b) => a[0] - b[0])[0]; return n ? `Next unlock at level ${n[0]}: ${n[1]}.` : 'You have unlocked everything.'; };
     switch (s) {

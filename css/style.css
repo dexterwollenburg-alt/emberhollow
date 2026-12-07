@@ -449,7 +449,7 @@ body.softlook #world, body.softlook #fx { cursor: none; }
 :root { --i0: #0a0908; --i1: #131211; --i2: #1c1a19; --i3: #2a2725; --i4: #3d3936; --i5: #5e5853; --txt: #e8dfcb; --dim: #9d9384;
   --em: #e0a050; --em2: #ffcf80; --emd: #7a4c1c; --glow: rgba(255,175,80,.45);
   --iron: #34302d; --ironl: #57514c; --blood: #a8261a; --bone: #e8dfcb;
-  --stone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.1 0 0 0 -.42'/%3E%3C/filter%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.3 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23b)'/%3E%3Crect width='180' height='180' filter='url(%23a)'/%3E%3C/svg%3E"), radial-gradient(ellipse at 18% 12%, rgba(255,255,255,.03), transparent 45%);
+  --stone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .7 0 0 0 -.3'/%3E%3C/filter%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.3 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23a)'/%3E%3C/svg%3E"), radial-gradient(ellipse at 18% 12%, rgba(255,255,255,.03), transparent 45%);
   --fit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg transform=''%3E%3Cpath d='M1 1h12l-3 2.5H3.5V10L1 13z' fill='%232e2a28' stroke='%23000' stroke-width='.8'/%3E%3Cpath d='M2 2h9' stroke='%23615a54' stroke-width='.7'/%3E%3Ccircle cx='13.6' cy='2.2' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='2.2' cy='13.6' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='4.6' cy='4.6' r='1.2' fill='%238a827a'/%3E%3C/g%3E%3C/svg%3E");
   --fitr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg transform='matrix(-1 0 0 1 18 0)'%3E%3Cpath d='M1 1h12l-3 2.5H3.5V10L1 13z' fill='%232e2a28' stroke='%23000' stroke-width='.8'/%3E%3Cpath d='M2 2h9' stroke='%23615a54' stroke-width='.7'/%3E%3Ccircle cx='13.6' cy='2.2' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='2.2' cy='13.6' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='4.6' cy='4.6' r='1.2' fill='%238a827a'/%3E%3C/g%3E%3C/svg%3E");
   --fitbl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg transform='matrix(1 0 0 -1 0 18)'%3E%3Cpath d='M1 1h12l-3 2.5H3.5V10L1 13z' fill='%232e2a28' stroke='%23000' stroke-width='.8'/%3E%3Cpath d='M2 2h9' stroke='%23615a54' stroke-width='.7'/%3E%3Ccircle cx='13.6' cy='2.2' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='2.2' cy='13.6' r='1.7' fill='%232e2a28' stroke='%23000' stroke-width='.6'/%3E%3Ccircle cx='4.6' cy='4.6' r='1.2' fill='%238a827a'/%3E%3C/g%3E%3C/svg%3E");
@@ -477,17 +477,17 @@ html, body { color: var(--txt); }
 .cb b { color: var(--em2); text-shadow: none; }
 /* tabs: pointed stone arches; the open one is a lit niche */
 #tabs { background: linear-gradient(#121110, #0c0b0a); border-bottom: 1px solid #000; box-shadow: 0 1px 0 #3a3634; padding: 6px 5px 0; gap: 3px; }
-.tab { border: 0; border-radius: 0; background: var(--stone), linear-gradient(#2c2927, #1c1a19); box-shadow: inset 0 0 0 1px #000; color: var(--dim);
+.tab { border: 0; border-radius: 0; background: linear-gradient(#272422, #1d1b1a); box-shadow: inset 0 0 0 1px #000; color: var(--dim);
   clip-path: polygon(0 100%, 0 42%, 9% 24%, 21% 11%, 35% 3%, 50% 0, 65% 3%, 79% 11%, 91% 24%, 100% 42%, 100% 100%); }
-.tab:hover { background: var(--stone), linear-gradient(#35312f, #222020); }
+.tab:hover { background: linear-gradient(#2e2b29, #211f1e); }
 .tab.on { background: radial-gradient(ellipse at 50% 110%, rgba(255,180,90,.6), rgba(120,60,20,.35) 55%, transparent 80%), linear-gradient(#2a1e14, #1a120c); color: var(--em2); box-shadow: inset 0 0 0 1px #000, inset 0 -2px 0 var(--em); }
 .tab.on img { filter: drop-shadow(0 0 3px rgba(255,190,100,.7)); }
 #panel, .mbody { scrollbar-color: #4a4540 #0c0b0a; }
 #panel::-webkit-scrollbar-track, .mbody::-webkit-scrollbar-track { background: #0c0b0a; }
 #panel::-webkit-scrollbar-thumb, .mbody::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #57514c, #34302d); border-color: #0c0b0a; }
 /* buttons: carved stone slabs with a bevel; chosen ones hold a candle glow */
-button { color: var(--bone); border: 1px solid #000; border-radius: 1px; background: var(--stone), linear-gradient(#2e2b29, #1d1b1a); box-shadow: inset 0 1px 0 #4a4540, inset 0 -1px 0 #0e0d0c, inset 0 0 0 1px #24211f, 0 1px 0 rgba(0,0,0,.6); }
-button:hover { background: var(--stone), linear-gradient(#383432, #242120); }
+button { color: var(--bone); border: 1px solid #000; border-radius: 1px; background: linear-gradient(#2a2725, #201e1c); box-shadow: inset 0 1px 0 #4a4540, inset 0 -1px 0 #0e0d0c, inset 0 0 0 1px #24211f, 0 1px 0 rgba(0,0,0,.6); }
+button:hover { background: linear-gradient(#312d2b, #252220); }
 button:active { box-shadow: inset 0 2px 4px #000; }
 button.on { color: #fff3dc; background: radial-gradient(ellipse at 50% 120%, rgba(255,170,80,.45), transparent 70%), linear-gradient(#33261a, #1e160e); box-shadow: inset 0 0 0 1px var(--emd), inset 0 1px 0 rgba(255,210,150,.25); border-color: #000; }
 .wide { font-family: var(--serif); letter-spacing: 1.2px; text-transform: uppercase; font-size: 12px; }
@@ -503,7 +503,7 @@ button.on { color: #fff3dc; background: radial-gradient(ellipse at 50% 120%, rgb
 .slot:hover { border-color: #000; box-shadow: inset 0 0 0 1px var(--emd), inset 0 2px 4px #000, 0 0 6px rgba(255,170,80,.3); }
 .slot .n, .slot .price { color: #ffd88a; text-shadow: 1px 1px 0 #000, 0 0 3px #000; }
 /* cards and rows: thin stone tablets */
-.skill, .eq, .skillinfo, .quest, .lesson { background: var(--stone), linear-gradient(#1f1d1c, #151413); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 1px 0 #34302d, inset 0 0 0 1px #24211f; }
+.skill, .eq, .skillinfo, .quest, .lesson { background: linear-gradient(#1f1d1c, #151413); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 1px 0 #34302d, inset 0 0 0 1px #24211f; }
 .skill:hover, .eq:hover { border-color: #000; box-shadow: inset 0 1px 0 #34302d, inset 0 0 0 1px var(--emd); }
 .skill.on { background: radial-gradient(ellipse at 50% 120%, rgba(255,170,80,.3), transparent 70%), linear-gradient(#2a2016, #18120c); box-shadow: inset 0 0 0 1px var(--emd); }
 .skill b { color: var(--em2); }
@@ -544,7 +544,7 @@ button.on { color: #fff3dc; background: radial-gradient(ellipse at 50% 120%, rgb
 #dialog b { color: var(--em2); text-shadow: none; font-family: var(--serif); letter-spacing: 1px; background: linear-gradient(90deg, var(--emd), transparent) bottom / 100% 1px no-repeat; }
 #dialog p, #dialog span { font-family: var(--serif); }
 #dialog i { color: #c8bfae; } #dialog i em { color: var(--dim); }
-#dialog .choices button { font: 14px var(--serif); color: var(--txt); background: var(--stone), linear-gradient(#2a2725, #1a1817); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 1px 0 #423d39, inset 0 0 0 1px #24211f; }
+#dialog .choices button { font: 14px var(--serif); color: var(--txt); background: linear-gradient(#2a2725, #1a1817); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 1px 0 #423d39, inset 0 0 0 1px #24211f; }
 #dialog .choices button:hover, #dialog .choices button:active { background: radial-gradient(ellipse at 50% 120%, rgba(255,170,80,.4), transparent 70%), linear-gradient(#2e2218, #1a120c); color: #fff3dc; border-color: #000; }
 /* chat */
 #chattog { border: 1px solid #000; border-radius: 1px; background: linear-gradient(rgba(36,33,31,.94), rgba(18,17,16,.94)); box-shadow: inset 0 0 0 1px #3a3634, 0 1px 4px rgba(0,0,0,.6);
@@ -633,7 +633,7 @@ body.chatmin #chat div.fresh { background: rgba(12,11,10,.72); border-radius: 1p
 #topbar #runorb { background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0) 50%), linear-gradient(90deg, #b88a3a var(--e), #1e1808 var(--e)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.8); }
 #topbar #runorb.on { box-shadow: inset 0 0 0 1px var(--em2); }
 @keyframes hplow { 50% { filter: brightness(1.45); } }
-.qgroup { background: var(--stone), linear-gradient(#24211f, #171514); border-radius: 1px; box-shadow: inset 0 1px 0 #3a3634, inset 0 0 0 1px #24211f; }
+.qgroup { background: linear-gradient(#24211f, #171514); border-radius: 1px; box-shadow: inset 0 1px 0 #3a3634, inset 0 0 0 1px #24211f; }
 .qgroup b { font: bold 13px var(--serif); letter-spacing: .6px; }
 .qgroup.open { box-shadow: inset 0 1px 0 #3a3634, inset 0 0 0 1px var(--emd); background: radial-gradient(ellipse at 0% 50%, rgba(255,170,80,.16), transparent 60%), linear-gradient(#24211f, #171514); }
 .qgroup.busy b::after { box-shadow: none; }
@@ -646,3 +646,32 @@ body.chatmin #chat div.fresh { background: rgba(12,11,10,.72); border-radius: 1p
   body:not(.closed) #modal { top: calc((100% - var(--sideh)) / 2 + 18px); max-height: calc(100% - var(--sideh) - 48px); }
   body.closed #modal { top: calc(50% + 18px); max-height: calc(100% - 52px); }
 }
+
+/* tappable things kept calm: one flat fill, one thin edge, one soft top highlight; no texture, no glow blobs */
+button, #dialog .choices button, .qgroup, .skill, .eq, .quest, .lesson { background: #22201e; border: 1px solid #000;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), inset 0 0 0 1px #2c2927; }
+button:hover, #dialog .choices button:hover, .qgroup:hover, .skill:hover, .eq:hover { background: #292624; }
+button:active, .skill:active, .eq:active, .qgroup:active { background: #1b1918; box-shadow: inset 0 1px 2px #000; }
+button.on, .skill.on, .qgroup.open, #dialog .choices button:active { background: #2c2219; box-shadow: inset 0 0 0 1px var(--emd), inset 0 1px 0 rgba(255,210,150,.12); }
+.prayer.on { background: #26262a; box-shadow: inset 0 0 0 1px #9a9282; }
+.spell.on { background: #221a2a; box-shadow: inset 0 0 0 1px #6a4e94; }
+.danger, button.danger { background: #6a1810; box-shadow: inset 0 0 0 1px #a8382a; }
+.tab { background: #23211f; box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+.tab:hover { background: #2a2725; }
+.tab.on { background: #2c2219; box-shadow: inset 0 -2px 0 var(--em), inset 0 1px 0 rgba(255,210,150,.12); }
+.slot, .eq .slot { background: #131211; box-shadow: inset 0 1px 3px #000, inset 0 0 0 1px #262321; }
+.slot:hover { box-shadow: inset 0 1px 3px #000, inset 0 0 0 1px var(--emd); }
+#play, #elsewhere button, #stuck button { background: #c98a3e; box-shadow: 0 0 0 2px #4a4540, 0 0 0 3px #000, inset 0 1px 0 rgba(255,240,200,.45); }
+#play:hover { background: #d6964a; }
+
+/* top bar pills: the outline follows the pointed ends. The pill itself is the outline colour; ::after, cut to the same
+   shape 1px smaller, carries the fill underneath the text */
+#topbar #chattog, #topbar #orb, #topbar #runorb { position: relative; inset: auto; margin: 0; isolation: isolate; border: 0; box-shadow: none;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); background: #8a6a3a; }
+#topbar #chattog::after, #topbar #orb::after, #topbar #runorb::after { content: ''; position: absolute; inset: 1px; z-index: -1;
+  clip-path: polygon(6.6px 0, calc(100% - 6.6px) 0, 100% 50%, calc(100% - 6.6px) 100%, 6.6px 100%, 0 50%); }
+#topbar #chattog::after { background: linear-gradient(#24211f, #141312); }
+#topbar #orb::after { background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0) 50%), linear-gradient(90deg, #a8261a var(--e), #1e0907 var(--e)); }
+#topbar #runorb::after { background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0) 50%), linear-gradient(90deg, #b88a3a var(--e), #1e1808 var(--e)); }
+#topbar #runorb.on { background: var(--em2); box-shadow: none; }
+#topbar #orb.low { animation: hplow 1s ease-in-out infinite; }

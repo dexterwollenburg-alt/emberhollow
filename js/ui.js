@@ -3,6 +3,8 @@
 const $ = s => document.querySelector(s);
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 const fmt = n => n >= 1e7 ? Math.floor(n / 1e6) + 'M' : n >= 1e5 ? Math.floor(n / 1e3) + 'K' : String(n);
+// long-running jobs for the Quests tab's Ongoing tasks group: each is a function giving { on, title, small, text }, or nothing to hide it
+const ONGOING = [];
 // where each equipment slot sits on the paper doll: [column, row]
 const DOLL = { head: [1, 0], cape: [0, 1], neck: [1, 1], ammo: [2, 1], weapon: [0, 2], body: [1, 2], shield: [2, 2], belt: [0, 3], legs: [1, 3], trinket: [2, 3], hands: [0, 4], feet: [1, 4], ring: [2, 4] };
 const DOLL_EMPTY = { head: ['helm', '#4a4034'], cape: ['cape', '#4a4034'], neck: ['amulet', '#4a4034'], ammo: ['arrow', '#4a4034'], weapon: ['sword', '#4a4034'], body: ['body', '#4a4034'], shield: ['shield', '#4a4034'],
@@ -434,8 +436,21 @@ const UI = {
       { id: 'tut', name: 'Tutorial quests', list: shown.filter(q => q.kind === 'tut') },
       { id: 'main', name: 'Main quests', list: shown.filter(q => q.kind === 'main'), none: 'No main quests yet. They begin on the mainland.' },
       { id: 'side', name: 'Side quests', list: shown.filter(q => !q.kind || q.kind === 'side'), none: 'No side quests found yet.' },
+      { id: 'ongoing', ongoing: true },
     ];
     for (const g of groups) {
+      if (g.ongoing) {
+        const rows = ONGOING.map(f => f()).filter(Boolean), open = !!this.qOpen.ongoing;
+        const head = el('button', 'qgroup' + (open ? ' open' : '') + (rows.some(r => r.on) ? ' busy' : ''), `<i></i><b>Ongoing tasks</b><small>${rows.length}</small>`);
+        head.setAttribute('aria-expanded', open);
+        head.onclick = () => { this.qOpen.ongoing = !open; try { localStorage.setItem('emberhollow-qopen', JSON.stringify(this.qOpen)); } catch (e) { } this.dirty = true; };
+        p.appendChild(head);
+        if (!open) continue;
+        const body = el('div', 'qbody'), box = el('div', 'qlist');
+        if (!rows.length) body.appendChild(el('div', 'hint', 'Nothing yet. Long jobs, like a slayer task or a collection, show up here.'));
+        rows.forEach(r => box.appendChild(el('div', 'quest ' + (r.on ? 'q1' : 'q0'), `<b>${r.title}</b><small>${r.small}</small><p>${r.text}</p>`)));
+        body.appendChild(box); p.appendChild(body); continue;
+      }
       const isDone = g.done || (q => qst(q) >= q.done), going = g.going || (q => qst(q) > 0 && qst(q) < q.done), row = g.row || questRow;
       const fin = g.list.filter(isDone), todo = g.list.filter(x => !isDone(x)).sort((a, b) => going(b) - going(a)), open = !!this.qOpen[g.id];
       const head = el('button', 'qgroup' + (open ? ' open' : '') + (todo.some(going) ? ' busy' : ''), `<i></i><b>${g.name}</b><small>${fin.length} / ${g.list.length}</small>`);
