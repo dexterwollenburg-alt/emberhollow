@@ -3514,7 +3514,8 @@ const Render = (() => {
   const pxPerTile = () => H * dpr / (2 * ZOOMS[zoom]);
 
   // ---------- lights that follow the action ----------
-  const pool = []; for (let i = 0; i < 10; i++) { const l = new THREE.PointLight(0xff9040, 0, 5, 1.2); scene.add(l); pool.push(l); }
+  // enough lights for every lamp, window and fire in sight even zoomed right out (no shadows, so each is cheap)
+  const pool = []; for (let i = 0; i < 32; i++) { const l = new THREE.PointLight(0xff9040, 0, 5, 1.2); scene.add(l); pool.push(l); }
   // the few lamps and fires nearest you in first and third person also cast shadows: posts, people and furniture
   // throw shadows away from the flame that sway with its flicker. These lights stay in the scene all the time (adding or
   // removing a shadow light would rebuild every shader), and one with nothing to light skips its shadow pass
@@ -3530,16 +3531,25 @@ const Render = (() => {
     l.shadow.mapSize.set(512, 512); l.shadow.bias = -.012; l.shadow.normalBias = .09; l.shadow.radius = 5; l.shadow.camera.near = .3; l.shadow.camera.far = 9;
     l.shadow.autoUpdate = false; l.shadow.intensity = 0; l.userData.src = null; l.userData.fade = 0; scene.add(l); shadowLights.push(l);
   }
-  let lightT = 0;
+  let lightT = 0; const _sv = new V3();
   function placeLights(now, px, pz) {
     const lamps = !deep() && sky.night > .05, dt = Math.min(.1, Math.max(0, (now - (lightT || now)) / 1000)); lightT = now;
     // (up close you see much further, so lamps light their surroundings from further away; each light fades in with
     // distance, so none switches on suddenly as you walk up)
-    const reach = view === 'iso' ? 17 : 34;
+    // (zoomed out you see further, so lamps further off are lit too: everything on screen glows, none pops on at the edge)
+    const reach = view === 'iso' ? Math.max(17, ZOOMS[zoom] * 2.4 + 4) : 34;
     const dist2 = s => (s[0] - px) ** 2 + (s[2] - pz) ** 2;
-    const near = LIGHT_SRC.filter(s => !s[5] || lamps).map(s => [s, dist2(s)]).filter(a => a[1] < reach * reach).sort((a, b) => a[1] - b[1]);
+    // a light inside a building (candles, hearths) counts as much further off unless you are in that building: you cannot see
+    // in from the street, so the lamps and fires outside get the lights first
+    const bOf = s => { if (s.ib === undefined) s.ib = typeof bldAt === 'function' ? bldAt(Math.round(s[0]), Math.round(s[2])) || null : null; return s.ib; };
+    const myB = typeof bldAt === 'function' ? bldAt(Math.round(px), Math.round(pz)) : null;
+    // and one off the edge of the screen (with a margin, as its light spills onto the screen) comes after those in sight
+    const seen = s => { _sv.set(s[0], s[1], s[2]).project(cam); return Math.abs(_sv.x) < 1.35 && Math.abs(_sv.y) < 1.35 && _sv.z < 1; };
+    const rank = (s, d) => (bOf(s) && bOf(s) !== myB ? d * 9 + 4000 : d) + (seen(s) ? 0 : 20000);
+    const near = LIGHT_SRC.filter(s => !s[5] || lamps).map(s => [s, dist2(s)]).filter(a => a[1] < reach * reach).map(a => (a.push(rank(a[0], a[1])), a)).sort((a, b) => a[2] - b[2]);
     let i = 0; const slots = pool.length - (!deep() && sky.night > .2 ? 1 : 0) - (deep() ? 1 : 0);
-    const edgeD = Math.min(reach, near.length > slots ? Math.sqrt(near[slots][1]) : reach);
+    // (the lights fade out towards the nearest outdoor light that missed out on one, so none switches on with a jump)
+    const edgeD = Math.min(reach, ...near.slice(slots).filter(a => a[2] < 4000).map(a => Math.sqrt(a[1])));
     if (!deep() && sky.night > .2) { const l = pool[i++]; l.color.set(0xffc890); l.intensity = sky.night * 1.4; l.distance = 6; l.position.set(px + .4, 2.2, pz + .4); }
     if (deep()) { const l = pool[i++]; l.color.set(0xffd0a0); l.intensity = 2.4; l.distance = 9; l.position.set(px + .6, 2.6, pz + .6); }
     // Which lamps cast shadows: the nearest few within 14 tiles, but a lamp that already has a shadow keeps it until
@@ -3567,7 +3577,8 @@ const Render = (() => {
       l.shadow.intensity = f * .7; }
     // every other lamp near enough gets a plain light
     for (const [s] of near) { if (i >= pool.length) break; if (shadowLights.some(l => l.userData.src === s)) continue;
-      const l = pool[i++]; l.color.set(s[3]); l.intensity = lightOf(s); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]); }
+      // (the lamps lit after dark burn brighter and reach further than candles and fires, so a town's lamps show from afar)
+      const l = pool[i++]; l.color.set(s[3]); l.intensity = lightOf(s) * (s[5] ? 1.9 : 1); l.distance = (deep() ? 6 : 4 + sky.night * 2.5) + (s[5] ? 2 : 0); l.position.set(s[0], s[1], s[2]); }
     // your own glow after dark dims while you stand in a lamp's light, so it does not wash out the lamp's shadows
     if (!deep() && sky.night > .2) { let k = 1;
       for (const l of shadowLights) if (l.userData.src && l.userData.src[5]) { const d = Math.sqrt((l.position.x - px) ** 2 + (l.position.z - pz) ** 2); k = Math.min(k, 1 - l.userData.fade * (1 - Math.min(1, .35 + Math.max(0, d - 1.5) * .2))); }

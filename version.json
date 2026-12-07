@@ -1,5 +1,5 @@
 {
-  "build": 252,
-  "date": "2026-12-07 02:31",
-  "note": "Lamps no longer cast shadows, and the red speckles round lamps and other bright lights on phones are gone (the glow that made them is off)"
+  "build": 253,
+  "date": "2026-12-07 02:38",
+  "note": "Lights in the distance: zoomed right out, every lamp, lantern and fire on screen lights up its surroundings (32 lights instead of 10, those on screen first and those indoors last), street lamps burn brighter and reach further, and still no shadows"
 }
