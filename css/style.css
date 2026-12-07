@@ -430,3 +430,9 @@ body.softlook #world, body.softlook #fx { cursor: none; }
 #dialog .choices { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
 #dialog .choices button { font: 14px Georgia, serif; text-align: left; padding: 6px 10px; background: #f1e6c8; color: #2b2118; border: 2px solid #8a7250; border-radius: 5px; cursor: pointer; }
 #dialog .choices button:hover, #dialog .choices button:active { background: #fff4d4; border-color: #7a1e12; color: #7a1e12; }
+
+/* another copy of the game has the save (main.js Save.lost) */
+#elsewhere { position: fixed; inset: 0; z-index: 9999; background: rgba(10,8,6,.82); display: grid; place-items: center; }
+#elsewhere > div { max-width: 320px; margin: 16px; padding: 18px; background: #2a2219; border: 2px solid #5a4a38; border-radius: 8px; color: #f0e6d2; text-align: center; }
+#elsewhere p { font-size: 14px; line-height: 1.4; }
+#elsewhere button { padding: 8px 16px; font: inherit; font-weight: bold; color: #fff; background: #8a5a2a; border: 2px solid #1b1814; border-radius: 6px; cursor: pointer; }

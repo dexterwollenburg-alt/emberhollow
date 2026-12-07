@@ -400,6 +400,7 @@ const UI = {
     p.appendChild(ll);
     p.appendChild(el('div', 'sub', 'Quests'));
     QUESTS.forEach(q => {
+      if (q.giver && !P.quests[q.id] && !G.npcs.some(n => n.type === q.giver)) return; // its giver is not in this world (yet): nothing to start
       const st = P.quests[q.id] || 0, cls = st === 0 ? 'q0' : st >= q.done ? 'q2' : 'q1';
       p.appendChild(el('div', 'quest ' + cls, `<b>${q.name}</b><small>${st === 0 ? 'Not started' : st >= q.done ? 'Complete' : 'In progress'}</small><p>${q.text[st]}</p>`));
     });

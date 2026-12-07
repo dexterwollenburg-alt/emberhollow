@@ -962,7 +962,7 @@ const World = (() => {
   let gen = 0;
   const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
   // (gates: a closed gate is no bar, for townsfolk who open it as they come to it)
-  function findPath(sx, sy, isGoal, tx, ty, gates) {
+  function findPath(sx, sy, isGoal, tx, ty, gates, lim = 70) {
     const blocked = gates ? (x, y) => blockedAt(x, y) && !(objs[idx(x, y)] && objs[idx(x, y)].t === 'gate') : blockedAt;
     gen++; let h = 0, t = 0, found = -1, best = -1, bestD = 1e9;
     const s = idx(sx, sy); stamp[s] = gen; queue[t++] = s;
@@ -970,7 +970,7 @@ const World = (() => {
       const c = queue[h++], cx = c % W, cy = (c / W) | 0;
       if (isGoal(cx, cy)) { found = c; break; }
       if (tx !== undefined) { const d = Math.abs(cx - tx) + Math.abs(cy - ty); if (d < bestD) { bestD = d; best = c; } }
-      if (Math.abs(cx - sx) > 70 || Math.abs(cy - sy) > 70) continue;
+      if (Math.abs(cx - sx) > lim || Math.abs(cy - sy) > lim) continue;
       for (let i = 0; i < 8; i++) {
         const dx = DIRS[i][0], dy = DIRS[i][1], nx = cx + dx, ny = cy + dy;
         if (!inb(nx, ny)) continue;

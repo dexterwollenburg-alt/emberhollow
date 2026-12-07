@@ -10,11 +10,40 @@ const Save = {
     else if (g && g.kind === 'obj' && g.auto) resume = { k: 'g', x: g.obj.x, y: g.obj.y };
     else if (a && a.kind === 'make') resume = { k: 'm', id: a.r.id, left: a.left, x: a.obj.x, y: a.obj.y };
     const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, pp: P.pp, prayers: P.prayers, ammo: P.ammo, lessons: P.lessons, farm: P.farm, spell: P.spell, energy: Math.round(P.energy), resume, sound: Sfx.on, music: Music.on };
-    try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) { /* storage full or blocked */ }
+    if (this.other) return; // another copy of the game took over this save (see claim below): leave it alone
+    if (localStorage.getItem(this.KEY + '-owner') !== this.id) { this.lost(); return; }
+    try {
+      // a second copy, refreshed every ten minutes from a save that reads properly, in case the main one is ever spoiled
+      const old = localStorage.getItem(this.KEY), bak = this.read(localStorage.getItem(this.KEY + '-bak'));
+      if (old && (!bak || Date.now() - (bak.t || 0) > 10 * 60000) && this.read(old)) localStorage.setItem(this.KEY + '-bak', old);
+      localStorage.setItem(this.KEY, JSON.stringify(d));
+    } catch (e) { /* storage full or blocked */ }
   },
+  // Only one copy of the game may write the save. The newest one to start claims it; any older copy still open
+  // (another tab or window) stops saving and pauses, so it can never write old progress over new.
+  id: Math.random().toString(36).slice(2),
+  claim() { try { localStorage.setItem(this.KEY + '-owner', this.id); } catch (e) { /* blocked */ } },
+  lost() {
+    if (this.other) return; this.other = true; G.paused = true;
+    const d = document.body.appendChild(document.createElement('div')); d.id = 'elsewhere';
+    d.innerHTML = '<div><b>Emberhollow is open somewhere else</b><p>Your game is being played in another tab or window, so this one has stopped, to keep your progress safe.</p><button>Play here instead</button></div>';
+    d.querySelector('button').onclick = () => location.reload();
+  },
+  read(raw) { try { const d = JSON.parse(raw); return d && d.v === 1 && Array.isArray(d.inv) && d.xp ? d : null; } catch (e) { return null; } },
+  // Load the save; if it cannot be read, load the backup copy instead and say so. A save that cannot be read at all is
+  // kept aside (emberhollow-save-v1-broken) rather than written over by a new game.
   load() {
-    let d; try { d = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { d = null; }
-    if (!d || d.v !== 1) return false;
+    const raw = localStorage.getItem(this.KEY), main = this.read(raw), bak = this.read(localStorage.getItem(this.KEY + '-bak'));
+    for (const [d, which] of [[main, 'main'], [bak, 'bak']]) {
+      if (!d) continue;
+      try { this.apply(d); } catch (e) { console.warn('save would not load', which, e); P = newPlayer(); continue; }
+      if (which === 'bak') { setTimeout(() => msg('Your save could not be read, so the backup copy from ' + new Date(d.t).toLocaleString() + ' was loaded instead.', 'bad'), 0); if (raw) try { localStorage.setItem(this.KEY + '-broken', raw); } catch (e) { /* no room */ } }
+      return true;
+    }
+    if (raw) try { localStorage.setItem(this.KEY + '-broken', raw); } catch (e) { /* no room */ }
+    return false;
+  },
+  apply(d) {
     const ok = id => !!ITEMS[id];
     Object.assign(P.xp, d.xp);
     P.inv = d.inv.map(s => s && ok(s.id) ? s : null).slice(0, INV_SIZE); while (P.inv.length < INV_SIZE) P.inv.push(null);
@@ -54,6 +83,16 @@ const Save = {
 // or you could buy, make and sell (or transmute) round and round. Shops sell at full value, buy at 40%, and Greater
 // Transmute pays 60%, so the made thing's value is held under what its bought parts cost. Runs over every recipe,
 // a few times so chains settle, and so it also catches anything added later.
+// Crops, mushroom beds, brews, hatching eggs and the larder run on the real clock. If the device clock is put back,
+// nothing should be left waiting longer than it takes from scratch: each timer is held to its own full length.
+function clockGuard() {
+  if (!P) return; const now = Date.now(), F = P.flags;
+  for (const k in P.farm || {}) { const s = P.farm[k]; if (s && s.at > now) s.at = now; }
+  for (const k in F.vats || {}) { const v = F.vats[k], B = typeof BREW !== 'undefined' && BREW[v.id]; if (B) v.at = Math.min(v.at, now + B.mins * 60000); }
+  for (const k in F.beds || {}) { const b = F.beds[k], S = typeof SPORE !== 'undefined' && SPORE[b.id]; if (S) b.at = Math.min(b.at, now + S.mins * 60000); }
+  if (F.hatch && typeof BEASTS !== 'undefined' && BEASTS[F.hatch.id]) F.hatch.at = Math.min(F.hatch.at, now + BEASTS[F.hatch.id].mins * 60000);
+  if (F.larderAt) F.larderAt = Math.min(F.larderAt, now + 10 * 60000);
+}
 function priceGuard() {
   const stock = new Set(Object.values(SHOPS).flatMap(s => s.stock || []));
   for (let pass = 0; pass < 4; pass++) {
@@ -102,6 +141,9 @@ function boot() {
   G.whenReady = () => { const b = $('#play'), l = $('#loadbar'); if (b) { b.disabled = false; b.textContent = label; } if (l) { l.querySelector('i').style.width = '100%'; l.querySelector('span').textContent = 'The world is ready.'; l.classList.add('done'); } };
   $('#play').onclick = () => { $('#title').classList.add('gone'); setTimeout(() => $('#title').remove(), 700); G.paused = false; Sfx.play('get'); Music.start(); };
   G.paused = true;
+  Save.claim();
+  clockGuard(); setInterval(clockGuard, 60000);
+  window.addEventListener('storage', e => { if (e.key === Save.KEY + '-owner' && e.newValue !== Save.id) Save.lost(); });
   setInterval(() => Save.save(), 8000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) Save.save(); });
   window.addEventListener('pagehide', () => Save.save());

@@ -1236,11 +1236,35 @@ function npcsTick() {
     if (n.role === 'seller') { if (!busy) { const o = stallOf(n); if (o) face(n, 2 * o.x - n.x, 2 * o.y - n.y); } continue; }
     if (n.role) { if (!busy) lifeStep(n); else if (n.chat) { n.chat.with.chat = null; n.chat = null; n.work = null; } continue; }
     if (NPC_WORK[n.type]) continue;
-    if (busy || Math.random() > .04) continue;
-    const a = Math.floor(Math.random() * 3) - 1, b = a ? 0 : Math.floor(Math.random() * 3) - 1, x = n.x + a, y = n.y + b;
-    if ((!a && !b) || Math.abs(x - n.hx) > 2 || Math.abs(y - n.hy) > 2 || !mobFree(n, x, y)) { if (Math.random() < .5) n.dir = Math.floor(Math.random() * 8); continue; }
-    n.x = x; n.y = y; n.trail.push([x, y]); n.dir = dirOf(a, b, n.dir);
+    if (busy) { n.path = null; continue; }
+    if (amble(n) || Math.random() > .04) continue;
+    if (!ambleNear(n, n.hx, n.hy, 2) && Math.random() < .5) n.dir = Math.floor(Math.random() * 8);
   }
+}
+// A short walk for an animal or an idle villager: one tile a tick along a route from the pathfinder, which carries the
+// exact straight-line spots the drawing follows (World.findPath), so they turn and walk like you do.
+function amble(e) {
+  if (!e.path || !e.path.length) return false;
+  const st = e.path[0], a = st[0] - e.x, b = st[1] - e.y;
+  if (Math.abs(a) > 1 || Math.abs(b) > 1 || !mobFree(e, st[0], st[1]) || (a && b && (World.blocked(e.x + a, e.y) || World.blocked(e.x, e.y + b)))) { e.path = null; return false; }
+  e.x = st[0]; e.y = st[1]; e.trail.push(st); e.dir = dirOf(a, b, e.dir); e.path.shift();
+  if (!e.path.length) e.path = null;
+  return true;
+}
+function ambleTo(e, tx, ty, max) {
+  const p = World.findPath(e.x, e.y, (x, y) => x === tx && y === ty, undefined, undefined, false, max);
+  if (!p || !p.length || p.length > max || p.some(([x, y]) => { const o = World.obj(x, y); return o && o.t === 'gate'; })) return false;
+  e.path = p; return amble(e);
+}
+function ambleNear(e, hx, hy, r) {
+  for (let k = 0; k < 3; k++) {
+    const tx = hx + Math.floor(Math.random() * (2 * r + 1)) - r, ty = hy + Math.floor(Math.random() * (2 * r + 1)) - r;
+    if (Math.max(Math.abs(tx - e.x), Math.abs(ty - e.y)) < 2 || !mobFree(e, tx, ty)) continue;
+    const p = World.findPath(e.x, e.y, (x, y) => x === tx && y === ty, undefined, undefined, false, r + 2);
+    if (!p || !p.length || p.length > r * 2 + 2 || p.some(([x, y]) => Math.max(Math.abs(x - hx), Math.abs(y - hy)) > r || (World.obj(x, y) && World.obj(x, y).t === 'gate'))) continue;
+    e.path = p; return amble(e);
+  }
+  return false;
 }
 function mobsTick() {
   const cb = combatLevel();
@@ -1253,6 +1277,7 @@ function mobsTick() {
     const home = Math.max(Math.abs(m.x - m.sx), Math.abs(m.y - m.sy));
     if (!m.target && m.def.aggro && d <= 3 && (m.def.pit || cb <= m.def.lvl * 2)) m.target = true;
     if (m.target) {
+      m.path = null;
       if (Combat.on) continue; // action combat moves and swings it every frame instead (js/combat.js)
       if (home > 12 || d > 10) { m.target = false; continue; }
       if (adj(m.x, m.y, P.x, P.y)) { face(m, P.x, P.y); if (m.cd <= 0) { mobAttack(m); m.cd = m.def.speed; } }
@@ -1261,8 +1286,11 @@ function mobsTick() {
       else mobStep(m, Math.sign(dx), Math.sign(dy));
     } else {
       if (m.hp < mobMaxHp(m) && G.tick % 8 === 0) m.hp = Math.min(mobMaxHp(m), m.hp + (actOn() ? ACT_HP : 1));
-      if (home > m.def.wander) { if (!mobStep(m, Math.sign(m.sx - m.x), Math.sign(m.sy - m.y)) && Math.random() < .5) mobStep(m, Math.floor(Math.random() * 3) - 1, Math.floor(Math.random() * 3) - 1); } // blocked on the way home: shuffle aside and try again
-      else if (Math.random() < .1) { const a = Math.floor(Math.random() * 3) - 1, b = Math.floor(Math.random() * 3) - 1; if (Math.max(Math.abs(m.x + a - m.sx), Math.abs(m.y + b - m.sy)) <= m.def.wander) mobStep(m, a, b); }
+      // wandering: a short, unhurried walk to a spot near home along a proper route (drawn as smoothly as you are),
+      // a rest, then another; a long way from home it walks straight back the same way
+      if (amble(m)) continue;
+      if (home > m.def.wander) { if (!ambleTo(m, m.sx, m.sy, 30) && !mobStep(m, Math.sign(m.sx - m.x), Math.sign(m.sy - m.y)) && Math.random() < .5) mobStep(m, Math.floor(Math.random() * 3) - 1, Math.floor(Math.random() * 3) - 1); }
+      else if (Math.random() < .05) ambleNear(m, m.sx, m.sy, m.def.wander);
     }
   }
 }

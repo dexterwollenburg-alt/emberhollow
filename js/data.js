@@ -239,7 +239,7 @@ const QUESTS = [
     'Pray at the altar in the chapel, north-west of the square, or turn on a prayer on the Prayer tab.',
     'Go back to Elder Maren in the village square.',
     'Complete! Reward: 150 coins and an Amulet of vigor. Next: find the teachers (see Island lessons above).'] },
-  { id: 'king', name: 'The Hollow King', done: 3, text: [
+  { id: 'king', name: 'The Hollow King', done: 3, giver: 'captain', text: [
     'Speak to Captain Rhoswen at the mine, north of the village. (Dangerous: combat level 40+ recommended.)',
     'Climb down the ladder in the mine and slay the Hollow King in the deepest chamber.',
     'The Hollow King is slain. Return to Captain Rhoswen.',
