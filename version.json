@@ -1,5 +1,5 @@
 {
-  "build": 257,
-  "date": "2026-12-07 03:01",
-  "note": "Inventory: a long hold no longer uses the item when you lift your finger"
+  "build": 258,
+  "date": "2026-12-07 03:04",
+  "note": "New look for the whole UI: Ember iron (blackened iron, rivets, coal-lit bars, tabs and buttons)"
 }
