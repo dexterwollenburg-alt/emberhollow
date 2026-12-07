@@ -79,6 +79,16 @@ const Save = {
   reset() { P = null; localStorage.removeItem(this.KEY); location.reload(); },
 };
 
+// Crops, mushroom beds, brews, hatching eggs and the larder run on the real clock. If the device clock is put back,
+// nothing should be left waiting longer than it takes from scratch: each timer is held to its own full length.
+function clockGuard() {
+  if (!P) return; const now = Date.now(), F = P.flags;
+  for (const k in P.farm || {}) { const s = P.farm[k]; if (s && s.at > now) s.at = now; }
+  for (const k in F.vats || {}) { const v = F.vats[k], B = typeof BREW !== 'undefined' && BREW[v.id]; if (B) v.at = Math.min(v.at, now + B.mins * 60000); }
+  for (const k in F.beds || {}) { const b = F.beds[k], S = typeof SPORE !== 'undefined' && SPORE[b.id]; if (S) b.at = Math.min(b.at, now + S.mins * 60000); }
+  if (F.hatch && typeof BEASTS !== 'undefined' && BEASTS[F.hatch.id]) F.hatch.at = Math.min(F.hatch.at, now + BEASTS[F.hatch.id].mins * 60000);
+  if (F.larderAt) F.larderAt = Math.min(F.larderAt, now + 10 * 60000);
+}
 // No money for nothing. Things keep their full value (what a shop would charge for them, so the good brews and scrolls
 // stay dear to buy), but anything you can make wholly from goods shops sell (directly, or through other things made
 // that way) never pays back more than those goods cost: selling it, transmuting it and trading it at a post are all

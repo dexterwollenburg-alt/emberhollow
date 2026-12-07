@@ -1,5 +1,5 @@
 {
-  "build": 246,
-  "date": "2026-12-07 01:49",
-  "note": "Trading posts pay more for wares as your Merchanting rises (full price by level 50); Larkford's post now takes every brew and the teleport scrolls"
+  "build": 247,
+  "date": "2026-12-07 01:53",
+  "note": "Fix: the game would not finish loading (a missing piece after the last price change)"
 }
