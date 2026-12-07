@@ -514,6 +514,7 @@ const UI = {
     if (Sfx.on) slider(() => Sfx.vol, v => Sfx.setVol(v), () => Sfx.play('fish'));
     btn('Music: ' + (Music.on ? 'On' : 'Off'), () => { Music.on = !Music.on; if (Music.on) Music.start(); this.dirty = true; Save.save(); });
     if (Music.on) slider(() => Music.vol, v => { Music.vol = v; });
+    btn('Screen: ' + (screenPref() === 'portrait' ? 'Portrait' : 'Landscape'), () => setScreen(screenPref() === 'portrait' ? 'landscape' : 'portrait'));
     btn('Zoom in', () => Render.setZoom(Render.zoom + 1));
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
     btn('Walls: ' + ['Cut away near you', 'All up', 'All low'][Render.walls || 0], () => { Render.setWalls(((Render.walls || 0) + 1) % 3); this.dirty = true; });

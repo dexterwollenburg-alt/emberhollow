@@ -258,15 +258,24 @@ function wantFull() {
   // only in the installed app: in a Chrome tab it would hide Chrome's own menu, which has Install app in it
   if (!isApp() || !req || d.fullscreenElement || d.webkitFullscreenElement) return;
   if (matchMedia('(display-mode: fullscreen)').matches) return; // already full screen with the bars hidden
-  if (!matchMedia('(pointer: coarse)').matches || innerWidth < innerHeight) return;
+  if (!matchMedia('(pointer: coarse)').matches || (screenPref() === 'landscape' && innerWidth < innerHeight)) return;
   try { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed here */ }
 }
 document.addEventListener('pointerup', wantFull, true);
 // The app opens full screen (see manifest.webmanifest) and turns itself sideways once it is running. Asking for
 // sideways in the manifest instead made Android restart the window on launch, which flashed Chrome's icon.
+// Which way up is your choice (Menu > Screen): landscape (the default) or portrait, kept on this phone.
+function screenPref() { try { return localStorage.getItem('emberhollow-screen') === 'portrait' ? 'portrait' : 'landscape'; } catch (e) { return 'landscape'; } }
 function wantSideways() {
   if (!isApp() || !matchMedia('(pointer: coarse)').matches || !screen.orientation || !screen.orientation.lock) return;
-  try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* not allowed here */ }
+  try { screen.orientation.lock(screenPref()).catch(() => {}); } catch (e) { /* not allowed here */ }
+}
+// from the Menu: switch, and turn the screen now if the phone allows it (the installed app does; a browser tab may not)
+function setScreen(m) {
+  try { localStorage.setItem('emberhollow-screen', m); } catch (e) { }
+  const say = () => msg(`Screen set to ${m}. If it does not turn by itself, turn your phone: only the installed app can hold the screen one way.`, 'dim');
+  try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock(m).then(() => msg(`Screen set to ${m}.`, 'dim'), say); else say(); } catch (e) { say(); }
+  UI.dirty = true;
 }
 wantSideways();
 document.addEventListener('pointerup', wantSideways, { once: true, capture: true });

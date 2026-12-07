@@ -705,3 +705,11 @@ button.on, .skill.on, .qgroup.open, #dialog .choices button:active { background:
 @media (orientation: portrait) {
   #xpdrops, body:not(.closed) #xpdrops { right: 6px; top: calc(104px + env(safe-area-inset-top)); }
 }
+
+/* combat tab held sideways: the side panel is narrow, so the combat styles go under the paper doll (portrait keeps them beside it) */
+@media (orientation: landscape) {
+  .eqtop { flex-direction: column; align-items: stretch; gap: 2px; }
+  .eqtop .doll { margin: 2px auto 6px; }
+  .eqstyles .style { display: flex; justify-content: space-between; align-items: center; }
+  .eqstyles .style b, .eqstyles .style small { display: inline; }
+}
