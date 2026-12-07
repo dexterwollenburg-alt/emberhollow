@@ -1,5 +1,5 @@
 {
-  "build": 256,
-  "date": "2026-12-07 02:55",
-  "note": "Bank and shops: hold an item for Withdraw/Buy amounts and Examine, Deposit worn items, worthless items can't be sold away"
+  "build": 257,
+  "date": "2026-12-07 03:01",
+  "note": "Inventory: a long hold no longer uses the item when you lift your finger"
 }

@@ -287,9 +287,7 @@ const UI = {
       const d = this.slot(s && ITEMS[s.id].icon, s ? s.n : 0, s && ITEMS[s.id].name);
       if (s) {
         d.onclick = () => { if (performance.now() - this.pressed < 700) return; if (this.castItem && !this.mode) { castOnItem(i); return; } const o = invOptions(i); if (o.length) o[0].fn(); };
-        d.oncontextmenu = e => { e.preventDefault(); this.menu(e.clientX, e.clientY, invOptions(i)); };
-        let timer; d.ontouchstart = e => { const t = e.touches[0]; timer = setTimeout(() => { this.pressed = performance.now(); this.menu(t.clientX, t.clientY, invOptions(i)); }, 450); };
-        d.ontouchend = d.ontouchmove = () => clearTimeout(timer);
+        this.hold(d, () => invOptions(i));
       }
       grid.appendChild(d);
     });
