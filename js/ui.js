@@ -273,7 +273,7 @@ const UI = {
     const hp = P.hp, mh = maxHp();
     const pp = Math.ceil(P.pp), pm = lvl('prayer');
     $('#status').innerHTML = `<div class="hpbar"><div style="width:${100 * hp / mh}%"></div><span>HP ${hp} / ${mh}</span></div><div class="hpbar pp"><div style="width:${100 * pp / pm}%"></div><span>Prayer ${pp} / ${pm}</span></div><div class="cb">Combat level <b>${combatLevel()}</b> · Total level <b>${totalLevel()}</b></div>`;
-    $('#orb').textContent = hp;
+    { const o = $('#orb'); o.textContent = hp; o.style.setProperty('--e', Math.max(0, Math.min(100, 100 * hp / mh)) + '%'); o.classList.toggle('low', hp <= mh * .3); }
     this.runOrb();
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === this.tab));
     const p = $('#panel'), top = p.scrollTop; p.innerHTML = '';
@@ -440,6 +440,7 @@ const UI = {
     if (Music.on) slider(() => Music.vol, v => { Music.vol = v; });
     btn('Zoom in', () => Render.setZoom(Render.zoom + 1));
     btn('Zoom out', () => Render.setZoom(Render.zoom - 1));
+    btn('Walls: ' + ['Cut away near you', 'All up', 'All low'][Render.walls || 0], () => { Render.setWalls(((Render.walls || 0) + 1) % 3); this.dirty = true; });
     btn('Pixel look: ' + ['Off', 'Fine', 'Chunky'][Render.pixel], () => { Render.setPixel((Render.pixel + 2) % 3); this.dirty = true; });
     btn('Atmosphere: ' + (Render.post ? 'On' : 'Off'), () => { Render.setPost(!Render.post); this.dirty = true; });
     if (Combat.on) btn('Auto-fight: ' + (Combat.auto ? 'On' : 'Off'), () => Combat.setAuto(!Combat.auto));

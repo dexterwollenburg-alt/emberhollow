@@ -690,7 +690,7 @@ const Render = (() => {
   // walls and doorways stand well over a person's head (people are about 1.2 tall, a bit less in the close views)
   const WALL_H = 2, DOOR_H = 1.55, CAVE_H = .85, WALL_STUB = .2, PEOPLE_K = .82;
   // how the house you're in is cut away: 0 Cut (the near side), 1 Up (all walls up), 2 Low (all walls low)
-  let wallMode = +localStorage.getItem('emberhollow-walls') || 0;
+  let wallMode = +localStorage.getItem('emberhollow-walls') || 0, wallsSet = null; // wallsSet: changes it (the Menu tab's Walls option, or C)
   // (once, everyone goes back to Cut: the button sits by the compass and was easy to knock onto Up by mistake)
   if (!localStorage.getItem('emberhollow-walls-reset')) { wallMode = 0; localStorage.setItem('emberhollow-walls', 0); localStorage.setItem('emberhollow-walls-reset', 1); }
   function wallCanvas(kind, win) {
@@ -5218,9 +5218,9 @@ const Render = (() => {
     document.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if ((k === 'q' && yawSpin > 0) || (k === 'e' && yawSpin < 0)) yawSpin = 0; });
     window.addEventListener('blur', () => { yawSpin = 0; });
     $('#compass').addEventListener('click', e => { e.stopPropagation(); yawGoal = Math.PI / 4; });
-    // the walls button cycles Cut / Up / Low (C on a keyboard)
+    // walls: Cut / Up / Low, chosen in the Menu tab (or C on a keyboard)
     const WALLS = ['Cut', 'Up', 'Low'], wb = $('#wallsbtn'), setWalls = m => { wallMode = m; localStorage.setItem('emberhollow-walls', m); if (wb) { wb.textContent = WALLS[m]; wb.title = ['Walls: cut away on your near side', 'Walls: all up', 'Walls: all low'][m] + ' (tap or C to change)'; } };
-    setWalls(wallMode);
+    setWalls(wallMode); wallsSet = setWalls;
     if (wb) wb.addEventListener('click', e => { e.stopPropagation(); setWalls((wallMode + 1) % 3); });
     document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.altKey && !e.metaKey && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) setWalls((wallMode + 1) % 3); });
     cv.addEventListener('wheel', e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 : -1); }, { passive: false });
@@ -5291,7 +5291,7 @@ const Render = (() => {
     });
   }
 
-  return { get renderer() { return renderer; }, get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get pitch() { return camPitch; }, set pitch(v) { camPitch = v; }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get walls() { return wallMode; }, setWalls(m) { if (wallsSet) wallsSet(m); }, get renderer() { return renderer; }, get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get pitch() { return camPitch; }, set pitch(v) { camPitch = v; }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;

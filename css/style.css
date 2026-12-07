@@ -309,13 +309,13 @@ body.closed #cbtns { right: calc(22px + env(safe-area-inset-right)); }
 #cbtns .cool { opacity: .55; }
 @media (orientation: portrait) {
   #app { padding-top: 0; }
-  #side { top: auto; left: 0; width: auto; height: 46%; transform: none; }
+  #side { top: auto; left: 0; width: auto; height: var(--sideh); transform: none; }
   body.closed #side { transform: translateY(calc(100% + 12px)); }
-  #paneltog { right: 10px; bottom: calc(46% + 10px); transition: bottom .22s ease; }
+  #paneltog { right: 10px; bottom: calc(var(--sideh) + 10px); transition: bottom .22s ease; }
   body.closed #paneltog { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
-  #actbtn { right: 22px; bottom: calc(46% + 74px); }
+  #actbtn { right: 22px; bottom: calc(var(--sideh) + 74px); }
   body.closed #actbtn { bottom: calc(74px + env(safe-area-inset-bottom)); }
-  #cbtns { right: 22px; bottom: calc(46% + 74px); }
+  #cbtns { right: 22px; bottom: calc(var(--sideh) + 74px); }
   body.closed #cbtns { bottom: calc(74px + env(safe-area-inset-bottom)); }
   body:not(.closed) #mapwrap { right: 6px; } body:not(.closed) #xpdrops { right: 80px; }
 }
@@ -385,8 +385,8 @@ body.closed #cbtns { right: calc(22px + env(safe-area-inset-right)); }
 body:not(.closed) #modal { left: calc((100% - var(--sidew)) / 2); width: min(430px, calc(100% - var(--sidew) - 16px)); }
 body:not(.closed) #dialog { left: calc((100% - var(--sidew)) / 2); width: min(480px, calc(100% - var(--sidew) - 24px)); }
 @media (orientation: portrait) {
-  body:not(.closed) #modal { left: 50%; width: min(430px, calc(100% - 16px)); top: 27%; max-height: calc(54% - 12px); }
-  body:not(.closed) #dialog { left: 50%; width: min(480px, calc(100% - 24px)); bottom: calc(46% + 12px); }
+  body:not(.closed) #modal { left: 50%; width: min(430px, calc(100% - 16px)); top: calc((100% - var(--sideh)) / 2); max-height: calc(100% - var(--sideh) - 12px); }
+  body:not(.closed) #dialog { left: 50%; width: min(480px, calc(100% - 24px)); bottom: calc(var(--sideh) + 12px); }
 }
 
 /* the equipment paper doll */
@@ -558,3 +558,29 @@ body.chatmin #chat div.fresh { background: rgba(14,12,11,.7); border-radius: 2px
 #loadbar i { background: linear-gradient(#ffd06a, #ff7a1a 55%, #b0300a); box-shadow: 0 0 8px rgba(255,120,30,.7); }
 #elsewhere > div, #stuck > div { background: linear-gradient(#26221f, #171413); border: 1px solid #000; border-radius: 3px; box-shadow: inset 0 0 0 1px #3e3834, 0 8px 30px #000; }
 #elsewhere button, #stuck button { background: linear-gradient(#ff9a3a, #c8500e 50%, #7a2406); border: 1px solid #000; border-radius: 2px; }
+
+/* ---------- top bar: Chat, then health and run energy beside it (the minimap keeps only the compass and Map) ---------- */
+:root { --sideh: 40%; }
+#hover { display: none !important; } /* what you point at / examine goes to the chat instead */
+#topbar { position: absolute; z-index: 13; left: calc(6px + env(safe-area-inset-left)); top: calc(6px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 6px; }
+#topbar #chattog { position: static; }
+#topbar #orb, #topbar #runorb { position: static; width: 62px; height: 24px; border-radius: 3px; font-size: 12px; line-height: 1; padding: 0 6px 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 2px;
+  color: #fff; font-weight: bold; text-shadow: 1px 1px 0 #000, 0 0 3px #000; border: 1px solid #000; pointer-events: none; }
+#topbar #orb { --e: 100%; background: linear-gradient(rgba(255,255,255,.22), rgba(255,255,255,0) 50%), linear-gradient(90deg, #d8301a var(--e), #2a0c08 var(--e)); box-shadow: inset 0 0 0 1px rgba(255,140,110,.35), 0 0 0 1px #5a524c, 0 0 8px rgba(255,70,30,.35); transition: background .2s; }
+#topbar #orb::before { content: '\2665'; font-size: 14px; color: #ffd0c0; }
+#topbar #orb.low { animation: hplow 1s ease-in-out infinite; }
+@keyframes hplow { 50% { box-shadow: inset 0 0 0 1px rgba(255,140,110,.6), 0 0 0 1px #ff6a4a, 0 0 14px rgba(255,60,30,.9); } }
+#topbar #runorb { background: linear-gradient(rgba(255,255,255,.22), rgba(255,255,255,0) 50%), linear-gradient(90deg, #d8a020 var(--e), #2a2208 var(--e)); box-shadow: inset 0 0 0 1px rgba(255,230,140,.3), 0 0 0 1px #5a524c; }
+#topbar #runorb::before { content: '\00BB'; font-size: 15px; color: #fff2b0; margin-top: -2px; }
+#topbar #runorb.on { box-shadow: inset 0 0 0 1px rgba(255,230,140,.5), 0 0 0 1px #ffb24a, 0 0 10px #ff9a2a; }
+/* the panel and its slots a size smaller */
+.slot img { width: 80%; height: 80%; }
+@media (orientation: portrait) {
+  .grid.inv { grid-template-columns: repeat(7, minmax(0, 42px)); justify-content: center; gap: 4px; }
+  #panel { padding: 6px 8px; }
+  #status { padding: 6px 14px 4px; }
+  .hpbar { height: 17px; } .hpbar span { line-height: 17px; font-size: 12px; } .hpbar.pp { height: 13px; } .hpbar.pp span { line-height: 13px; font-size: 10px; }
+  .cb { margin-top: 3px; }
+  #tabs { padding: 4px 6px 0; }
+  .tab { padding: 3px 0 2px; } .tab img { width: 22px; height: 22px; }
+}
