@@ -3498,34 +3498,58 @@ const Render = (() => {
   // is closer to the light than the shadow camera's near plane, so it does not black out the ground under the lamp.
   const SHADOWS = touchy ? 2 : 3, shadowLights = [];
   for (let i = 0; i < SHADOWS; i++) {
-    const l = new THREE.PointLight(0xff9040, 0, 6, 1.2); l.castShadow = true; const sz = touchy ? 256 : 512;
-    l.shadow.mapSize.set(sz, sz); l.shadow.bias = -.004; l.shadow.normalBias = .02; l.shadow.radius = 2; l.shadow.camera.near = .3; l.shadow.camera.far = 9;
-    l.shadow.autoUpdate = false; scene.add(l); shadowLights.push(l);
+    const l = new THREE.PointLight(0xff9040, 0, 6, 1.2); l.castShadow = true;
+    // a finer map, a softer edge and more lift off the surface: hillsides that face away from a lamp at a slant would
+    // otherwise catch stripes and speckles of their own shadow
+    l.shadow.mapSize.set(512, 512); l.shadow.bias = -.012; l.shadow.normalBias = .09; l.shadow.radius = 5; l.shadow.camera.near = .3; l.shadow.camera.far = 9;
+    l.shadow.autoUpdate = false; l.shadow.intensity = 0; l.userData.src = null; l.userData.fade = 0; scene.add(l); shadowLights.push(l);
   }
+  let lightT = 0;
   function placeLights(now, px, pz) {
-    const lamps = !deep() && sky.night > .05;
+    const lamps = !deep() && sky.night > .05, dt = Math.min(.1, Math.max(0, (now - (lightT || now)) / 1000)); lightT = now;
     // (up close you see much further, so lamps light their surroundings from further away; each light fades in with
     // distance, so none switches on suddenly as you walk up)
     const reach = view === 'iso' ? 17 : 34;
-    const near = LIGHT_SRC.filter(s => !s[5] || lamps).map(s => [s, (s[0] - px) ** 2 + (s[2] - pz) ** 2]).filter(a => a[1] < reach * reach).sort((a, b) => a[1] - b[1]);
+    const dist2 = s => (s[0] - px) ** 2 + (s[2] - pz) ** 2;
+    const near = LIGHT_SRC.filter(s => !s[5] || lamps).map(s => [s, dist2(s)]).filter(a => a[1] < reach * reach).sort((a, b) => a[1] - b[1]);
     let i = 0; const slots = pool.length - (!deep() && sky.night > .2 ? 1 : 0) - (deep() ? 1 : 0);
     const edgeD = Math.min(reach, near.length > slots ? Math.sqrt(near[slots][1]) : reach);
     if (!deep() && sky.night > .2) { const l = pool[i++]; l.color.set(0xffc890); l.intensity = sky.night * 1.4; l.distance = 6; l.position.set(px + .4, 2.2, pz + .4); }
     if (deep()) { const l = pool[i++]; l.color.set(0xffd0a0); l.intensity = 2.4; l.distance = 9; l.position.set(px + .6, 2.6, pz + .6); }
-    // the nearest few go to the shadow-casting lights
-    let si = 0;
-    for (const [s] of near) { const shadowy = si < shadowLights.length && (s[0] - px) ** 2 + (s[2] - pz) ** 2 < 196;
-      if (!shadowy && i >= pool.length) break; const l = shadowy ? shadowLights[si++] : pool[i++]; if (shadowy && l.userData.src !== s) { l.userData.src = s; l.shadow.needsUpdate = true; } l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : s[5] ? sky.night * 1.6 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]);
-      l.intensity *= Math.max(0, Math.min(1, (edgeD - Math.sqrt((s[0] - px) ** 2 + (s[2] - pz) ** 2)) / 6));
-      // a shadow-casting lamp is the strongest light round it, so the shadows of its post and of people read clearly
-      if (shadowy && s[5]) { l.intensity *= 1.7; l.distance += 1.5; } }
+    // Which lamps cast shadows: the nearest few within 14 tiles, but a lamp that already has a shadow keeps it until
+    // another is clearly nearer (no flicking back and forth as you walk between two). Each lamp stays on the same
+    // shadow light the whole time it has one, so no light ever shows a shadow drawn for a different lamp; a shadow
+    // fades in when its lamp gets one and fades out before the light is handed to another lamp.
+    const held = new Set(shadowLights.map(l => l.userData.src).filter(Boolean));
+    const want = new Set(near.filter(([, d]) => d < 196).map(([s, d]) => [s, Math.sqrt(d) - (held.has(s) ? 2 : 0)]).sort((a, b) => a[1] - b[1]).slice(0, SHADOWS).map(a => a[0]));
+    for (const l of shadowLights) { const src = l.userData.src;
+      if (src && (want.has(src) && near.some(a => a[0] === src))) l.userData.fade = Math.min(1, l.userData.fade + dt * 2.5);
+      else if (src) { l.userData.fade = Math.max(0, l.userData.fade - dt * 3); if (l.userData.fade === 0) l.userData.src = null; } }
+    for (const s of want) if (!shadowLights.some(l => l.userData.src === s)) { const l = shadowLights.find(l => !l.userData.src); if (!l) break; l.userData.src = s; l.userData.fade = 0; l.position.set(s[0], s[1], s[2]); l.shadow.needsUpdate = true; }
+    const lightOf = s => {
+      const base = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : s[5] ? sky.night * 1.6 : .8 + sky.night * 1.6);
+      return base * Math.max(0, Math.min(1, (edgeD - Math.sqrt(dist2(s))) / 6));
+    };
+    // the shadow lights: a lamp with a shadow is the strongest light round it (more so as its shadow fades in), so the
+    // shadows of its post and of people read clearly
+    for (const l of shadowLights) { const s = l.userData.src, f = l.userData.fade;
+      if (!s) { l.intensity = 0; l.shadow.intensity = 0; continue; }
+      l.color.set(s[3]); l.position.set(s[0], s[1], s[2]); l.distance = (deep() ? 6 : 4 + sky.night * 2.5) + (s[5] ? 1.5 * f : 0);
+      l.intensity = lightOf(s) * (s[5] ? 1 + .5 * f : 1);
+      // never pitch black: the moon and the other lamps still reach into a lamp's shadow, so long shadows thrown across
+      // a hillside read as soft shade rather than hard black wedges
+      l.shadow.intensity = f * .7; }
+    // every other lamp near enough gets a plain light
+    for (const [s] of near) { if (i >= pool.length) break; if (shadowLights.some(l => l.userData.src === s)) continue;
+      const l = pool[i++]; l.color.set(s[3]); l.intensity = lightOf(s); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]); }
     // your own glow after dark dims while you stand in a lamp's light, so it does not wash out the lamp's shadows
-    if (!deep() && sky.night > .2 && si) { const d = Math.sqrt((shadowLights[0].position.x - px) ** 2 + (shadowLights[0].position.z - pz) ** 2); pool[0].intensity *= Math.min(1, .35 + Math.max(0, d - 1.5) * .2); }
+    if (!deep() && sky.night > .2) { let k = 1;
+      for (const l of shadowLights) if (l.userData.src && l.userData.src[5]) { const d = Math.sqrt((l.position.x - px) ** 2 + (l.position.z - pz) ** 2); k = Math.min(k, 1 - l.userData.fade * (1 - Math.min(1, .35 + Math.max(0, d - 1.5) * .2))); }
+      pool[0].intensity *= k; }
     for (; i < pool.length; i++) pool[i].intensity = 0;
-    const lit = si; for (; si < shadowLights.length; si++) { shadowLights[si].intensity = 0; shadowLights[si].userData.src = null; }
     // a lamp's shadows only change as people walk through its light, so the lit ones take turns redrawing theirs, one
     // a frame, rather than all of them every frame
-    if (lit) shadowLights[shadowTurn++ % lit].shadow.needsUpdate = true;
+    const lit = shadowLights.filter(l => l.userData.src); if (lit.length) lit[shadowTurn++ % lit.length].shadow.needsUpdate = true;
   }
   let shadowTurn = 0;
 

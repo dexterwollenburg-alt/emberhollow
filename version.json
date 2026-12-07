@@ -1,5 +1,5 @@
 {
-  "build": 249,
-  "date": "2026-12-07 02:14",
-  "note": "Phone only: every keyboard, mouse and right-click mention is gone (tap, hold and double-tap instead). Tapping the world map shows the spot with popping rings, and it then flashes on the mini map and on the ground until you get there. After dark the nearest lamps cast shadows: lantern posts throw the shadow of their post, and you and the villagers throw shadows in their light"
+  "build": 250,
+  "date": "2026-12-07 02:21",
+  "note": "Lamp shadows: walking between lamps no longer glitches (each lamp keeps its own shadow light, and a shadow fades in and out instead of jumping to another lamp). Lamp shadows on hillsides are smoother: finer, softer and never pitch black, with no stripes on slopes"
 }
