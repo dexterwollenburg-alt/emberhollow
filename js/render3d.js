@@ -3240,10 +3240,7 @@ const Render = (() => {
         vec3 c = texture2D(tCol, uv).rgb; float d0 = texture2D(tDep, uv).r, z0 = lin(d0);
         bool skyPx = d0 > .99999;
         // (no ambient occlusion: worked out from depth alone it came out as speckled dark halos round people)
-        // a soft glow round the brightest things (lit windows, lamps, the sun on water)
-        vec3 glow = vec3(0.0);
-        for (int i = 0; i < 8; i++) { float a = float(i) * .785; vec2 o = vec2(cos(a), sin(a)) * 5.0 / uRes; vec3 s = texture2D(tCol, uv + o).rgb; glow += max(s - .85, 0.0); }
-        c += glow * uBloom * .25;
+        // (no glow round bright things: its ring of samples showed on phones as red speckles round every lamp)
         // haze with distance (from above: the far side of the view fades toward the sky colour)
         if (!skyPx) c = mix(c, uHazeC, smoothstep(0.0, uHazeSpan, z0 - uFocus) * uHaze);
         // the grade: exposure, cool shadows and warm light, saturation, then a filmic curve for contrast
@@ -3524,7 +3521,8 @@ const Render = (() => {
   // In the overhead view the nearest two or three lamps (and fires) after dark cast shadows: a lantern post throws the
   // shadow of its post, and you and the villagers throw shadows as you walk through the light. The lantern's own frame
   // is closer to the light than the shadow camera's near plane, so it does not black out the ground under the lamp.
-  const SHADOWS = touchy ? 2 : 3, shadowLights = [];
+  // (switched off: lamps light the ground round them but cast no shadows. Set a number here to bring them back)
+  const SHADOWS = 0, shadowLights = [];
   for (let i = 0; i < SHADOWS; i++) {
     const l = new THREE.PointLight(0xff9040, 0, 6, 1.2); l.castShadow = true;
     // a finer map, a softer edge and more lift off the surface: hillsides that face away from a lamp at a slant would
