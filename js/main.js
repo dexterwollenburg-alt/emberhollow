@@ -9,7 +9,7 @@ const Save = {
     if (a && a.kind === 'gather') resume = { k: 'g', x: a.obj.x, y: a.obj.y };
     else if (g && g.kind === 'obj' && g.auto) resume = { k: 'g', x: g.obj.x, y: g.obj.y };
     else if (a && a.kind === 'make') resume = { k: 'm', id: a.r.id, left: a.left, x: a.obj.x, y: a.obj.y };
-    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, pp: P.pp, prayers: P.prayers, ammo: P.ammo, lessons: P.lessons, farm: P.farm, spell: P.spell, resume, sound: Sfx.on, music: Music.on };
+    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, pp: P.pp, prayers: P.prayers, ammo: P.ammo, lessons: P.lessons, farm: P.farm, spell: P.spell, energy: Math.round(P.energy), resume, sound: Sfx.on, music: Music.on };
     try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) { /* storage full or blocked */ }
   },
   load() {
@@ -36,6 +36,7 @@ const Save = {
       for (const tr of P.flags.traps || []) if (up(tr.x, tr.y)) tr.y -= 10;
     }
     if (!World.blocked(d.x, d.y)) { P.x = d.x; P.y = d.y; P.trail = [[d.x, d.y]]; }
+    P.energy = d.energy != null ? Math.max(0, Math.min(100, d.energy)) : 100;
     P.hp = Math.max(1, Math.min(d.hp, maxHp())); Sfx.on = d.sound !== false; Music.on = d.music !== false;
     const r = d.resume;
     if (r) {
@@ -120,7 +121,7 @@ function frame(now) {
   if (n > 5) { fastForward(n); G.lastTick = now; }
   else while (n-- > 0) { tick(); G.lastTick += TICK_MS; }
   { const fdt = Math.min(.05, (now - (G.lastFrame || now)) / 1000); freeMove(fdt, now); combatFrame(fdt, now); } G.lastFrame = now;
-  Render.draw(now, (now - G.lastTick) / TICK_MS);
+  Render.draw(now, (now - G.lastTick) / TICK_MS); UI.runOrb();
   if (G.whenReady) { const b = $('#play'); if (Render.warmed) { G.whenReady(); G.whenReady = null; } else { const l = $('#loadbar'); if (l) { const k = Math.round(Render.warmProgress * 100); l.querySelector('i').style.width = k + '%'; l.querySelector('span').textContent = `Loading the world... ${k}%`; } } }
   if (UI.dirty && !UI.held) UI.refresh();
   requestAnimationFrame(frame);

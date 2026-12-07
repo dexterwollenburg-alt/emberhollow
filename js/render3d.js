@@ -3622,7 +3622,11 @@ const Render = (() => {
     if (fut) for (let k = 0; k < Math.min(3, fut.length); k++) { const q = fut[k], l = raw[raw.length - 1]; if (Math.max(Math.abs(q[0] - l[0]), Math.abs(q[1] - l[1])) !== 1) break; raw.push(q); }
     // the exact spot on the straight line where the route gave one (see lineSteps in world.js), else the tile
     const pts = raw.map(q => q.sx != null ? [q.sx, q.sy] : q);
-    const L = pts.length - 1, s = H.length + Math.min(t * n, n), w = Math.min(WALK_W, s, L - s);
+    // you keep a full tick's pace to the very end: on the last, shorter stretch you get there early and stop,
+    // rather than slowing down to spread it over the whole tick
+    const rate = e === P && e.stepRate ? Math.max(n, e.stepRate) : n;
+    e._wArr = !fut && t * rate >= n;
+    const L = pts.length - 1, s = H.length + Math.min(t * rate, n), w = Math.min(WALK_W, s, L - s);
     const at = u => { u = Math.max(0, Math.min(L, u)); const i = Math.min(L - 1, Math.floor(u)), f = u - i; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; };
     let x = 0, z = 0;
     if (w < .02) [x, z] = at(s);
@@ -3937,7 +3941,7 @@ const Render = (() => {
     const umb = m.umbG && m.umbG.visible && !work;
     // walking: each leg swings from the hip and folds at the knee as it comes forward; the hips drop as the legs
     // part (so the feet stay on the ground), the shoulders twist against the hips and the arms swing with a bend
-    const sprint = moving && e === P && (P.running || (P.free && G.sprint && G.stick));
+    const sprint = moving && e === P && (P.running || (P.free && G.sprint && G.stick && P.energy >= 1));
     if (sprint) {
       // running: a quicker, longer stride, knees driven high, the body leaning in, and the arms bent hard and pumping
       // from the shoulder; a bounce at each push off
@@ -4394,7 +4398,7 @@ const Render = (() => {
       const m = modelOf(e); seen.add(e); m.root.visible = true;
       if (m.baseS == null) m.baseS = m.root.scale.x; const ws = m.baseS * (view === 'iso' ? 1 : PEOPLE_K); if (m.root.scale.x !== ws) m.root.scale.setScalar(ws);
       const afl = e === P && P.flags.afloat;
-      const moving = !afl && (e.trail.length > 1 || (e.free && now - (e.movedAt || 0) < 90)); let y = heightAt(x, z);
+      const moving = !afl && ((e.trail.length > 1 && !(e === P && e._wArr)) || (e.free && now - (e.movedAt || 0) < 90)); let y = heightAt(x, z);
       // standing in your boat, rocking on the swell; birds fly at your shoulder
       if (afl) y = -.1 + Math.sin(now / 700) * .02;
       if (e.fly) y += .95 + Math.sin(now / 260) * .07;

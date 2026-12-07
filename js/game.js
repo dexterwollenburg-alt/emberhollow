@@ -1328,12 +1328,13 @@ function freeMove(dt, now) {
   if (P.goal || P.action || P.path.length || UI.mode || UI.dlg) { clearActivity(); P.path = []; }
   const [vx, vy] = G.stick, m = Math.hypot(vx, vy); if (m < .01) return;
   // holding Shift: sprinting, about two-thirds faster
-  const step = FREE_SPEED * agilSpeed() * Math.max(.4, Math.min(1, m)) * (G.sprint ? 1.65 : 1) * dt, ux = vx / m * step, uy = vy / m * step;
+  const step = FREE_SPEED * agilSpeed() * Math.max(.4, Math.min(1, m)) * (G.sprint && P.energy >= 1 ? 1.65 : 1) * dt, ux = vx / m * step, uy = vy / m * step;
   // slide along walls: try the whole step, then each half of it on its own (and never get stuck inside something)
   if (!freeClear(P.fx, P.fy)) { P.fx += ux; P.fy += uy; }
   else if (freeClear(P.fx + ux, P.fy + uy)) { P.fx += ux; P.fy += uy; }
   else if (freeClear(P.fx + ux, P.fy)) P.fx += ux;
   else if (freeClear(P.fx, P.fy + uy)) P.fy += uy;
+  if (G.sprint && P.energy >= 1) P.energy = Math.max(0, P.energy - 2.7 * dt);
   P.yaw = Math.atan2(vx, vy); P.dir = dirOf(vx, vy, P.dir); P.movedAt = now;
   lockFace(); // locked on to a monster: keep facing it while you move round it (js/combat.js)
   const tx = Math.round(P.fx), ty = Math.round(P.fy);
@@ -1376,10 +1377,16 @@ function playerTick() {
     if (!p) { if (!g.auto) msg("I can't reach that."); P.goal = g = null; P.path = []; } else P.path = p;
   }
   // running (a double click, or Shift held): one tile more each tick
-  const running = (P.runPath || G.sprint) && !(typeof afloat === 'function' && afloat());
+  // run energy (the yellow circle): running uses it up; walking gets it back slowly, standing still faster
+  if (P.energy == null) P.energy = 100;
+  const wantRun = (P.runPath || G.sprint) && !(typeof afloat === 'function' && afloat()) && P.path.length > 0;
+  if (wantRun && P.energy < 1 && !P.tiredSaid) { P.tiredSaid = true; msg('You are too tired to run. Walk or stand still for a while to get your breath back.'); }
+  const running = wantRun && P.energy >= 1;
   if (!P.path.length && !P.goal) P.runPath = false;
   P.running = running && P.path.length > 0;
-  for (let i = 0, n = stepsPerTick() + (running ? 1 : 0); i < n && P.path.length && !stunned; i++) {
+  const x0 = P.x, y0 = P.y;
+  P.stepRate = stepsPerTick() + (running ? 1 : 0); // tiles a full tick would cover: the drawn walk keeps this pace to the end (render3d entPos)
+  for (let i = 0, n = P.stepRate; i < n && P.path.length && !stunned; i++) {
     const st = P.path.shift(), [nx, ny] = st;
     // a closed field gate on the way: lift the latch and swing it open (that takes the step), then walk through
     { const go = World.obj(nx, ny); if (go && go.t === 'gate' && !go.open) { go.open = true; go.byP = true; face(P, nx, ny); P.anim = G.tick; Sfx.play('thud'); P.path.unshift(st); break; } }
@@ -1390,6 +1397,10 @@ function playerTick() {
     if (was && was.t === 'gate' && was.byP && !G.mobs.some(m => !m.dead && m.x === was.x && m.y === was.y)) { was.open = false; was.byP = false; }
     if (g && reached(g)) { P.path = []; break; }
   }
+  { const moved = P.x !== x0 || P.y !== y0 || (P.free && performance.now() - (P.movedAt || 0) < 700);
+    if (P.running && moved) P.energy = Math.max(0, P.energy - 1.6);
+    else if (!(P.free && G.sprint && moved)) P.energy = Math.min(100, P.energy + (moved ? .35 : .9));
+    if (P.energy >= 10) P.tiredSaid = false;}
   if (g && reached(g)) arrive(g);
   if (P.goal && P.goal.kind === 'mob') {
     const m = P.goal.mob;
@@ -1419,7 +1430,7 @@ function fastForward(n) {
   // the rest of the time away you stood idle, but the world went on: the clock moves on, so felled trees, mined rocks,
   // beaten monsters and dropped things come back or go as they would have, fires burn down, and you get your breath back
   const idle = n - done;
-  if (idle > 0 && !(P.goal && P.goal.kind === 'mob')) { G.tick += idle; P.hp = Math.min(maxHp(), P.hp + Math.floor(idle / (P.prayers.includes('mend') ? 10 : 20))); tick(); }
+  if (idle > 0 && !(P.goal && P.goal.kind === 'mob')) { G.tick += idle; P.energy = Math.min(100, (P.energy || 0) + idle * .9); P.hp = Math.min(maxHp(), P.hp + Math.floor(idle / (P.prayers.includes('mend') ? 10 : 20))); tick(); }
   P.trail = [[P.x, P.y]];
   const gains = SKILLS.filter(s => P.xp[s.id] > before[s.id]).map(s => `${Math.round(P.xp[s.id] - before[s.id]).toLocaleString()} ${s.name} xp`);
   if (done > 20 && gains.length) msg(`While you were away you kept working and gained ${gains.join(', ')}.`, 'quest');

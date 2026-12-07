@@ -243,6 +243,13 @@ const UI = {
     head.appendChild(x); m.appendChild(head); m.appendChild(body);
   },
 
+  // the yellow circle by the health one: run energy. Kept up to date every frame (main.js), without redrawing the panel
+  runOrb() {
+    const r = $('#runorb'); if (!r || !P) return;
+    const en = Math.floor(P.energy != null ? P.energy : 100), on = !!((P.runPath || G.sprint) && P.energy >= 1);
+    if (r._en === en && r._on === on) return; r._en = en; r._on = on;
+    r.textContent = en; r.style.setProperty('--e', en + '%'); r.classList.toggle('on', on);
+  },
   // ----- side panel -----
   refresh() {
     this.dirty = false;
@@ -250,6 +257,7 @@ const UI = {
     const pp = Math.ceil(P.pp), pm = lvl('prayer');
     $('#status').innerHTML = `<div class="hpbar"><div style="width:${100 * hp / mh}%"></div><span>HP ${hp} / ${mh}</span></div><div class="hpbar pp"><div style="width:${100 * pp / pm}%"></div><span>Prayer ${pp} / ${pm}</span></div><div class="cb">Combat level <b>${combatLevel()}</b> · Total level <b>${totalLevel()}</b></div>`;
     $('#orb').textContent = hp;
+    this.runOrb();
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === this.tab));
     const p = $('#panel'), top = p.scrollTop; p.innerHTML = '';
     this['tab_' + this.tab](p);

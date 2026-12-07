@@ -23,6 +23,8 @@ button.on { background: #7a4a1e; border-color: #ffb347; color: #fff; }
 #mapwrap { position: absolute; right: 8px; top: 8px; width: 150px; height: 150px; }
 #minimap { width: 150px; height: 150px; border-radius: 50%; border: 3px solid #5a4a38; box-shadow: 0 0 0 2px #1b1814, 0 2px 8px #000; cursor: pointer; image-rendering: pixelated; background: #0d0b10; }
 #orb { position: absolute; left: -6px; bottom: -2px; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e85a4a, #8a1c16); border: 2px solid #1b1814; box-shadow: 0 0 0 2px #5a4a38; display: grid; place-items: center; font-weight: bold; color: #fff; text-shadow: 1px 1px 0 #000; }
+#runorb { --e: 100%; position: absolute; left: 34px; bottom: -2px; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.35), transparent 55%), linear-gradient(to top, #d8a820 var(--e), #3a3220 var(--e)); border: 2px solid #1b1814; box-shadow: 0 0 0 2px #5a4a38; display: grid; place-items: center; font-weight: bold; color: #fff; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+#runorb.on { box-shadow: 0 0 0 2px #e8c030, 0 0 8px #e8c030; }
 
 #xpdrops { position: absolute; right: 170px; top: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; pointer-events: none; }
 .xpdrop { display: flex; align-items: center; gap: 4px; font-weight: bold; font-size: 14px; color: #fff; text-shadow: 1px 1px 0 #000; animation: xp 1.6s ease-out forwards; }
@@ -212,6 +214,7 @@ button.on { background: linear-gradient(#8a5524, #6a3f18); }
   #mapwrap { width: auto; height: auto; right: 6px; top: 6px; }
   #minimap { width: 64px; height: 64px; border-width: 2px; }
   #orb { width: 24px; height: 24px; font-size: 10px; left: -10px; bottom: auto; top: 44px; }
+  #runorb { width: 24px; height: 24px; font-size: 10px; left: -10px; bottom: auto; top: 74px; }
   #mapbtn { font-size: 10px; padding: 1px 8px; }
   #xpdrops { right: 80px; }
   #hover { display: none; }
