@@ -1,5 +1,5 @@
 {
-  "build": 269,
-  "date": "2026-12-07 04:46",
-  "note": "Bank tabs, search, Withdraw-X, placeholders; XP counter shows skill level and progress"
+  "build": 270,
+  "date": "2026-12-07 04:49",
+  "note": "Practice XP drops on Tutorial Island; counter reads level and XP / next, fades when idle"
 }

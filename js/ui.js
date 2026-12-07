@@ -134,16 +134,20 @@ const UI = {
     if (m === 0) { const tot = SKILLS.reduce((a, s) => a + (P.xp[s.id] || 0), 0); c.innerHTML = `<b>Total</b><span>${fmt(tot)}</span>`; c.title = 'Total XP. Tap to switch.'; }
     else {
       const s = this.xpLast || 'attack', L = baseLvl(s), a = XP_TABLE[L], b = XP_TABLE[L + 1], xp = P.xp[s] || 0, pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (xp - a) / (b - a)));
-      c.innerHTML = `${img(SKILL_ICON[s])}<b>Lv ${L}</b><span>${L >= 99 ? fmt(xp) : fmt(b - xp) + ' to go'}</span><i style="width:${pc}%"></i>`;
+      // two lines: the skill and its level, then your XP out of what the next level needs
+      c.innerHTML = `${img(SKILL_ICON[s])}<div class="xl"><b>${SKILL_NAME[s]} level ${L}</b><span>${L >= 99 ? fmt(xp) : fmt(xp) + ' / ' + fmt(b)}</span></div><i style="width:${pc}%"></i>`;
       c.title = L >= 99 ? `${SKILL_NAME[s]}: ${fmt(xp)} XP, level 99.` : `${SKILL_NAME[s]} level ${L}: ${fmt(b - xp)} XP to level ${L + 1}. Tap to switch.`;
     }
     if (pulse) { c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
   },
-  xpDrop(skill, amt) {
+  // practice: a Tutorial Island drop, worth nothing yet. It is marked Practice, and fades out before it reaches the counter
+  xpDrop(skill, amt, practice) {
     const box = $('#xpdrops'), last = box.lastChild; this.xpLast = skill;
-    if (last && last.dataset && last.dataset.skill === skill && performance.now() - last.dataset.t < 250) { last.dataset.amt = +last.dataset.amt + amt; last.lastChild.textContent = '+' + Math.round(last.dataset.amt); return; }
-    const d = el('div', 'xpdrop', `${img(SKILL_ICON[skill])}<small>${SKILL_NAME[skill]}</small><span>+${Math.round(amt)}</span>`);
-    d.dataset.skill = skill; d.dataset.t = performance.now(); d.dataset.amt = amt;
+    // the counter shows while you are gaining XP, and fades away after 10 seconds without any
+    const c = $('#xpctr'); if (c) { c.classList.remove('idle'); clearTimeout(this._xpIdle); this._xpIdle = setTimeout(() => c.classList.add('idle'), 10000); }
+    if (last && last.dataset && last.dataset.skill === skill && !!last.dataset.pr === !!practice && performance.now() - last.dataset.t < 250) { last.dataset.amt = +last.dataset.amt + amt; last.lastChild.textContent = '+' + Math.round(last.dataset.amt); return; }
+    const d = el('div', 'xpdrop' + (practice ? ' practice' : ''), `${img(SKILL_ICON[skill])}<small>${practice ? 'Practice' : SKILL_NAME[skill]}</small><span>+${Math.round(amt)}</span>`);
+    d.dataset.skill = skill; d.dataset.t = performance.now(); d.dataset.amt = amt; if (practice) { d.dataset.pr = 1; d.title = `${SKILL_NAME[skill]} practice: worth this much on the mainland. Nothing here counts towards your levels.`; }
     box.appendChild(d); setTimeout(() => { d.remove(); this.xpCounter(true); }, 1200);
   },
 

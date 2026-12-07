@@ -743,3 +743,16 @@ button.on, .skill.on, .qgroup.open, #dialog .choices button:active { background:
   #xpdrops { right: 8px; top: calc(100px + env(safe-area-inset-top)); }
   body:not(.closed) #xpdrops { right: calc(var(--sidew) + 8px); }
 }
+/* practice drops on Tutorial Island: what the hit would be worth on the mainland, in a paler dashed box */
+.xpdrop.practice { color: #d8d0c0; box-shadow: 0 0 0 1px rgba(200,190,170,.35); background: rgba(12,11,10,.55); }
+.xpdrop.practice small { font-style: italic; }
+/* the XP counter on a skill: name and level on top, XP out of the next level's XP below, the bar along the bottom */
+#xpctr:has(.xl) { height: auto; padding: 3px 9px 5px 6px; justify-content: flex-start; gap: 6px; }
+#xpctr .xl { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+#xpctr .xl b { font: bold 11.5px var(--serif); color: var(--bone); text-transform: none; letter-spacing: .2px; }
+#xpctr .xl span { font: 11px var(--serif); color: var(--em2); }
+#xpctr:has(.xl) img { width: 20px; height: 20px; }
+#xpctr i { height: 3px; }
+/* the XP counter fades away 10 seconds after your last XP, and comes back with the next */
+#xpctr { transition: opacity .8s ease; }
+#xpctr.idle { opacity: 0; pointer-events: none; }

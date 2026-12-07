@@ -102,6 +102,7 @@ function addXp(skill, amt) {
   if (onIsland(P.x, P.y)) {
     if (lessonReady(skill)) lessonLater(skill);
     if (amt > 0 && !G.fast && !G.islandNote) { G.islandNote = 1; msg('Nothing done on Tutorial Island counts towards your levels. The islands only teach: your levels start on the mainland.', 'dim'); }
+    if (amt > 0 && !G.fast) UI.xpDrop(skill, amt * XP_RATE, true); // a practice drop: what it would be worth on the mainland, not added
     return;
   }
   const before = baseLvl(skill);
