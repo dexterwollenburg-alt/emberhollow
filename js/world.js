@@ -983,7 +983,30 @@ const World = (() => {
     if (found < 0) { if (tx === undefined || best < 0) return null; found = best; }
     const path = [];
     for (let c = found; c !== s; c = prev[c]) path.push([c % W, (c / W) | 0]);
-    return path.reverse();
+    return straighten(sx, sy, path.reverse(), blocked);
+  }
+  // The search above finds a shortest route but a crooked one (all the slanting steps first, then the straight ones).
+  // Pull it tight: from each corner, head in a straight line for the farthest point down the route that is in clear
+  // view, so you walk the way a person would. A straight line never takes more steps than the route it replaces.
+  function lineSteps(ax, ay, bx, by, blocked) {
+    const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)), out = []; let cx = ax, cy = ay;
+    for (let k = 1; k <= n; k++) {
+      const nx = Math.round(ax + (bx - ax) * k / n), ny = Math.round(ay + (by - ay) * k / n), dx = nx - cx, dy = ny - cy;
+      if (blocked(nx, ny) || (dx && dy && (blocked(cx + dx, cy) || blocked(cx, cy + dy)))) return null;
+      out.push([nx, ny]); cx = nx; cy = ny;
+    }
+    return out;
+  }
+  function straighten(sx, sy, path, blocked) {
+    if (path.length < 3) return path;
+    const pts = [[sx, sy], ...path], out = [], last = pts.length - 1;
+    for (let i = 0; i < last;) {
+      let j = Math.min(last, i + 24), seg = null;
+      for (; j > i + 1; j--) if ((seg = lineSteps(pts[i][0], pts[i][1], pts[j][0], pts[j][1], blocked)) && seg.length <= j - i) break; else seg = null;
+      if (!seg) { j = i + 1; seg = [pts[j]]; }
+      out.push(...seg); i = j;
+    }
+    return out;
   }
 
   const REGIONS = {

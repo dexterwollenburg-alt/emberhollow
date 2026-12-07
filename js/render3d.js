@@ -3598,12 +3598,40 @@ const Render = (() => {
     const blink = u > .75 ? Math.abs(Math.sin(now / 45)) : 0;
     mk.ring.material.opacity = .8 - blink * .3; mk.base.material.opacity = .16 + blink * .14;
   }
+  // Where to draw someone walking. The game moves people a tile at a time; drawn straight from tile to tile they snap
+  // between eight headings and slide round corners. So the route is laid out as one line (the tiles just walked, the
+  // ones this tick and the ones still to come) and the drawn spot is the average of that line a little behind and a
+  // little ahead: straight runs stay straight, corners and kinks become curves, and it still ends right on the tile.
+  // The heading comes from the same curve, so the body turns as it walks round things. A short follow hides the small
+  // jump when a new route is picked mid-walk.
+  const WALK_W = .85;
   function entPos(e, t) {
     if (e.free && e !== P) return [e.fx, e.fy]; // a monster in action combat, between the tiles
-    const tr = e.trail, n = tr.length - 1;
-    if (n <= 0) return [e.x, e.y];
-    const f = Math.min(t * n, n - 1e-6), i = Math.floor(f), u = f - i;
-    return [tr[i][0] + (tr[i + 1][0] - tr[i][0]) * u, tr[i][1] + (tr[i + 1][1] - tr[i][1]) * u];
+    const tr = e.trail;
+    if (e._wTr !== tr) { // a new tick: keep the tiles just walked, forget them once you stand still or jump
+      const old = e._wTr, h = e._wHist || (e._wHist = []);
+      if (old && old.length > 1 && tr.length && Math.abs(old[old.length - 1][0] - tr[0][0]) + Math.abs(old[old.length - 1][1] - tr[0][1]) === 0) { for (let k = 0; k < old.length - 1; k++) h.push(old[k]); if (h.length > 3) h.splice(0, h.length - 3); }
+      else h.length = 0;
+      if (tr.length <= 1) h.length = 0;
+      e._wTr = tr;
+    }
+    const n = tr.length - 1;
+    if (n <= 0) { e._mvYaw = null; return follow(e, e.x, e.y); }
+    const fut = e.path && e.path.length ? e.path : null, H = e._wHist, pts = H.concat(tr);
+    if (fut) for (let k = 0; k < Math.min(3, fut.length); k++) { const q = fut[k], l = pts[pts.length - 1]; if (Math.max(Math.abs(q[0] - l[0]), Math.abs(q[1] - l[1])) !== 1) break; pts.push(q); }
+    const L = pts.length - 1, s = H.length + Math.min(t * n, n), w = Math.min(WALK_W, s, L - s);
+    const at = u => { u = Math.max(0, Math.min(L, u)); const i = Math.min(L - 1, Math.floor(u)), f = u - i; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; };
+    let x = 0, z = 0;
+    if (w < .02) [x, z] = at(s);
+    else { for (let k = 0; k < 9; k++) { const q = at(s - w + w * k / 4); x += q[0]; z += q[1]; } x /= 9; z /= 9; }
+    const a = at(s - .35), b = at(s + .35); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > .05) e._mvYaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
+    return follow(e, x, z);
+  }
+  function follow(e, x, z) {
+    if (e._wF === frameNo) return [e._wx, e._wz];
+    if (e._wx == null || Math.hypot(x - e._wx, z - e._wz) > 1.6) { e._wx = x; e._wz = z; }
+    else { const k = Math.min(1, (lastDt || .016) * 22); e._wx += (x - e._wx) * k; e._wz += (z - e._wz) * k; }
+    e._wF = frameNo; return [e._wx, e._wz];
   }
 
   // ---------- each frame ----------
@@ -4179,7 +4207,7 @@ const Render = (() => {
     if (du >= 0) { p.roll = ease(du) * 1.5; p.sink = -ease(du) * .1; }
     return p;
   }
-  let lastNow = 0, waterFrame = 0, smokeAt = 0;
+  let lastNow = 0, lastDt = .016, waterFrame = 0, smokeAt = 0;
   const flutter = [], jumps = [], fireflies = [], birds = []; let nextJump = 0, nextFlock = 0;
   let pBoat = null;
   // On the first frame, build every person and animal model and send the whole world to the graphics card at once,
@@ -4210,7 +4238,7 @@ const Render = (() => {
     } catch (er) { console.warn('warm-up skipped', er); }
   }
   function draw(now, t) {
-    const dt = Math.min(.05, (now - (lastNow || now)) / 1000); lastNow = now;
+    const dt = Math.min(.05, (now - (lastNow || now)) / 1000); lastNow = now; lastDt = dt; frameNo++;
     t = Math.max(0, Math.min(1, t));
     let [px, pz] = entPos(P, t);
     // moving freely with the joystick: draw you where you really are, and glide back onto the tiles when you start something
@@ -4435,7 +4463,7 @@ const Render = (() => {
         else { ph = 4; q = Math.min(1, (T - 2850) / 450); sa = L; y = g1; }
         x = fx + ux * sa - uz * off; z = fz + uz * sa + ux * off; work.ph = ph; work.q = q; work.face = [x + ux * 60, z + uz * 60]; P._ly = y; P._lyOn = true;
       }
-      let yawTo = e.free && !e.blendAt && e.yaw != null ? e.yaw : dirYaw(e.dir);
+      let yawTo = e.free && !e.blendAt && e.yaw != null ? e.yaw : moving && e._mvYaw != null ? e._mvYaw : dirYaw(e.dir);
       if (work && work.face) yawTo = Math.atan2(work.face[0] - x, work.face[1] - z);
       if (work && work.kind === 'row' && work.oars) yawTo += Math.PI; // a rower faces the stern
       if (e !== P && UI.dlg && UI.dlg.npc === e) { const qx = P.fx != null ? P.fx : P.x, qz = P.fy != null ? P.fy : P.y; if (Math.hypot(qx - x, qz - z) > .2) yawTo = Math.atan2(qx - x, qz - z); }
@@ -4553,7 +4581,7 @@ const Render = (() => {
     } else if (pBoat) pBoat.m.visible = false;
     // people and animals out of range are hidden, not thrown away, so walking back to them never rebuilds their models
     // (rebuilding was what made the game hitch as you walked about); only those gone from the world are let go
-    const sweep = ++frameNo % 120 === 0, live = sweep && new Set([...G.mobs, ...G.npcs, P, G.pet]);
+    const sweep = frameNo % 120 === 0, live = sweep && new Set([...G.mobs, ...G.npcs, P, G.pet]);
     for (const [e, m] of models) if (!seen.has(e)) {
       if (m.root.visible) { if (e.dead) burstAt(e.x, heightAt(e.x, e.y), e.y, 'puff', 0); m.root.visible = false; }
       if (sweep && !live.has(e)) { scene.remove(m.root); m.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); models.delete(e); }
