@@ -124,7 +124,7 @@ const UI = {
   // XP drops, as in the old RuneScape: each gain rises up into the XP counter under the minimap, and the counter ticks
   // up as it lands. Tap the counter to switch: total XP, the skill you trained last (with a bar to its next level), or
   // hidden (drops still show). The choice is kept on this phone.
-  xpMode() { if (this._xpm == null) { try { this._xpm = +localStorage.getItem('emberhollow-xpctr') || 0; } catch (e) { this._xpm = 0; } } return this._xpm; },
+  xpMode() { if (this._xpm == null) { try { const v = localStorage.getItem('emberhollow-xpctr'); this._xpm = v == null ? 1 : +v || 0; } catch (e) { this._xpm = 1; } } return this._xpm; },
   xpCounter(pulse) {
     const c = $('#xpctr'); if (!c || !P) return;
     if (!c.onclick) c.onclick = () => { this._xpm = (this.xpMode() + 1) % 3; try { localStorage.setItem('emberhollow-xpctr', this._xpm); } catch (e) { } this.xpCounter(); msg(['XP counter: total XP.', 'XP counter: your last skill, with a bar to its next level.', 'XP counter hidden. Tap the spot again to bring it back.'][this._xpm], 'dim'); };
@@ -134,7 +134,7 @@ const UI = {
     if (m === 0) { const tot = SKILLS.reduce((a, s) => a + (P.xp[s.id] || 0), 0); c.innerHTML = `<b>Total</b><span>${fmt(tot)}</span>`; c.title = 'Total XP. Tap to switch.'; }
     else {
       const s = this.xpLast || 'attack', L = baseLvl(s), a = XP_TABLE[L], b = XP_TABLE[L + 1], xp = P.xp[s] || 0, pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (xp - a) / (b - a)));
-      c.innerHTML = `${img(SKILL_ICON[s])}<span>${fmt(xp)}</span><i style="width:${pc}%"></i>`;
+      c.innerHTML = `${img(SKILL_ICON[s])}<b>Lv ${L}</b><span>${L >= 99 ? fmt(xp) : fmt(b - xp) + ' to go'}</span><i style="width:${pc}%"></i>`;
       c.title = L >= 99 ? `${SKILL_NAME[s]}: ${fmt(xp)} XP, level 99.` : `${SKILL_NAME[s]} level ${L}: ${fmt(b - xp)} XP to level ${L + 1}. Tap to switch.`;
     }
     if (pulse) { c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
@@ -142,7 +142,7 @@ const UI = {
   xpDrop(skill, amt) {
     const box = $('#xpdrops'), last = box.lastChild; this.xpLast = skill;
     if (last && last.dataset && last.dataset.skill === skill && performance.now() - last.dataset.t < 250) { last.dataset.amt = +last.dataset.amt + amt; last.lastChild.textContent = '+' + Math.round(last.dataset.amt); return; }
-    const d = el('div', 'xpdrop', `${img(SKILL_ICON[skill])}<span>+${Math.round(amt)}</span>`);
+    const d = el('div', 'xpdrop', `${img(SKILL_ICON[skill])}<small>${SKILL_NAME[skill]}</small><span>+${Math.round(amt)}</span>`);
     d.dataset.skill = skill; d.dataset.t = performance.now(); d.dataset.amt = amt;
     box.appendChild(d); setTimeout(() => { d.remove(); this.xpCounter(true); }, 1200);
   },
@@ -217,6 +217,82 @@ const UI = {
     list.forEach(q => { const b = el('button', this.qty === q ? 'on' : '', q > 1e6 ? 'All' : q); b.onclick = () => { this.qty = q; this.dirty = true; }; bar.appendChild(b); });
     return bar;
   },
+  // ----- the bank: tabs, search, Withdraw-X, placeholders -----
+  // Each bank entry may carry t, the number of its tab (none: only in All). Hold an item for Move to tab, or New tab.
+  // A tab with nothing in it goes away by itself, and the ones after it close up. With placeholders on, taking all of
+  // something out leaves a faded slot that keeps its place; the next ones you deposit go back there.
+  bankTabs() { return [...new Set(P.bank.map(b => b.t).filter(Boolean))].sort((a, b) => a - b); },
+  bankTidy() { const ts = this.bankTabs(); P.bank.forEach(b => { if (b.t) b.t = ts.indexOf(b.t) + 1; }); if (this.bankTab > ts.length) this.bankTab = 0; },
+  renderBank(body) {
+    this.bankTidy();
+    const tabs = this.bankTabs(), cur = this.bankTab || 0, q = (this.bankFind || '').trim().toLowerCase();
+    // the tab row: All, then each tab shown by its first item
+    const row = el('div', 'banktabs');
+    const tb = (n, html, title) => { const b = el('button', 'btab' + (cur === n && !q ? ' on' : ''), html); b.title = title; b.onclick = () => { this.bankTab = n; this.bankFind = ''; this.dirty = true; }; row.appendChild(b); return b; };
+    tb(0, '<b>All</b>', 'Everything in the bank');
+    for (const t of tabs) {
+      const first = P.bank.find(b => b.t === t), b = tb(t, img(ITEMS[first.id].icon), `Tab ${t}`);
+      this.hold(b, () => [{ label: 'Empty tab', name: `Tab ${t}`, col: '#ffa94a', sub: ' (its items go back to All)', fn: () => { P.bank.forEach(e => { if (e.t === t) delete e.t; }); this.dirty = true; } }]);
+    }
+    const find = el('button', 'btab find' + (this.bankSearching || q ? ' on' : ''), '<i></i>'); find.title = 'Search the bank';
+    find.onclick = () => { this.bankSearching = !this.bankSearching; if (!this.bankSearching) this.bankFind = ''; this.dirty = true; };
+    row.appendChild(find); body.appendChild(row);
+    if (this.bankSearching || q) {
+      const inp = el('input', 'banksearch'); inp.type = 'search'; inp.placeholder = 'Search the bank...'; inp.value = this.bankFind || '';
+      inp.oninput = () => { this.bankFind = inp.value; const pos = inp.selectionStart; this.renderModal(); const n = document.querySelector('.banksearch'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+      body.appendChild(inp); if (!q) setTimeout(() => inp.focus(), 0);
+    }
+    // amounts: 1, 5, 10, X (an amount you type in) and All
+    const bar = el('div', 'qtybar', '<span>Amount:</span>'), X = this.bankX || 0;
+    for (const k of [1, 5, 10, 'x', 1e9]) {
+      const on = k === 'x' ? this.qty === X && X && ![1, 5, 10].includes(X) : this.qty === k;
+      const b = el('button', on ? 'on' : '', k === 'x' ? (X && ![1, 5, 10].includes(X) ? fmt(X) : 'X') : k > 1e6 ? 'All' : k);
+      b.onclick = () => { if (k === 'x') { this.askX = !this.askX; } else { this.qty = k; this.askX = false; } this.dirty = true; };
+      bar.appendChild(b);
+    }
+    body.appendChild(bar);
+    if (this.askX) {
+      const f = el('div', 'askx'), inp = el('input'), ok = el('button', 'on', 'Set');
+      inp.type = 'number'; inp.min = 1; inp.inputMode = 'numeric'; inp.placeholder = 'How many?'; if (X) inp.value = X;
+      const set = () => { const n = Math.floor(+inp.value); if (n > 0) { this.bankX = this.qty = n; } this.askX = false; this.dirty = true; };
+      ok.onclick = set; inp.onkeydown = e => { if (e.key === 'Enter') set(); };
+      f.append(inp, ok); body.appendChild(f); setTimeout(() => inp.focus(), 0);
+    }
+    // the items: in a tab only that tab's; searching looks through everything
+    const grid = el('div', 'grid bank'); let shown = 0;
+    P.bank.forEach((b, i) => {
+      const it = ITEMS[b.id]; if (!it) return;
+      if (q ? !it.name.toLowerCase().includes(q) : cur && b.t !== cur) return;
+      shown++;
+      const s = this.slot(it.icon, b.n, it.name + (b.n ? '' : ' (placeholder)')), nm = { name: it.name, col: '#ffa94a' };
+      if (!b.n) { s.classList.add('ph'); if (b.n === 0) s.appendChild(el('span', 'n', '0')); }
+      s.onclick = () => { if (performance.now() - this.pressed < 700) return; if (!b.n) { msg(`You have no ${it.name.toLowerCase()} in the bank. The empty slot keeps its place.`, 'dim'); return; } withdraw(i, this.qty); };
+      this.hold(s, () => {
+        const o = [];
+        if (b.n) {
+          o.push(...[1, 5, 10].map(k => ({ label: 'Withdraw-' + k, ...nm, fn: () => withdraw(i, k) })));
+          if (X && ![1, 5, 10].includes(X)) o.push({ label: 'Withdraw-' + fmt(X), ...nm, fn: () => withdraw(i, X) });
+          o.push({ label: 'Withdraw-X', ...nm, fn: () => { this.askX = true; this.dirty = true; } });
+          o.push({ label: 'Withdraw-All', ...nm, fn: () => withdraw(i, 1e9) });
+          if (b.n > 1) o.push({ label: 'Withdraw-All-but-1', ...nm, fn: () => withdraw(i, b.n - 1) });
+        } else o.push({ label: 'Release', ...nm, sub: ' (remove the placeholder)', fn: () => { P.bank.splice(i, 1); this.dirty = true; } });
+        for (const t of tabs) if (b.t !== t) o.push({ label: `Move to tab ${t}`, ...nm, fn: () => { b.t = t; this.dirty = true; } });
+        if (tabs.length < 8) o.push({ label: 'Move to a new tab', ...nm, fn: () => { b.t = tabs.length + 1; this.bankTab = b.t; this.dirty = true; } });
+        if (b.t) o.push({ label: 'Take out of its tab', ...nm, fn: () => { delete b.t; this.dirty = true; } });
+        o.push({ label: 'Examine', ...nm, fn: () => msg(itemDesc(it)) });
+        return o;
+      });
+      grid.appendChild(s);
+    });
+    if (!shown) grid.appendChild(el('div', 'hint', q ? 'Nothing in the bank by that name.' : 'Your bank is empty.'));
+    body.appendChild(grid);
+    const all = el('button', 'wide', 'Deposit whole inventory'); all.onclick = () => depositAll();
+    const worn = el('button', 'wide', 'Deposit worn items'); worn.onclick = () => depositWorn();
+    const ph = el('button', 'wide' + (P.flags.bankPh ? ' on' : ''), 'Placeholders: ' + (P.flags.bankPh ? 'On' : 'Off'));
+    ph.onclick = () => { P.flags.bankPh = !P.flags.bankPh; if (!P.flags.bankPh) P.bank = P.bank.filter(b => b.n > 0); this.dirty = true; };
+    body.append(all, worn, ph);
+    body.appendChild(el('div', 'hint', 'Tap an item in your bag to deposit it, or one here to take it out. Hold an item here to move it to a tab, or to take out an amount you type (Withdraw-X).'));
+  },
   slot(spec, n, title) { const d = el('div', 'slot', spec ? img(spec) + (n > 1 ? `<span class="n">${fmt(n)}</span>` : '') : ''); if (title) d.title = title; return d; },
   renderModal() {
     const m = $('#modal'); if (!this.mode) return;
@@ -225,19 +301,7 @@ const UI = {
     const body = el('div', 'mbody');
     if (this.mode === 'bank') {
       head.innerHTML = '<b>Bank of Emberhollow</b>';
-      body.appendChild(this.qtyBar([1, 5, 10, 1e9]));
-      const grid = el('div', 'grid');
-      P.bank.forEach((b, i) => {
-        const it = ITEMS[b.id], s = this.slot(it.icon, b.n, it.name), nm = { name: it.name, col: '#ffa94a' };
-        s.onclick = () => { if (performance.now() - this.pressed < 700) return; withdraw(i, this.qty); };
-        this.hold(s, () => [1, 5, 10, 1e9].map(k => ({ label: 'Withdraw-' + (k > 1e6 ? 'All' : k), ...nm, fn: () => withdraw(i, k) })).concat([{ label: 'Examine', ...nm, fn: () => msg(itemDesc(it)) }]));
-        grid.appendChild(s);
-      });
-      if (!P.bank.length) grid.appendChild(el('div', 'hint', 'Your bank is empty.'));
-      body.appendChild(grid);
-      const all = el('button', 'wide', 'Deposit whole inventory'); all.onclick = () => depositAll();
-      const worn = el('button', 'wide', 'Deposit worn items'); worn.onclick = () => depositWorn();
-      body.appendChild(all); body.appendChild(worn); body.appendChild(el('div', 'hint', 'Tap an item in your bag to deposit it. Tap an item here to take it out.'));
+      this.renderBank(body);
     } else if (this.mode === 'handbook') {
       head.innerHTML = "<b>Adventurer's Handbook</b>";
       for (const [h, lines] of HANDBOOK) { body.appendChild(el('div', 'sub', h)); const ul = el('ul', 'hb'); for (const l of lines) ul.appendChild(el('li', '', l)); body.appendChild(ul); }

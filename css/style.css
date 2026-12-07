@@ -713,3 +713,33 @@ button.on, .skill.on, .qgroup.open, #dialog .choices button:active { background:
   .eqstyles .style { display: flex; justify-content: space-between; align-items: center; }
   .eqstyles .style b, .eqstyles .style small { display: inline; }
 }
+
+/* bank: tab row, search, Withdraw-X box, placeholders */
+.banktabs { display: flex; gap: 3px; margin-bottom: 6px; overflow-x: auto; scrollbar-width: none; }
+.btab { flex: none; width: 38px; height: 34px; padding: 0; display: grid; place-items: center; }
+.btab img { width: 26px; height: 26px; image-rendering: pixelated; }
+.btab b { font: bold 11px var(--serif); letter-spacing: .5px; text-transform: uppercase; }
+.btab.find { margin-left: auto; font-size: 17px; line-height: 1; }
+.banksearch, .askx input { width: 100%; box-sizing: border-box; margin-bottom: 6px; padding: 6px 8px; font: 14px var(--serif); color: var(--txt);
+  background: #0e0d0c; border: 1px solid #000; box-shadow: inset 0 0 0 1px #34302d; border-radius: 1px; outline: none; }
+.banksearch:focus, .askx input:focus { box-shadow: inset 0 0 0 1px var(--emd); }
+.askx { display: flex; gap: 5px; }
+.askx input { flex: 1; }
+.askx button { padding: 0 14px; margin-bottom: 6px; }
+.slot.ph img { opacity: .3; filter: grayscale(1); }
+.slot.ph .n { color: #8a8070; }
+.xpdrop small { font: 11px var(--serif); color: var(--dim); }
+#xpctr i { left: 0; right: auto; }
+#xpctr span { font-size: 11px; }
+.btab.find i { position: relative; width: 11px; height: 11px; border: 2px solid var(--bone); border-radius: 50%; margin: -3px 0 0 -3px; }
+.btab.find i::after { content: ''; position: absolute; width: 2px; height: 7px; background: var(--bone); right: -4px; bottom: -6px; transform: rotate(-45deg); }
+.btab.find.on i, .btab.find.on i::after { border-color: var(--em2); } .btab.find.on i::after { background: var(--em2); }
+/* windows clear the top bar when held sideways too */
+@media (orientation: landscape) {
+  #modal, body:not(.closed) #modal { top: calc(50% + 16px); max-height: calc(100% - 46px); }
+}
+/* held sideways the XP counter sits under the minimap too, lined up with its right edge */
+@media (orientation: landscape) {
+  #xpdrops { right: 8px; top: calc(100px + env(safe-area-inset-top)); }
+  body:not(.closed) #xpdrops { right: calc(var(--sidew) + 8px); }
+}

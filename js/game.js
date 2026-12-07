@@ -198,7 +198,7 @@ function depositWorn() {
 }
 function withdraw(bi, q) {
   const b = P.bank[bi], want = Math.min(q, b.n), got = addItem(b.id, want);
-  b.n -= got; if (!b.n) P.bank.splice(bi, 1);
+  b.n -= got; if (!b.n && !P.flags.bankPh) P.bank.splice(bi, 1); // with placeholders on, an empty slot keeps the item's place
   if (got < want) msg('Your inventory is full.');
   UI.dirty = true;
 }
@@ -1573,7 +1573,7 @@ function teach(type) {
   const lines = typeof L === 'function' ? L() : [L[0], ...kitNotes(ls[0][0], kit), ...L.slice(1)];
   UI.talk(N, lines, () => {
     const got = [];
-    for (const [id, n] of kit) if (!invCount(id) && !P.bank.some(b => b.id === id) && !(P.equip.weapon === id || P.equip.ammo === id)) { giveItem(id, n); const nm = ITEMS[id].name.toLowerCase(); got.push(n > 1 && ITEMS[id].many ? n + ' ' + ITEMS[id].many : n === 1 && ITEMS[id].one ? ITEMS[id].one : n > 1 ? n + ' ' + (/(rune|ward|candle|seed|shaft|arrow|feather|bar|plank|log|wick)$/.test(nm) ? nm + 's' : nm) : /s$/.test(nm) ? 'some ' + nm : an(nm)); }
+    for (const [id, n] of kit) if (!invCount(id) && !P.bank.some(b => b.id === id && b.n > 0) && !(P.equip.weapon === id || P.equip.ammo === id)) { giveItem(id, n); const nm = ITEMS[id].name.toLowerCase(); got.push(n > 1 && ITEMS[id].many ? n + ' ' + ITEMS[id].many : n === 1 && ITEMS[id].one ? ITEMS[id].one : n > 1 ? n + ' ' + (/(rune|ward|candle|seed|shaft|arrow|feather|bar|plank|log|wick)$/.test(nm) ? nm + 's' : nm) : /s$/.test(nm) ? 'some ' + nm : an(nm)); }
     if (got.length) msg(`${N} gives you ${got.length > 1 ? got.slice(0, -1).join(', ') + ' and ' + got[got.length - 1] : got[0]}.`, 'quest');
     for (const [sk] of ls) if (!P.lessons[sk]) { P.lessons[sk] = 1; questMsg(`Lesson started: ${SKILL_NAME[sk]}. ${LESSONS.find(l => l[0] === sk)[3]}`); }
   });
@@ -1591,7 +1591,7 @@ function kitNotes(skill, kit) {
     if (P.equip.weapon === id || P.equip.ammo === id) out.push(`Good, you already have ${one} ready to use.`);
     else if (invCount(id)) out.push(held ? `I see you already have ${one} in your bag. Open your items with the bag button, tap it and pick Wield.`
       : tool ? `I see you already have ${one} in your bag. That will do: ${pl ? 'they work' : 'it works'} straight from your bag, so you can get to work.` : `You already have ${one} with you, so use ${pl ? 'those' : 'that'}.`);
-    else if (P.bank.some(b => b.id === id)) out.push(`You have ${one} in the bank already. Fetch it before you start.`);
+    else if (P.bank.some(b => b.id === id && b.n > 0)) out.push(`You have ${one} in the bank already. Fetch it before you start.`);
   }
   return out;
 }
