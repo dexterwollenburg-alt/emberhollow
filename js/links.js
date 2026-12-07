@@ -190,7 +190,7 @@ const LINKS = {
   astronomy: 'Each new constellation lifts a skill for a while. Star charts go to Scribing for a star atlas.',
   performance: 'Instruments are built from strings (Weaving), pegs (Fletching) and a sawn body (Construction), then strung at a workbench (Construction). Townsfolk walk up and tip you, so play where people are. A good performer gets better prices from traders (Merchanting).',
   warding: 'Banishing lights also trains Prayer.',
-  merchanting: "Each trading post also buys the other land's crafts: long-press the post to sell them.",
+  merchanting: "Each trading post also buys the other land's crafts, brews and scrolls: long-press the post to sell them. It pays more as your Merchanting rises, up to level 50.",
 };
 { const tips0 = UI.skillTips; UI.skillTips = function (s) { const t = tips0.call(this, s); return LINKS[s] ? `${t} ${LINKS[s]}` : t; }; }
 

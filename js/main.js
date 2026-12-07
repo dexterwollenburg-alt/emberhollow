@@ -44,11 +44,17 @@ const Save = {
     return false;
   },
   apply(d) {
-    const ok = id => !!ITEMS[id];
+    // Items the game no longer knows by that name: a renamed one becomes its new self (RENAMED); anything else is kept
+    // aside in your save (flags.keptAside) rather than lost, and comes back to your bank if it ever returns.
+    const RENAMED = {};
+    const fix = id => (RENAMED[id] && ITEMS[RENAMED[id]] ? RENAMED[id] : id), ok = id => !!ITEMS[fix(id)];
+    const aside = (d.flags && d.flags.keptAside) || [], put = (id, n) => { const a = aside.find(x => x.id === id); if (a) a.n += n; else aside.push({ id, n }); };
     Object.assign(P.xp, d.xp);
-    P.inv = d.inv.map(s => s && ok(s.id) ? s : null).slice(0, INV_SIZE); while (P.inv.length < INV_SIZE) P.inv.push(null);
-    P.bank = (d.bank || []).filter(b => ok(b.id));
-    P.equip = {}; for (const k in d.equip) if (ok(d.equip[k])) P.equip[k] = d.equip[k];
+    P.inv = d.inv.map(s => { if (!s) return null; if (ok(s.id)) return { ...s, id: fix(s.id) }; put(s.id, s.n || 1); return null; }).slice(0, INV_SIZE); while (P.inv.length < INV_SIZE) P.inv.push(null);
+    P.bank = []; for (const b of d.bank || []) { if (!ok(b.id)) { put(b.id, b.n || 1); continue; } const id = fix(b.id), h = P.bank.find(x => x.id === id); if (h) h.n += b.n; else P.bank.push({ id, n: b.n }); }
+    P.equip = {}; for (const k in d.equip) { if (ok(d.equip[k])) P.equip[k] = fix(d.equip[k]); else if (d.equip[k]) put(d.equip[k], k === 'ammo' ? d.ammo || 1 : 1); }
+    for (const a of [...aside]) if (ok(a.id)) { const id = fix(a.id), h = P.bank.find(x => x.id === id); if (h) h.n += a.n; else P.bank.push({ id, n: a.n }); aside.splice(aside.indexOf(a), 1); setTimeout(() => msg(`Your ${ITEMS[id].name.toLowerCase()} (${a.n}) has been put back in your bank.`, 'quest'), 0); }
+    if (aside.length) (d.flags || (d.flags = {})).keptAside = aside; else if (d.flags) delete d.flags.keptAside;
     P.style = d.style || 'accurate'; P.quests = d.quests || {}; P.flags = d.flags || {};
     // Crafting became Leatherworking in build 165: its xp, lesson and lesson hand-in carry over
     if (d.xp && d.xp.crafting != null) { P.xp.leatherworking = Math.max(P.xp.leatherworking || 0, d.xp.crafting); delete P.xp.crafting; }
@@ -163,12 +169,12 @@ function frame(now) {
   if (!P) return;
   if (G.paused) G.lastTick = now;
   let n = Math.floor((now - G.lastTick) / TICK_MS);
-  if (n > 5) { fastForward(n); G.lastTick = now; }
+  if (n > 5) { safe('catching up', () => fastForward(n)); G.lastTick = now; }
   else while (n-- > 0) { tick(); G.lastTick += TICK_MS; }
-  { const fdt = Math.min(.05, (now - (G.lastFrame || now)) / 1000); freeMove(fdt, now); combatFrame(fdt, now); } G.lastFrame = now;
-  Render.draw(now, (now - G.lastTick) / TICK_MS); UI.runOrb();
-  if (G.whenReady) { const b = $('#play'); if (Render.warmed) { G.whenReady(); G.whenReady = null; } else { const l = $('#loadbar'); if (l) { const k = Math.round(Render.warmProgress * 100); l.querySelector('i').style.width = k + '%'; l.querySelector('span').textContent = `Loading the world... ${k}%`; } } }
-  if (UI.dirty && !UI.held) UI.refresh();
+  { const fdt = Math.min(.05, (now - (G.lastFrame || now)) / 1000); safe('moving', () => freeMove(fdt, now)); safe('fighting', () => combatFrame(fdt, now)); } G.lastFrame = now;
+  safe('drawing', () => Render.draw(now, (now - G.lastTick) / TICK_MS)); safe('run energy', () => UI.runOrb());
+  if (G.whenReady) { const b = $('#play'); if (Render.warmed) { G.whenReady(); G.whenReady = null; window.__ready = true; } else { const l = $('#loadbar'); if (l) { const k = Math.round(Render.warmProgress * 100); l.querySelector('i').style.width = k + '%'; l.querySelector('span').textContent = `Loading the world... ${k}%`; } } }
+  if (UI.dirty && !UI.held) safe('the side panel', () => UI.refresh());
   requestAnimationFrame(frame);
 }
 // Installing as an app. Chrome says when it can install the game (beforeinstallprompt); the title screen and the

@@ -8,7 +8,32 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=312">
+<link rel="stylesheet" href="css/style.css?v=314">
+<script>
+// If the game never finishes loading (a broken or half-downloaded file), say so instead of sitting on "Please wait",
+// and offer a fresh download of the game's files. Your save is kept either way.
+window.__loadErr = [];
+addEventListener('error', function (e) { if (!window.__ready) window.__loadErr.push((e.message || 'a file failed') + (e.filename ? ' (' + e.filename.split('/').pop() + ')' : '')); }, true);
+addEventListener('unhandledrejection', function (e) { if (!window.__ready) window.__loadErr.push(String(e.reason && e.reason.message || e.reason)); });
+(function watch(t) {
+  setTimeout(function () {
+    if (window.__ready || document.getElementById('stuck')) return;
+    var errs = window.__loadErr.length, shown = document.visibilityState === 'visible';
+    if (!(errs && t >= 6) && !(shown && t >= 50)) { watch(t + 2); return; }
+    var d = document.createElement('div'); d.id = 'stuck';
+    d.innerHTML = '<div><b>The game did not finish loading</b><p>' + (errs ? 'Something went wrong while it was starting up.' : 'It is taking far too long.') + ' Your save is safe.</p>' +
+      '<button id="stuck-retry">Try again</button> <button id="stuck-fresh">Download fresh files</button>' + (errs ? '<small>' + String(window.__loadErr[0]).replace(/</g, '&lt;') + '</small>' : '') + '</div>';
+    document.body.appendChild(d);
+    document.getElementById('stuck-retry').onclick = function () { location.reload(); };
+    document.getElementById('stuck-fresh').onclick = function () {
+      var jobs = [];
+      if (window.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }));
+      if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }));
+      Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+    };
+  }, 2000);
+})(2);
+</script>
 </head>
 <body>
 <div id="app">
@@ -57,23 +82,23 @@
   </div>
   <div class="embers"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
-<script src="js/data.js?v=312"></script>
-<script src="js/art.js?v=312"></script>
-<script src="js/world.js?v=312"></script>
-<script src="js/game.js?v=312"></script>
-<script src="js/skills.js?v=312"></script>
-<script src="js/music.js?v=312"></script>
-<script src="js/ui.js?v=312"></script>
-<script src="js/skills2.js?v=312"></script>
-<script src="js/skills3.js?v=312"></script>
-<script src="js/skills4.js?v=312"></script>
-<script src="js/links.js?v=312"></script>
-<script src="js/woodwork.js?v=312"></script>
-<script src="js/places.js?v=312"></script>
-<script src="js/handin.js?v=312"></script>
-<script src="js/combat.js?v=312"></script>
-<script src="js/main.js?v=312"></script>
-<script src="js/splash.js?v=312"></script>
-<script type="module" src="js/render3d.js?v=312"></script>
+<script src="js/data.js?v=314"></script>
+<script src="js/art.js?v=314"></script>
+<script src="js/world.js?v=314"></script>
+<script src="js/game.js?v=314"></script>
+<script src="js/skills.js?v=314"></script>
+<script src="js/music.js?v=314"></script>
+<script src="js/ui.js?v=314"></script>
+<script src="js/skills2.js?v=314"></script>
+<script src="js/skills3.js?v=314"></script>
+<script src="js/skills4.js?v=314"></script>
+<script src="js/links.js?v=314"></script>
+<script src="js/woodwork.js?v=314"></script>
+<script src="js/places.js?v=314"></script>
+<script src="js/handin.js?v=314"></script>
+<script src="js/combat.js?v=314"></script>
+<script src="js/main.js?v=314"></script>
+<script src="js/splash.js?v=314"></script>
+<script type="module" src="js/render3d.js?v=314"></script>
 </body>
 </html>

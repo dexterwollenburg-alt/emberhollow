@@ -1442,11 +1442,20 @@ function playerTick() {
 }
 // how many tiles you move each tick (a boat can be quicker than running)
 function stepsPerTick() { return 2; }
+// One mistake in one part of the game must not stop the rest: each part of a tick (and of a frame, in main.js) runs
+// on its own, and an error is written to the console, noted in G.errs (the start-up test fails on any) and, once,
+// mentioned in the chat. Everything else carries on.
+function safe(where, f) {
+  try { return f(); } catch (e) {
+    console.error('[' + where + ']', e); (G.errs || (G.errs = [])).push(where + ': ' + (e && e.message));
+    if (!(G.errSaid || (G.errSaid = new Set())).has(where)) { G.errSaid.add(where); try { msg('Something went wrong (' + where + '), but the game carried on. If anything looks odd, reloading should put it right.', 'bad'); } catch (e2) { /* the chat itself is broken */ } }
+  }
+}
 function tick() {
   G.tick++;
-  playerTick();
-  if (!G.fast) { mobsTick(); npcsTick(); }
-  firesTick(); motesTick(); spotsTick(); boostTick(); XTICK.forEach(f => f());
+  safe('you', playerTick);
+  if (!G.fast) { safe('monsters', mobsTick); safe('villagers', npcsTick); }
+  safe('fires', firesTick); safe('motes', motesTick); safe('fishing spots', spotsTick); safe('boosts', boostTick); XTICK.forEach(f => safe(f.name || 'a skill', f));
   for (let i = G.depleted.length - 1; i >= 0; i--) if (G.tick >= G.depleted[i].dead) { G.depleted[i].dead = 0; G.depleted.splice(i, 1); }
   for (let i = G.ground.length - 1; i >= 0; i--) if (G.tick >= G.ground[i].until) G.ground.splice(i, 1);
 }

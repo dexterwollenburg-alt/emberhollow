@@ -1,5 +1,5 @@
 {
-  "build": 247,
-  "date": "2026-12-07 01:53",
-  "note": "Fix: the game would not finish loading (a missing piece after the last price change)"
+  "build": 248,
+  "date": "2026-12-07 02:02",
+  "note": "Safety and polish: a start-up test runs before every release; one error no longer stops the game (it carries on and says so once); a stuck-loading screen offers Try again or Download fresh files; the offline copy drops old versions; old saves keep items whose names changed; the handbook explains running and run energy, transmute rates and trading-post pay"
 }
