@@ -1,5 +1,5 @@
 {
-  "build": 264,
-  "date": "2026-12-07 04:19",
-  "note": "Calmer buttons, outlined top-bar pills, Ongoing tasks group"
+  "build": 265,
+  "date": "2026-12-07 04:21",
+  "note": "Fix: prayer change broke loading"
 }
