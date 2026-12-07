@@ -3477,7 +3477,7 @@ const Render = (() => {
     if (v === 'first') { const lb = $('#hover'); if (lb) lb.innerHTML = ''; }
     resize(); syncViewUi();
     if (typeof Combat !== 'undefined' && Combat.on !== (v !== 'iso')) Combat.set(v !== 'iso');
-    msg(v === 'iso' ? 'View: from above. Fights go tick by tick (classic), and Auto-fight is off.' : v === 'third' ? 'View: over the shoulder. Fights are in real time: drag to look round, WASD or the stick to move.' : (finePointer() ? 'View: first person. The mouse looks round (tap Alt for a pointer, Alt again to look round), WASD moves, click to swing, F to use what is in front of you. V changes the view.' + (canLock ? '' : ' (This window will not let the game hold the mouse, so rest it near an edge of the screen to keep turning.)') : 'View: first person. Fights are in real time: drag to look round, the stick to move.'), 'dim');
+    msg('View: from above. Fights go tick by tick (classic), and Auto-fight is off.', 'dim');
   }
   function syncViewUi() {
     const b = $('#viewbtn'); if (b) b.hidden = VIEWS.length < 2; if (b) { b.textContent = { iso: 'Iso', third: '3rd', first: '1st' }[view]; b.title = 'View: ' + { iso: 'from above (classic fights)', third: 'over the shoulder (action fights)', first: 'first person (action fights)' }[view] + '. Tap or V to change.'; }
@@ -3493,9 +3493,10 @@ const Render = (() => {
   // the few lamps and fires nearest you in first and third person also cast shadows: posts, people and furniture
   // throw shadows away from the flame that sway with its flicker. These lights stay in the scene all the time (adding or
   // removing a shadow light would rebuild every shader), and one with nothing to light skips its shadow pass
-  // (the web game is overhead only now, where these shadows hardly show, so there are none: every lit surface would
-  // otherwise pay for sampling them in every frame. The PC game in Godot has its own lights)
-  const SHADOWS = 0, shadowLights = [];
+  // In the overhead view the nearest two or three lamps (and fires) after dark cast shadows: a lantern post throws the
+  // shadow of its post, and you and the villagers throw shadows as you walk through the light. The lantern's own frame
+  // is closer to the light than the shadow camera's near plane, so it does not black out the ground under the lamp.
+  const SHADOWS = touchy ? 2 : 3, shadowLights = [];
   for (let i = 0; i < SHADOWS; i++) {
     const l = new THREE.PointLight(0xff9040, 0, 6, 1.2); l.castShadow = true; const sz = touchy ? 256 : 512;
     l.shadow.mapSize.set(sz, sz); l.shadow.bias = -.004; l.shadow.normalBias = .02; l.shadow.radius = 2; l.shadow.camera.near = .3; l.shadow.camera.far = 9;
@@ -3511,11 +3512,15 @@ const Render = (() => {
     const edgeD = Math.min(reach, near.length > slots ? Math.sqrt(near[slots][1]) : reach);
     if (!deep() && sky.night > .2) { const l = pool[i++]; l.color.set(0xffc890); l.intensity = sky.night * 1.4; l.distance = 6; l.position.set(px + .4, 2.2, pz + .4); }
     if (deep()) { const l = pool[i++]; l.color.set(0xffd0a0); l.intensity = 2.4; l.distance = 9; l.position.set(px + .6, 2.6, pz + .6); }
-    // the nearest few go to the shadow-casting lights (not in the overhead view, where the shadows would hardly show)
+    // the nearest few go to the shadow-casting lights
     let si = 0;
-    for (const [s] of near) { const shadowy = view !== 'iso' && si < shadowLights.length && (s[0] - px) ** 2 + (s[2] - pz) ** 2 < 196;
+    for (const [s] of near) { const shadowy = si < shadowLights.length && (s[0] - px) ** 2 + (s[2] - pz) ** 2 < 196;
       if (!shadowy && i >= pool.length) break; const l = shadowy ? shadowLights[si++] : pool[i++]; if (shadowy && l.userData.src !== s) { l.userData.src = s; l.shadow.needsUpdate = true; } l.color.set(s[3]); l.intensity = s[4] * (1 + Math.sin(now / 90 + s[0]) * .08 + Math.sin(now / 37 + s[2]) * .04) * (deep() ? 1.3 : s[5] ? sky.night * 1.6 : .8 + sky.night * 1.6); l.distance = deep() ? 6 : 4 + sky.night * 2.5; l.position.set(s[0], s[1], s[2]);
-      l.intensity *= Math.max(0, Math.min(1, (edgeD - Math.sqrt((s[0] - px) ** 2 + (s[2] - pz) ** 2)) / 6)); }
+      l.intensity *= Math.max(0, Math.min(1, (edgeD - Math.sqrt((s[0] - px) ** 2 + (s[2] - pz) ** 2)) / 6));
+      // a shadow-casting lamp is the strongest light round it, so the shadows of its post and of people read clearly
+      if (shadowy && s[5]) { l.intensity *= 1.7; l.distance += 1.5; } }
+    // your own glow after dark dims while you stand in a lamp's light, so it does not wash out the lamp's shadows
+    if (!deep() && sky.night > .2 && si) { const d = Math.sqrt((shadowLights[0].position.x - px) ** 2 + (shadowLights[0].position.z - pz) ** 2); pool[0].intensity *= Math.min(1, .35 + Math.max(0, d - 1.5) * .2); }
     for (; i < pool.length; i++) pool[i].intensity = 0;
     const lit = si; for (; si < shadowLights.length; si++) { shadowLights[si].intensity = 0; shadowLights[si].userData.src = null; }
     // a lamp's shadows only change as people walk through its light, so the lit ones take turns redrawing theirs, one
@@ -4646,7 +4651,7 @@ const Render = (() => {
     drawPortrait();
     drawOverlay(now, t, dt, px, pz, dark);
     drawMini(px, pz);
-    if (!$('#bigmap').hidden && Math.floor(now / 250) !== drawMap.last) { drawMap.last = Math.floor(now / 250); drawMap(); }
+    if (!$('#bigmap').hidden && (bigFlash || Math.floor(now / 150) !== drawMap.last)) { drawMap.last = Math.floor(now / 150); drawMap(); }
   }
 
   // fires the player lights: logs, flames and a light, gone when the fire burns out
@@ -4878,7 +4883,10 @@ const Render = (() => {
       };
       // a subtle touch: one small pop, then a faint outline a little smaller than the tile
       { const a = age / 420; if (a <= 1) edge(.35 + Math.floor(a * 3) * .15, '#ffe14a', .55 * (1 - Math.floor(a * 3) / 3)); }
-      edge(.7, '#ff5a3c', .3 + (Math.floor(now / 400) % 2) * .12);
+      // then it flashes on the ground until you get there: a bright red outline with a dot in the middle, on and dim by turns
+      const on = Math.floor(now / 300) % 2 === 0;
+      edge(.7, on ? '#ff3a28' : '#ffe14a', on ? .95 : .45);
+      edge(.22, on ? '#ff3a28' : '#ffe14a', on ? .95 : .45);
     }
     if (fx.click) {
       const a = (now - fx.click.t) / 350;
@@ -4939,7 +4947,7 @@ const Render = (() => {
     dot(px, pz, '#ffffff', 2);
     // where you sent yourself from a map: a red flag on the little map until you get there
     if (mapDest) { if (P.x === mapDest.x && P.y === mapDest.y || performance.now() - mapDest.t > 1500 && !(P.path && P.path.length)) mapDest = null;
-      else { const pu = 1; mctx.fillStyle = 'rgba(0,0,0,.6)'; mctx.fillRect(mapDest.x + .5 - pu - .5, mapDest.y + .5 - pu - .5, pu * 2 + 1, pu * 2 + 1); mctx.fillStyle = '#ff3a28'; mctx.fillRect(mapDest.x + .5 - pu, mapDest.y + .5 - pu, pu * 2, pu * 2); } }
+      else { const on = Math.floor(performance.now() / 300) % 2 === 0, big = Math.max(1, mm.width / Math.max(1, mm.getBoundingClientRect().width) * .8), pu = (on ? 1.5 : 1) * big; /* bigger when the little map is shown small (phones) */ mctx.fillStyle = 'rgba(0,0,0,.7)'; mctx.fillRect(mapDest.x + .5 - pu - .5, mapDest.y + .5 - pu - .5, pu * 2 + 1, pu * 2 + 1); mctx.fillStyle = on ? '#ff3a28' : '#ffe14a'; mctx.fillRect(mapDest.x + .5 - pu, mapDest.y + .5 - pu, pu * 2, pu * 2); } }
     mctx.setTransform(1, 0, 0, 1, 0, 0);
     // a click on the little map: a quick ring where you tapped
     if (miniFlash) { const a = (performance.now() - miniFlash.t) / 700;
@@ -4950,7 +4958,7 @@ const Render = (() => {
   }
   const compact = () => mm.getBoundingClientRect().width < 100;
   // walking somewhere picked on a map: remembered for the flashes on the maps and on the ground
-  let mapDest = null, miniFlash = null;
+  let mapDest = null, miniFlash = null, bigFlash = null;
   function mapGo(tx, ty) { walkTo(tx, ty); mapDest = { x: tx, y: ty, t: performance.now() }; }
   // a teacher you still have a lesson with: the skill of the first one not done, else null
   function teachLeft(n) { if (typeof LESSONS === 'undefined') return null; const l = LESSONS.find(([sk, who]) => who === n.type && P.lessons[sk] !== 2); return l ? l[0] : null; }
@@ -4992,6 +5000,14 @@ const Render = (() => {
     const [px, py] = at(P.x + .5, P.y + .5), pulse = 1 + (Math.floor(performance.now() / 250) % 2) * .35;
     bctx.fillStyle = '#fff'; bctx.strokeStyle = '#000'; bctx.lineWidth = Math.min(3 * d, Math.max(2, k * .5));
     bctx.beginPath(); bctx.arc(px, py, Math.min(7 * d, Math.max(4, k * 1.3)) * pulse, 0, 6.3); bctx.fill(); bctx.stroke();
+    // where you are walking to: a red spot that flashes, with rings popping out of it just after you tap
+    if (mapDest) {
+      const [qx, qy] = at(mapDest.x + .5, mapDest.y + .5), now = performance.now(), on = Math.floor(now / 300) % 2 === 0, rr = Math.min(8 * d, Math.max(5, k * 1.4));
+      if (bigFlash) { const a = Math.min(1, (now - bigFlash.t) / 650);
+        for (const o of [0, .35]) { const b = (a + o) % 1; bctx.strokeStyle = `rgba(255,225,74,${(1 - b).toFixed(2)})`; bctx.lineWidth = Math.max(2, 3 * d); bctx.beginPath(); bctx.arc(qx, qy, rr * (1 + b * 3), 0, 6.3); bctx.stroke(); } }
+      bctx.fillStyle = on ? '#ff3a28' : '#ffe14a'; bctx.strokeStyle = '#000'; bctx.lineWidth = Math.max(2, 2 * d);
+      bctx.beginPath(); bctx.arc(qx, qy, rr * (on ? 1 : .75), 0, 6.3); bctx.fill(); bctx.stroke();
+    }
   }
   function openMap() { UI.closeMenu(); $('#bigmap').hidden = false; drawMap(); if (typeof firstStep === 'function') firstStep('map'); }
   function closeMap() { $('#bigmap').hidden = true; }
@@ -5203,7 +5219,8 @@ const Render = (() => {
       const r = bm.getBoundingClientRect(), v = mapView, X = (e.clientX - r.left - v.Wc / 2) / v.k, Y = (e.clientY - r.top - v.Hc / 2) / v.k;
       const tx = Math.floor(v.cx + (X + Y) * RT), ty = Math.floor(v.cy + (Y - X) * RT);
       if (tx < v.R.x || ty < v.R.y || tx >= v.R.x + v.R.w || ty >= v.R.y + v.R.h) return;
-      mapGo(tx, ty); closeMap();
+      if (bigFlash) return; // already going
+      mapGo(tx, ty); bigFlash = { t: performance.now() }; setTimeout(() => { bigFlash = null; closeMap(); }, 650);
     });
     document.addEventListener('keydown', e => {
       if (e.key === 'm' || e.key === 'M') { if ($('#bigmap').hidden) openMap(); else closeMap(); }

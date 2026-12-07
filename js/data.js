@@ -209,9 +209,9 @@ const SHOPS = {
 // the Adventurer's Handbook (Menu tab): how the game works, in short
 const HANDBOOK = [
   ['Getting about', ['Tap the ground to walk there. Tap a thing to do its first action: chop a tree, talk to someone, open a door.',
-    'Hold your finger on anything (or right-click it) to see every option.', 'Drag the ground with one finger to turn the camera, pinch (or use the mouse wheel) to zoom. The compass by the map turns you back to north.',
-    'Tap Map under the little map (or press M) for the world map. Teachers you still have lessons with are marked on it.', 'The button by the map cuts walls away when you are indoors (C on a keyboard).',
-    'Double-tap the ground (or hold Shift) to run. Running uses run energy, the yellow circle by your health. Walking slowly fills it again, and standing still fills it faster.']],
+    'Hold your finger on anything to see every option.', 'Drag the ground with one finger to turn the camera, pinch to zoom. The compass by the map turns you back to north.',
+    'Tap Map under the little map for the world map. Teachers you still have lessons with are marked on it.', 'The button by the map cuts walls away when you are indoors.',
+    'Double-tap the ground to run. Running uses run energy, the yellow circle by your health. Walking slowly fills it again, and standing still fills it faster.']],
   ['Your bag and gear', ['Tap an item in your bag to use it: eat food, wield a weapon, wear armour. Hold it for more options, like Drop.',
     'Your bag holds 28 things. Anything you leave with a banker, or in a bank chest, is kept safe for good.', 'The Gear tab shows what you have on. Tap a piece to take it off.']],
   ['Skills', ['Every skill goes from level 1 to 99, at an old-school pace. The more you do a thing, the better you get at it.',
@@ -235,9 +235,9 @@ const QUESTS = [
   // Each step after the first finishes by itself when you do the thing (firstStep() in js/game.js)
   { id: 'first', name: 'First Steps', done: 8, text: [
     'Speak to Elder Maren in the village square to begin.',
-    'Open the world map: tap Map under the minimap (or press M).',
+    'Open the world map: tap Map under the minimap.',
     'Put something in the bank. It is the building with the coins sign, west of the square: talk to Banker Tolly or use a bank chest.',
-    'Wield the bronze dagger from your bag: tap it (or right-click it and choose Wield).',
+    'Wield the bronze dagger from your bag: tap it (or hold your finger on it and choose Wield).',
     'Go to the Practice Yard west of the village. Pick a combat style on the Combat tab, then hit a training dummy.',
     'Fighting costs health. Eat one of the shrimp Elder Maren gave you: tap it in your bag.',
     'Pray at the altar in the chapel, north-west of the square, or turn on a prayer on the Prayer tab.',

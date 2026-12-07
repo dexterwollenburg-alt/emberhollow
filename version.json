@@ -1,5 +1,5 @@
 {
-  "build": 248,
-  "date": "2026-12-07 02:02",
-  "note": "Safety and polish: a start-up test runs before every release; one error no longer stops the game (it carries on and says so once); a stuck-loading screen offers Try again or Download fresh files; the offline copy drops old versions; old saves keep items whose names changed; the handbook explains running and run energy, transmute rates and trading-post pay"
+  "build": 249,
+  "date": "2026-12-07 02:14",
+  "note": "Phone only: every keyboard, mouse and right-click mention is gone (tap, hold and double-tap instead). Tapping the world map shows the spot with popping rings, and it then flashes on the mini map and on the ground until you get there. After dark the nearest lamps cast shadows: lantern posts throw the shadow of their post, and you and the villagers throw shadows in their light"
 }

@@ -149,7 +149,7 @@ const UI = {
     const d = this.dlg, box = $('#dialog'); box.hidden = false; d.at = performance.now();
     d.full = String(d.lines[d.i]); d.shown = 0; const line = d.i;
     const last = d.i === d.lines.length - 1, pick = last && d.choices;
-    box.innerHTML = `<b>${d.name}</b><p></p>` + (pick ? '<div class="choices"></div>' : `<i>${!last ? 'Click here to continue' : 'Click here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`);
+    box.innerHTML = `<b>${d.name}</b><p></p>` + (pick ? '<div class="choices"></div>' : `<i>${!last ? 'Tap here to continue' : 'Tap here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`);
     if (pick) { const c = box.querySelector('.choices');
       d.choices.forEach(([label, fn]) => { const btn = document.createElement('button'); btn.textContent = label;
         btn.onclick = e => { e.stopPropagation(); if (this.dlg !== d) return; this.dlg = null; box.hidden = true; Sfx.play('blip'); fn(); }; c.appendChild(btn); }); }
@@ -202,7 +202,7 @@ const UI = {
       if (!P.bank.length) grid.appendChild(el('div', 'hint', 'Your bank is empty.'));
       body.appendChild(grid);
       const all = el('button', 'wide', 'Deposit whole inventory'); all.onclick = () => depositAll();
-      body.appendChild(all); body.appendChild(el('div', 'hint', 'Click an item in your inventory to deposit it. Click an item here to take it out.'));
+      body.appendChild(all); body.appendChild(el('div', 'hint', 'Tap an item in your bag to deposit it. Tap an item here to take it out.'));
     } else if (this.mode === 'handbook') {
       head.innerHTML = "<b>Adventurer's Handbook</b>";
       for (const [h, lines] of HANDBOOK) { body.appendChild(el('div', 'sub', h)); const ul = el('ul', 'hb'); for (const l of lines) ul.appendChild(el('li', '', l)); body.appendChild(ul); }
@@ -212,7 +212,7 @@ const UI = {
       const grid = el('div', 'grid shop');
       this.shop.stock.forEach(id => { const it = ITEMS[id], s = this.slot(it.icon, 1, it.name); s.appendChild(el('span', 'price', it.value)); s.onclick = () => buy(id, this.qty); s.oncontextmenu = e => this.menu(e.clientX, e.clientY, [{ label: 'Examine', name: it.name, col: '#ffa94a', fn: () => msg(itemDesc(it)) }]); grid.appendChild(s); });
       body.appendChild(grid);
-      body.appendChild(el('div', 'hint', `You have <b>${invCount('coins').toLocaleString()}</b> coins. Click an item to buy it. Click an item in your inventory to sell it.`));
+      body.appendChild(el('div', 'hint', `You have <b>${invCount('coins').toLocaleString()}</b> coins. Tap an item to buy it. Tap an item in your bag to sell it.`));
     } else if (this.mode === 'make') {
       const o = this.station, verb = objVerb(o);
       head.innerHTML = `<b>${o.title || verb + ' - what would you like to make?'}</b>`;
@@ -277,8 +277,8 @@ const UI = {
       grid.appendChild(d);
     });
     p.appendChild(grid);
-    if (this.castItem && !this.mode) { const c = el('div', 'hint cast', `<b>${TRANS_BY[this.castItem].name}:</b> click an item to turn it into coins. <u>Cancel</u>`); c.onclick = () => { this.castItem = null; this.dirty = true; }; p.appendChild(c); }
-    p.appendChild(el('div', 'hint', this.mode === 'bank' ? 'Click an item to deposit it.' : this.mode === 'shop' ? 'Click an item to sell it.' : `${INV_SIZE - invFree()} / ${INV_SIZE} slots used. Right-click (or long-press) an item for more options.`));
+    if (this.castItem && !this.mode) { const c = el('div', 'hint cast', `<b>${TRANS_BY[this.castItem].name}:</b> tap an item to turn it into coins. <u>Cancel</u>`); c.onclick = () => { this.castItem = null; this.dirty = true; }; p.appendChild(c); }
+    p.appendChild(el('div', 'hint', this.mode === 'bank' ? 'Tap an item to deposit it.' : this.mode === 'shop' ? 'Tap an item to sell it.' : `${INV_SIZE - invFree()} / ${INV_SIZE} slots used. Hold your finger on an item for more options.`));
   },
   tab_skills(p) {
     const grid = el('div', 'skills');
@@ -374,7 +374,7 @@ const UI = {
       bt.onclick = () => pickTransmute(t); tg.appendChild(bt);
     });
     p.appendChild(tg);
-    p.appendChild(el('div', 'hint', 'Click a prayer to turn it on or off. Prayers drain your points while they are on; pray at the chapel altar to recharge. Bury bones (or offer them at the altar) to raise your Prayer level.'));
+    p.appendChild(el('div', 'hint', 'Tap a prayer to turn it on or off. Prayers drain your points while they are on; pray at the chapel altar to recharge. Bury bones (or offer them at the altar) to raise your Prayer level.'));
   },
   tab_magic(p) {
     p.appendChild(el('div', 'sub', `Spellbook <small>Magic level ${lvl('magic')}</small>`));
@@ -387,7 +387,7 @@ const UI = {
       bt.onclick = () => clickSpell(sp); list.appendChild(bt);
     });
     p.appendChild(list);
-    p.appendChild(el('div', 'hint', 'Click a combat spell to fight with it (click again to stop). Runes are sold by Magus Ilse at the Practice Yard.'));
+    p.appendChild(el('div', 'hint', 'Tap a combat spell to fight with it (tap again to stop). Runes are sold by Magus Ilse at the Practice Yard.'));
   },
   tab_quests(p) {
     const done = LESSONS.filter(([sk]) => P.lessons[sk] === 2).length;
@@ -404,7 +404,7 @@ const UI = {
       const st = P.quests[q.id] || 0, cls = st === 0 ? 'q0' : st >= q.done ? 'q2' : 'q1';
       p.appendChild(el('div', 'quest ' + cls, `<b>${q.name}</b><small>${st === 0 ? 'Not started' : st >= q.done ? 'Complete' : 'In progress'}</small><p>${q.text[st]}</p>`));
     });
-    p.appendChild(el('div', 'hint', 'Tip: left-click does the first action. Right-click (or long-press) anything to see every option.'));
+    p.appendChild(el('div', 'hint', 'Tip: a tap does the first action. Hold your finger on anything to see every option.'));
   },
   tab_opts(p) {
     const btn = (label, fn) => { const b = el('button', 'wide', label); b.onclick = fn; p.appendChild(b); return b; };
@@ -420,7 +420,7 @@ const UI = {
     if (Combat.on) btn('Auto-fight: ' + (Combat.auto ? 'On' : 'Off'), () => Combat.setAuto(!Combat.auto));
     if (Combat.on) btn('Lock-on: ' + (Combat.lockOn ? 'On' : 'Off'), () => Combat.setLock(!Combat.lockOn));
     btn('Save now', () => { Save.save(); msg('Game saved.'); });
-    btn(this.resetArmed ? 'Really erase everything? Click again' : 'Start over (erase save)', () => { if (this.resetArmed) Save.reset(); else { this.resetArmed = true; this.dirty = true; } }).classList.toggle('danger', this.resetArmed);
+    btn(this.resetArmed ? 'Really erase everything? Tap again' : 'Start over (erase save)', () => { if (this.resetArmed) Save.reset(); else { this.resetArmed = true; this.dirty = true; } }).classList.toggle('danger', this.resetArmed);
     if (isApp()) p.appendChild(el('div', 'hint', 'Running as an installed app.'));
     else if (installEvt) btn('Install as an app', () => installApp());
     else p.appendChild(el('div', 'hint', 'To install it as an app: open this page in Chrome, tap the ⋮ menu, then "Install app". If Chrome only offers "Add to home screen", choose Install, not Create shortcut.'));

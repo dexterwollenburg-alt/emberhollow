@@ -137,11 +137,11 @@ function boot() {
   else {
     P.flags.kit2 = 1; P.flags.kit3 = 1; P.flags.kit4 = 1;
     msg('Welcome to Emberhollow.', 'quest');
-    msg('Click the ground to walk. Click things to use them. Right-click (or long-press) for more options.');
+    msg('Tap the ground to walk. Tap things to use them. Hold your finger on anything for more options.');
     msg('Elder Maren is standing just north-east of you. Talk to her to get started.');
     msg('Guide Esk, beside you in the square, can tell you where to learn every skill on the island.');
   }
-  if (!P.flags.ctl) { P.flags.ctl = 1; msg(UI.controls === 'stick' ? 'Hold your thumb on the left of the screen to walk, and press the round button on the right to use what you are next to. The bag button opens your items and menus. You can switch back to tap-to-move on the Menu tab.' : 'The bag button in the corner opens and closes your items and menus (or press I). Tap where you want to go, and drag the ground to turn the camera.', 'quest'); }
+  if (!P.flags.ctl) { P.flags.ctl = 1; msg(UI.controls === 'stick' ? 'Hold your thumb on the left of the screen to walk, and press the round button on the right to use what you are next to. The bag button opens your items and menus. You can switch back to tap-to-move on the Menu tab.' : 'The bag button in the corner opens and closes your items and menus. Tap where you want to go, and drag the ground to turn the camera.', 'quest'); }
   G.lastTick = performance.now();
   drawTitleArt();
   // the world finishes loading behind the title card first (see warmUp in render3d.js): no playing until it has

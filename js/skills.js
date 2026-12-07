@@ -273,7 +273,7 @@ const TRANS_BY = {}; TRANSMUTES.forEach(t => TRANS_BY[t.id] = t);
 function pickTransmute(t) {
   if (lvl('prayer') < t.lvl) { msg(`You need a Prayer level of ${t.lvl} to use ${t.name}.`); return; }
   UI.castItem = UI.castItem === t.id ? null : t.id; UI.tab = UI.castItem ? 'inv' : 'pray';
-  if (UI.castItem) msg('Click an item in your inventory to transmute it.'); UI.dirty = true;
+  if (UI.castItem) msg('Tap an item in your bag to transmute it.'); UI.dirty = true;
 }
 function castOnItem(i) {
   const sp = TRANS_BY[UI.castItem], s = P.inv[i]; if (!sp || !s) return;

@@ -457,7 +457,7 @@ function maybeMote(skill, xp) {
   if (!spots.length) return;
   const [x, y] = spots[Math.floor(Math.random() * spots.length)];
   G.motes.push({ x, y, skill, xp: Math.max(5, xp * 3), until: G.tick + 15, born: performance.now() });
-  msg('An ember mote drifts up from your work. Click it to catch it!', 'quest'); Sfx.play('chime');
+  msg('An ember mote drifts up from your work. Tap it to catch it!', 'quest'); Sfx.play('chime');
 }
 function catchMote(m) {
   const i = G.motes.indexOf(m); if (i < 0) return;
@@ -1600,7 +1600,7 @@ function guideTalk() {
   const lines = ['Welcome to Emberhollow! Every skill on this island has a teacher, and every teacher has a lesson for you.',
     'Your Quests tab lists them all: who to see, where to find them, and what to do.',
     'This is Tutorial Island, and the Southreach over the bridges is part of it too: nothing you do here counts towards your levels. Learn every skill here; the mainland, where everything counts, lies beyond.',
-    'One more thing: while you work, a little glowing ember mote sometimes rises nearby. Click it quickly for extra xp!'];
+    'One more thing: while you work, a little glowing ember mote sometimes rises nearby. Tap it quickly for extra xp!'];
   if (!left.length) lines.push('And you have done every one of them! The island has nothing left to teach you. Go and make your name.');
   else lines.push(`If you are not sure where to begin, try ${NPCS[next[1]].name} at the ${next[2].split(',')[0]}. Signposts mark each place.`);
   UI.talk('Guide Esk', lines);
@@ -1661,7 +1661,7 @@ const NPCS = {
   smith: { name: 'Brenna the Smith', opts: ['Trade', 'Talk-to', 'Learn'], desc: 'Arms like tree trunks.',
     act: [() => UI.openShop('smith'), () => UI.talk('Brenna the Smith', ['Smelt your ore into bars at my furnace, then hammer the bars into gear at the anvil. Help yourself.', 'Bronze needs one copper and one tin. Steel needs iron and two coal. Better metals need better smithing.']), () => teach('smith')] },
   cook: { name: 'Cook Pim', opts: ['Talk-to', 'Learn'], desc: 'Smells faintly of onions.',
-    act: [() => UI.talk('Cook Pim', ['Use my range whenever you like. You will burn things at first. Everyone does.', 'Cooked food heals you. Click it in your inventory to eat, even in the middle of a fight.']), () => teach('cook')] },
+    act: [() => UI.talk('Cook Pim', ['Use my range whenever you like. You will burn things at first. Everyone does.', 'Cooked food heals you. Tap it in your bag to eat, even in the middle of a fight.']), () => teach('cook')] },
   tanner: { name: 'Tanner Wick', opts: ['Learn', 'Tan hides', 'Talk-to'], desc: 'His hands are stained brown.',
     act: [() => teach('tanner'), () => tanHides(), () => UI.talk('Tanner Wick', ['Bring me cowhides and I will tan them into leather for 2 coins each. Tap me and pick Tan hides.', 'Cows drop a hide every time. They graze in the field by the farm, north-east of here.', 'With a needle and thread you can stitch leather into armour at my leatherworking bench.', 'Gloves first, then boots, a cowl, chaps and a body. Leather keeps an archer quick on her feet.', 'Lost your needle? Odd sells them at the general store.'])] },
   fisher: { name: 'Old Gil', opts: ['Trade', 'Talk-to', 'Learn'], desc: 'He has been fishing here since before the lake was wet.',
@@ -1674,14 +1674,7 @@ const NPCS = {
     act: [() => teach('firekeeper'), () => UI.talk('Firekeeper Ash', ['This fire has not gone out in eleven years. I will not be the one to let it.', 'Hale chops, I burn. It is a good arrangement.', 'A fire you light burns out after a while. Feed it if you want it to last.', 'Lost your tinderbox? Odd sells them at the general store.', 'Never light one on a floor. Wood burns, and so do houses.'])] },
   bowyer: { name: 'Bowyer Tobin', opts: ['Learn', 'Talk-to'], desc: 'Always whittling something.',
     act: [() => teach('bowyer'), () => UI.talk('Bowyer Tobin', ['Carve with the grain, never against it. The wood tells you which way it wants to go.', 'Cut a feather down and you have a quill. Aldous in Larkford will want those.', 'A shortbow first, then a longbow. Oak, willow, maple and yew bows wait on the mainland.', 'The archery targets are at the practice yard, west of the village. Try your arrows there.', 'Lost your knife? Odd sells them at the general store.'])] },
-  instructor: { name: 'Sergeant Bram', opts: ['Learn', 'Fighting tips'], act: [() => teach('instructor'), () => UI.talk('Sergeant Bram', Combat.on ? [
-    'Out there, a fight does not wait for you. Every monster has its own rhythm of quick swings and big moves, and you swing as fast as you press: the action button (F on a keyboard). Hit it three times running and the third blow lands heavy.',
-    'Lock on! Hit a monster and you lock on to it: you keep facing it while you move round it, and your swings and arrows go at it. When it drops, hit the next one to lock on to that. The Target button (Tab) picks the next one. You can switch lock-on off on the Menu tab.',
-    'Watch for the red shapes on the ground! A circle, a wedge or a long strip means something big is coming down there. Get out of it before it fills: Roll (Space) makes you safe while you tumble.',
-    'That sparring post by the dummies swings its arm round when you come close. Practise rolling out of it. Dodging big moves trains your Agility, and better Agility lets you roll again sooner.',
-    'Every kind of weapon has two tricks, on the buttons by the action button (1 and 2): fists jab and shove, daggers flurry and lunge, swords cleave and parry, bows loose volleys and pinning shots, staffs blast a nova and blink away.',
-    'Hurt? The food button (X) eats the best thing in your pack. And if you would rather watch, switch on Auto-fight (G): it picks targets, swings, uses your tricks, eats and dodges for you. Now get out there!']
-    : ['Fights here go turn by turn: click a monster and you will trade blows until one of you drops. You can switch to action combat on the Menu tab.'])], desc: 'Teaches the village to fight. Loudly.' },
+  instructor: { name: 'Sergeant Bram', opts: ['Learn', 'Fighting tips'], act: [() => teach('instructor'), () => UI.talk('Sergeant Bram', ['Fights here go turn by turn: tap a monster and you will trade blows until one of you drops.', 'Your combat style on the Combat tab picks what a fight trains. Eat when your health gets low: tap food in your bag, even mid-fight.'])], desc: 'Teaches the village to fight. Loudly.' },
   archer: { name: 'Archer Lin', opts: ['Learn', 'Talk-to'], desc: 'She never seems to miss.',
     act: [() => teach('archer'), () => UI.talk('Archer Lin', ['Breathe out, then loose. Never the other way round.', 'Run out of arrows and your bow is only a stick. Pick them up after a fight.', "Tobin at the woodsman's camp teaches fletching. Make your own arrows and you will never run short.", 'Odd sells bows and arrows at the general store, if you lose yours.', 'Better bows and arrows need more skill. Oak and willow bows are carved on the mainland.'])] },
   miner: { name: 'Miner Dunn', opts: ['Learn', 'Talk-to'], desc: 'There is rock dust in his beard.',
@@ -1727,7 +1720,7 @@ function firstStep(ev) {
 }
 function elderTalk() {
   const N = 'Elder Maren', q = P.quests.first || 0, step = QUESTS[0].text[q];
-  if (q === 0) UI.talk(N, ['Welcome to Emberhollow, traveller. You look like someone who could make a life here.', 'This island is where newcomers learn. Nothing you do here counts towards your levels: that starts on the mainland, once you have learned what the island can teach.', 'Before the teachers, let me show you how things work. Take these shrimp; you will want them later.', 'First, open your world map. Tap Map under the little map at the top, or press M.'],
+  if (q === 0) UI.talk(N, ['Welcome to Emberhollow, traveller. You look like someone who could make a life here.', 'This island is where newcomers learn. Nothing you do here counts towards your levels: that starts on the mainland, once you have learned what the island can teach.', 'Before the teachers, let me show you how things work. Take these shrimp; you will want them later.', 'First, open your world map. Tap Map under the little map at the top.'],
     () => { P.quests.first = 1; P.flags.fs2 = 1; giveItem('cooked_shrimp', 2); questMsg('Quest started: First Steps. ' + QUESTS[0].text[1]); });
   else if (q < 7) elderMenu(['Still learning the ropes? Here is what to do next.', step, 'Anything else you want to ask me?']);
   else if (q === 7) UI.talk(N, ['Map, bank, a blade in your hand, a full belly and a prayer. You are ready.', 'Take these coins and this amulet. Now go and find the teachers: every skill has one somewhere on the island. Guide Esk, here in the square, knows where they all are.', 'Your Quests tab keeps a list of the lessons. When every one is done, the harbourmaster will let you sail for the mainland.', 'And if you ever want coins to buy things and try them out, the job board here in the square pays a bounty for goblins, as often as you like. Ask me any time.'],

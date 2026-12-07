@@ -307,7 +307,7 @@ function useBuilt(o, opt) {
   }
   else if (k === 'portal') {
     if (opt != null && typeof opt === 'number') { const [name, to] = PORTAL_TO[opt]; clearActivity(); for (const m of G.mobs) m.target = false; teleport(to[0], to[1]); Sfx.play('zap'); fx(to[0], to[1], 'level', 20, '#7fa8ff'); msg(`You step through the portal and arrive at the ${name}.`, 'dim'); return; }
-    msg('Right-click (or long-press) the portal to choose where it takes you.');
+    msg('Hold your finger on the portal to choose where it takes you.');
   }
 }
 XACT.rest = a => {
@@ -318,7 +318,7 @@ XACT.rest = a => {
 XOBJ.hotspot = {
   name: o => { const t = built(o); return t ? t.name : HOUSE[o.k].name; },
   verb: o => { const t = built(o); return !t ? 'Build' : USE[o.k] || 'Build'; },
-  desc: o => { const t = built(o); return t ? `Your ${t.name.toLowerCase()}. Right-click to knock it down or build something else.` : `An empty ${HOUSE[o.k].name.toLowerCase()} on your plot. Build something here with planks, nails and a saw.`; },
+  desc: o => { const t = built(o); return t ? `Your ${t.name.toLowerCase()}. Hold your finger on it to knock it down or build something else.` : `An empty ${HOUSE[o.k].name.toLowerCase()} on your plot. Build something here with planks, nails and a saw.`; },
   use: (o, g) => { if (g.opt === 'build' || !built(o) || (!USE[o.k] && g.opt == null)) openBuild(o); else if (g.opt === 'remove') removeBuilt(o); else useBuilt(o, g.opt); },
   more: (o, out, name) => {
     const t = built(o); if (!t) return;
