@@ -144,14 +144,21 @@ const WANTS = {
     'clockwork_bird', 'pearl', 'black_pearl', 'coral', 'sea_glass', 'sponge', 'chanterelle', 'ghostcap'],
   // Larkford wants what the old island makes
   larkford: ['plank', 'oak_plank', 'maple_plank', 'iron_bar', 'steel_bar', 'cooked_trout', 'cooked_salmon', 'cooked_lobster', 'cooked_swordfish', 'barley_ale', 'bramble_wine',
-    'honey_mead', 'apple_cider', 'leather', 'sapphire', 'emerald', 'ruby', 'diamond', 'hazelnuts', 'honeybloom', 'bronze_torc', 'burial_urn', 'carved_figure', 'ships_bell',
+    'honey_mead', 'apple_cider', 'hop_bitter', 'dark_stout', 'moon_brandy', 'ember_porter', 'scroll_village', 'scroll_larkford', 'scroll_dock', 'scroll_fen',
+    'scroll_dunes', 'scroll_highlands', 'leather', 'sapphire', 'emerald', 'ruby', 'diamond', 'hazelnuts', 'honeybloom', 'bronze_torc', 'burial_urn', 'carved_figure', 'ships_bell',
     'brass_compass', 'dig_journal', 'fox_fur', 'badger_fur', 'yew_logs', 'maple_logs'],
 };
 // anything a shop sells is left out, or you could buy it and sell it straight back for a profit
 const SHOP_STOCK = new Set(Object.values(SHOPS).flatMap(sh => (sh.stock || []).map(x => Array.isArray(x) ? x[0] : x)));
 for (const k in WANTS) WANTS[k] = WANTS[k].filter(id => ITEMS[id] && !SHOP_STOCK.has(id));
 const wantedHere = o => [...new Set(P.inv.filter(s => s && WANTS[o.k] && WANTS[o.k].includes(s.id)).map(s => s.id))];
-const wareCoins = id => Math.max(1, payOut(id, 1.5 + lvl('merchanting') * .004 + lvl('performance') * .002));
+// A trading post pays well for what its town wants, but only as well as you know the trade: a beginner gets no more
+// than the goods cost to make from shop wares (payOut), and Merchanting lifts that towards the full price, all of it
+// by level 50. That is where brews, scrolls and the rest really earn: made yourself and taken where they are wanted.
+const wareCoins = id => {
+  const m = 1.5 + lvl('merchanting') * .004 + lvl('performance') * .002, full = Math.round((ITEMS[id].value || 1) * m), low = Math.min(full, payOut(id, m));
+  return Math.max(1, Math.round(low + (full - low) * Math.min(1, (lvl('merchanting') - 1) / 49)));
+};
 // you pick each kind of thing to sell from the trading post's menu, so nothing you meant to keep goes by accident
 function sellWares(o, id) {
   const n = invCount(id); if (!n || !wantedHere(o).includes(id)) { msg('You have none of that to sell here.'); return; }
