@@ -207,7 +207,7 @@ function sell(i, q) {
 
 // ---------- movement and goals ----------
 function clearActivity() { P.goal = null; P.action = null; UI.closeModal(); }
-function walkTo(x, y) { if (agilBusy()) return; clearActivity(); P.path = World.findPath(P.x, P.y, (a, b) => a === x && b === y, x, y) || []; }
+function walkTo(x, y) { if (agilBusy()) return; clearActivity(); P.path = World.findPath(P.x, P.y, (a, b) => a === x && b === y, x, y, true) || []; }
 function setGoal(g) { if (agilBusy()) return; clearActivity(); P.path = []; if (g.obj && g.obj.agil && !g.at) g.at = agilSide(g.obj.agil).from; P.goal = g; }
 const adj = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by) === 1;
 // nothing is used through a wall: no wall (or nothing at all) on the line between where you stand and the thing (the
@@ -235,10 +235,11 @@ const talky = g => g.kind === 'npc' && NPCS[g.npc.type].opts[g.opt] !== 'Pickpoc
 function reached(g) { const t = goalPos(g); if (g.at) return P.x === g.at[0] && P.y === g.at[1]; return g.kind === 'ground' ? (P.x === t.x && P.y === t.y) : g.kind === 'mob' ? inRange(P.x, P.y, t) : talky(g) ? talkReach(P.x, P.y, t) : adj(P.x, P.y, t.x, t.y); }
 function pathToGoal(g) {
   const t = goalPos(g);
-  if (g.at) return World.findPath(P.x, P.y, (a, b) => a === g.at[0] && b === g.at[1]);
-  if (g.kind === 'mob') return World.findPath(P.x, P.y, (a, b) => inRange(a, b, t), t.x, t.y);
-  if (talky(g)) return World.findPath(P.x, P.y, (a, b) => talkReach(a, b, t), t.x, t.y);
-  return g.kind === 'ground' ? World.findPath(P.x, P.y, (a, b) => a === t.x && b === t.y) : World.findPath(P.x, P.y, (a, b) => adj(a, b, t.x, t.y));
+  // (a closed field gate is no bar: you open it as you come to it)
+  if (g.at) return World.findPath(P.x, P.y, (a, b) => a === g.at[0] && b === g.at[1], undefined, undefined, true);
+  if (g.kind === 'mob') return World.findPath(P.x, P.y, (a, b) => inRange(a, b, t), t.x, t.y, true);
+  if (talky(g)) return World.findPath(P.x, P.y, (a, b) => talkReach(a, b, t), t.x, t.y, true);
+  return g.kind === 'ground' ? World.findPath(P.x, P.y, (a, b) => a === t.x && b === t.y, undefined, undefined, true) : World.findPath(P.x, P.y, (a, b) => adj(a, b, t.x, t.y), undefined, undefined, true);
 }
 // Facing is one of 8 screen directions: 0 right, 1 down-right, 2 down, 3 down-left, 4 left, 5 up-left, 6 up, 7 up-right.
 // On the isometric screen, a step along the map's x goes down-right and a step along y goes down-left.
@@ -1375,8 +1376,13 @@ function playerTick() {
   P.running = running && P.path.length > 0;
   for (let i = 0, n = stepsPerTick() + (running ? 1 : 0); i < n && P.path.length && !stunned; i++) {
     const [nx, ny] = P.path.shift();
+    // a closed field gate on the way: lift the latch and swing it open (that takes the step), then walk through
+    { const go = World.obj(nx, ny); if (go && go.t === 'gate' && !go.open) { go.open = true; go.byP = true; face(P, nx, ny); P.anim = G.tick; Sfx.play('thud'); P.path.unshift([nx, ny]); break; } }
     if (World.blocked(nx, ny)) { P.path = []; break; }
+    const was = World.obj(P.x, P.y);
     face(P, nx, ny); P.x = nx; P.y = ny; P.trail.push([nx, ny]);
+    // and shut it behind you, so the animals stay in
+    if (was && was.t === 'gate' && was.byP && !G.mobs.some(m => !m.dead && m.x === was.x && m.y === was.y)) { was.open = false; was.byP = false; }
     if (g && reached(g)) { P.path = []; break; }
   }
   if (g && reached(g)) arrive(g);

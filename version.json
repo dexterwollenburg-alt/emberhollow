@@ -1,5 +1,5 @@
 {
-  "build": 235,
-  "date": "2026-12-06 23:57",
-  "note": "Construction lesson: furniture already standing in the yard from before no longer finishes the lesson the moment you saw a crafting bench; it ends when you set down a piece you made"
+  "build": 236,
+  "date": "2026-12-07 00:11",
+  "note": "Field gates no longer stop you: tap something behind a gate (the hen house, a cow) and you open the gate as you reach it, walk through, and it shuts behind you"
 }
