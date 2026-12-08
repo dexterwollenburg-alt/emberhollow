@@ -230,9 +230,9 @@ Skipped: OSRS potatoes, sweetcorn and onions (we have no such crops; see §11 if
 | 1/15/30/45 | Bronze/iron/steel/moonsilver arrows | headless + tips | 1 (×15) | 1.3/2.5/5/7.5 | ✅ | |
 | 5–70 | Short and long bows, normal → yew | logs | 1 | (as now) | ✅ | bows (one step here, no stringing) |
 | 15 | Arrow shafts | oak logs | 30 | 10 | ✅ | |
-| 30 | Arrow shafts | willow logs | 45 | 15 | 🔜 | |
-| 45 | Arrow shafts | maple logs | 60 | 20 | 🔜 | |
-| 60 | Arrow shafts | yew logs | 75 | 25 | 🔜 | |
+| 30 | Arrow shafts | willow logs | 45 | 15 | ✅ | |
+| 45 | Arrow shafts | maple logs | 60 | 20 | ✅ | |
+| 60 | Arrow shafts | yew logs | 75 | 25 | ✅ | |
 | 3/17/32/47 | Bronze/iron/steel/moonsilver javelins | javelin shaft + heads | 1 (×5) | 1/2/5/8 | ✅ | javelins |
 | 3 | Javelin shafts | logs | 15 | 5 | ✅ | javelin shaft |
 | 9 | Crossbow stock | logs | 1 | 6 | ✅ | wooden stock |

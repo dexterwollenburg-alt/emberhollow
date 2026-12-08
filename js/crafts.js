@@ -462,3 +462,7 @@ RP('wood_willow_basket', 'workbench', 'woodworking', 36, 56, [['willow_logs', 3]
     return base(r);
   };
 }
+// ---------- Batch 7: Fletching ----------
+// better logs give more arrow shafts per log, like OSRS
+[['willow', 30, 15, 45], ['maple', 45, 20, 60], ['yew', 60, 25, 75]].forEach(([w, l, xp, n]) =>
+  RECIPES.push({ id: 'fletch_' + w + '_shafts', station: 'fletch', skill: 'fletching', lvl: l, xp, in: [[w + '_logs', 1]], out: ['arrow_shaft', n], ticks: 3, verb: 'carve' }));
