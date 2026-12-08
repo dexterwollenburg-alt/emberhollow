@@ -306,26 +306,26 @@ New secondaries: **ground fang** (fang + pestle, 1 xp) and **spider eggs** (cave
 | 1 | Leather gloves | leather | 13.8 | ✅ | |
 | 7 | Leather boots | leather | 16.3 | ✅ | |
 | 9 | Leather cowl | leather | 18.5 | ✅ | |
-| 11 | Leather bracers | leather | 22 | 🔜 | leather vambraces |
+| 11 | Leather bracers | leather | 22 | ✅ | leather vambraces |
 | 14 | Leather chaps | leather | 27 | ✅ | |
 | 18 | Leather body | leather | 35 | ✅ | |
 | 22 | Fox-fur hat | 2 fox fur | 70 | ✅ | |
-| 25 | Hardened leather | leather + tallow | 5 | 🔜 | (tanner's hard leather) |
-| 26 | Fox-fur cloak | 3 fox fur + wool cloth | 75 | 🔜 (+ Hunter catch chance) | camouflage gear |
-| 28 | Hardened leather body | hardened leather | 35 | 🔜 | hardleather body |
-| 33 | Badger-fur gloves | 2 badger fur | 60 | 🔜 | kebbit gloves |
+| 25 | Hardened leather | leather + tallow | 5 | ✅ | (tanner's hard leather) |
+| 26 | Fox-fur cloak | 3 fox fur + wool cloth | 75 | ✅ (Hunter catch bonus later ⚙️) | camouflage gear |
+| 28 | Hardened leather body | hardened leather | 35 | ✅ | hardleather body |
+| 33 | Badger-fur gloves | 2 badger fur | 60 | ✅ | kebbit gloves |
 | 35 | Navigator's hat | 2 leather + sailcloth | 70 | ✅ | |
 | 36 | Badger-fur vest | 3 badger fur | 130 | ✅ | |
 | 40 | Explorer's hat | 3 leather + sherd | 80 | ✅ | |
-| 41 | Hardened leather shield | 2 hardened leather + wooden shield + 15 nails | 70 | 🔜 | hard leather shield |
-| 41 | Studded body | leather body + steel studs | 40 | 🔜 | studded body |
-| 44 | Studded chaps | leather chaps + steel studs | 42 | 🔜 | studded chaps |
-| 45 | Cinderscale boots | 6 cinder scale | 30 | 🔜 | snakeskin boots |
-| 47 | Cinderscale bracers | 8 cinder scale | 35 | 🔜 | snakeskin vambraces |
-| 48 | Cinderscale hood | 5 cinder scale | 45 | 🔜 | snakeskin bandana |
-| 51 | Cinderscale chaps | 12 cinder scale | 50 | 🔜 | snakeskin chaps |
-| 53 | Cinderscale body | 15 cinder scale | 55 | 🔜 | snakeskin body |
-| 56 | Cinderscale shield | 2 cinder scale + oak shield + 15 iron nails | 100 | 🔜 | snakeskin shield |
+| 41 | Hardened leather shield | 2 hardened leather + wooden shield + 15 nails | 70 | ✅ | hard leather shield |
+| 41 | Studded body | leather body + steel studs | 40 | ✅ | studded body |
+| 44 | Studded chaps | leather chaps + steel studs | 42 | ✅ | studded chaps |
+| 45 | Cinderscale boots | 6 cinder scale | 30 | ✅ | snakeskin boots |
+| 47 | Cinderscale bracers | 8 cinder scale | 35 | ✅ | snakeskin vambraces |
+| 48 | Cinderscale hood | 5 cinder scale | 45 | ✅ | snakeskin bandana |
+| 51 | Cinderscale chaps | 12 cinder scale | 50 | ✅ | snakeskin chaps |
+| 53 | Cinderscale body | 15 cinder scale | 55 | ✅ | snakeskin body |
+| 56 | Cinderscale shield | 2 cinder scale + wooden shield + 15 nails | 100 | ✅ | snakeskin shield |
 | 38–44 | Boarhide bracers / chaps / body | bristleboar hide 1/2/3 | 50–110 | 🗺️ Hunter 33 | yak-hide / hunter gear |
 | 48–54 | Fenlurker bracers / chaps / body / shield | fenlurker scale 1/2/3/2 | 60–150 | 🗺️ Slayer 35 | (between) |
 | 57–63 | Salamander-hide bracers / chaps / shield / body | hide 1/2/2/3 | 62/124/124/186 | 🗺️ CP | green dragonhide |
@@ -335,7 +335,10 @@ New secondaries: **ground fang** (fang + pestle, 1 xp) and **spider eggs** (cave
 | 86–90 | Deepscale set | | | 🗺️ DD | (capstone) |
 
 **Decided:** studded leather at OSRS's 41/44 (not 32 as `PROGRESSION.md` had), so steel studs (Smithing 36) come first.
-Say if you'd rather keep 32.
+
+**In (batch 2):** bracers and the studded and cinderscale pieces add Ranged accuracy as well as Defence. Studded and
+cinderscale need Ranged 20/30 (and Defence) to wear; hardened leather body and shield need Defence 10/20. There is no
+oak shield in the game, so the cinderscale shield uses a wooden one.
 
 ### 5b. Gemcutting (gem bench, chisel)
 Cutting is complete for the gems we have ✅ (opal 1, jade 8, topaz 14, sapphire 20, emerald 27, ruby 34, diamond 43,

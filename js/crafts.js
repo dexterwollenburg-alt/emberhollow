@@ -141,3 +141,33 @@ if (TEACH.mining && Array.isArray(TEACH.mining[0])) {
     return base(r);
   };
 }
+
+// ===================== Batch 2: Leatherworking =====================
+// Old School levels and xp. Bracers and studded and cinderscale pieces help Ranged as well as Defence, like vambraces,
+// studded leather and snakeskin; hardened leather is the tougher, heavier step between leather and metal.
+const LW = (id, lvl, xp, inp, tool, verb = 'stitch') => RECIPES.push({ id: 'craft_' + id, station: 'leatherbench', skill: 'leatherworking', lvl, xp, in: inp, out: [id, 1], ticks: 4, tool, verb });
+const HARD = '#6e4424', STUD = '#8a5a30', CINDER = '#b0482a';
+def('hardened_leather', 'Hardened leather', ['hardleather', '#8a5028'], 30, { desc: 'Leather boiled in tallow until it is stiff as a board.' });
+LW('hardened_leather', 25, 5, [['leather', 1], ['tallow', 1]], null, 'harden');
+// id, name, icon, colour, level, xp, inputs, slot, defence, ranged, requirement, tool
+[['leather_bracers', 'Leather bracers', 'bracers', LEATHER, 11, 22, [['leather', 1]], 'hands', 1, 4, null, 'needle'],
+ ['hardleather_body', 'Hardened leather body', 'body', HARD, 28, 35, [['hardened_leather', 1]], 'body', 8, 0, { defence: 10 }, 'needle'],
+ ['badger_gloves', 'Badger-fur gloves', 'gloves', '#6a6a6a', 33, 60, [['badger_fur', 2]], 'hands', 2, 1, null, 'needle'],
+ ['hardleather_shield', 'Hardened leather shield', 'shield', HARD, 41, 70, [['hardened_leather', 2], ['wooden_shield', 1], ['nails', 15]], 'shield', 8, 0, { defence: 20 }, null],
+ ['studded_body', 'Studded body', 'studded_body', STUD, 41, 40, [['leather_body', 1], ['steel_studs', 1]], 'body', 11, 8, { defence: 20, ranged: 20 }, null],
+ ['studded_chaps', 'Studded chaps', 'studded_chaps', STUD, 44, 42, [['leather_chaps', 1], ['steel_studs', 1]], 'legs', 7, 6, { ranged: 20 }, null],
+ ['cinder_boots', 'Cinderscale boots', 'boots', CINDER, 45, 30, [['cinder_scale', 6]], 'feet', 3, 3, { defence: 30, ranged: 30 }, 'needle'],
+ ['cinder_bracers', 'Cinderscale bracers', 'bracers', CINDER, 47, 35, [['cinder_scale', 8]], 'hands', 2, 7, { defence: 30, ranged: 30 }, 'needle'],
+ ['cinder_hood', 'Cinderscale hood', 'hood', CINDER, 48, 45, [['cinder_scale', 5]], 'head', 4, 4, { defence: 30, ranged: 30 }, 'needle'],
+ ['cinder_chaps', 'Cinderscale chaps', 'legs', CINDER, 51, 50, [['cinder_scale', 12]], 'legs', 7, 6, { defence: 30, ranged: 30 }, 'needle'],
+ ['cinder_body', 'Cinderscale body', 'body', CINDER, 53, 55, [['cinder_scale', 15]], 'body', 13, 9, { defence: 30, ranged: 30 }, 'needle'],
+ ['cinder_shield', 'Cinderscale shield', 'shield', CINDER, 56, 100, [['cinder_scale', 2], ['wooden_shield', 1], ['nails', 15]], 'shield', 10, 4, { defence: 30, ranged: 30 }, null]]
+  .forEach(([id, n, ic, col, l, xp, inp, slot, d, rng, req, tool]) => {
+    const val = inp.reduce((v, [i, k]) => v + ITEMS[i].value * k, 0) * 1.2 + 10;
+    const equip = { slot, def: d }; if (rng) equip.rng = rng; if (req) equip.req = req;
+    def(id, n, [ic, col], val, { equip, col });
+    LW(id, l, xp, inp, tool);
+  });
+// the fox-fur cloak: warm and quiet; later it will help with Hunter catches (docs/CRAFTABLES.md)
+def('fox_cloak', 'Fox-fur cloak', ['cloak', '#c8602a', '#5a4630'], 220, { equip: { slot: 'cape', def: 1 }, col: '#c8602a', desc: 'A soft fox-fur cloak. Animals barely hear you coming.' });
+LW('fox_cloak', 26, 75, [['fox_fur', 3], ['wool_cloth', 1]], 'needle');
