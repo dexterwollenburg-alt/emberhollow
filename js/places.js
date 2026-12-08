@@ -79,3 +79,18 @@ Object.assign(NPCS, {
   larksmith: { name: 'Smith Harl', opts: ['Trade', 'Talk-to'], desc: 'Soot to the elbows.',
     act: [() => UI.openShop('larkford_smith'), () => UI.talk('Smith Harl', ['Furnace and anvil are free to use. Iron ore comes from the quarry east of town, coal from the back of it.', 'I sell iron gear, if you would rather buy than make.'])] },
 });
+
+// the ship itself, moored at the island's east dock and at Larkford Harbour: tap it (anywhere on the hull) to board
+const SHIP_NAME = 'The Brightwake';
+function boardShip() {
+  if (World.land === 'island') {
+    if (!graduated()) { UI.talk('Harbourmaster Quint', [`That is the Brightwake, the ship to the mainland. She sails for Larkford, but only with those who have finished every lesson on the island.`, `You have ${lessonsLeft()} left. Your Quests tab lists them.`]); return; }
+    sailToMainland();
+  } else UI.talk('Portmaster Hesk', ['Back to the island? Hop aboard.'], () => goToLand('island', ISLE_DOCK[0], ISLE_DOCK[1]));
+}
+XOBJ.ship = {
+  name: () => SHIP_NAME, verb: () => 'Board',
+  desc: () => World.land === 'island' ? 'A two-masted ship, moored at the east dock. She carries passengers to Larkford Harbour on the mainland.' : 'The Brightwake, back from the island. She sails for Emberhollow whenever you are ready.',
+  use: () => boardShip(),
+};
+XOBJ.shipside = XOBJ.ship;

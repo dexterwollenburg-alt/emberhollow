@@ -42,6 +42,19 @@ const Render = (() => {
   const _q = new THREE.Quaternion(), _e = new THREE.Euler();
   function M(x, y, z, sx = 1, sy = 1, sz = 1, ry = 0, rx = 0, rz = 0) { return new THREE.Matrix4().compose(new V3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), new V3(sx, sy, sz)); }
   const hash = (x, y) => (((x * 73856093) ^ (y * 19349663)) >>> 0);
+  // a beam from point a to point b (w wide, h deep), kept level across: planks, ropes, walls at a slant
+  function MB(a, b, w, h) {
+    const f = new V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = f.length() || 1; f.divideScalar(L);
+    const sd = new V3(-f.z, 0, f.x); if (sd.lengthSq() < 1e-6) sd.set(1, 0, 0); sd.normalize();
+    const up = new V3().crossVectors(f, sd);
+    return new THREE.Matrix4().makeBasis(sd, up, f).scale(new V3(w, h, L)).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  }
+  // a rope from a to b that hangs down in the middle (sag), laid as a few short beams; floor keeps it from sinking below
+  function sagRope(D, col, a, b, sag, n = 6, t = .035, floor = -99) {
+    let p = a;
+    for (let i = 1; i <= n; i++) { const k = i / n, q = [a[0] + (b[0] - a[0]) * k, Math.max(floor, a[1] + (b[1] - a[1]) * k - sag * 4 * k * (1 - k)), a[2] + (b[2] - a[2]) * k];
+      D.add(BOX, col, MB(p, q, t, t)); p = q; }
+  }
   // Collects many coloured shapes into one mesh, so the GPU draws them in one go.
   class Builder {
     constructor() { this.p = []; this.n = []; this.c = []; this.u = []; }
@@ -2421,8 +2434,80 @@ const Render = (() => {
           B.add(CYL12, '#4a3020', M(x, (y + top) / 2, z, .2, top - y, .2)).add(CYL12, '#3a2418', M(x, top + .02, z, .24, .04, .24)).add(CYL12, '#c9b98a', M(x, sy + .3, z, .26, .06, .26));
           if (Bh) {
             const [sx, sz] = Bh.sea, r = sz !== z ? Math.PI / 2 : 0;
-            B.box('#c9b98a', (x + sx) / 2, sy + .25, (z + sz) / 2, sz !== z ? .03 : .9, .03, sz !== z ? .9 : .03);
+            { const dx = sx - x, dz = sz - z, P = k => [x + dx * k, 0, z + dz * k];
+              const a = P(.18), b = P(.42), c = P(.72), d = P(.95); a[1] = sy + .3; b[1] = c[1] = sy + .005; d[1] = sy + .2;
+              sagRope(B, '#c9b98a', a, b, 0, 2); B.add(BOX, '#c9b98a', MB(b, c, .035, .035)); sagRope(B, '#c9b98a', c, d, 0, 2); }
             for (const t of [1, 2, 3]) boatParts(fruit(o, null, () => !!P && !P.flags.afloat && P.flags.boat === t && (P.flags.moored || 'dock') === o.k), t, sx, sy - .02, sz, r);
+          }
+          break;
+        }
+        case 'ship': {
+          // the passenger ship to the mainland, moored alongside the pier: a two-masted merchant ship, about 8 tiles long,
+          // her deck sunk down inside high sides, a gangplank down to the pier and her lines tied off on the pier's bollards.
+          // o.k is 'ew' (lying east-west, the pier to the south) or 'ns' (north-south, the pier to the west); her middle sits
+          // 1.25 tiles off the pier's edge
+          const sy = -.14, r = o.k === 'ns' ? Math.PI / 2 : 0, side = o.k === 'ns' ? -1 : 1, cr = Math.cos(r), sr = Math.sin(r);
+          const cx = x + (o.k === 'ns' ? .75 : 0), cz = z + (o.k === 'ns' ? 0 : .25);
+          // local (u along the ship, bow +, v across it, h up from the water) to the world
+          const W = (u, h, v) => [cx + u * cr + v * sr, sy + h, cz - u * sr + v * cr];
+          const S = (col, u, h, v, len, ht, wid, yaw = 0) => B.box(col, cx + u * cr + v * sr, sy + h, cz - u * sr + v * cr, len, ht, wid, r + yaw);
+          const C = (col, u, h, v, w, ht) => B.add(CYL12, col, M(cx + u * cr + v * sr, sy + h, cz - u * sr + v * cr, w, ht, w));
+          const L = (col, a, b, w, h) => B.add(BOX, col, MB(a, b, w, h));
+          const hull = '#5a3a22', hullL = '#6b4423', rail = '#4a2e18', trim = '#c9a24f', deck = '#b58445', sail = '#efe6cf', tar = '#2a2018', rope = '#c9b98a';
+          const DK = .62, TOP = 1.28, GAP = [-1.15, -.45]; // deck height, top of the sides, the gangway opening on the pier side
+          // the hull below the deck, the deck, and the bow's point
+          S(hull, -.2, .2, 0, 6.6, .84, 2.0); S(deck, -.2, DK, 0, 6.5, .04, 1.84);
+          S(hull, 3.2, .2, 0, 1.4, .84, 1.4, Math.PI / 4); S(deck, 3.15, DK, 0, 1.24, .04, 1.24, Math.PI / 4);
+          // deck planking lines and a cargo hatch with a ladder down into the hold
+          for (const v of [-.6, -.2, .2, .6]) S('#9a6c38', -.2, DK + .021, v, 6.4, .005, .03);
+          S(rail, .3, DK + .05, 0, 1, .1, .8); S(tar, .3, DK + .07, 0, .84, .08, .64); for (let i = 0; i < 4; i++) S('#6b4423', -.05 + i * .2, DK + .1, 0, .04, .03, .64);
+          // the high sides (bulwarks): planked walls with a rail on top and a gold stripe outside; the pier side has a gap for the plank
+          const wall = (u0, u1, s) => { const m = (u0 + u1) / 2, l = u1 - u0; S(hullL, m, (DK + TOP) / 2, s * 1.04, l, TOP - DK, .12); S(rail, m, TOP + .02, s * 1.04, l + .04, .05, .2); };
+          for (const s of [-1, 1]) {
+            if (s === side) { wall(-3.5, GAP[0], s); wall(GAP[1], 3.1, s); } else wall(-3.5, 3.1, s);
+            S(trim, -.2, DK - .02, s * 1.11, 6.6, .07, .02); S(hullL, -.2, .42, s * 1.01, 6.6, .06, .02);
+            // the bow's sides close in to the stem, a little higher at the point
+            L(hullL, W(3.1, (DK + TOP) / 2, s * 1.04), W(4.42, (DK + TOP) / 2 + .1, 0), .12, TOP - DK); L(rail, W(3.1, TOP + .02, s * 1.04), W(4.42, TOP + .12, 0), .2, .05);
+            L(trim, W(3.1, DK - .02, s * 1.11), W(4.5, DK, 0), .02, .07);
+            // portholes along the hull below the deck
+            for (let i = 0; i < 5; i++) S(tar, -1.8 + i * 1.1, .3, s * 1.01, .26, .18, .03);
+          }
+          // the stern castle: a cabin with lit windows aft, a door onto the deck, and a railed deck on its roof
+          S(hull, -3.15, .9, 0, 1.4, .76, 2.2); S(hullL, -3.15, 1.3, 0, 1.44, .06, 2.24); S(deck, -3.15, 1.34, 0, 1.36, .03, 2.12);
+          S(trim, -3.15, .5, 0, 1.44, .06, 2.24); S(tar, -2.44, .86, 0, .02, .48, .36); S('#c9a24f', -2.43, .86, .12, .02, .04, .04);
+          for (const v of [-.5, 0, .5]) S('#ffd880', -3.86, 1, v, .03, .22, .22);
+          for (const s of [-1, 1]) { S(rail, -3.15, 1.56, s * 1.06, 1.4, .05, .06); for (const u of [-3.8, -3.15, -2.5]) S(rail, u, 1.45, s * 1.06, .05, .22, .05); }
+          S(rail, -3.85, 1.56, 0, .06, .05, 2.12);
+          // masts, yards and sails (square sails set across her, waiting for the wind)
+          for (const [u, ht] of [[1.4, 4.4], [-1.2, 3.9]]) {
+            // the lower sail hangs from its yard to well above the rail, the upper one from the top yard to just over the lower yard
+            const lo = DK + ht * .5, hi = DK + ht * .92, bot = TOP + .42;
+            C('#6b4423', u, DK + ht / 2, 0, .16, ht); C('#4a3020', u, lo + .07, 0, .42, .06);
+            S('#6b4423', u, hi, 0, .08, .08, 2.6); S('#6b4423', u, lo, 0, .08, .08, 2.9);
+            S(sail, u + .08, (hi + lo) / 2 + .06, 0, .04, hi - lo - .16, 2.5); S(sail, u + .08, (lo + bot) / 2 - .02, 0, .04, lo - bot - .08, 2.7);
+            S('#d8cfb4', u + .1, (hi + lo) / 2 + .06, 0, .02, .05, 2.5); S('#d8cfb4', u + .1, (lo + bot) / 2, 0, .02, .05, 2.7);
+            S('#8a2a2a', u, DK + ht + .18, .18, .02, .2, .36); // a pennant at the masthead
+            // shrouds: from the masthead down to the rail on each side
+            for (const s of [-1, 1]) L(tar, W(u, DK + ht * .95, 0), W(u - .3, TOP, s * 1.04), .025, .025);
+          }
+          // the bowsprit out over the water, a stay from its tip to the foremast head, and the jib set along it
+          const tip = W(5.5, 1.6, 0), fore = W(1.4, DK + 4.4 * .95, 0); L('#6b4423', W(3.9, TOP, 0), tip, .1, .1); L(tar, tip, fore, .025, .025);
+          for (let h = 1.95; h < 3.9; h += .24) { const us = 5.5 - (h - 1.6) / 3.18 * 4.1 - .08; if (us > 2.75) S(sail, (us + 2.7) / 2, h, 0, us - 2.7, .25, .03); } // the jib, a triangle under the stay
+          // the ship's lantern on the stern, a bell, and a few crates and a barrel on deck
+          { const [lx, , lz] = W(-3.6, 0, 0); B.add(CYL12, '#2a2226', M(lx, sy + 1.36 + .35, lz, .05, .7, .05)).box('#ffe0a0', lx, sy + 2.12, lz, .16, .2, .16); LIGHT_SRC.push([lx, sy + 2.2, lz, 0xffd080, 1, 1]); }
+          S('#a8733a', 1.0, DK + .17, .5, .36, .3, .36); S('#8a5a2b', 1.0, DK + .4, .5, .26, .18, .26, .4); S('#a8733a', -.4, DK + .15, -.6, .3, .26, .3, .3);
+          C('#7a5230', 2.3, DK + .2, -.5, .3, .38); C(tar, 2.3, DK + .3, -.5, .32, .03); S(trim, 2.6, DK + 1.0, 0, .14, .18, .14); S(rail, 2.6, DK + .55, 0, .05, .9, .05);
+          // the gangplank: from the deck through the gap in the side, down onto the pier, with posts and rope rails
+          { const pu = (GAP[0] + GAP[1]) / 2, from = W(pu, DK + .03, side * .85), to = W(pu, .19, side * 2.15);
+            L('#a8733a', from, to, .52, .05);
+            for (let i = 1; i < 6; i++) { const k = i / 6; S('#7a5230', pu, DK + .03 + (.19 - DK - .03) * k + .035, side * (.85 + 1.3 * k), .5, .02, .04); }
+            for (const d of [-.3, .3]) { const p0 = W(pu + d, TOP + .02, side * 1.04), p1 = W(pu + d, .17, side * 2.15); C(rail, pu + d, .17 + .25, side * 2.15, .07, .5);
+              sagRope(B, rope, p0, [p1[0], sy + .17 + .5, p1[2]], .12, 4, .025); } }
+          // mooring lines from bow and stern, sagging down to bollards on the pier, with a coil of spare rope by each
+          for (const [u, pu] of [[2.9, 3.5], [-3.6, -4.0]]) {
+            const bp = W(pu, .17, side * 1.8); C('#3a2a1e', pu, .17 + .2, side * 1.8, .2, .4); C('#2a1e16', pu, .17 + .42, side * 1.8, .26, .05);
+            sagRope(B, rope, W(u, u < 0 ? 1.58 : TOP + .04, side * 1.06), [bp[0], sy + .17 + .32, bp[2]], .32, 7);
+            B.add(CYL12, rope, M(...W(pu + .35, .17 + .03, side * 2.1), .3, .05, .3)).add(CYL12, '#8a7a58', M(...W(pu + .35, .17 + .055, side * 2.1), .13, .02, .13));
           }
           break;
         }
@@ -2989,9 +3074,9 @@ const Render = (() => {
           B.add(CYL, '#5a3a1e', M(px, .25, pz, .13, .5, .13)).add(CYL, '#4a2e18', M(px, .5, pz, .15, .04, .15)).add(CYL, '#c9b98a', M(px, .32, pz, .145, .05, .145));
           if ((x + z) % 2 === 0) B.add(CYL12, '#c9b98a', M(px - (ew ? .3 : 0) * sd, .06, pz - (ew ? 0 : .3) * sd, .2, .05, .2)).add(CYL12, '#8a7a58', M(px - (ew ? .3 : 0) * sd, .085, pz - (ew ? 0 : .3) * sd, .09, .02, .09));
         } }
-      // a footbridge over the creek gets railings along both sides
+      // a footbridge over the creek gets railings along both sides (but no rail across the end of a long, wide deck like a pier's)
       if (x < 100 && !ew) for (const d of [-1, 1]) if (World.get(x + d, z) !== T.BRIDGE) B.box('#6b4423', x + d * .44, .35, z - .4, .08, .6, .08).box('#6b4423', x + d * .44, .35, z + .4, .08, .6, .08).box('#8a5a2b', x + d * .44, .62, z, .07, .07, 1.02);
-      if (x < 100 && ew) for (const d of [-1, 1]) if (World.get(x, z + d) !== T.BRIDGE) B.box('#6b4423', x - .4, .35, z + d * .44, .08, .6, .08).box('#6b4423', x + .4, .35, z + d * .44, .08, .6, .08).box('#8a5a2b', x, .62, z + d * .44, 1.02, .07, .07);
+      if (x < 100 && ew) for (const d of [-1, 1]) if (World.get(x, z + d) !== T.BRIDGE && !(World.get(x, z - d) === T.BRIDGE && World.get(x, z - 2 * d) === T.BRIDGE && (World.get(x - 1, z) === T.BRIDGE || World.get(x + 1, z) === T.BRIDGE))) B.box('#6b4423', x - .4, .35, z + d * .44, .08, .6, .08).box('#6b4423', x + .4, .35, z + d * .44, .08, .6, .08).box('#8a5a2b', x, .62, z + d * .44, 1.02, .07, .07);
       if (x === 104 && z === 48) B.add(CYL, '#4a4a55', M(x, .14, z + .38, .14, .2, .14)).add(CYL12, '#c9b98a', M(x - .3, .06, z + .3, .3, .06, .3));
     }
     // rowboats tied up at the dock and on the lake

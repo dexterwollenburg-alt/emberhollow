@@ -60,6 +60,12 @@ const World = (() => {
   }
   const inside = (b, x, y) => b.tiles.has(idx(x, y));
   // furniture goes only on a building's floor
+  // the big ship to and from the mainland, moored at a pier: one 'ship' object draws it; 'shipside' marks the other
+  // water tiles under its hull, so a tap anywhere on the ship boards it
+  function moorShip(ax, ay, k, tiles) {
+    for (const [x, y] of tiles) if (get(x, y) === T.WATER && !objs[idx(x, y)]) put(x, y, 'shipside', ax + ',' + ay);
+    objs[idx(ax, ay)] = null; put(ax, ay, 'ship', k);
+  }
   function furn(x, y, t, k) { const g = get(x, y); if ((g === T.WOOD || g === T.STONE) && !objs[idx(x, y)] && !reserved.has(idx(x, y))) return put(x, y, t, k); return null; }
   // Roads are drawn as a soft brush along a line of points; in the middle of the village they are cobbled,
   // and where they cross water they become a bridge.
@@ -252,7 +258,7 @@ const World = (() => {
     // --- fishing spots ---
     [53, 57, 61].forEach(x => { for (let y = 62; y < 80; y++) if (get(x, y) === T.WATER) { put(x, y, 'fish', 'net'); break; } });
     [75, 78, 81].forEach(y => { for (let x = 36; x < 60; x++) if (get(x, y) === T.WATER) { put(x, y, 'fish', 'net'); break; } });
-    put(105, 46, 'fish', 'net'); put(107, 49, 'fish', 'net');
+    put(110, 47, 'fish', 'net'); put(107, 49, 'fish', 'net');
     // --- decorations: things that make the island feel lived in (most can only be examined) ---
     const NO_DECO = new Set([T.PATH, T.COBBLE, T.BRIDGE, T.WOOD, T.STONE, T.WALL, T.WATER, T.VOID]);
     const deco = (x, y, t, k) => (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || NO_DECO.has(get(x, y))) ? null : put(x, y, t, k);
@@ -460,6 +466,7 @@ const World = (() => {
     wipe(96, 46); spawn(['shipwright', 96, 46]); spawn(['harbourmaster', 100, 47]); // she signs you off the island wipe(95, 44); deco(95, 44, 'slipway'); wipe(94, 46); deco(94, 46, 'sign', 'The east dock. Sailing lessons, boats and cargo runs from Shipwright Odell.');
     const berth = (id, name, x, y, land, sea) => { objs[idx(x, y)] = null; put(x, y, 'berth', id); BERTHS[id] = { name, land, sea, at: [x, y] }; reserved.add(idx(land[0], land[1])); reserved.add(idx(sea[0], sea[1])); };
     berth('dock', 'the east dock', 104, 49, [104, 48], [104, 50]);
+    { const t = []; for (let y = 44; y <= 46; y++) for (let x = 101; x <= 109; x++) t.push([x, y]); moorShip(105, 45, 'ew', t); }
     // three islets out in the eastern sea, each with a mooring on its west shore, a jetty store and a cairn
     for (const k in ISLES) {
       const I = ISLES[k], [cx, cy] = I.at, [rx, ry] = I.r;
@@ -1022,6 +1029,7 @@ const World = (() => {
     ellipse(71, 85, 4, 3, (x, y, v) => { if (v < .95) set(x, y, T.PATH); });
     // --- the harbour pier, out into the sea ---
     rect(59, 3, 3, 11, T.BRIDGE);
+    { const t = []; for (let y = 3; y <= 11; y++) for (let x = 62; x <= 63; x++) t.push([x, y]); moorShip(62, 7, 'ns', t); }
     // --- roads ---
     road([[60, 13], [60, 20], [59, 28], [60.5, 35], [60, 41]], 1, true);
     road([[55, 42], [46, 43], [38, 43.5], [30, 44], [22, 45], [12, 46]], 1, true);
