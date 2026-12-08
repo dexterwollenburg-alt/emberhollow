@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import url from 'url';
+import zlib from 'zlib';
 
 const ROOT = path.join(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const errors = [];
@@ -48,6 +49,8 @@ const store = new Map();
 const LAND = process.env.SMOKE_LAND === 'mainland' ? 'mainland' : 'island';
 if (LAND === 'mainland') store.set('emberhollow-save-v1', JSON.stringify({ v: 1, t: Date.now(), x: 60, y: 45, hp: 10, xp: {}, inv: [], bank: [], equip: {}, flags: { graduated: 1, leftIsland: 1 }, land: 'mainland' }));
 const g = globalThis;
+// the world map file, handed straight to js/world.js (there is no fetch here)
+if (LAND === 'mainland') g.WORLD_BIN = { meta: JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'world.json'), 'utf8')), bin: new Uint8Array(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'data', 'world.bin.gz')))) };
 Object.assign(g, {
   window: g, self: g,
   document: new Proxy({ getElementById: byId, querySelector: s => (s && s[0] === '#' ? byId(s.slice(1)) : makeEl()), querySelectorAll: () => [], createElement: () => makeEl(),

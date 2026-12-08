@@ -45,7 +45,7 @@ function travel(w) {
 // Each land is a map of its own (World.land, chosen from the save as the page loads), so crossing the sea saves the
 // game with the new land and reloads the page: you step ashore where the ship comes in (flags.arrive). Where you were
 // on the land you left is kept in flags.pos, for later.
-const MAIN_PIER = [60, 6], ISLE_DOCK = [102, 48];
+const MAIN_PIER = World.PIER, ISLE_DOCK = [102, 48]; // (the mainland harbour: see PIER in js/world.js)
 let sailing = false;
 function goToLand(land, x, y) {
   if (sailing || Save.other) return;
@@ -69,7 +69,7 @@ Object.assign(Art.LOOKS, {
   larksmith: { skin: '#a8724e', hair: '#2a2018', shirt: '#5a4a40', pants: '#3a3028', belt: '#2a2018', bust: true },
 });
 Object.assign(NPCS, {
-  portmaster: { name: 'Portmaster Hesk', opts: ['Talk-to', 'Sail to Emberhollow'], desc: 'He keeps Larkford Harbour. Quint is his sister.',
+  portmaster: { name: 'Portmaster Hesk', opts: ['Talk-to', 'Sail to Emberhollow'], desc: 'He keeps the Southreach harbour. Quint is his sister.',
     act: [() => UI.talk('Portmaster Hesk', ['Welcome to Larkford Harbour. My sister Quint runs the dock on Tutorial Island, and I run this end.', 'Larkford is just south of here: bank, store, smithy and a good hot range. The willows are on the river to the west, the quarry to the east.', 'Mind the woods to the south-west. Wolves, and worse past them.', 'Want to go back across to Emberhollow? Just say. The crossing is free both ways.']),
       () => UI.talk('Portmaster Hesk', ['Back to the island? Hop aboard.'], () => goToLand('island', ISLE_DOCK[0], ISLE_DOCK[1]))] },
   larkbanker: { name: 'Banker Ostley', opts: ['Bank', 'Talk-to'], desc: 'He keeps the Larkford branch of the bank.',

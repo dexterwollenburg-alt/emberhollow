@@ -148,10 +148,14 @@ const Render = (() => {
 
   // ---------- ground ----------
   const GRASSY = t => t === T.GRASS || t === T.FLOWER;
-  const deep = () => P.x >= 141;
-  const SURFACE_CLIP = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 145)], DEEP_CLIP = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -145)];
+  // the world (the mainland and the lands beyond): one huge map whose ground is built in squares near you as you go
+  const WORLD = World.land === 'mainland';
+  const deep = () => !WORLD && P.x >= 141;
+  const SURFACE_CLIP = WORLD ? [] : [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 145)], DEEP_CLIP = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -145)];
   let depthMap = null;
   function depth(x, y) {
+    // (on the world: how deep the sea bed lies there, 1 to 4)
+    if (WORLD) { if (World.get(x, y) !== T.WATER) return 0; const h = (ch(x, y) + ch(x + 1, y + 1)) / 2; return Math.max(1, Math.min(4, Math.round(-h * 1.6))); }
     if (!depthMap) {
       depthMap = new Uint8Array(World.W * World.H);
       for (let j = 0; j < World.H; j++) for (let i = 0; i < World.W; i++) {
@@ -165,7 +169,7 @@ const Render = (() => {
   }
   // Heights live on tile corners, so neighbouring tiles always meet. Water tiles sink to make a lake bed,
   // and open meadows get soft rolling bumps.
-  const corner = new Float32Array((World.W + 1) * (World.H + 1));
+  const corner = WORLD ? World.elev : new Float32Array((World.W + 1) * (World.H + 1)); // (the world's heights are used as they are)
   function tileH(x, y) { const t = World.get(x, y); return t === T.WATER ? -.28 - depth(x, y) * .1 : 0; }
   function buildHeights() {
     // the ground stays flat around buildings
@@ -219,6 +223,7 @@ const Render = (() => {
   // the Reedmere: low, wet ground in the south-west, with its own murky green, sedge, rushes and brown pools
   const fenAt = (x, y) => World.land === 'island' && ((x - 22) / 15.5) ** 2 + ((y - 102) / 9.5) ** 2 + Math.sin(x * .7) * Math.sin(y * .9) * .12 < 1;
   function grassKind(x, y) {
+    if (WORLD) return 'grass';
     if (fenAt(x, y)) return 'fen';
     if (!woods) { woods = new Uint8Array(World.W * World.H); for (let j = 0; j < World.H; j++) for (let i = 0; i < World.LW; i++) { const o = World.obj(i, j); if (o && o.t === 'tree') for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (i + a >= 0 && j + b >= 0) woods[(j + b) * World.W + i + a]++; } }
     const e = World.elev[y * (World.W + 1) + x], jit = ((hash(x, y) >>> 3) % 100) / 100 - .5;
@@ -252,6 +257,7 @@ const Render = (() => {
   // the colour of the grass anywhere: meadow green shifted toward woodland, upland or heath by how much is around
   const GTINT = [[.895, .884, .879], [1.395, 1.072, 1.103], [1.184, .913, 1.034], [.86, .7, .5]]; // (the last: the fen's murky olive)
   function grassTint(px, pz, out) {
+    if (WORLD) { out[0] = out[1] = out[2] = 1; out.f = out.up = out.fen = 0; return out; }
     const w = grassWeights(), W = World.W + 1, fx = Math.max(0, Math.min(World.W, px + .5)), fz = Math.max(0, Math.min(World.H, pz + .5));
     const i = Math.min(World.W - 1, Math.floor(fx)), j = Math.min(World.H - 1, Math.floor(fz)), u = fx - i, v = fz - j;
     out[0] = out[1] = out[2] = 1; let f = 0, up = 0, fen = 0;
@@ -284,6 +290,7 @@ const Render = (() => {
   }
   // how grassy the ground is at a point (-1 where neither grass nor bare ground is about)
   function grassAt(px, pz) {
+    if (WORLD) return blendT(World.get(Math.round(px), Math.round(pz))) > 0 ? 1 : 0;
     const c = grassCorners(), W = World.W + 1, fx = px + .5, fz = pz + .5, i = Math.max(0, Math.min(World.W - 1, Math.floor(fx))), j = Math.max(0, Math.min(World.H - 1, Math.floor(fz))), u = fx - i, v = fz - j;
     const q = [c[j * W + i], c[j * W + i + 1], c[(j + 1) * W + i], c[(j + 1) * W + i + 1]], own = blendT(World.get(i, j));
     for (let k = 0; k < 4; k++) if (q[k] < 0) q[k] = own < 0 ? 1 : own;
@@ -348,6 +355,102 @@ const Render = (() => {
       }
     });
   }
+  // ---------- the world's ground, built in squares (CHUNK x CHUNK tiles) round you as you go, and dropped again when far off ----------
+  const CHUNK = 64, chunks = new Map();
+  // each biome's colour on the ground: its map colour, as a tint over the ground picture (divided by the picture's own
+  // average colour, so the picture keeps its detail but takes the biome's hue)
+  let bTint = null;
+  const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
+  // (the colours are scaled so that plain meadow comes out the same shade as the island's grass, which is tinted about .9)
+  const GK_LIFT = .66;
+  function biomeTints() {
+    if (bTint) return bTint;
+    const avg = {};
+    for (const nm of ['grass', 'sand', 'rocky', 'flower']) { const a = [0, 0, 0]; for (let v = 0; v < 4; v++) { const d = pixels(nm, v); for (let k = 0; k < d.length; k += 4) for (let c = 0; c < 3; c++) a[c] += lin(d[k + c]); } avg[nm] = a.map(x => x / 1024); }
+    const meta = World.worldMeta;
+    // (flowers keep their own colours: the tint is worked out on the plain grass under them)
+    bTint = meta.biomes.map((b, i) => { const [nm, col] = World.groundOf(i + 1), v = parseInt(col.slice(1), 16), bc = [lin(v >> 16), lin((v >> 8) & 255), lin(v & 255)], a = avg[nm === 'flower' ? 'grass' : nm];
+      return { name: nm, c: bc.map((x, c) => Math.max(.12, Math.min(2.4, x / a[c] * GK_LIFT))) }; });
+    return bTint;
+  }
+  const WNAME = []; WNAME[T.GRASS] = 'grass'; WNAME[T.SAND] = 'sand'; WNAME[T.ROCKY] = 'rocky'; WNAME[T.WATER] = 'sand';
+  function buildChunk(cx, cz) {
+    const x0 = cx * CHUNK, z0 = cz * CHUNK, x1 = Math.min(World.W, x0 + CHUNK), z1 = Math.min(World.H, z0 + CHUNK), BW = x1 - x0 + 2;
+    const tints = biomeTints(), pos = [], uv = [], col = [], idx = [];
+    // the tint of every tile in the square (and a tile round it), so each corner can take the average of its four tiles
+    // and the biomes blend into each other over a tile instead of meeting in a hard line
+    const tt = new Float32Array(BW * (z1 - z0 + 2) * 3);
+    let land = 0, wet = 0;
+    for (let z = z0 - 1; z <= z1; z++) for (let x = x0 - 1; x <= x1; x++) {
+      const t = World.get(x, z), o = ((z - z0 + 1) * BW + x - x0 + 1) * 3, b = World.biome[World.idx(Math.max(0, Math.min(World.W - 1, x)), Math.max(0, Math.min(World.H - 1, z)))];
+      let c = [1, 1, 1];
+      if (t === T.WATER || !b) c = [.95, .9, .8]; else c = tints[b - 1].c;
+      tt[o] = c[0]; tt[o + 1] = c[1]; tt[o + 2] = c[2];
+    }
+    const cornerTint = (x, z, out) => { out[0] = out[1] = out[2] = 0; for (const [a, b] of [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]]) { const o = ((b - z0 + 1) * BW + a - x0 + 1) * 3; out[0] += tt[o] / 4; out[1] += tt[o + 1] / 4; out[2] += tt[o + 2] / 4; } return out; };
+    const ct = [0, 0, 0];
+    let n = 0;
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
+      const t = World.get(x, z);
+      if (t === T.WATER) wet = 1; else land = 1;
+      if (t === T.BRIDGE || t === T.VOID) continue;
+      const hs = [ch(x, z), ch(x + 1, z), ch(x, z + 1), ch(x + 1, z + 1)];
+      // where a floating isle ends the ground drops away to the sea far below: no slope is drawn down to it
+      if (Math.max(...hs) - Math.min(...hs) > 20) continue;
+      const bi = World.biome[World.idx(x, z)], nm = t === T.WATER || !bi ? 'sand' : tints[bi - 1].name, v = hash(x, z) % 4, sl = slot(nm + v + 'm0', (g, px, py) => g.drawImage(Art.terrain(nm, v), px, py));
+      const u0 = (sl % 128) * 16 / 2048 + .3 / 2048, v0 = Math.floor(sl / 128) * 16 / 2048 + .3 / 2048, d = 15.4 / 2048;
+      pos.push(x - .5, hs[0], z - .5, x + .5, hs[1], z - .5, x - .5, hs[2], z + .5, x + .5, hs[3], z + .5);
+      uv.push(u0, 1 - v0, u0 + d, 1 - v0, u0, 1 - v0 - d, u0 + d, 1 - v0 - d);
+      // gentle lighter and darker patches drifting across the land; the sea bed darkens with depth
+      let k = 1;
+      if (t === T.WATER) k = .75 - depth(x, z) * .08;
+      else { const p = Math.sin(x * .21 + 1.3) + Math.sin(z * .17) + Math.sin((x - z) * .11 + .5); k = 1 + Math.max(-1, Math.min(1, p * .5)) * .08; }
+      for (const [a, b] of [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]]) { cornerTint(a, b, ct); col.push(ct[0] * k, ct[1] * k, ct[2] * k); }
+      idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4;
+    }
+    const out = { ground: null, water: null };
+    if (n) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      out.ground = new THREE.Mesh(g, groundMat); out.ground.receiveShadow = true; out.ground.userData.ground = true; groundMesh.add(out.ground);
+    }
+    if (wet) {
+      // the sea over this square: one sheet (the land rising out of it makes the shore)
+      const ax = x0 - .5, bx = x1 - .5, az = z0 - .5, bz = z1 - .5, wg = new THREE.BufferGeometry();
+      wg.setAttribute('position', new THREE.Float32BufferAttribute([ax, -.14, az, bx, -.14, az, ax, -.14, bz, bx, -.14, bz], 3));
+      wg.setAttribute('uv', new THREE.Float32BufferAttribute([ax + .5, -az - .5, bx + .5, -az - .5, ax + .5, -bz - .5, bx + .5, -bz - .5], 2));
+      wg.setIndex([0, 2, 1, 1, 2, 3]); wg.computeVertexNormals();
+      out.water = new THREE.Mesh(wg, waterMat); out.water.receiveShadow = true; out.water.userData.ground = true; waterMesh.add(out.water);
+    }
+    return out;
+  }
+  function dropChunk(c) { for (const m of [c.ground, c.water]) if (m) { m.parent.remove(m); m.geometry.dispose(); } }
+  // how far round you the ground must be there: everything the camera can see at this zoom (turned any way, with a
+  // margin for hills rising into view from beyond), and the distance of the haze in the close views
+  function streamReach() {
+    if (view !== 'iso') return 110;
+    const r = cv.getBoundingClientRect(), hh = ZOOMS[zoom], asp = r.height ? r.width / r.height : 2;
+    return Math.hypot(hh * 2.2, hh * Math.max(asp, 1 / asp) * 1.1) + 24;
+  }
+  // keep the squares within reach built (the nearest missing one each frame, or all of them at once when told to) and
+  // drop those well out of reach (with some slack, so walking back and forth over a border does not rebuild them)
+  function streamWorld(px, pz, all) {
+    const R = streamReach(), need = [];
+    const c0x = Math.floor((px - R) / CHUNK), c1x = Math.floor((px + R) / CHUNK), c0z = Math.floor((pz - R) / CHUNK), c1z = Math.floor((pz + R) / CHUNK);
+    const dist = (cx, cz) => Math.hypot(Math.max(0, cx * CHUNK - px, px - (cx + 1) * CHUNK), Math.max(0, cz * CHUNK - pz, pz - (cz + 1) * CHUNK));
+    for (let cz = Math.max(0, c0z); cz <= c1z && cz * CHUNK < World.H; cz++) for (let cx = Math.max(0, c0x); cx <= c1x && cx * CHUNK < World.W; cx++) {
+      const d = dist(cx, cz); if (d > R || chunks.has(cx + ',' + cz)) continue; need.push([d, cx, cz]);
+    }
+    need.sort((a, b) => a[0] - b[0]);
+    const ns = nslot;
+    for (const [, cx, cz] of all ? need : need.slice(0, 1)) chunks.set(cx + ',' + cz, buildChunk(cx, cz));
+    // a chunk can draw new tile pictures into the atlas: send it to the graphics card again, or they come out black
+    if (nslot !== ns && groundMat && groundMat.map) groundMat.map.needsUpdate = true;
+    for (const [k, c] of chunks) { const [cx, cz] = k.split(',').map(Number); if (dist(cx, cz) > R + CHUNK * .75) { dropChunk(c); chunks.delete(k); } }
+  }
+  // the world's few built things for now: the harbour's pier (its heights are the world's own, so nothing to level)
+  function buildDocks() { /* (the pier's planks are built with the statics, as on the island) */ }
   // soft dark corners where the ground meets walls, trees, rocks and furniture, so things sit in the world
   const SOLID = new Set(['leatherbench', 'runebench', 'jewelbench', 'table', 'shelf', 'cupboard', 'fireplace', 'chest', 'altar', 'counter', 'fountain', 'ruin', 'grave', 'tree', 'rock', 'bank', 'furnace', 'anvil', 'range', 'workbench', 'crate', 'barrel', 'well', 'bush', 'bed', 'bunk', 'statue', 'stall', 'woodpile', 'windmill', 'lighthouse', 'tent', 'boulder', 'haybale', 'coop', 'cart', 'menhir', 'log', 'trough', 'stake', 'gobhut', 'gobtower', 'hedge', 'den', 'wagon', 'totem', 'noticeboard', 'taskboard', 'toolboard', 'shrine', 'berrybush', 'nutbush', 'crabtree']);
   function ao(i, j) {
@@ -355,7 +458,7 @@ const Render = (() => {
     for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) { const t = World.get(a, b), o = World.obj(a, b); if (t === T.WALL || (t === T.VOID && a > 145)) n += 1.4; else if (o && SOLID.has(o.t)) n += o.t === 'tree' ? 1.2 : 1; }
     return 1 - Math.min(.42, n * .13);
   }
-  let groundMesh, waterMesh, waterMat;
+  let groundMesh, waterMesh, waterMat, groundMat;
   // in the overhead view the sea fades into the plain sea colour of the background at the edges of the map; in the close
   // views it doesn't fade at all, but carries on as the open sea (the water sheet reaches out past the horizon)
   const edgeK = { value: 1 }; const foamLap = { value: 0 }, waterTime = { value: 0 };
@@ -385,7 +488,7 @@ const Render = (() => {
     const pos = [], uv = [], col = [], idx = [], wpos = [], wuv = [], fpos = [], plotPos = [], plotCol = [], plotIdx = [];
     let n = 0, pn = 0;
     const c = new THREE.Color();
-    for (let y = 0; y < World.H; y++) for (let x = 0; x < World.W; x++) {
+    for (let y = 0; y < (WORLD ? 0 : World.H); y++) for (let x = 0; x < World.W; x++) {
       const t = World.get(x, y);
       if (t === T.VOID || t === T.BRIDGE) continue; // the dock is built from planks instead
       const s = tileSlot(x, y), u0 = (s % 128) * 16 / 2048 + .3 / 2048, v0 = Math.floor(s / 128) * 16 / 2048 + .3 / 2048, d = 15.4 / 2048;
@@ -426,7 +529,7 @@ const Render = (() => {
       const pm = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); pm.receiveShadow = true; pm.userData.ground = true; scene.add(pm); }
     // the water is one sheet over the whole island: the land sloping down into it makes the shoreline, so shores
     // follow the lie of the ground in smooth curves instead of the edges of tiles (cut into strips, for culling)
-    for (let z0 = -.5; z0 < World.H - .5; z0 += 16) for (let x0 = -.5; x0 < World.LW - .5; x0 += 20) {
+    for (let z0 = -.5; z0 < (WORLD ? -1 : World.H - .5); z0 += 16) for (let x0 = -.5; x0 < World.LW - .5; x0 += 20) {
       const x1 = Math.min(World.LW - .5, x0 + 20), z1 = Math.min(World.H - .5, z0 + 16);
       wpos.push(x0, -.14, z0, x1, -.14, z0, x0, -.14, z1, x1, -.14, z1); wuv.push(x0 + .5, -z0 - .5, x1 + .5, -z0 - .5, x0 + .5, -z1 - .5, x1 + .5, -z1 - .5);
     }
@@ -439,6 +542,8 @@ const Render = (() => {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     // a line of foam on the ground just where it rises out of the water, lapping in and out
+    // every world ground picture goes in before the atlas is first sent, so walking never has to send it again
+    if (WORLD) for (const nm of ['grass', 'sand', 'rocky', 'flower']) for (let v = 0; v < 4; v++) slot(nm + v + 'm0', (g, px, py) => g.drawImage(Art.terrain(nm, v), px, py));
     const gm = new THREE.MeshLambertMaterial({ map: tex(atlas), vertexColors: true });
     gm.onBeforeCompile = sh => {
       sh.uniforms.uFoam = foamLap; sh.uniforms.uT = waterTime;
@@ -467,7 +572,8 @@ const Render = (() => {
       sh.fragmentShader = 'uniform vec3 uSea;\n' + sh.fragmentShader;
       wetShader(sh, false);
     };
-    groundMesh = new THREE.Mesh(g, gm);
+    groundMat = gm;
+    groundMesh = WORLD ? new THREE.Group() : new THREE.Mesh(g, gm); // (on the world, the squares of ground built so far)
     groundMesh.receiveShadow = true; groundMesh.userData.ground = true; scene.add(groundMesh);
     // water surface: a see-through layer above the lake bed
     const wi = []; for (let i = 0; i < wpos.length / 12; i++) wi.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3);
@@ -475,10 +581,12 @@ const Render = (() => {
     // The water is painted in the shader, in pixels the size of the grass texture's, so it never repeats tile by tile:
     // pale and clear in the shallows by the shore, deep blue out in the middle (from a small map of how far each tile is
     // from land), soft patches of colour drifting across it, lines of ripples that wander and cross, and the odd glint.
-    const W = World.W, H = World.H, dd = new Uint8Array(W * H * 4);
+    const W = World.W, H = World.H, dd = new Uint8Array(W * H * (WORLD ? 1 : 4));
+    // (on the world the depth is read straight off the height of the sea bed, one byte a tile)
+    if (WORLD) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (World.get(i, j) !== T.WATER) continue; const h = (ch(i, j) + ch(i + 1, j) + ch(i, j + 1) + ch(i + 1, j + 1)) / 4; dd[j * W + i] = Math.round(Math.max(0, Math.min(1, (-h - .1) / 2.4)) * 255); }
     // how far out from the shore each tile is: a true distance (diagonals counted as 1.4) reaching eight tiles out,
     // softened twice, so the water deepens in one long smooth slope instead of a ring per tile
-    { const D = new Float32Array(W * H), wet = (i, j) => { const t = World.get(i, j); return t === T.WATER || t === T.VOID; };
+    if (!WORLD) { const D = new Float32Array(W * H), wet = (i, j) => { const t = World.get(i, j); return t === T.WATER || t === T.VOID; };
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) D[j * W + i] = wet(i, j) ? 99 : 0;
       const relax = (i, j) => { let v = D[j * W + i]; if (!v) return;
         for (const [a, b, c] of [[-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1], [-1, -1, 1.41], [1, -1, 1.41], [-1, 1, 1.41], [1, 1, 1.41]]) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < W && y < H) v = Math.min(v, D[y * W + x] + c); }
@@ -491,10 +599,10 @@ const Render = (() => {
           for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = Math.min(W - 1, Math.max(0, i + a)), y = Math.min(H - 1, Math.max(0, j + b)); t += S[y * W + x]; n++; }
           D[j * W + i] = t / n; } }
       for (let k = 0; k < W * H; k++) dd[k * 4] = Math.round(D[k] * 255); }
-    const depthTex = new THREE.DataTexture(dd, W, H); depthTex.magFilter = depthTex.minFilter = THREE.LinearFilter; depthTex.needsUpdate = true;
-    const hd = new Uint8Array((W + 1) * (H + 1) * 4);
-    for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) hd[(j * (W + 1) + i) * 4] = Math.round(Math.max(0, Math.min(1, (-.14 - ch(i, j)) / .5)) * 255);
-    const bedTex = new THREE.DataTexture(hd, W + 1, H + 1); bedTex.magFilter = bedTex.minFilter = THREE.LinearFilter; bedTex.needsUpdate = true;
+    const depthTex = WORLD ? new THREE.DataTexture(dd, W, H, THREE.RedFormat) : new THREE.DataTexture(dd, W, H); depthTex.unpackAlignment = 1; depthTex.magFilter = depthTex.minFilter = THREE.LinearFilter; depthTex.needsUpdate = true;
+    const hd = new Uint8Array((W + 1) * (H + 1) * (WORLD ? 1 : 4)), HS = WORLD ? 1 : 4;
+    for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) hd[(j * (W + 1) + i) * HS] = Math.round(Math.max(0, Math.min(1, (-.14 - ch(i, j)) / .5)) * 255);
+    const bedTex = WORLD ? new THREE.DataTexture(hd, W + 1, H + 1, THREE.RedFormat) : new THREE.DataTexture(hd, W + 1, H + 1); bedTex.unpackAlignment = 1; bedTex.magFilter = bedTex.minFilter = THREE.LinearFilter; bedTex.needsUpdate = true;
     waterMat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: .8, specular: 0xfff4dd, shininess: 140 });
     // out at the edges of the map the sea fades into the sky, so it seems to go on for ever
     waterMat.onBeforeCompile = sh => {
@@ -507,7 +615,7 @@ const Render = (() => {
         vec3 c = mix(shal, mid, smoothstep(.04, .5, dep));
         c = mix(c, deep, smoothstep(.35, .95, dep));
         // the Reedmere's pools are brown-green and still, not blue
-        float fen = 1. - smoothstep(.8, 1.05, pow((vWXZ.x - 22.) / 15.5, 2.) + pow((vWXZ.y - 102.) / 9.5, 2.));
+        float fen = (1. - smoothstep(.8, 1.05, pow((vWXZ.x - 22.) / 15.5, 2.) + pow((vWXZ.y - 102.) / 9.5, 2.))) * ${WORLD ? "0." : "1."};
         c = mix(c, vec3(.27, .31, .19) * (1. - dep * .35), fen * .85);
         float pt = sin(px.x * .23 + uT * .12) + sin(px.y * .19 - uT * .09) + sin((px.x + px.y) * .13 + 1.7);
         c *= 1. + pt * .035;
@@ -568,6 +676,7 @@ const Render = (() => {
   const grassTime = { value: 0 };
   const GRASS_COL = { grass: '#4c8a3a', forest: '#447a33', upland: '#6a9440', heath: '#5a7e3c' };
   function buildGrass() {
+    if (WORLD) return; // (none on the world yet)
     // a few clump shapes, each a fan of blades; the meadow is thousands of copies of them, turned, sized and
     // tinted one by one (instancing), so a dense carpet costs little memory and few draw calls
     const lowEnd = (navigator.maxTouchPoints || 0) > 0, per = lowEnd ? 7 : 11, CX = 20, CZ = 16;
@@ -651,6 +760,7 @@ const Render = (() => {
       '#include <begin_vertex>\nvec2 d = uSun * cs.z;\ntransformed.x += cs.x > .5 ? max(0., d.x) : min(0., d.x);\ntransformed.z += cs.y > .5 ? max(0., d.y) : min(0., d.y);');
   };
   function buildCobbles() {
+    if (WORLD) return;
     const CX = 20, CZ = 16, ROWS = 4, SW = .3, mat = new THREE.MeshLambertMaterial({ vertexColors: true }); mat.onBeforeCompile = sh => wetShader(sh, true);
     const isC = (x, y) => World.get(x, y) === T.COBBLE, c = new THREE.Color(), c2 = new THREE.Color();
     for (let bz = 0; bz < World.H; bz += CZ) for (let bx = 0; bx < World.W; bx += CX) {
@@ -1333,6 +1443,7 @@ const Render = (() => {
   }
   // dungeon walls: any empty space beside a cave floor becomes a rock wall
   function buildCaveWalls() {
+    if (WORLD) return;
     const list = [], built = [], C = World.REGIONS.cellars;
     for (let y = 0; y < World.H; y++) for (let x = 141; x < World.W; x++) {
       if (World.get(x, y) !== T.VOID) continue;
@@ -3012,9 +3123,12 @@ const Render = (() => {
       L.box('#ffd890', lx, ly - .02, lz, .11, .14, .11); LIGHT_SRC.push([lx + ox * .3, ly, lz + oz * .3, 0xffc070, 1.5, 1]);
     }
     // fresh water (a pond or the creek, not the sea): grass close by and no beach sand anywhere near
+    // the tiles the ground details and docks are looked for on: the whole island, or on the world only round the harbour
+    // (the world is plain ground for now, with nothing else built on it)
+    const SB = WORLD ? [World.PIER[0] - 20, World.PIER[1] - 20, World.PIER[0] + 20, World.PIER[1] + 20] : [0, 0, World.LW, World.H];
     const pondAt = (x, z) => { let g = 0; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const t = World.get(x + a, z + b); if (t === T.SAND) return false; if (GRASSY(t) && Math.abs(a) < 3 && Math.abs(b) < 3) g++; } return g > 0; };
     // small ground details: grass tufts, mushrooms in the woods, reeds and lilies on the lake
-    for (let z = 0; z < World.H; z++) for (let x = 0; x < World.LW; x++) {
+    for (let z = SB[1]; z < SB[3]; z++) for (let x = SB[0]; x < SB[2]; x++) {
       const t = World.get(x, z), h = hash(x, z), q = h % 61, y = heightAt(x, z);
       if (World.obj(x, z)) continue;
       if (GRASSY(t) && q < 3) for (let i = 0; i < 4; i++) { const a = i * 1.6 + h % 5; B.add(CONE, ['#3d7530', '#5fa046', '#6bb04f'][i % 3], M(x + Math.cos(a) * .12 + (q - 1) * .15, y + .1, z + Math.sin(a) * .12, .07, .2 + (i % 2) * .08, .07, 0, Math.cos(a) * .2, Math.sin(a) * .2)); }
@@ -3043,7 +3157,7 @@ const Render = (() => {
       }
     }
     // the dock: plank decking on posts, with a bollard and a coil of rope
-    for (let z = 0; z < World.H; z++) for (let x = 0; x < World.LW; x++) {
+    for (let z = SB[1]; z < SB[3]; z++) for (let x = SB[0]; x < SB[2]; x++) {
       if (World.get(x, z) !== T.BRIDGE) continue;
       // which way the bridge runs: planks lie across it, railings run along its sides
       const onto = (a, b) => { const q = World.get(a, b); return q === T.BRIDGE || q === T.PATH || q === T.COBBLE; }, ew = onto(x - 1, z) && onto(x + 1, z) || !(onto(x, z - 1) && onto(x, z + 1));
@@ -3088,7 +3202,7 @@ const Render = (() => {
       box('#8a5a2b', .58, -.04, 0, .06, .16, .4); box('#8a5a2b', -.56, -.04, 0, .06, .16, .3); box('#a8733a', 0, .0, 0, .14, .04, .42); box('#c9965a', .2, .04, 0, .9, .02, .03);
     }
     // ground details: grass tufts, wildflowers, ferns in the woods, flower beds in front of houses, bits on the beach, lily pads
-    for (let z = 0; z < World.H; z++) for (let x = 0; x < World.LW; x++) {
+    for (let z = SB[1]; z < SB[3]; z++) for (let x = SB[0]; x < SB[2]; x++) {
       const t = World.get(x, z), h = hash(x, z), y = heightAt(x, z);
       if (World.obj(x, z)) continue;
       // the fen: lily pads on the pools, cattails crowding their banks, dead snags standing in the sedge
@@ -3130,7 +3244,7 @@ const Render = (() => {
       else if (t === T.WATER && depth(x, z) >= 4 && h % 173 === 0) B.add(DODE, '#6f6a66', M(x, -.25, z, 1.3, 1.2, 1.1, h % 6)).add(DODE, '#7d7873', M(x + .4, -.3, z + .3, .7, .8, .7, h % 4)).add(DODE, '#e8eef2', M(x - .1, .28, z, .3, .06, .3));
     }
     // the dungeon: stalagmites, old bones and glowing crystals near the moonsilver
-    for (let z = 0; z < World.H; z++) for (let x = 146; x < World.W; x++) {
+    for (let z = 0; z < (WORLD ? 0 : World.H); z++) for (let x = 146; x < World.W; x++) {
       const t = World.get(x, z), h = hash(x, z);
       if (t !== T.CAVE || World.obj(x, z)) continue;
       if (h % 19 === 0) B.add(CONE, '#5a5262', M(x + .25, .2, z - .2, .26, .4, .26)).add(CONE, '#4f4659', M(x + .05, .12, z - .3, .16, .24, .16));
@@ -4714,6 +4828,7 @@ const Render = (() => {
       if (P.blendAt) { const k = Math.min(1, (now - P.blendAt) / 220), e = k * k * (3 - 2 * k); px = P.fx + (px - P.fx) * e; pz = P.fy + (pz - P.fy) * e; if (k >= 1) { P.free = false; P.blendAt = 0; } }
       else { px = P.fx; pz = P.fy; }
     }
+    if (WORLD) streamWorld(px, pz);
     const py = P.flags.afloat ? -.14 : heightAt(px, pz), dark = deep();
     prayAura(now, dt, px, py, pz);
     // the dungeon lies past the east edge of the world: each side is cut away while you are in the other
@@ -5457,11 +5572,21 @@ const Render = (() => {
   const MAPICON = { bank: ['coins'], furnace: ['bar', '#b87a3d'], anvil: ['sword', '#cfd5dd'], range: ['meat', '#a5602f'], workbench: ['saw'], leatherbench: ['needle'], ladder: ['map'], way: ['map'] };
   const NPCICON = { shopkeeper: ['bag'], fisher: ['fish', '#8fa7b8'], elder: ['scroll'], captain: ['scroll'] };
   let mapView = null;
+  // the big map can be zoomed (pinch, or the mouse wheel) and dragged about: mapZ times the size that fits it all in,
+  // looking at the tile mapC. Each time it opens it is centred on you (on the world, zoomed in a way)
+  let mapZ = 1, mapC = null;
+  const MAPZ_MAX = () => WORLD ? 160 : 6;
   function drawMap() {
     const R = typeof placeHere === 'function' ? placeHere() : deep() ? World.REGIONS.depths : World.REGIONS.surface, r = bm.getBoundingClientRect(), d = window.devicePixelRatio || 1;
-    { const t = document.querySelector('#bigmap .mhead b'); if (t) t.textContent = World.land === 'island' ? 'Map of Emberhollow' : 'Map of the Southreach'; }
+    { const t = document.querySelector('#bigmap .mhead b'); if (t) t.textContent = World.land === 'island' ? 'Map of Emberhollow' : 'Map of the world'; }
     const Wc = bm.width = Math.max(1, Math.round(r.width * d)), Hc = bm.height = Math.max(1, Math.round(r.height * d));
-    const span = (R.w + R.h) * RT, k = Math.min(Wc / span, Hc / span, 11 * d), cx = R.x + R.w / 2, cy = R.y + R.h / 2;
+    const span = (R.w + R.h) * RT, fit = Math.min(Wc / span, Hc / span, 11 * d);
+    mapZ = Math.max(1, Math.min(MAPZ_MAX(), mapZ));
+    // (never zoomed in past 16 pixels a tile; and the middle stays on the map)
+    const k = Math.min(Math.max(fit, 16 * d), fit * mapZ);
+    if (!mapC || mapZ <= 1.001) mapC = [R.x + R.w / 2, R.y + R.h / 2];
+    mapC[0] = Math.max(R.x, Math.min(R.x + R.w, mapC[0])); mapC[1] = Math.max(R.y, Math.min(R.y + R.h, mapC[1]));
+    const cx = mapC[0], cy = mapC[1];
     const at = (x, y) => [Wc / 2 + ((x - cx) - (y - cy)) * RT * k, Hc / 2 + ((x - cx) + (y - cy)) * RT * k];
     mapView = { k: k / d, cx, cy, R, Wc: Wc / d, Hc: Hc / d };
     bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.imageSmoothingEnabled = false; bctx.fillStyle = deep() ? '#0d0b10' : '#2a5a8e'; bctx.fillRect(0, 0, Wc, Hc);
@@ -5473,7 +5598,8 @@ const Render = (() => {
     // each trader's sign sits on top of their building, larger than the other icons; what is inside those buildings needs no icon of its own
     const signed = World.buildings.filter(b => b.sign && b.x >= R.x && b.x < R.x + R.w && b.y >= R.y && b.y < R.y + R.h);
     const inSigned = (x, y) => signed.some(b => b.tiles.has(y * World.W + x));
-    for (let y = R.y; y < R.y + R.h; y++) for (let x = R.x; x < R.x + R.w; x++) { const o = World.obj(x, y); if (o && MAPICON[o.t] && !inSigned(x, y)) icon(MAPICON[o.t], x, y); }
+    // (only the things that are there: on the world the map is millions of tiles, nearly all of them empty)
+    World.objs.forEach(o => { if (!o || !MAPICON[o.t]) return; const x = o.x, y = o.y; if (x < R.x || y < R.y || x >= R.x + R.w || y >= R.y + R.h || inSigned(x, y)) return; icon(MAPICON[o.t], x, y); });
     for (const n of G.npcs) if (NPCICON[n.type] && !signed.some(b => b.sign.join() === NPCICON[n.type].join())) icon(NPCICON[n.type], n.x, n.y);
     // the teachers you still have a lesson with: their skill's icon on a pale blue disc, bigger than the others
     { const tz = Math.round(ic * 1.6), seen = new Set();
@@ -5486,9 +5612,18 @@ const Render = (() => {
       const [px, py] = at(sx / b.tiles.size + .5, sy / b.tiles.size + .5), img = Art.sign(b.sign);
       bctx.drawImage(img, px - sz / 2, py - sz * img.height / img.width / 2, sz, sz * img.height / img.width);
     }
+    // on the world: the tutorial island's own things (its map was made from the island itself), once zoomed in enough
+    // to make them out; zoomed further out it is just named
+    const isle = WORLD && World.isleMap, isleNear = isle && k / d >= 1.6, isleLabels = !isle ? [] : isleNear ? isle.labels.map(([nm, x, y]) => [nm, x + isle.at[0], y + isle.at[1]]) : [['Emberhollow Isle', isle.at[0] + isle.w / 2, isle.at[1] + isle.h / 2]];
+    if (isleNear) {
+      const [ox, oy] = isle.at;
+      for (const [t, x, y] of isle.icons) if (MAPICON[t]) icon(MAPICON[t], x + ox, y + oy);
+      for (const [t, x, y] of isle.npcs) if (NPCICON[t]) icon(NPCICON[t], x + ox, y + oy);
+      for (const [spec, x, y] of isle.signs) { const [px, py] = at(x + ox + .5, y + oy + .5), img = Art.sign(spec); bctx.drawImage(img, px - sz / 2, py - sz * img.height / img.width / 2, sz, sz * img.height / img.width); }
+    }
     bctx.textAlign = 'center'; bctx.textBaseline = 'middle'; bctx.font = `bold ${Math.round(Math.min(15 * d, Math.max(11, k * 3)))}px "Trebuchet MS", Verdana, sans-serif`;
     bctx.lineJoin = 'round'; bctx.lineWidth = Math.min(5 * d, Math.max(3, k * .9));
-    for (const [name, x, y] of R.labels) { const [px, py] = at(x, y); bctx.strokeStyle = 'rgba(0,0,0,.85)'; bctx.strokeText(name, px, py); bctx.fillStyle = '#ffe9a8'; bctx.fillText(name, px, py); }
+    for (const [name, x, y] of [...R.labels, ...isleLabels]) { const [px, py] = at(x, y); bctx.strokeStyle = 'rgba(0,0,0,.85)'; bctx.strokeText(name, px, py); bctx.fillStyle = '#ffe9a8'; bctx.fillText(name, px, py); }
     const [px, py] = at(P.x + .5, P.y + .5), pulse = 1 + (Math.floor(performance.now() / 250) % 2) * .35;
     bctx.fillStyle = '#fff'; bctx.strokeStyle = '#000'; bctx.lineWidth = Math.min(3 * d, Math.max(2, k * .5));
     bctx.beginPath(); bctx.arc(px, py, Math.min(7 * d, Math.max(4, k * 1.3)) * pulse, 0, 6.3); bctx.fill(); bctx.stroke();
@@ -5501,13 +5636,35 @@ const Render = (() => {
       bctx.beginPath(); bctx.arc(qx, qy, rr * (on ? 1 : .75), 0, 6.3); bctx.fill(); bctx.stroke();
     }
   }
-  function openMap() { UI.closeMenu(); $('#bigmap').hidden = false; drawMap(); if (typeof firstStep === 'function') firstStep('map'); }
+  // The island's detailed map, for drawing on the world map: its tiles (the sea left clear, but for a pale rim of
+  // shallows round the shore), and where its icons, shop signs, people and place names go. To make it again after the
+  // island changes: load the island and run Render.mapPiece() in the console, then save png as data/island-map.png and
+  // the rest as data/island-map.json (and raise the ?v= on both in js/world.js)
+  function mapPiece() {
+    if (WORLD) return null;
+    const R = World.REGIONS.surface, c = document.createElement('canvas'); c.width = R.w; c.height = R.h;
+    const g = c.getContext('2d'); g.drawImage(World.mini, R.x, R.y, R.w, R.h, 0, 0, R.w, R.h);
+    const im = g.getImageData(0, 0, R.w, R.h), dd = im.data, sea = (x, y) => World.get(x, y) === T.WATER && !World.obj(x, y);
+    for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) {
+      const wx = x + R.x, wy = y + R.y; if (!sea(wx, wy)) continue;
+      let near = false; for (let b = -3; b <= 3 && !near; b++) for (let a = -3; a <= 3; a++) if (a * a + b * b <= 10 && x + a >= 0 && y + b >= 0 && x + a < R.w && y + b < R.h && World.get(wx + a, wy + b) !== T.WATER && World.get(wx + a, wy + b) !== T.VOID) { near = true; break; }
+      const o = (y * R.w + x) * 4; if (near) { dd[o] = 64; dd[o + 1] = 120; dd[o + 2] = 170; dd[o + 3] = 255; } else dd[o + 3] = 0;
+    }
+    g.putImageData(im, 0, 0);
+    const inR = (x, y) => x >= R.x && y >= R.y && x < R.x + R.w && y < R.y + R.h;
+    const signed = World.buildings.filter(b => b.sign && inR(b.x, b.y)), inSigned = (x, y) => signed.some(b => b.tiles.has(y * World.W + x));
+    const icons = []; World.objs.forEach(o => { if (o && MAPICON[o.t] && inR(o.x, o.y) && !inSigned(o.x, o.y)) icons.push([o.t, o.x - R.x, o.y - R.y]); });
+    const npcs = G.npcs.filter(n => NPCICON[n.type] && inR(n.hx, n.hy) && !signed.some(b => b.sign.join() === NPCICON[n.type].join())).map(n => [n.type, n.hx - R.x, n.hy - R.y]);
+    const signs = signed.map(b => { let sx = 0, sy = 0; for (const i of b.tiles) { sx += i % World.W; sy += (i / World.W) | 0; } return [b.sign, +(sx / b.tiles.size - R.x).toFixed(2), +(sy / b.tiles.size - R.y).toFixed(2)]; });
+    return { png: c.toDataURL('image/png'), json: { w: R.w, h: R.h, icons, npcs, signs, labels: R.labels.map(([nm, x, y]) => [nm, x - R.x, y - R.y]) } };
+  }
+  function openMap() { UI.closeMenu(); $('#bigmap').hidden = false; mapZ = WORLD ? 8 : 1; mapC = [P.x + .5, P.y + .5]; drawMap(); if (typeof firstStep === 'function') firstStep('map'); }
   function closeMap() { $('#bigmap').hidden = true; }
 
   // ---------- input ----------
   let staticMesh;
   function init() {
-    buildHeights(); buildGround(); buildGrass(); buildCobbles(); World.buildings.forEach(b => buildHouse(b)); buildCaveWalls(); buildTrees(); buildRocks(); staticMesh = buildStatics();
+    if (WORLD) buildDocks(); else buildHeights(); buildGround(); buildGrass(); buildCobbles(); World.buildings.forEach(b => buildHouse(b)); buildCaveWalls(); buildTrees(); buildRocks(); staticMesh = buildStatics();
     mergeTextured(scene);
     // flat panels (floors, glass, boards) throw next to no shadow but cost a draw in every shadow pass: they cast none.
     // Roof gable ends and the roofs of porches are flat too, but the sun would shine straight through a roof without
@@ -5523,7 +5680,8 @@ const Render = (() => {
       const sm = new THREE.Mesh(SB.geometry(), SHADOW_ONLY); sm.castShadow = true; g.add(sm);
     }
     for (const set of treeSets) for (const o of set.trees) placeTree(o, 0);
-    resize(); window.addEventListener('resize', () => { resize(); if (!$('#bigmap').hidden) drawMap(); });
+    resize();
+    if (WORLD) streamWorld(P.x, P.y, true); window.addEventListener('resize', () => { resize(); if (!$('#bigmap').hidden) drawMap(); });
     const label = $('#hover');
     let moveT = 0;
     cv.addEventListener('mousemove', e => {
@@ -5709,6 +5867,33 @@ const Render = (() => {
     });
     $('#mapbtn').onclick = openMap;
     $('#bigmap .x').onclick = closeMap;
+    // dragging moves the map about; two fingers pinch it bigger or smaller (round the point between them), and so does
+    // the mouse wheel (round the pointer). A drag or pinch is not a tap, so it never sends you walking
+    { const pts = new Map(); let pinch0 = null, moved = 0, eatClick = false;
+      // the tile under a point on the map (in pixels from its top-left corner)
+      const toTile = (sx, sy) => { const v = mapView, X = (sx - v.Wc / 2) / v.k, Y = (sy - v.Hc / 2) / v.k; return [v.cx + (X + Y) * RT, v.cy + (Y - X) * RT]; };
+      // zoom to z, keeping the tile under (sx, sy) where it is
+      const zoomAt = (z, sx, sy) => { if (!mapView) return; const w = toTile(sx, sy); mapZ = Math.max(1, Math.min(MAPZ_MAX(), z)); drawMap();
+        const v = mapView, X = (sx - v.Wc / 2) / v.k, Y = (sy - v.Hc / 2) / v.k; mapC = [w[0] - (X + Y) * RT, w[1] - (Y - X) * RT]; drawMap(); };
+      const rel = e => { const r = bm.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+      bm.style.touchAction = 'none';
+      bm.addEventListener('pointerdown', e => { pts.set(e.pointerId, rel(e)); try { bm.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
+        if (pts.size === 1) { moved = 0; eatClick = false; }
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: mapZ }; eatClick = true; } });
+      bm.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId) || !mapView) return;
+        const p = rel(e), q = pts.get(e.pointerId); pts.set(e.pointerId, p);
+        if (pts.size >= 2 && pinch0) { const [a, b] = [...pts.values()]; zoomAt(pinch0.z * (Math.hypot(a[0] - b[0], a[1] - b[1]) || 1) / pinch0.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+          // (and the point between the fingers moves the map along with it)
+          const dx = (p[0] - q[0]) / 2, dy = (p[1] - q[1]) / 2, X = dx / mapView.k, Y = dy / mapView.k; mapC[0] -= (X + Y) * RT; mapC[1] -= (Y - X) * RT; drawMap(); return; }
+        moved += Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]); if (moved < 8) return;
+        eatClick = true; if (mapZ <= 1.001) return;
+        const X = (p[0] - q[0]) / mapView.k, Y = (p[1] - q[1]) / mapView.k; mapC[0] -= (X + Y) * RT; mapC[1] -= (Y - X) * RT; drawMap();
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = null; };
+      bm.addEventListener('pointerup', up); bm.addEventListener('pointercancel', up);
+      bm.addEventListener('wheel', e => { e.preventDefault(); const [sx, sy] = rel(e); zoomAt(mapZ * Math.pow(1.0015, -e.deltaY), sx, sy); }, { passive: false });
+      bm.addEventListener('click', e => { if (eatClick) { eatClick = false; e.stopImmediatePropagation(); } }, true); }
     bm.addEventListener('click', e => {
       if (!mapView) return;
       const r = bm.getBoundingClientRect(), v = mapView, X = (e.clientX - r.left - v.Wc / 2) / v.k, Y = (e.clientY - r.top - v.Hc / 2) / v.k;
@@ -5723,9 +5908,10 @@ const Render = (() => {
     });
   }
 
-  return { get walls() { return wallMode; }, setWalls(m) { if (wallsSet) wallsSet(m); }, get renderer() { return renderer; }, get cheapShadows() { return cheapShadows; }, set cheapShadows(v) { setCheapShadows(!!v); }, get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get pitch() { return camPitch; }, set pitch(v) { camPitch = v; }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
+  return { get walls() { return wallMode; }, setWalls(m) { if (wallsSet) wallsSet(m); }, get renderer() { return renderer; }, get cheapShadows() { return cheapShadows; }, set cheapShadows(v) { setCheapShadows(!!v); }, get raining() { return raining; }, get wet() { return uWet.value; }, set wet(v) { uWet.value = v; }, fpTarget, fpUse, setWeather(c) { wxOverride = c; }, get view() { return view; }, setView, get yaw() { return camYaw; }, set yaw(a) { yawGoal = null; setYaw(a); }, get pitch() { return camPitch; }, set pitch(v) { camPitch = v; }, get warmed() { return warmed; }, get warmProgress() { return warmList ? (warmDone + 1) / (warmList.length + 2) : 0; }, get scene() { return scene; }, init, draw, resize, setZoom, setPixel, setTime(p) { timeOverride = p; }, get timeOfDay() { return sky.phase; }, get night() { return sky.night; }, tileAt, burst, openMap, closeMap, mapPiece, get pixel() { return pixel; }, get post() { return postOn; }, setPost, get zoom() { return zoom; }, set zoom(z) { zoom = z; userZoom = true; } };
 })();
 
 window.Render = Render;
 // wait for the start-up cards to finish, then build the world behind the title card
-(window.splashDone || Promise.resolve()).then(() => setTimeout(boot, 30));
+// (and, on the world, for the world map file to come in)
+Promise.all([window.splashDone || Promise.resolve(), World.ready]).then(() => setTimeout(boot, 30));

@@ -1,0 +1,663 @@
+{
+ "W": 1475,
+ "H": 1075,
+ "TPP": 2,
+ "biomes": [
+  {
+   "id": "meadow",
+   "name": "Lowland meadows",
+   "col": "#6fae4a"
+  },
+  {
+   "id": "dunes",
+   "name": "Coastal dunes",
+   "col": "#d8c483"
+  },
+  {
+   "id": "fen",
+   "name": "Fen and marsh",
+   "col": "#5d7a4a"
+  },
+  {
+   "id": "fungal",
+   "name": "Fungal hollows",
+   "col": "#8a6a9a"
+  },
+  {
+   "id": "wood",
+   "name": "Broadleaf forest",
+   "col": "#3f7a35"
+  },
+  {
+   "id": "moor",
+   "name": "Heather moor",
+   "col": "#8a7060"
+  },
+  {
+   "id": "crags",
+   "name": "Rocky highlands",
+   "col": "#8c8a78"
+  },
+  {
+   "id": "chalk",
+   "name": "White chalk cliffs",
+   "col": "#e6e2d2"
+  },
+  {
+   "id": "farm",
+   "name": "Farmland plains",
+   "col": "#9fbf55"
+  },
+  {
+   "id": "autumn",
+   "name": "Autumn woods",
+   "col": "#c47a32"
+  },
+  {
+   "id": "pine",
+   "name": "Pine forest",
+   "col": "#2f5a3a"
+  },
+  {
+   "id": "blacksand",
+   "name": "Black sand shore",
+   "col": "#3a3638"
+  },
+  {
+   "id": "ash",
+   "name": "Ash plains",
+   "col": "#8f8a84"
+  },
+  {
+   "id": "ember",
+   "name": "Ember-oak forest",
+   "col": "#a8452a"
+  },
+  {
+   "id": "caldera",
+   "name": "Volcanic caldera",
+   "col": "#4a2e2a"
+  },
+  {
+   "id": "obsidian",
+   "name": "Obsidian fields",
+   "col": "#2a2236"
+  },
+  {
+   "id": "springs",
+   "name": "Hot springs",
+   "col": "#7fb8a8"
+  },
+  {
+   "id": "vjungle",
+   "name": "Volcanic jungle",
+   "col": "#2e6e2e"
+  },
+  {
+   "id": "fjord",
+   "name": "Fjord coast",
+   "col": "#6b7680"
+  },
+  {
+   "id": "taiga",
+   "name": "Snowy taiga",
+   "col": "#c8d8d0"
+  },
+  {
+   "id": "tundra",
+   "name": "Tundra",
+   "col": "#a7a888"
+  },
+  {
+   "id": "lakes",
+   "name": "Frozen lakes",
+   "col": "#a8d4e8"
+  },
+  {
+   "id": "glacier",
+   "name": "Glacier and ice sheet",
+   "col": "#f2f8fc"
+  },
+  {
+   "id": "peaks",
+   "name": "Snow peaks",
+   "col": "#dfe4ea"
+  },
+  {
+   "id": "saltflat",
+   "name": "Salt flats",
+   "col": "#ecdcd8"
+  },
+  {
+   "id": "desert",
+   "name": "Sand desert",
+   "col": "#e0b860"
+  },
+  {
+   "id": "oasis",
+   "name": "Oases",
+   "col": "#58a868"
+  },
+  {
+   "id": "badlands",
+   "name": "Red-rock badlands",
+   "col": "#c0603a"
+  },
+  {
+   "id": "glass",
+   "name": "The Glass Sea",
+   "col": "#b8e0e0"
+  },
+  {
+   "id": "craters",
+   "name": "Crater fields",
+   "col": "#7a5a48"
+  },
+  {
+   "id": "savanna",
+   "name": "Savanna",
+   "col": "#c8b860"
+  },
+  {
+   "id": "petrified",
+   "name": "Petrified forest",
+   "col": "#9a8a7a"
+  },
+  {
+   "id": "coral",
+   "name": "Coral atolls",
+   "col": "#f0c8b8"
+  },
+  {
+   "id": "mangrove",
+   "name": "Mangrove swamp",
+   "col": "#4a6a3a"
+  },
+  {
+   "id": "jungle",
+   "name": "Deep jungle",
+   "col": "#1f5a2a"
+  },
+  {
+   "id": "bamboo",
+   "name": "Bamboo groves",
+   "col": "#8ab84a"
+  },
+  {
+   "id": "glimmer",
+   "name": "Glimmer glen",
+   "col": "#7fd0a0"
+  },
+  {
+   "id": "bloom",
+   "name": "Giant-bloom meadow",
+   "col": "#e08ab0"
+  },
+  {
+   "id": "titan",
+   "name": "Titan's Spine",
+   "col": "#d8ccb0"
+  },
+  {
+   "id": "storm",
+   "name": "Stormspire heights",
+   "col": "#5a5a78"
+  },
+  {
+   "id": "cinsnow",
+   "name": "Cinder-snow fields",
+   "col": "#6a6470"
+  },
+  {
+   "id": "aurora",
+   "name": "Aurora glades",
+   "col": "#9ad8c8"
+  },
+  {
+   "id": "icewood",
+   "name": "Ice-crystal forest",
+   "col": "#bfe8f8"
+  },
+  {
+   "id": "starspire",
+   "name": "Starwatch peaks",
+   "col": "#6a5a80"
+  },
+  {
+   "id": "shards",
+   "name": "Starshard fields",
+   "col": "#b080e0"
+  },
+  {
+   "id": "mirage",
+   "name": "Mirage flats",
+   "col": "#e8e0f0"
+  },
+  {
+   "id": "glowreef",
+   "name": "Glow reef",
+   "col": "#40c8c0"
+  },
+  {
+   "id": "drift",
+   "name": "The Drifting Isles",
+   "col": "#b48ef0"
+  },
+  {
+   "id": "volcano",
+   "name": "Volcanic isles",
+   "col": "#3a3436"
+  },
+  {
+   "id": "isle",
+   "name": "Tutorial island",
+   "col": "#6aa84a"
+  },
+  {
+   "id": "rocky",
+   "name": "Sea stacks",
+   "col": "#7a7268"
+  },
+  {
+   "id": "palm",
+   "name": "Palm cove",
+   "col": "#c8b070"
+  },
+  {
+   "id": "ice",
+   "name": "Whalebone tundra",
+   "col": "#d8e0e0"
+  }
+ ],
+ "lands": [
+  {
+   "id": "SR",
+   "name": "The Southreach",
+   "lv": "15–45",
+   "float": false,
+   "small": false,
+   "cx": 1420,
+   "cy": 1240
+  },
+  {
+   "id": "SC",
+   "name": "Saltcliff & Varrow",
+   "lv": "40–60",
+   "float": false,
+   "small": false,
+   "cx": 820,
+   "cy": 880
+  },
+  {
+   "id": "CP",
+   "name": "Cinderpeak",
+   "lv": "55–75",
+   "float": false,
+   "small": false,
+   "cx": 2180,
+   "cy": 930
+  },
+  {
+   "id": "FM",
+   "name": "The Frostmere",
+   "lv": "60–80",
+   "float": false,
+   "small": false,
+   "cx": 1470,
+   "cy": 420
+  },
+  {
+   "id": "SW",
+   "name": "The Starfall Waste",
+   "lv": "75–90",
+   "float": false,
+   "small": false,
+   "cx": 2310,
+   "cy": 1670
+  },
+  {
+   "id": "DD",
+   "name": "The Drowned Deep",
+   "lv": "85–99",
+   "float": false,
+   "small": false,
+   "cx": 540,
+   "cy": 1700
+  },
+  {
+   "id": "TW",
+   "name": "Tanglewild Isle",
+   "lv": "55–85",
+   "float": false,
+   "small": false,
+   "cx": 1910,
+   "cy": 1400
+  },
+  {
+   "id": "SK",
+   "name": "Smugglers' Key",
+   "lv": "30–55",
+   "float": false,
+   "small": false,
+   "cx": 1050,
+   "cy": 1550
+  },
+  {
+   "id": "GS",
+   "name": "Gullstack",
+   "lv": "40–60",
+   "float": false,
+   "small": false,
+   "cx": 1105,
+   "cy": 1325
+  },
+  {
+   "id": "WI",
+   "name": "Whaling isle",
+   "lv": "60–85",
+   "float": false,
+   "small": false,
+   "cx": 2030,
+   "cy": 420
+  },
+  {
+   "id": "EH",
+   "name": "Emberhollow Isle (tutorial)",
+   "lv": "1",
+   "float": false,
+   "small": false,
+   "cx": 1420,
+   "cy": 1700
+  },
+  {
+   "id": "DI0",
+   "name": "The Drifting Isles",
+   "lv": "70–95",
+   "float": true,
+   "small": false,
+   "cx": 1750,
+   "cy": 1820
+  },
+  {
+   "id": "DI1",
+   "name": "",
+   "lv": "70–95",
+   "float": true,
+   "small": false,
+   "cx": 1666,
+   "cy": 1719
+  },
+  {
+   "id": "DI2",
+   "name": "",
+   "lv": "70–95",
+   "float": true,
+   "small": false,
+   "cx": 1882,
+   "cy": 1785
+  },
+  {
+   "id": "DI3",
+   "name": "",
+   "lv": "70–95",
+   "float": true,
+   "small": false,
+   "cx": 1848,
+   "cy": 1890
+  },
+  {
+   "id": "DI4",
+   "name": "",
+   "lv": "70–95",
+   "float": true,
+   "small": false,
+   "cx": 1666,
+   "cy": 1924
+  },
+  {
+   "id": "DI5",
+   "name": "",
+   "lv": "70–95",
+   "float": true,
+   "small": false,
+   "cx": 1775,
+   "cy": 1970
+  },
+  {
+   "id": "The Tern Isles0",
+   "name": "The Tern Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 1772.621416521869,
+   "cy": 775.2660986994582
+  },
+  {
+   "id": "The Tern Isles1",
+   "name": "The Tern Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 1766.1519927271063,
+   "cy": 776.2408248552522
+  },
+  {
+   "id": "The Tern Isles2",
+   "name": "The Tern Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 1811.2165083580687,
+   "cy": 776.4909937234581
+  },
+  {
+   "id": "The Tern Isles3",
+   "name": "The Tern Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 1860.1179889566538,
+   "cy": 747.463427390309
+  },
+  {
+   "id": "The Tern Isles4",
+   "name": "The Tern Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 1878.4576519132727,
+   "cy": 731.0800085193686
+  },
+  {
+   "id": "The Lantern Isles0",
+   "name": "The Lantern Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 341.9923893077093,
+   "cy": 1132.9803465759514
+  },
+  {
+   "id": "The Lantern Isles1",
+   "name": "The Lantern Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 314.2316929073649,
+   "cy": 1213.016244962015
+  },
+  {
+   "id": "The Lantern Isles2",
+   "name": "The Lantern Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 301.0070922234514,
+   "cy": 1276.226864914137
+  },
+  {
+   "id": "The Lantern Isles3",
+   "name": "The Lantern Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 339.3343389511141,
+   "cy": 1344.875347460173
+  },
+  {
+   "id": "The Lantern Isles4",
+   "name": "The Lantern Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 358.441865088297,
+   "cy": 1431.3315711993412
+  },
+  {
+   "id": "The Burning Isles0",
+   "name": "The Burning Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 2626.551057607951,
+   "cy": 649.2993218355691
+  },
+  {
+   "id": "The Burning Isles1",
+   "name": "The Burning Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 2665.106497595482,
+   "cy": 779.0692511867317
+  },
+  {
+   "id": "The Burning Isles2",
+   "name": "The Burning Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 2674.1967952053615,
+   "cy": 912.2017396432095
+  },
+  {
+   "id": "The Burning Isles3",
+   "name": "The Burning Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 2716.4015582866755,
+   "cy": 950.6965496487728
+  },
+  {
+   "id": "The Burning Isles4",
+   "name": "The Burning Isles",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 2725.8639112949327,
+   "cy": 1099.436011304149
+  },
+  {
+   "id": "The Frostteeth0",
+   "name": "The Frostteeth",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 955.4353299278407,
+   "cy": 272.38501653047956
+  },
+  {
+   "id": "The Frostteeth1",
+   "name": "The Frostteeth",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 945.6379327991634,
+   "cy": 374.39143715691614
+  },
+  {
+   "id": "The Frostteeth2",
+   "name": "The Frostteeth",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 960.6914043127686,
+   "cy": 438.8264804480994
+  },
+  {
+   "id": "The Frostteeth3",
+   "name": "The Frostteeth",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 1000.4197035786656,
+   "cy": 509.4815938613935
+  },
+  {
+   "id": "The Pearl Scatter0",
+   "name": "The Pearl Scatter",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 2022.5488003804392,
+   "cy": 1995.0170353591966
+  },
+  {
+   "id": "The Pearl Scatter1",
+   "name": "The Pearl Scatter",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 2196.135735324075,
+   "cy": 2006.037562342192
+  },
+  {
+   "id": "The Pearl Scatter2",
+   "name": "The Pearl Scatter",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 2353.1463373388533,
+   "cy": 2000.9318403195095
+  },
+  {
+   "id": "The Pearl Scatter3",
+   "name": "The Pearl Scatter",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 2478.4313995509833,
+   "cy": 1962.488670934959
+  },
+  {
+   "id": "The Shoal Keys0",
+   "name": "The Shoal Keys",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 890.706660346575,
+   "cy": 1359.3168300855036
+  },
+  {
+   "id": "The Shoal Keys1",
+   "name": "The Shoal Keys",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 831.6002632808102,
+   "cy": 1416.413619442113
+  },
+  {
+   "id": "The Shoal Keys2",
+   "name": "The Shoal Keys",
+   "lv": "",
+   "float": false,
+   "small": true,
+   "cx": 759.4904149866541,
+   "cy": 1457.7429021831801
+  }
+ ],
+ "floatAlt": 60,
+ "layout": "biome u8 [W*H], land u8 [W*H], height i16 LE [W*H] (x100)"
+}

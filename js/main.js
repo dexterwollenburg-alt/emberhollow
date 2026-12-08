@@ -183,7 +183,7 @@ function boot() {
   Render.init();
   if (had) {
     if (P.flags.arriveSay) { for (const m of P.flags.arriveSay) msg(m, 'quest'); delete P.flags.arriveSay; }
-    else if (arrive) msg(World.land === 'island' ? 'You step ashore on Tutorial Island, at the east dock.' : 'You step ashore at Larkford Harbour.', 'quest');
+    else if (arrive) msg(World.land === 'island' ? 'You step ashore on Tutorial Island, at the east dock.' : 'You step ashore at the Southreach harbour.', 'quest');
     else msg(World.land === 'island' ? 'Welcome back to Emberhollow.' : 'Welcome back to the Southreach.', 'quest');
     // older saves: hand out the tools for the new skills once
     if (!P.flags.kit2) { P.flags.kit2 = 1; giveItem('tinderbox'); giveItem('knife'); msg('New skills have come to Emberhollow: Ranged, Prayer, Firemaking, Fletching and Thieving. You have been given a tinderbox and a knife.', 'quest'); }

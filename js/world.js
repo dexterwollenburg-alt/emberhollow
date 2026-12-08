@@ -7,9 +7,31 @@ const World = (() => {
   // sailing between them saves and reloads the page (goToLand in js/places.js), so the map is chosen here, once.
   const LAND = (() => { try { for (const k of ['emberhollow-save-v1', 'emberhollow-save-v1-bak']) { const d = JSON.parse(localStorage.getItem(k) || 'null'); if (d && d.v === 1 && Array.isArray(d.inv) && d.xp) return d.land === 'mainland' ? 'mainland' : 'island'; } } catch (e) { /* no storage */ } return 'island'; })();
   const MAINLAND = LAND === 'mainland';
-  const W = MAINLAND ? 130 : 200, H = MAINLAND ? 130 : 160, OH = 96;
+  // The mainland is the whole world in one seamless map (2950 x 2150 tiles), baked from the world plan into
+  // data/world.bin.gz (tools/bakeworld.js). All of it is held in memory; the 3D view only builds the squares near you.
+  // WORLD_TPP: tiles to each square of the world plan (1475 x 1075 squares). The plan was drawn at 2, but the tutorial
+  // island as built came out about a fifth bigger than the plan's outline of it, so the whole world is drawn 10% larger
+  // to keep every land in proportion to it
+  const WORLD_TPP = 2.2, WORLD_W = Math.round(1475 * WORLD_TPP), WORLD_H = Math.round(1075 * WORLD_TPP);
+  const W = MAINLAND ? WORLD_W : 200, H = MAINLAND ? WORLD_H : 160, OH = 96;
   // LW: the land part of the map runs x 0 to LW - 1 (on the island the caves and places lie east of it)
-  const LW = MAINLAND ? W : 140, SPAWN = MAINLAND ? [60, 45] : [55, 49];
+  // the harbour on the Southreach's south coast, facing the island: the pier runs south from the shore at y 1376
+  // (SHORE: the row where the sea begins below the harbour)
+  const SHORE = 1514, PIER = [1573, SHORE + 3];
+  const LW = MAINLAND ? W : 140, SPAWN = MAINLAND ? [PIER[0], SHORE - 5] : [55, 49];
+  // the world file starts loading at once; the game starts once it is in (see the end of js/render3d.js)
+  let WD = null;
+  const ready = !MAINLAND ? Promise.resolve() : (typeof WORLD_BIN !== 'undefined' ? Promise.resolve(WORLD_BIN) : (async () => {
+    const [meta, bin] = await Promise.all([fetch('data/world.json?v=1').then(r => r.json()), fetch('data/world.bin.gz?v=1').then(r => r.arrayBuffer())]);
+    let b = new Uint8Array(bin);
+    if (b[0] === 0x1f && b[1] === 0x8b) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    // the tutorial island's detailed map (made from the island itself: see mapPiece in js/render3d.js), shown on the
+    // world map where the island lies. It is only a picture for now: the island is still a map of its own
+    let isle = null;
+    try { const [im, img] = await Promise.all([fetch('data/island-map.json?v=1').then(r => r.json()), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data/island-map.png?v=2'; })]); isle = { meta: im, img }; }
+    catch (e) { console.warn('no island map', e); }
+    return { meta, bin: b, isle };
+  })()).then(d => { WD = d; }, e => { console.error(e); const m = document.createElement('div'); m.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000c;color:#fff;font:18px Georgia;z-index:99;text-align:center;padding:20px'; m.textContent = 'The world map could not be loaded. Check your connection and reload the page.'; document.body.appendChild(m); throw e; });
   let COB = [56, 47]; // roads are cobbled within 13 tiles of here (the village square)
   const INN_UP = [108, -50];  // the inn's upper floor is built this far from the inn (out past the island, x 150-159)
   // the empty strip between the old island and the Southreach is cut out once everything is placed: rows CUT0 to
@@ -21,13 +43,15 @@ const World = (() => {
   // decorations show on the minimap only when they are big
   const MINI_OBJ = { wreck: '#5a3a1e', berth: '#8a5a2b', seamark: '#e8b923', zonebuoy: '#e8b923', cargodrop: '#a8733a', digspot: '#6a4a2a', vat: '#a8733a', hopvine: '#5a8a3a', nestbox: '#c9a84a', kennel: '#8a5a2b', runealtar: '#b080e0', hotspot: '#c9965a', htrap: '#c9b98a', lumber: '#c9965a', patch: '#5a3a1e', agilog: '#8a5a2b', agilpart: '#8a5a2b', fountainpart: '#6aa5e2', agilwall: '#8b8a94', stake: '#6b4423', gobhut: '#8a6a40', gobtower: '#6b4423', hedge: '#2f6e2a', wagon: '#c9b98a', den: '#5a5652', ruin: '#8f8c86', fountain: '#6aa5e2', boulder: '#7a7670', menhir: '#7a7670', windmill: '#e0d8c8', lighthouse: '#e8e0d0', tent: '#8a6a40', crop: '#6a8a3a', haybale: '#c9a84a', stall: '#a8733a', statue: '#b0adb6' };
   const DECOR = new Set(['basket', 'stake', 'gobtower', 'totem', 'cage', 'gobhut', 'banner', 'bonepile', 'drum', 'hedge', 'washline', 'den', 'stump', 'mushrooms', 'hunterhut', 'trap', 'rockpile', 'wagon', 'table', 'chair', 'shelf', 'cupboard', 'fireplace', 'pots', 'plant', 'chest', 'altar', 'counter', 'hiderack', 'grindstone', 'grave', 'pew', 'ruin', 'fountain', 'lamp', 'waylantern', 'sign', 'statue', 'bench', 'woodpile', 'stall', 'cart', 'dummy', 'target', 'rack', 'windmill', 'crop', 'scarecrow', 'haybale', 'trough', 'coop', 'hive', 'lighthouse', 'netrack', 'tent', 'menhir', 'boulder', 'log']);
-  const ter = new Uint8Array(W * H), objs = new Array(W * H).fill(null);
+  const ter = new Uint8Array(W * H), objs = MAINLAND ? [] : new Array(W * H).fill(null); // (the world's is sparse: only real things take room)
+  if (MAINLAND) objs.length = W * H;
+  const biome = MAINLAND ? new Uint8Array(W * H) : null; // which biome each tile of the world is in (an index into World.biomes, 0 = sea)
   const mobSpawns = [], npcSpawns = [], reserved = new Set();
   let mini = null;
   const elev = new Float32Array((W + 1) * (H + 1)); // height of the ground at each tile corner
   const idx = (x, y) => y * W + x, inb = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
   const get = (x, y) => inb(x, y) ? ter[idx(x, y)] : T.VOID;
-  const obj = (x, y) => inb(x, y) ? objs[idx(x, y)] : null;
+  const obj = (x, y) => inb(x, y) ? objs[idx(x, y)] || null : null;
   // while the player is out in a boat, the game swaps in a test where only open water can be crossed
   let sea = null;
   // plots dug into the ground (farm beds, crop rows, herb patches, graves) can be walked over, like the earth they are
@@ -88,7 +112,7 @@ const World = (() => {
   function mobs(type, list) { list.forEach(([x, y]) => { mobSpawns.push({ type, x, y }); reserved.add(idx(x, y)); }); }
 
   function build() {
-    if (MAINLAND) return buildMainland();
+    if (MAINLAND) return buildWorld();
     const rand = Art.rng(1337);
     // --- the island ---
     rect(0, 0, 140, H, T.WATER);
@@ -1003,158 +1027,94 @@ const World = (() => {
   // The mainland: the first stretch of the Southreach Lowlands (levels about 15-45). You land at Larkford Harbour on the
   // north coast; Larkford town is just south, with the River Lark and its willows to the west, the quarry to the east,
   // the Greywood (wolves, spiders, and the old ruins with their golems) to the south-west, and the road south to Ashby.
-  function buildMainland() {
-    const rand = Art.rng(2611);
-    COB = [60, 42];
-    rect(0, 0, W, H, T.WATER);
+  // ---------- the world (the mainland and every land beyond it) ----------
+  // Plain ground for now: each tile takes its biome and height from the baked world plan (one value per 2 x 2 tiles,
+  // heights blended smoothly between them, biome borders frayed a little so they are not stepped). Sea is wherever
+  // the ground lies below sea level. The Drifting Isles float high over the sea (their heights carry floatAlt).
+  // each biome's ground: the ground picture it uses (grass, flowers, sand or rock) and the colour it is tinted to.
+  // (These are the colours of the ground itself, not the brighter colours the world plan's map uses.)
+  const GROUND = {
+    meadow: ['grass', '#5f9a40'], dunes: ['sand', '#d6c48a'], fen: ['grass', '#56683c'], fungal: ['grass', '#5e5468'], wood: ['grass', '#46743a'],
+    moor: ['grass', '#76664e'], crags: ['rocky', '#8a8674'], chalk: ['rocky', '#d4d0c0'], farm: ['grass', '#83a448'], autumn: ['grass', '#8e7c3c'],
+    pine: ['grass', '#3e5a36'], blacksand: ['sand', '#4a4648'], ash: ['rocky', '#86817a'], ember: ['grass', '#7e5a36'], caldera: ['rocky', '#5a3c34'],
+    obsidian: ['rocky', '#3a3242'], springs: ['grass', '#62987a'], vjungle: ['grass', '#3a6830'], fjord: ['rocky', '#6e767c'], taiga: ['sand', '#d6e0dc'],
+    tundra: ['grass', '#8e9070'], lakes: ['sand', '#c6d8e0'], glacier: ['sand', '#eaf2f6'], peaks: ['rocky', '#d6dce2'], saltflat: ['sand', '#e8dfd8'],
+    desert: ['sand', '#dcb868'], oasis: ['grass', '#56985a'], badlands: ['rocky', '#b25c3a'], glass: ['sand', '#b4d6d2'], craters: ['rocky', '#765a48'],
+    savanna: ['grass', '#a89c4c'], petrified: ['rocky', '#968878'], coral: ['sand', '#ecd4c4'], mangrove: ['grass', '#4a6236'], jungle: ['grass', '#2f5c2c'],
+    bamboo: ['grass', '#7ca644'], glimmer: ['grass', '#62b884'], bloom: ['flower', '#5f9a40'], titan: ['rocky', '#c8bea4'], storm: ['rocky', '#5c5c72'],
+    cinsnow: ['rocky', '#6a6470'], aurora: ['grass', '#74b8a4'], icewood: ['sand', '#c8e2ec'], starspire: ['rocky', '#665a7a'], shards: ['rocky', '#9474c0'],
+    mirage: ['sand', '#e0d8e4'], glowreef: ['sand', '#5cbab2'], drift: ['grass', '#74a888'], volcano: ['rocky', '#3e3838'], isle: ['grass', '#5f9a40'],
+    rocky: ['rocky', '#7a7268'], palm: ['sand', '#d6be80'], ice: ['sand', '#d6dedc'],
+  };
+  const groundOf = bi => GROUND[biomeList[bi - 1]] || ['grass', '#5f9a40'];
+  let biomeList = [];
+  // smooth value noise, -1 to 1
+  const hn = (i, j) => (((Math.imul(i, 374761393) ^ Math.imul(j, 668265263)) >>> 0) % 2048) / 1024 - 1;
+  function vnoise(x, y) { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    return (hn(i, j) * (1 - su) + hn(i + 1, j) * su) * (1 - sv) + (hn(i, j + 1) * (1 - su) + hn(i + 1, j + 1) * su) * sv; }
+  function buildWorld() {
+    const m = WD.meta, PW = m.W, PH = m.H, n = PW * PH, TP = WORLD_TPP, B = WD.bin;
+    const pb = B.subarray(0, n), ht = new Int16Array(B.buffer, B.byteOffset + 2 * n, n);
+    biomeList = m.biomes.map(b => b.id);
+    const hp = (i, j) => ht[(j < 0 ? 0 : j >= PH ? PH - 1 : j) * PW + (i < 0 ? 0 : i >= PW ? PW - 1 : i)] / 100;
+    const FL = 50; // heights this high belong to the Drifting Isles
+    // the height at any point (in tiles): blended from the four nearest samples; where floating ground meets the air
+    // around it, only the floating samples count, so its edge stays a sheer drop instead of a slope down to the sea
+    const hAt = (x, y) => { const u = x / TP - .5, v = y / TP - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, c = v - j;
+      const h00 = hp(i, j), h10 = hp(i + 1, j), h01 = hp(i, j + 1), h11 = hp(i + 1, j + 1);
+      if (h00 >= FL || h10 >= FL || h01 >= FL || h11 >= FL) return Math.max(h00, h10, h01, h11);
+      return (h00 * (1 - a) + h10 * a) * (1 - c) + (h01 * (1 - a) + h11 * a) * c; };
+    const CW = W + 1;
+    // rolling ground on top of the plan's heights: broad swells and smaller humps, faded out at the coast (so the
+    // shoreline stays where the plan has it) and round the harbour (so the pier stays level); rocky land rolls more
+    const bump = (i, j, h) => {
+      if (h <= 0 || h >= FL) return 0;
+      const coast = Math.min(1, h / 2), dh = Math.hypot(i - PIER[0], j - SHORE), harb = Math.min(1, Math.max(0, (dh - 14) / 20));
+      const bi = pb[Math.min(PH - 1, Math.floor(j / TP)) * PW + Math.min(PW - 1, Math.floor(i / TP))], rough = bi && groundOf(bi)[0] === 'rocky' ? 1.6 : 1;
+      const n = vnoise(i * .03 + 11, j * .03 - 5) * 4 + vnoise(i * .085 - 40, j * .085 + 23) * 1.8 + vnoise(i * .21 + 7, j * .21 + 61) * .45;
+      return n * rough * coast * harb; };
+    for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) { let h = hAt(i, j); if (h > 0) h = Math.max(.15, h + bump(i, j, h)); elev[j * CW + i] = h < 0 ? Math.max(h, -3) : h; }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const d = Math.min(x - (6 + Math.sin(y * .29) * 1.5), (W - 7 + Math.sin(y * .21 + 1) * 1.5) - x, y - (13 + Math.sin(x * .27) * 1.2), (H - 8 + Math.sin(x * .19 + 2) * 1.4) - y);
-      if (d >= 1.5) set(x, y, rand() < .03 ? T.FLOWER : T.GRASS); else if (d >= 0) set(x, y, T.SAND);
+      const c = idx(x, y), h = (elev[y * CW + x] + elev[y * CW + x + 1] + elev[(y + 1) * CW + x] + elev[(y + 1) * CW + x + 1]) / 4;
+      // biome: the nearest sample, from a point pushed about by smooth noise (a broad wander and a finer one), so the
+      // borders between biomes run in natural curves instead of the steps of the plan's 2 x 2 squares
+      const jx = vnoise(x * .09, y * .09) * 1.7 + vnoise(x * .31 + 50, y * .31) * .6, jy = vnoise(x * .09 + 91, y * .09 - 37) * 1.7 + vnoise(x * .31 - 13, y * .31 + 77) * .6;
+      const pi = Math.max(0, Math.min(PW - 1, Math.floor((x + .5) / TP + jx))), pj = Math.max(0, Math.min(PH - 1, Math.floor((y + .5) / TP + jy)));
+      let bi = pb[pj * PW + pi]; if (!bi) bi = pb[Math.floor((y + .5) / TP) * PW + Math.floor((x + .5) / TP)];
+      if (h < 0 || !bi) { ter[c] = T.WATER; continue; }
+      biome[c] = bi; const g = groundOf(bi)[0];
+      ter[c] = g === 'sand' ? T.SAND : g === 'rocky' ? T.ROCKY : T.GRASS;
     }
-    // the River Lark runs from the north coast down the west side into the Reedwater
-    const RIVER = [[26, 10], [25, 20], [27, 30], [25, 40], [26, 50], [28, 60], [27, 70], [30, 79], [35, 86]];
-    for (let i = 0; i < RIVER.length - 1; i++) {
-      const [ax, ay] = RIVER[i], [bx, by] = RIVER[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 4);
-      for (let k = 0; k <= n; k++) { const py = ay + (by - ay) * k / n, px = ax + (bx - ax) * k / n + Math.sin(py * .5) * .7; ellipse(px, py, 1.3, 1.3, (x, y, v) => { if (v < 1) set(x, y, T.WATER); }); }
-    }
-    ellipse(39, 90, 6, 4, (x, y, v) => { if (v < 1) set(x, y, T.WATER); else if (v < 1.4 && get(x, y) !== T.WATER) set(x, y, T.SAND); });
-    // Glimmer Mere, east: the moonsilver rocks on its far shore are only reached the long way round
-    ellipse(100, 82, 10, 6, (x, y, v) => { if (v < 1) set(x, y, T.WATER); else if (v < 1.3 && get(x, y) !== T.WATER) set(x, y, T.SAND); });
-    ellipse(114, 82, 2.6, 3.2, (x, y, v) => { if (v < 1 && get(x, y) !== T.WATER) set(x, y, T.ROCKY); });
-    // the quarry, and the old ruins in the far south-west
-    ellipse(100, 38, 9, 6, (x, y, v) => { if (v < 1 - (Math.sin(x * 1.3) + Math.sin(y * 1.7)) * .03) set(x, y, T.ROCKY); });
-    ellipse(16, 115, 6, 5, (x, y, v) => { if (v < 1 && get(x, y) !== T.WATER) set(x, y, rand() < .5 ? T.ROCKY : T.PATH); });
-    // camps: the goblins north-east of town, the bandits off the south road
-    ellipse(85, 22, 5, 3.6, (x, y, v) => { if (v < .95) set(x, y, T.PATH); });
-    ellipse(71, 85, 4, 3, (x, y, v) => { if (v < .95) set(x, y, T.PATH); });
-    // --- the harbour pier, out into the sea ---
-    rect(59, 3, 3, 11, T.BRIDGE);
-    { const t = []; for (let y = 3; y <= 11; y++) for (let x = 62; x <= 63; x++) t.push([x, y]); moorShip(62, 7, 'ns', t); }
-    // --- roads ---
-    road([[60, 13], [60, 20], [59, 28], [60.5, 35], [60, 41]], 1, true);
-    road([[55, 42], [46, 43], [38, 43.5], [30, 44], [22, 45], [12, 46]], 1, true);
-    road([[65, 42], [74, 41.6], [84, 41], [92, 39.5]], 1, true);
-    road([[60, 46], [61, 55], [59, 65], [61, 75], [60, 85], [62, 95], [61, 104], [62, 112]], 1, true);
-    road([[60, 20], [70, 21], [79, 22]], .6);
-    road([[20, 45], [18, 58], [17, 72], [19, 86], [17, 100], [18, 109]], .6);
-    // the square
-    ellipse(60, 42, 6.5, 4.5, (x, y, v) => { if (v < 1 - (Math.sin(x * 1.7) + Math.sin(y * 2.3)) * .08) set(x, y, T.COBBLE); });
-    // --- Larkford ---
-    building({ parts: [{ x: 48, y: 32, w: 9, h: 6 }], floor: T.STONE, door: [52, 37], roof: '#56688c', sign: ['coins'] });
-    building({ parts: [{ x: 64, y: 31, w: 7, h: 6 }], floor: T.WOOD, door: [67, 36], roof: '#3f7a5a', sign: ['bag'] });
-    building({ parts: [{ x: 66, y: 48, w: 8, h: 6 }], floor: T.STONE, door: [69, 48], roof: '#5a5560', sign: ['sword', '#cfd5dd'], chimney: [66, 52] });
-    building({ parts: [{ x: 46, y: 47, w: 9, h: 6 }], floor: T.WOOD, door: [51, 47], roof: '#a8463a', sign: ['meat', '#a5602f'], chimney: [46, 49] });
-    building({ parts: [{ x: 39, y: 37, w: 5, h: 4 }], floor: T.WOOD, door: [43, 38], roof: '#7a5a3a', chimney: [39, 37] });
-    building({ parts: [{ x: 76, y: 35, w: 5, h: 4, ridge: 'z' }], floor: T.WOOD, door: [78, 38], roof: '#4a6a7a' });
-    building({ parts: [{ x: 52, y: 56, w: 5, h: 4 }], floor: T.WOOD, door: [56, 57], roof: '#6a5a6a', chimney: [52, 59] });
-    // Ashby, a hamlet down the south road
-    building({ parts: [{ x: 54, y: 98, w: 5, h: 4 }], floor: T.WOOD, door: [58, 99], roof: '#8a6a4a', chimney: [54, 98] });
-    building({ parts: [{ x: 66, y: 101, w: 5, h: 4, ridge: 'z' }], floor: T.WOOD, door: [66, 102], roof: '#5a6a4a' });
-    const lane = pts => road(pts, .55, true);
-    lane([[52, 38], [55, 40]]); lane([[67, 37], [65, 39]]); lane([[69, 47], [66, 45]]); lane([[51, 46], [54, 44]]);
-    lane([[44, 38], [46, 42]]); lane([[78, 39], [77, 41]]); lane([[57, 57], [60, 57]]); lane([[59, 99], [61, 99]]); lane([[65, 102], [62, 102]]);
-    // furniture
-    put(50, 33, 'bank'); put(54, 33, 'bank'); furn(49, 36, 'plant'); furn(55, 36, 'chest'); furn(55, 34, 'shelf', 'coins'); rugs.push([51, 34, 3, 2, '#7a2a2a']);
-    furn(65, 32, 'shelf', 'jars'); furn(69, 32, 'shelf', 'bolts'); furn(66, 33, 'counter'); furn(68, 33, 'counter'); furn(65, 35, 'barrel'); furn(69, 35, 'crate');
-    put(67, 51, 'furnace'); put(71, 51, 'anvil'); furn(72, 49, 'barrel'); furn(72, 52, 'rack'); furn(67, 49, 'chest');
-    put(47, 50, 'range'); furn(47, 48, 'counter'); furn(53, 49, 'barrel'); furn(52, 51, 'table', 'food'); furn(51, 51, 'chair', 'e'); furn(53, 51, 'chair', 'w'); furn(49, 51, 'pots');
-    furn(40, 38, 'bed'); furn(41, 39, 'table', 'candle'); furn(77, 36, 'bed'); furn(79, 37, 'chest'); furn(53, 57, 'bed'); furn(54, 58, 'table', 'candle');
-    furn(55, 99, 'bed'); furn(56, 100, 'chest'); furn(69, 102, 'bed'); furn(68, 103, 'table', 'candle');
-    { const f = put(60, 42, 'fountain', 'mid'); for (const [x, y] of [[61, 42], [60, 43], [61, 43]]) put(x, y, 'fountainpart').part = f; }
-    // --- the quarry: copper and tin by the road, iron further in, coal at the back ---
-    [[94, 36, 'copper'], [93, 38, 'copper'], [95, 40, 'copper'], [95, 34, 'tin'], [94, 41, 'tin'], [96, 42, 'tin'],
-      [99, 34, 'iron'], [101, 37, 'iron'], [100, 41, 'iron'], [98, 43, 'iron'], [104, 35, 'coal'], [106, 37, 'coal'], [105, 39, 'coal'], [103, 42, 'coal'],
-      [114, 81, 'moonsilver'], [115, 83, 'moonsilver']].forEach(([x, y, k]) => { set(x, y, T.ROCKY); put(x, y, 'rock', k); });
-    // --- fishing: shoals and shrimp off the harbour, trout and salmon in the river (each spot keeps its bank clear) ---
-    const keep = (x, y) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) reserved.add(idx(x + a, y + b)); };
-    const fishAt = (x, y, k) => { put(x, y, 'fish', k); keep(x, y); };
-    [[50, 'shoal'], [54, 'net'], [66, 'shoal'], [71, 'net']].forEach(([x, k]) => { for (let y = 24; y >= 0; y--) if (get(x, y) === T.WATER) { fishAt(x, y, k); break; } });
-    [[30, 'rod'], [52, 'rod'], [60, 'rod'], [70, 'bait']].forEach(([y, k]) => { for (let x = 16; x < 36; x++) if (get(x, y) === T.WATER) { fishAt(x, y, k); break; } });
-    // --- folk ---
-    npcSpawns.push(['portmaster', 61, 7], ['larkbanker', 52, 33], ['larkshop', 67, 32], ['larksmith', 69, 50]);
+    // --- the harbour on the Southreach's south coast: a pier south into the sea, the ship moored on its east side ---
+    rect(PIER[0] - 1, SHORE - 1, 3, 12, T.BRIDGE);
+    { const t = []; for (let y = SHORE + 2; y <= SHORE + 10; y++) for (let x = PIER[0] + 2; x <= PIER[0] + 3; x++) { set(x, y, T.WATER); t.push([x, y]); } moorShip(PIER[0] + 2, SHORE + 6, 'ns', t); }
+    npcSpawns.push(['portmaster', PIER[0] + 1, SHORE + 7]);
     npcSpawns.forEach(([, x, y]) => reserved.add(idx(x, y)));
-    // --- monsters: each list is nudged onto the nearest open ground ---
-    const open = (x, y) => inb(x, y) && WALK[get(x, y)] && get(x, y) !== T.BRIDGE && !objs[idx(x, y)] && !reserved.has(idx(x, y));
-    const spot = (x, y) => { for (let r = 0; r < 6; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (open(x + a, y + b)) return [x + a, y + b]; return [x, y]; };
-    const crowd = (type, list) => mobs(type, list.map(([x, y]) => spot(x, y)));
-    crowd('rat', [[55, 18], [65, 18], [57, 23], [64, 25]]);
-    crowd('goblin', [[82, 21], [85, 19], [88, 22], [84, 24], [87, 25], [81, 23]]); crowd('goblin_shaman', [[86, 21]]);
-    crowd('wolf', [[13, 66], [21, 72], [12, 79], [22, 82], [14, 88]]);
-    crowd('spider', [[23, 95], [27, 99], [12, 99], [24, 105]]);
-    crowd('bandit', [[68, 83], [72, 87], [74, 83], [69, 88]]);
-    crowd('golem', [[14, 113], [19, 116], [13, 119]]);
-    // camps and ruins
-    const NO_DECO = new Set([T.PATH, T.COBBLE, T.BRIDGE, T.WOOD, T.STONE, T.WALL, T.WATER, T.VOID]);
-    const deco = (x, y, t, k) => (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || NO_DECO.has(get(x, y))) ? null : put(x, y, t, k);
-    const free = (x, y, t, k) => (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || !WALK[get(x, y)] || get(x, y) === T.BRIDGE) ? null : put(x, y, t, k);
-    free(85, 22, 'fire'); free(82, 20, 'tent', '#7a4a3a'); free(88, 20, 'tent', '#6a7a3a'); free(84, 25, 'bonepile'); free(89, 23, 'totem'); free(81, 22, 'banner', '#a83c3c');
-    free(71, 85, 'fire'); free(69, 83, 'tent', '#5a4a3a'); free(73, 87, 'crate'); free(73, 84, 'barrel');
-    for (const [x, y] of [[12, 112], [18, 111], [21, 117], [11, 117], [16, 120], [20, 113]]) free(x, y, 'ruin');
-    free(16, 116, 'statue');
-    // the harbour: crates and nets by the landing
-    free(57, 14, 'crate'); free(57, 15, 'barrel'); free(63, 14, 'netrack'); free(63, 15, 'crate');
-    // lamps round the square and up the harbour road
-    for (const [x, y] of [[53, 39], [67, 39], [53, 45], [67, 45], [58, 30], [62, 22], [58, 16]]) free(x, y, 'lamp');
-    free(64, 46, 'well');
-    // signs
-    deco(62, 15, 'sign', 'Larkford Harbour. Portmaster Hesk sails to Emberhollow. South: Larkford.');
-    deco(56, 47, 'sign', 'Larkford. North: the harbour. West: the River Lark. East: the quarry. South: the road to Ashby.');
-    deco(31, 46, 'sign', 'The River Lark. Willows along the banks; trout and salmon in the water.');
-    deco(90, 42, 'sign', 'Larkford Quarry. Copper and tin by the road, iron further in, coal at the back.');
-    deco(72, 19, 'sign', 'Goblins ahead. Turn back.');
-    deco(21, 57, 'sign', 'The Greywood. Wolves. Further south: spiders, and the old ruins.');
-    deco(63, 72, 'sign', 'South: Ashby. Bandits have been seen on this road.');
-    deco(63, 97, 'sign', 'Ashby. North: Larkford.');
-    deco(91, 76, 'sign', 'Glimmer Mere. Something glints on the far shore.');
-    // --- trees: plain trees and oaks round the town, willows along the river, the Greywood thick in the south-west ---
-    const tree = (x, y, k) => { const g = get(x, y); if ((g === T.GRASS || g === T.FLOWER) && !objs[idx(x, y)] && !reserved.has(idx(x, y))) put(x, y, 'tree', k); };
-    const nearWater = (x, y, r) => { for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (get(x + a, y + b) === T.WATER) return true; return false; };
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const q = rand(), dTown = Math.hypot(x - 60, y - 42);
-      if (dTown < 13 || (x > 52 && x < 68 && y < 22) || (Math.abs(x - 61) < 4 && y > 95 && y < 106)) continue;
-      if (y >= 20 && y <= 64 && x < 40 && nearWater(x, y, 2) && !nearWater(x, y, 0)) { if (y >= 34 && y <= 50 && q < .12) tree(x, y, 'willow'); else if (q < .04) tree(x, y, 'tree'); continue; } // (one willow stand, about 8 trees, per WORLD_SPREAD B3)
-      if (x < 25 && y > 58 && y < 108) { if (q < .16) tree(x, y, rand() < .08 ? 'oak' : 'tree'); else if (q < .18) deco(x, y, 'bush'); else if (q < .19) deco(x, y, 'mushrooms'); continue; }
-      if (dTown < 32) { if (q < .045) tree(x, y, rand() < .07 ? 'oak' : 'tree'); else if (q < .052) deco(x, y, 'bush'); continue; }
-      if (q < .022) tree(x, y, rand() < .05 ? 'oak' : 'tree'); else if (q < .028) deco(x, y, 'bush'); else if (q < .031) deco(x, y, 'boulder');
-    }
-    // the lone yew, out in the far south-east corner
-    tree(116, 115, 'yew'); free(114, 117, 'boulder'); free(118, 113, 'boulder');
-    // --- foraging ---
-    const forage = (x, y, t) => { const [a, b] = spot(x, y); deco(a, b, t); };
-    [[45, 56, 'berrybush'], [74, 55, 'berrybush'], [47, 28, 'berrybush'], [76, 28, 'berrybush'], [15, 64, 'mushrooms'], [20, 76, 'mushrooms'], [12, 92, 'mushrooms'],
-      [31, 36, 'herbpatch'], [21, 52, 'herbpatch'], [32, 66, 'herbpatch'], [84, 55, 'nutbush'], [90, 60, 'nutbush'], [80, 68, 'nutbush'],
-      [48, 76, 'flowerpatch'], [52, 86, 'flowerpatch'], [74, 96, 'flowerpatch'], [56, 104, 'crabtree'], [69, 107, 'crabtree']].forEach(([x, y, t]) => forage(x, y, t));
-    // --- the lie of the land: gentle hills, flat in town, by the water and round the camps ---
-    {
-      const CW = W + 1, ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-      const h2 = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
-      const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = ss(0, 1, x - i), v = ss(0, 1, y - j);
-        return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; };
-      const fbm = (x, y) => vn(x / 21 + 9.1, y / 21 + 1.7) * .58 + vn(x / 10 + 5, y / 10 + 8) * .29 + vn(x / 4.7, y / 4.7 + 3) * .13;
-      const dist = src => { const d = new Float32Array(W * H).fill(99), q = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (src(x, y)) { d[idx(x, y)] = 0; q.push(idx(x, y)); }
-        for (let h = 0; h < q.length; h++) { const c = q[h], cx = c % W, cy = (c / W) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + a, ny = cy + b; if (!inb(nx, ny)) continue; const n = idx(nx, ny); if (d[n] > d[c] + 1) { d[n] = d[c] + 1; q.push(n); } } }
-        return d; };
-      const dWater = dist((x, y) => { const t = get(x, y); return t === T.WATER || t === T.SAND || t === T.BRIDGE; });
-      const inB = new Uint8Array(W * H); for (const b of buildings) for (const i of b.tiles) inB[i] = 1;
-      const dBuild = dist((x, y) => inB[idx(x, y)]);
-      const at = (d, i, j) => Math.min(d[idx(Math.max(0, Math.min(W - 1, i - 1)), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.min(W - 1, i), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.max(0, Math.min(W - 1, i - 1)), Math.min(H - 1, j))], d[idx(Math.min(W - 1, i), Math.min(H - 1, j))]);
-      const PLAT = [[100, 38, 7, 1.1], [85, 22, 5, 1.4], [71, 85, 4], [16, 115, 6, 1.8], [62, 101, 7, .4], [114, 82, 3, .8], [116, 115, 3]];
-      const raw = (i, j) => { const f = fbm(i, j), hill = .35 + Math.pow(Math.max(0, f - .2) / .8, 1.25) * 4.2;
-        return hill * ss(1, 4.5, at(dWater, i, j)) * ss(2, 5.5, at(dBuild, i, j)) * ss(7, 15, Math.hypot(i - 60, j - 42)); };
-      const pv = PLAT.map(([x, y, r, h]) => h != null ? h : raw(x, y));
-      for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) {
-        let e = raw(i, j);
-        PLAT.forEach(([x, y, r], k) => { const w = 1 - ss(r, r + 5, Math.hypot(i - .5 - x, j - .5 - y)); if (w > 0) e += (pv[k] - e) * w * ss(.5, 3, at(dWater, i, j)); });
-        elev[j * CW + i] = e;
-      }
-    }
-    relaxSlopes(W + 1);
-    { const CW = W + 1, n = new Uint8Array(CW * (H + 1));
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = objs[idx(x, y)]; if (!o || o.t !== 'rock' || ter[idx(x, y)] !== T.ROCKY) continue; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) n[(y + b) * CW + x + a]++; }
-      for (let i = 0; i < n.length; i++) if (n[i]) elev[i] += Math.min(1.3, .45 + n[i] * .25); }
-    makeMini(W);
+    makeWorldMini();
   }
-
+  // the minimap and world map picture: one pixel a tile, the biome's colour, shaded by the slope of the ground
+  function makeWorldMini() {
+    mini = document.createElement('canvas'); mini.width = W; mini.height = H;
+    const g = mini.getContext('2d'), im = g.createImageData(W, H), d = im.data, CW = W + 1;
+    const pal = WD.meta.biomes.map(b => { const v = parseInt(b.col.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = idx(x, y), o = c * 4; let col;
+      if (ter[c] === T.WATER) { const e = elev[y * CW + x]; col = e > -1 ? [64, 120, 170] : [42, 88, 140]; }
+      else if (ter[c] === T.BRIDGE) col = [139, 98, 56];
+      else { const sl = (elev[y * CW + x] - elev[(y + 1) * CW + x + 1]) * .9, k = 1 + Math.max(-.35, Math.min(.35, sl)); col = pal[biome[c] - 1].map(v => v * k); }
+      d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    // the tutorial island, drawn in from its own map: the world plan's rough outline of it goes under the sea first
+    if (WD.isle) {
+      const { w, h } = WD.isle.meta, [ax, ay] = ISLE_AT, PW = WD.meta.W, n = PW * WD.meta.H, landP = WD.bin.subarray(n, 2 * n), eh = WD.meta.lands.findIndex(l => l.id === 'EH') + 1;
+      g.fillStyle = 'rgb(42,88,140)';
+      for (let y = ay - 40; y < ay + h + 40; y++) for (let x = ax - 40; x < ax + w + 40; x++) if (inb(x, y) && landP[Math.floor(y / WORLD_TPP) * PW + Math.floor(x / WORLD_TPP)] === eh) g.fillRect(x, y, 1, 1);
+      g.drawImage(WD.isle.img, ax, ay);
+    }
+  }
+  // where the tutorial island's map is drawn on the world (its top-left corner): over the world plan's Emberhollow Isle
+  const ISLE_AT = [1503, 1799];
   function relaxSlopes(LW) {
       const CW = W + 1, RH = H + 1, SLOPE = .36, D = SLOPE * Math.SQRT2, e = elev;
       const fixed = new Uint8Array(CW * RH); for (let i = 0; i < e.length; i++) if (e[i] < .02) fixed[i] = 1;
@@ -1189,12 +1149,15 @@ const World = (() => {
 
   // Breadth-first search. Returns the list of steps to the first tile where isGoal is true.
   // If the goal can't be reached and (tx,ty) is given, walks as close to it as possible instead.
-  const stamp = new Uint32Array(W * H), prev = new Int32Array(W * H), queue = new Int32Array(W * H);
+  // (on the world the search's working arrays cover only a box round the start, as it never goes further than lim)
+  const BOX = 2 * 200 + 3, BIG = MAINLAND;
+  const stamp = new Uint32Array(BIG ? BOX * BOX : W * H), prev = new Int32Array(BIG ? BOX * BOX : W * H), queue = new Int32Array(BIG ? BOX * BOX : W * H);
   let gen = 0;
   const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
   // (gates: a closed gate is no bar, for townsfolk who open it as they come to it)
   function findPath(sx, sy, isGoal, tx, ty, gates, lim = 70) {
     const blocked = gates ? (x, y) => blockedAt(x, y) && !(objs[idx(x, y)] && objs[idx(x, y)].t === 'gate') : blockedAt;
+    if (BIG) return findPathBox(sx, sy, isGoal, tx, ty, blocked, Math.min(lim, 199));
     gen++; let h = 0, t = 0, found = -1, best = -1, bestD = 1e9;
     const s = idx(sx, sy); stamp[s] = gen; queue[t++] = s;
     while (h < t) {
@@ -1214,6 +1177,30 @@ const World = (() => {
     if (found < 0) { if (tx === undefined || best < 0) return null; found = best; }
     const path = [];
     for (let c = found; c !== s; c = prev[c]) path.push([c % W, (c / W) | 0]);
+    return straighten(sx, sy, path.reverse(), blocked);
+  }
+  // the same search, on the world: cells are numbered within the box round the start
+  function findPathBox(sx, sy, isGoal, tx, ty, blocked, lim) {
+    const ox = sx - lim - 1, oy = sy - lim - 1, BW = 2 * lim + 3, li = (x, y) => (y - oy) * BW + (x - ox);
+    gen++; let h = 0, t = 0, found = -1, best = -1, bestD = 1e9;
+    const s = li(sx, sy); stamp[s] = gen; queue[t++] = s;
+    while (h < t) {
+      const c = queue[h++], cx = c % BW + ox, cy = ((c / BW) | 0) + oy;
+      if (isGoal(cx, cy)) { found = c; break; }
+      if (tx !== undefined) { const d = Math.abs(cx - tx) + Math.abs(cy - ty); if (d < bestD) { bestD = d; best = c; } }
+      if (Math.abs(cx - sx) > lim || Math.abs(cy - sy) > lim) continue;
+      for (let i = 0; i < 8; i++) {
+        const dx = DIRS[i][0], dy = DIRS[i][1], nx = cx + dx, ny = cy + dy;
+        if (!inb(nx, ny)) continue;
+        const nn = li(nx, ny);
+        if (stamp[nn] === gen || blocked(nx, ny)) continue;
+        if (dx && dy && (blocked(cx + dx, cy) || blocked(cx, cy + dy))) continue;
+        stamp[nn] = gen; prev[nn] = c; queue[t++] = nn;
+      }
+    }
+    if (found < 0) { if (tx === undefined || best < 0) return null; found = best; }
+    const path = [];
+    for (let c = found; c !== s; c = prev[c]) path.push([c % BW + ox, ((c / BW) | 0) + oy]);
     return straighten(sx, sy, path.reverse(), blocked);
   }
   // The search above finds a shortest route but a crooked one (all the slanting steps first, then the straight ones).
@@ -1246,7 +1233,7 @@ const World = (() => {
   }
 
   const REGIONS = MAINLAND ? {
-    surface: { x: 0, y: 0, w: W, h: H, name: 'The Southreach', labels: [['Larkford Harbour', 60, 2], ['Larkford', 60, 28], ['River Lark', 20, 30], ['Larkford Quarry', 100, 29], ['Goblin camp', 85, 15], ['The Greywood', 15, 70], ['Reedwater', 39, 84], ['Old Ruins', 16, 107], ['Ashby', 62, 93], ['Bandit camp', 71, 79], ['Glimmer Mere', 100, 74], ['Lone yew', 116, 109]] },
+    surface: { x: 0, y: 0, w: W, h: H, name: 'The Southreach', labels: [['Southreach Harbour', PIER[0], PIER[1] - 8]] },
   } : {
     surface: { x: 0, y: 0, w: 118, h: 158, name: 'Tutorial Island', labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Old Watchtower', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Empty Camp', 22, 69], ['Mirror Lake', 58, 78], ['Pondside Course', 32, 21], ['Allotments', 76, 36], ['Dock', 106, 44],
       ['Kettleby', 60, 107], ['Reedmere', 20, 103], ['Gloomdell', 15, 121], ['Tor Quarry', 20, 133], ['Pastures', 62, 149], ["Gazer's Knoll", 92, 100], ['Sandkilns', 95, 120], ['Pearl Bay', 112, 131]] },
@@ -1255,5 +1242,5 @@ const World = (() => {
     grotto: { x: 164, y: 135, w: 32, h: 22, name: 'Glowworm Grotto', labels: [['Glowworm Grotto', 178, 138], ['Still Pool', 190, 147]] },
     depths: { x: 147, y: 12, w: 46, h: 122, name: 'The Depths', labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63], ['Main Cavern', 154, 98], ['Crystal Gallery', 182, 98], ['Sump Cavern', 182, 116]] },
   };
-  return { INN_UP, land: LAND, LW, SPAWN, bunting: MAINLAND ? [] : [[54, 45, 59, 45], [54, 48, 59, 48], [54, 45, 54, 48], [59, 45, 59, 48]], W, H, T, build, get, obj, blocked, findPath, setSea: f => { sea = f; }, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
+  return { INN_UP, land: LAND, LW, SPAWN, PIER, ready, biome, groundOf, get biomes() { return biomeList; }, get worldMeta() { return WD && WD.meta; }, get isleMap() { return WD && WD.isle ? { at: ISLE_AT, ...WD.isle.meta } : null; }, bunting: MAINLAND ? [] : [[54, 45, 59, 45], [54, 48, 59, 48], [54, 45, 54, 48], [59, 45, 59, 48]], W, H, T, build, get, obj, blocked, findPath, setSea: f => { sea = f; }, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
 })();

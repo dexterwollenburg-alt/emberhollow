@@ -703,7 +703,7 @@ function mobAttack(m, mul = 1, acc = 1, scale = 1) {
 }
 function die() {
   const pit = World.land === 'island' && inPit(P.x, P.y);
-  msg(pit ? 'The rats get the better of you! You come round at the pit gate, with everything you had. In the practice pit nothing is ever lost.' : World.land === 'island' ? 'Oh dear, you have been knocked out! You wake up back in the village.' : 'Oh dear, you have been knocked out! You wake up in Larkford square.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
+  msg(pit ? 'The rats get the better of you! You come round at the pit gate, with everything you had. In the practice pit nothing is ever lost.' : World.land === 'island' ? 'Oh dear, you have been knocked out! You wake up back in the village.' : 'Oh dear, you have been knocked out! You wake up by the harbour.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
   if (pit) teleport(PIT.gate[0], PIT.gate[1]); else teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2; P.roll = null; P.lift = null; P.agilBase = null; P._onRope = null; Combat.focus = null; Combat.lock = null; Combat.bolts = [];
   for (const m of G.mobs) m.target = false;
   UI.closeModal(); UI.dirty = true;
@@ -914,7 +914,7 @@ const isCookedFood = id => !!(ITEMS[id] && ITEMS[id].heal && RECIPES.some(r => r
 const GRAD_NEED = [[isCookedFood, 'something cooked to eat'], [id => id === 'bronze_bar', 'a bronze bar'], [id => id === 'logs', 'some logs']];
 function harbourTalk() {
   const N = 'Harbourmaster Quint', left = islandTasks().filter(x => !x[1]), g = P.quests.grad || 0;
-  if (g === 3 && graduated()) UI.talk(N, ['The ship to the mainland is ready whenever you are. Choose Sail to the mainland and I will take you across to Larkford.', 'You can sail back here whenever you like, from the harbour there.']);
+  if (g === 3 && graduated()) UI.talk(N, ['The ship to the mainland is ready whenever you are. Choose Sail to the mainland and I will take you across to the Southreach.', 'You can sail back here whenever you like, from the harbour there.']);
   else if (g === 3 || (P.flags.signedOff && !graduated())) UI.talk(N, ['You are signed off, sash and all. The ship to the mainland is ready, but I only take those who have finished every lesson on the island.', `You have ${lessonsLeft()} left. Your Quests tab lists them.`]);
   else if (left.length && !P.flags.signedOff) UI.talk(N, ['Off the island? Not yet, friend. Everyone finishes the task board in the square first.', 'You still have to do: ' + left.map(x => x[0].replace(/ \(.*\)/, '')).join('; ') + '.']);
   else if (g === 0) UI.talk(N, ['Let me see your list... every box ticked. Well done.', "One last thing before I sign you off: the Islander's trial. The mainland is not as kind as this place.",
@@ -1674,7 +1674,7 @@ function leaveIsland() {
   P.inv = new Array(INV_SIZE).fill(null); P.bank = []; P.equip = {}; P.ammo = 0;
   let i = 0; P.inv[i++] = { id: 'coins', n: 525 };
   for (const [id, n] of kit) { if (i < INV_SIZE) P.inv[i++] = { id, n }; else P.bank.push({ id, n }); }
-  const say = ['You step off Tutorial Island. Everything you gathered there stays behind: you set out with the starter kit and 525 coins.', 'From here on, everything counts. Larkford is just south of the harbour.'];
+  const say = ['You step off Tutorial Island. Everything you gathered there stays behind: you set out with the starter kit and 525 coins.', 'From here on, everything counts. The whole of the mainland lies open before you.'];
   say.forEach(m => questMsg(m)); P.flags.arriveSay = say; // (said again when you land: the crossing reloads the page)
   UI.dirty = true; if (!G.fast) Sfx.play('level');
 }
@@ -1702,7 +1702,7 @@ function sailToMainland() {
   const N = 'Harbourmaster Quint';
   if (!graduated()) { UI.talk(N, [`Not yet, friend. You have ${lessonsLeft()} left on the island. Your Quests tab lists them.`]); return; }
   const first = !P.flags.leftIsland;
-  UI.talk(N, first ? ['All aboard for Larkford. Mind: what you gathered on the island stays here. You take the starter kit and some coins.', 'Hold on to the rail.'] : ['Back to Larkford? Hop in.'],
+  UI.talk(N, first ? ['All aboard for the Southreach. Mind: what you gathered on the island stays here. You take the starter kit and some coins.', 'Hold on to the rail.'] : ['Back to the Southreach? Hop in.'],
     () => { if (!P.flags.leftIsland) leaveIsland(); goToLand('mainland', MAIN_PIER[0], MAIN_PIER[1]); });
 }
 
