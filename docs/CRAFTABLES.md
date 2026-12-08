@@ -487,12 +487,14 @@ New, mapped from OSRS's pyre logs:
 
 | Lvl | Item | Inputs | XP | Status | Feeds |
 |---|---|---|---|---|---|
-| 5 | Pyre logs | logs + tallow (Candlemaking) | 50.5 on burning | 🔜⚙️ | Burn with bones: Prayer xp as if offered at an altar |
-| 20 | Oak pyre logs | oak logs + tallow | 70 | 🔜 | |
-| 35 | Willow pyre logs | willow logs + tallow | 100 | 🔜 | |
-| 50 | Maple pyre logs | maple logs + tallow | 175 | 🔜 | |
-| 65 | Yew pyre logs | yew logs + tallow | 225 | 🔜 | |
-| 1 | Torch | logs + tallow | 0 | 🔜 | a light for caves, burns out |
+| 5 | Pyre logs | logs + tallow (Candlemaking) | 50.5 on burning | ✅ | Burn with bones: Prayer xp as if offered at an altar |
+| 20 | Oak pyre logs | oak logs + tallow | 70 | ✅ | |
+| 35 | Willow pyre logs | willow logs + tallow | 100 | ✅ | |
+| 50 | Maple pyre logs | maple logs + tallow | 175 | ✅ | |
+| 65 | Yew pyre logs | yew logs + tallow | 225 | ✅ | |
+| 1 | Torch | logs + tallow | 0 | ✅ | a light for caves, burns out |
+
+Done: pyre logs and torches (2 per log) are made at the rendering pot. Tap pyre logs and pick Light-pyre: one bone (big bones first) burns for twice its bury xp, plus the Firemaking xp. Torches are the last light tried and burn down like candles.
 
 ---
 
@@ -503,9 +505,11 @@ OSRS Prayer makes nothing itself. The craftable side, mapped:
 |---|---|---|---|---|
 | 1 / 55 | Altar candle, beeswax candle | (Candlemaking ✅) | ✅ | — |
 | 16 | Silver sigil | jeweller's bench (§5c); blessed at an altar (Prayer 16) for +bonus | ✅ | holy symbol |
-| 5–65 | Pyre logs | Firemaking (§6) | 🔜 | pyre logs |
-| — | Bone dust | bones + pestle; scattered for half bury xp, and a Farming compost | 🔜 | bonemeal |
+| 5–65 | Pyre logs | Firemaking (§6) | ✅ | pyre logs |
+| — | Bone dust | bones + pestle; scattered for half bury xp, and a Farming compost | ✅ | bonemeal |
 | 30s+ | Boar / salamander / elk / wyrm bones | drops | 🗺️ | bones tiers |
+
+Done: bone dust at the mixing bench (bones → 1, big bones → 3); Scatter gives 2.25 xp each, and it goes into rich compost.
 
 ---
 
@@ -517,17 +521,19 @@ Craftables (runic workbench):
 
 | Lvl | Item | Inputs | XP | Status | OSRS item |
 |---|---|---|---|---|---|
-| 1–14 | Gale/spirit/tide/stone/ember circlet | silver circlet + 1 matching rune, at that altar | 25–37.5 | 🔜 | air–fire tiaras |
-| 27/44 | Storm/weave circlet | gold circlet + rune | 45/52.5 | 🔜 | cosmic/nature tiara |
+| 1–14 | Gale/spirit/tide/stone/ember circlet | silver circlet + 1 matching rune, at that altar | 25–37.5 | ✅ | air–fire tiaras |
+| 27/44 | Storm/weave circlet | gold circlet + rune | 45/52.5 | ✅ | cosmic/nature tiara |
 | 30 | Staff of gales | oak staff + 30 gale + sapphire | 75 | ✅ | air battlestaff |
 | 40 | Staff of embers | oak staff + 30 ember + ruby | 100 | ✅ | fire battlestaff |
-| 34 | Staff of tides | oak staff + 30 tide + pearl | 85 | 🔜 | water battlestaff |
-| 37 | Staff of stones | oak staff + 30 stone + jade | 90 | 🔜 | earth battlestaff |
-| 54 | Storm orb staff | maple staff (Fletching, new 45) + glass orb + 20 storm | 112.5 | 🔜 | (orb battlestaves) |
-| 62 | Weave orb staff | maple staff + glass orb + 20 weave | 125 | 🔜 | |
+| 34 | Staff of tides | oak staff + 30 tide + pearl | 85 | ✅ | water battlestaff |
+| 37 | Staff of stones | oak staff + 30 stone + jade | 90 | ✅ | earth battlestaff |
+| 54 | Storm orb staff | maple staff (Fletching, new 45) + glass orb + 20 storm | 112.5 | ✅ | (orb battlestaves) |
+| 62 | Weave orb staff | maple staff + glass orb + 20 weave | 125 | ✅ | |
 
 A worn circlet gives +1 rune now and then at its altar. (OSRS tiaras open the altar instead: our altars are open
 already.) New in Fletching for the orb staves: **maple staff** at 45 (maple logs, 45 xp).
+
+Done: carry a plain circlet and the matching rune to an altar and pick Bind-circlet. Wearing a bound circlet while binding gives about one rune more for every 8 essence. Maple staff (Fletching 45) is in, and so are the tide and stone staves and the storm and weave orb staves.
 
 ---
 
@@ -536,16 +542,18 @@ Traps ✅: snare (Fletching 3), box trap (Woodworking 24). Gear and kit mapped f
 
 | Lvl | Item | Made by | Status | OSRS item |
 |---|---|---|---|---|
-| 12 | Noose pole | Woodworking (§5e) | 🔜⚙️ (tracking) | noose wand |
-| 14 | Teasing stick | Woodworking | 🔜⚙️ (pit traps, Hunter 50) | teasing stick |
-| 16 | Specimen jar | Glassblowing (§5d) | 🔜⚙️ (bug catching) | jar |
-| 24 | Bug net | Weaving (§5f) | 🔜⚙️ | butterfly net |
-| 26 | Fox-fur cloak | Leatherworking (§5a) | 🔜 | camouflage gear |
-| 33 | Badger-fur gloves | Leatherworking | 🔜 | gloves of silence |
-| 45 | Cinderscale set | Leatherworking | 🔜 | snakeskin / hunter gear |
-| — | Fur pouch | Leatherworking: 4 fox fur, then + 3 badger fur | 🔜 | fur pouches (carry extra) |
+| 12 | Noose pole | Woodworking (§5e) | ✅ made, ⚙️ use later | noose wand |
+| 14 | Teasing stick | Woodworking | ✅ made, ⚙️ pit traps later | teasing stick |
+| 16 | Specimen jar | Glassblowing (§5d) | ✅ made, ⚙️ bug catching later | jar |
+| 24 | Bug net | Weaving (§5f) | ✅ made, ⚙️ later | butterfly net |
+| 26 | Fox-fur cloak | Leatherworking (§5a) | ✅ | camouflage gear |
+| 33 | Badger-fur gloves | Leatherworking | ✅ | gloves of silence |
+| 45 | Cinderscale set | Leatherworking | ✅ | snakeskin / hunter gear |
+| — | Fur pouch | Leatherworking: 4 fox fur, then + 3 badger fur | ⚙️ later (needs extra carry space) | fur pouches (carry extra) |
 
 Bug catching (net + jar, a Hunter 15–60 strand like OSRS butterflies) would be new game code; the gear can come first.
+
+Done: all the gear is made (in the earlier batches). Using it (tracking, pit traps, bug catching, fur pouches) is new game code for later.
 
 ---
 
@@ -579,14 +587,16 @@ OSRS Farming's made items, mapped:
 
 | Item | Made at | Status | OSRS item |
 |---|---|---|---|
-| Compost | compost bin: 15 seaweed/berries/mushrooms | 🔜⚙️ | compost |
-| Rich compost | compost bin: bone dust + bird's nest + compost | 🔜⚙️ | supercompost |
+| Compost | compost heap: 3 berries, seaweed or wild mushrooms | ✅ | compost |
+| Rich compost | compost heap: compost + 2 bone dust + bird's nest (Farming 25) | ✅ | supercompost |
 | Plant pot + sapling | Pottery plant pot + soil + seed | 🔜⚙️ (tree patches, Farming 15+) | plant pot / seedling |
-| Sack / basket of produce | Weaving sack / Woodworking basket | 🔜 | sacks, baskets |
-| Scarecrow | Woodworking: 2 logs + straw (barley) + a wool cap | 🔜 | scarecrow |
+| Sack / basket of produce | Weaving sack / Woodworking basket | ✅ made, ⚙️ filling later | sacks, baskets |
+| Scarecrow | Woodworking 23: 2 logs + 3 barley + a wool cap | ✅ (a yard piece) | scarecrow |
 
 **Optional:** an allotment ladder (potato 1, onion 5, cabbage 7, sweetcorn 20) would open OSRS's potato and
 onion dishes in Cooking. It is not in this plan unless you want it.
+
+Done: the compost heaps on the farm are now make stations. Carry compost when you plant and it is dug in: +2 harvests, or +4 for rich compost. Saplings in plant pots wait for tree patches.
 
 ---
 

@@ -504,3 +504,108 @@ const FURN_ROOM = {}, YARD_LOOK = {};
   const base = makeTab;
   makeTab = function (r) { return FURN_ROOM[r.out[0]] || base(r); };
 }
+// ---------- Batch 9: Runecraft, Firemaking, Prayer, Farming, Hunter ----------
+// Runecraft: circlets bound at an altar. Wear one while binding there and the altar now and then gives a rune more.
+const CIRCLETS = [['gale', 'silver', 1, 25], ['spirit', 'silver', 2, 27.5], ['tide', 'silver', 5, 30], ['stone', 'silver', 9, 32.5], ['ember', 'silver', 14, 35], ['storm', 'gold', 27, 45], ['weave', 'gold', 44, 52.5]];
+CIRCLETS.forEach(([k, metal, l, xp]) => {
+  const R = RC[k], base = ITEMS[metal + '_circlet'];
+  def(k + '_circlet', R.name + ' circlet', ['circlet', base.icon[1], R.col], base.value + 40 + l * 4, { equip: Object.assign({}, base.equip), rcCirclet: k,
+    desc: `A ${metal} circlet bound with the ${R.name.toLowerCase()} sign. Wear it while you bind ${R.name.toLowerCase()} runes and the altar now and then gives you one more.` });
+});
+XOBJ.runealtar.more = (o, out, name) => {
+  const C = CIRCLETS.find(c => c[0] === o.k); if (!C) return;
+  if (!invCount(C[1] + '_circlet')) return;
+  out.push({ label: 'Bind-circlet', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'circlet' }) });
+};
+{
+  const baseUse = XOBJ.runealtar.use;
+  XOBJ.runealtar.use = (o, g) => {
+    if (!(g && g.opt === 'circlet')) return baseUse(o, g);
+    const [k, metal, l, xp] = CIRCLETS.find(c => c[0] === o.k), R = RC[k];
+    if (lvl('runecraft') < l) { msg(`You need a Runecrafting level of ${l} to bind a ${R.name.toLowerCase()} circlet.`); return; }
+    if (!invCount(metal + '_circlet')) { msg(`You need a ${metal} circlet.`); return; }
+    if (!invCount(R.rune)) { msg(`You need a ${R.name.toLowerCase()} rune to bind into the circlet.`); return; }
+    face(P, o.x, o.y); removeItem(metal + '_circlet', 1); removeItem(R.rune, 1); giveItem(k + '_circlet');
+    addXp('runecraft', xp); Sfx.play('zap'); fx(o.x, o.y, 'level', 16, R.col); maybeMote('runecraft', xp);
+    msg(`You bind the ${R.name.toLowerCase()} sign into the circlet.`, 'dim'); UI.dirty = true;
+  };
+  const baseBind = XACT.bind;
+  XACT.bind = a => {
+    const n = invCount('rune_essence'), R = RC[a.obj.k], head = P.equip.head && ITEMS[P.equip.head];
+    baseBind(a);
+    if (P.action || !n || invCount('rune_essence') || !head || head.rcCirclet !== a.obj.k) return;
+    const extra = Math.floor(n / 8) + (Math.random() < (n % 8) / 8 ? 1 : 0);
+    if (extra) { giveItem(R.rune, extra); msg(`Your circlet hums: ${extra} more ${R.name.toLowerCase()} rune${extra > 1 ? 's' : ''}.`, 'dim'); }
+  };
+}
+// Runecraft: two more charged staves, and orb staves on a new maple staff (Fletching 45)
+def('maple_staff', 'Maple staff', ['oak_staff', '#d8a860'], 120, { equip: { slot: 'weapon', atk: 3, str: 1, mag: 8, req: { magic: 15 } }, staff: true, col: '#d8a860', desc: 'A long pale maple staff. An orb would sit well on top of it.' });
+RECIPES.push({ id: 'fletch_maple_staff', station: 'fletch', skill: 'fletching', lvl: 45, xp: 45, in: [['maple_logs', 1]], out: ['maple_staff', 1], ticks: 3, verb: 'carve' });
+[['tide_staff', 'Staff of tides', 'tide', 34, 85, [['oak_staff', 1], ['tide_rune', 30], ['pearl', 1]], { atk: 3, str: 2, mag: 11, req: { magic: 25 } }, 800, 'Cool and damp. While you hold it, you never run out of tide runes.'],
+ ['stone_staff', 'Staff of stones', 'stone', 37, 90, [['oak_staff', 1], ['stone_rune', 30], ['jade', 1]], { atk: 4, str: 3, mag: 11, req: { magic: 28 } }, 900, 'Heavy as a rock. While you hold it, you never run out of stone runes.'],
+ ['storm_orb_staff', 'Storm orb staff', 'storm', 54, 112.5, [['maple_staff', 1], ['glass_orb', 1], ['storm_rune', 20]], { atk: 4, str: 3, mag: 15, req: { magic: 40 } }, 1500, 'A glass orb with a storm caught inside. You never run out of storm runes while you hold it.'],
+ ['weave_orb_staff', 'Weave orb staff', 'weave', 62, 125, [['maple_staff', 1], ['glass_orb', 1], ['weave_rune', 20]], { atk: 5, str: 3, mag: 17, req: { magic: 45 } }, 2000, 'Threads of light wind round the orb. You never run out of weave runes while you hold it.']]
+  .forEach(([id, name, k, l, xp, inp, eq, v, desc]) => {
+    const col = RC[k].col;
+    def(id, name, ['gale_staff', col], v, { equip: Object.assign({ slot: 'weapon' }, eq), staff: true, rune: k + '_rune', col, desc });
+    RECIPES.push({ id: 'craft_' + id, station: 'workbench', skill: 'runecraft', lvl: l, xp, in: inp, out: [id, 1], verb: 'charge', ticks: 4 });
+  });
+// Firemaking: pyre logs (logs rubbed with tallow) burn a bone for Prayer, as if offered at an altar; torches light caves
+const PYRE = [['pyre_logs', 'Pyre logs', 'logs', 5, 50.5, '#c9965a'], ['oak_pyre_logs', 'Oak pyre logs', 'oak_logs', 20, 70, '#a8733a'], ['willow_pyre_logs', 'Willow pyre logs', 'willow_logs', 35, 100, '#c0a060'],
+  ['maple_pyre_logs', 'Maple pyre logs', 'maple_logs', 50, 175, '#d8a860'], ['yew_pyre_logs', 'Yew pyre logs', 'yew_logs', 65, 225, '#7a4a2a']];
+PYRE.forEach(([id, name, log, l, xp, col]) => {
+  def(id, name, ['pyrelogs', col], 20 + l * 3, { pyre: [l, xp], desc: `Logs rubbed with tallow. Light them with bones in your pack and the bones burn for Prayer xp, as at an altar. Needs Firemaking ${l}.` });
+  RECIPES.push({ id: 'pyre_' + id, station: 'tallowpot', skill: 'firemaking', lvl: l, xp: 0, in: [[log, 1], ['tallow', 1]], out: [id, 1], ticks: 2, verb: 'rub' });
+});
+def('torch', 'Torch', ['torch', '#e8a040'], 6, { desc: 'A stick wrapped in tallow-soaked rag. A light for caves, but it burns down.' });
+RECIPES.push({ id: 'pyre_torch', station: 'tallowpot', skill: 'firemaking', lvl: 1, xp: 0, in: [['logs', 1], ['tallow', 1]], out: ['torch', 2], ticks: 2, verb: 'wrap' });
+LIGHTS.push('torch');
+const pyreBone = () => ['big_bones', 'bones'].find(id => invCount(id));
+XINV.push((s, i, out, nm) => { if (ITEMS[s.id].pyre) out.push({ label: 'Light-pyre', ...nm, fn: () => lightPyre(s.id) }); });
+function lightPyre(id) {
+  const [l] = ITEMS[id].pyre;
+  if (!invCount('tinderbox')) { msg('You need a tinderbox to light a pyre.'); return; }
+  if (lvl('firemaking') < l) { msg(`You need a Firemaking level of ${l} to light ${ITEMS[id].name.toLowerCase()}.`); return; }
+  if (!pyreBone()) { msg('A pyre is for laying bones to rest. Bring some bones.'); return; }
+  if (!canBurn(P.x, P.y)) { msg("You can't light a pyre here."); return; }
+  clearActivity(); P.path = []; P.action = { kind: 'pyre', log: id, cd: 4 }; msg('You stack the pyre and lay the bones on it.', 'dim');
+}
+XACT.pyre = a => {
+  P.anim = G.tick; if (--a.cd > 0) return; P.action = null;
+  const bone = pyreBone(); if (!invCount(a.log) || !bone || !canBurn(P.x, P.y)) return;
+  const [, xp] = ITEMS[a.log].pyre;
+  removeItem(a.log, 1); removeItem(bone, 1);
+  const o = { x: P.x, y: P.y, t: 'fire', k: 'lit', dead: 0, lit: true, until: G.tick + 40 };
+  World.objs[World.idx(o.x, o.y)] = o; G.fires.push(o);
+  addXp('firemaking', xp); addXp('prayer', ITEMS[bone].bury * 2); Sfx.play('chime'); fx(o.x, o.y, 'spark', 16); maybeMote('firemaking', xp);
+  msg(`The pyre flares up and the ${ITEMS[bone].name.toLowerCase()} burn to ash.`, 'dim');
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) { const nx = P.x + dx, ny = P.y + dy; if (!World.blocked(nx, ny)) { face(P, nx, ny); P.x = nx; P.y = ny; P.trail.push([nx, ny]); break; } }
+};
+// Prayer: bone dust, ground with the pestle. Scatter it for a little Prayer, or dig it into compost.
+def('bone_dust', 'Bone dust', ['dust', '#e8e4d8'], 4, { scatter: 2.25, desc: 'Ground bones. Scatter it for a little Prayer xp, or mix it into rich compost.' });
+RECIPES.push({ id: 'grind_bones', station: 'mix', skill: 'prayer', lvl: 1, xp: 1, in: [['bones', 1]], out: ['bone_dust', 1], ticks: 2, tool: 'pestle', verb: 'grind' },
+  { id: 'grind_big_bones', station: 'mix', skill: 'prayer', lvl: 1, xp: 3, in: [['big_bones', 1]], out: ['bone_dust', 3], ticks: 2, tool: 'pestle', verb: 'grind' });
+MIX_ITEMS.add('bones'); MIX_ITEMS.add('big_bones');
+XINV.push((s, i, out, nm) => { if (s.id === 'bone_dust') out.push({ label: 'Scatter', ...nm, fn: () => {
+  if (P.inv[i] !== s) return; removeItem('bone_dust', 1); addXp('prayer', ITEMS.bone_dust.scatter); Sfx.play('get'); fx(P.x, P.y, 'puff', 6); msg('You scatter the bone dust on the wind.', 'dim'); UI.dirty = true; } }); });
+// Farming: compost from the compost heap. Carry some when you plant and it is dug in: the patch gives more harvests.
+def('compost', 'Compost', ['dust', '#5a4a2a'], 6, { compost: 2, desc: 'Rotted-down greenery. Carry it when you plant and it is dug in: the patch gives two more harvests.' });
+def('rich_compost', 'Rich compost', ['dust', '#3a2a18'], 20, { compost: 4, desc: 'Compost with bone dust and a bird\'s nest worked in. Dug in as you plant, the patch gives four more harvests.' });
+station('compost', 'Compost heap', 'A heap of compost, steaming gently. Throw greenery on and take compost off.', 'Compost heap - what will you rot down?');
+[['berries', 3], ['seaweed', 3], ['wild_mushroom', 3]].forEach(([id, n]) =>
+  RECIPES.push({ id: 'compost_' + id, station: 'compost', skill: 'farming', lvl: 1, xp: 4.5, in: [[id, n]], out: ['compost', 1], ticks: 3, verb: 'rot down' }));
+RECIPES.push({ id: 'compost_rich', station: 'compost', skill: 'farming', lvl: 25, xp: 8.5, in: [['compost', 1], ['bone_dust', 2], ['bird_nest', 1]], out: ['rich_compost', 1], ticks: 3, verb: 'work in' });
+{
+  const basePlant = plantTick;
+  plantTick = function (a) {
+    const k = a.obj && patchKey(a.obj), before = k && P.farm[k];
+    basePlant(a);
+    const s = k && P.farm[k]; if (!s || s === before) return;
+    const c = ['rich_compost', 'compost'].find(id => invCount(id)); if (!c) return;
+    removeItem(c, 1); s.left += ITEMS[c].compost; msg(`You dig in the ${ITEMS[c].name.toLowerCase()}: the patch will give more.`, 'dim');
+  };
+}
+// Farming: a scarecrow for the building yard (Woodworking)
+def('f_scarecrow', 'Scarecrow', ['scarecrow', '#c8a050'], 0, { desc: 'Sticks, straw and an old cap. Set it down in the building yard.' });
+RECIPES.push({ id: 'wood_scarecrow', station: 'workbench', skill: 'woodworking', lvl: 23, xp: 25, in: [['logs', 2], ['barley', 3], ['wool_cap', 1]], out: ['f_scarecrow', 1], tool: 'knife', ticks: 4, verb: 'make' });
+PIECES.f_scarecrow = { verb: null }; YARD_LOOK.f_scarecrow = ['scarecrow', '#c8a050', '#8a5a2b'];
