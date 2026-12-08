@@ -660,7 +660,7 @@ Object.assign(OBJ_DESC, { hopbasket: 'A wicker basket heaped with fresh-picked h
   ONGOING.push(() => boatTier() && { on: owns('cargo'), title: 'Sea chart', small: `${Object.keys(charts()).length} / ${Object.keys(CHARTS).length} charted`, text: owns('cargo') ? `Deliver your cargo crate to ${ISLES[P.flags.cargo].name}.` : 'Ask Shipwright Odell for a cargo run.' });
   ONGOING.push(() => Object.keys(museum()).length && { on: false, title: "Fenn's collection", small: `${Object.keys(museum()).length} / ${Object.keys(RELIC).length} pieces`, text: 'Clean your finds and bring them to Antiquarian Fenn.' });
   UI.skillTips = function (s) {
-    const L = lvl(s), nx = list => { const n = list.filter(x => x[0] > L).sort((a, b) => a[0] - b[0])[0]; return n ? `Next unlock at level ${n[0]}: ${n[1]}.` : 'You have unlocked everything.'; };
+    const L = lvl(s), nx = UI.nx(L);
     switch (s) {
       case 'sailing': return `Board your boat at the east dock. Salvage wrecks, chart buoys and cairns, and run cargo for Shipwright Odell. You sail ${boatTier() ? an(BOATS[boatTier()].name.toLowerCase()) : 'nothing yet'}. ` + nx([...Object.values(WRECKS).map(w => [w.lvl, w.name.toLowerCase()]), [20, 'the cutter, and the outer waters'], [40, 'the sloop, and the far reaches']]);
       case 'archaeology': return 'Excavate the Barrow Field with a spade, clean your finds at the finds bench, and give them to Antiquarian Fenn. ' + nx(Object.values(DIGS).map(d => [d.lvl, d.name.toLowerCase()]));

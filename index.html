@@ -9,6 +9,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/style.css?v=330">
+<link rel="stylesheet" href="css/hud.css?v=3">
 <script>
 // If the game never finishes loading (a broken or half-downloaded file), say so instead of sitting on "Please wait",
 // and offer a fresh download of the game's files. Your save is kept either way.
@@ -43,10 +44,10 @@ addEventListener('unhandledrejection', function (e) { if (!window.__ready) windo
     <canvas id="fx"></canvas>
     <div id="lbox"><i></i><i></i></div>
     <div id="hover"></div>
-    <div id="mapwrap"><canvas id="minimap" width="150" height="150"></canvas><button id="compass" title="Turn the camera back to north (drag the ground to turn)"><i>N</i></button><button id="viewbtn" title="View (tap to change)">Iso</button><button id="mapbtn" title="World map">Map</button></div><div id="xhair"></div>
+    <div id="mapwrap"><canvas id="minimap" width="150" height="150"></canvas><button id="compass" title="Turn the camera back to north (drag the ground to turn)"><i>N</i></button><button id="viewbtn" title="View (tap to change)">Iso</button><button id="mapbtn" title="World map"></button>
+      <div id="orb" class="orb" title="Health"></div><button id="prayorb" class="orb" title="Prayer points: glows while a prayer is on. Tap for the Prayer tab"></button><div id="runorb" class="orb" title="Run energy: running uses it up; walk or stand still to get it back"></div></div><div id="xhair"></div>
     <div id="xpdrops"><button id="xpctr" class="idle" title="XP counter: tap to switch between total XP, your last skill, and hidden"></button></div>
-    <div id="topbar"><button id="chattog" title="Show or fold away the chat (Enter)">Chat<i></i></button><div id="orb" title="Health"></div><div id="runorb" title="Run energy: running uses it up; walk or stand still to get it back"></div><button id="prayorb" title="Prayer points: glows while a prayer is on. Tap for the Prayer tab"></button></div>
-    <div id="chat"></div>
+    <div id="chatwrap"><div id="chat"></div><div id="chatbar"><button id="chattog" title="Show or fold away the chat (Enter)">Chat<i></i></button></div></div>
     <div id="toast"></div>
     <div id="dialog" hidden></div>
     <div id="modal" hidden></div>
@@ -65,9 +66,9 @@ addEventListener('unhandledrejection', function (e) { if (!window.__ready) windo
   <button id="paneltog" title="Inventory and menus"></button>
   <div id="side">
     <div id="status"></div>
-    <div id="tabs"></div>
     <div id="panel"></div>
   </div>
+  <div id="tabs"></div>
 </div>
 <div id="ctx" hidden></div>
 <div id="title">
@@ -85,19 +86,19 @@ addEventListener('unhandledrejection', function (e) { if (!window.__ready) windo
 <script src="js/data.js?v=330"></script>
 <script src="js/icons24.js?v=336"></script>
 <script src="js/art.js?v=331"></script>
-<script src="js/world.js?v=339"></script>
-<script src="js/game.js?v=336"></script>
+<script src="js/world.js?v=340"></script>
+<script src="js/game.js?v=337"></script>
 <script src="js/skills.js?v=330"></script>
 <script src="js/music.js?v=330"></script>
-<script src="js/ui.js?v=330"></script>
-<script src="js/skills2.js?v=330"></script>
-<script src="js/skills3.js?v=330"></script>
-<script src="js/skills4.js?v=341"></script>
-<script src="js/links.js?v=330"></script>
+<script src="js/ui.js?v=333"></script>
+<script src="js/skills2.js?v=332"></script>
+<script src="js/skills3.js?v=331"></script>
+<script src="js/skills4.js?v=342"></script>
+<script src="js/links.js?v=331"></script>
 <script src="js/woodwork.js?v=330"></script>
-<script src="js/crafts.js?v=344"></script>
+<script src="js/crafts.js?v=345"></script>
 <script src="js/places.js?v=330"></script>
-<script src="js/handin.js?v=330"></script>
+<script src="js/handin.js?v=331"></script>
 <script src="js/combat.js?v=330"></script>
 <script src="js/main.js?v=330"></script>
 <script src="js/splash.js?v=330"></script>

@@ -384,7 +384,7 @@ Object.assign(NPCS, {
     act: [() => getTask(), () => slayShop(), () => teach('slayer'), () => UI.talk('Slayer Master Vey', [task() ? `You are on ${TASK_BY[task().id].name}: ${task().left} left.` : 'You have no task. Tap me and pick Get-task.', `You have ${slayPts()} slayer points, and ${P.flags.slayN || 0} tasks done. Every tenth task earns extra.`,
       'The tougher you are in a fight, the tougher the beasts I send you after. Goblins, then wolves and spiders, then worse.', 'A slayer helmet helps you hit your task monsters harder. It costs points, and you need some Defence to wear it.'])] },
   builder: { name: 'Builder Moss', opts: ['Learn', 'Trade', 'Saw-logs', 'Talk-to'], desc: 'Sawdust in his hair, a pencil behind his ear.',
-    act: [() => teach('builder'), () => UI.openShop('builder'), () => sawLogs(), () => UI.talk('Builder Moss', ['Saw your own planks at the sawhorse, or bring me the logs and I will do it for a few coins.', 'Nails you hammer out at the anvil, fifteen from one bronze bar. A builder who cannot make their own nails is not much of a builder.', 'On the mainland there is far more to build: tables, hearths, whole houses one day.', 'Sit on a bench or chair you made and you get your breath back a little.'])] },
+    act: [() => teach('builder'), () => UI.openShop('builder'), () => sawLogs(), () => UI.talk('Builder Moss', ['Saw your own planks at the sawhorse, or bring me the logs and I will do it for a few coins.', 'Nails you hammer out at the anvil, fifteen from one bronze bar. A builder who cannot make their own nails is not much of a builder.', 'At your crafting bench you can make bookcases, beds, chests, curtains, rugs and more. Oak and maple ones need more skill.', 'On the mainland there is far more to build: whole houses one day.', 'Sit on a bench or chair you made and you get your breath back a little.'])] },
 });
 Object.assign(OBJ_NAME, { lumber: 'Stack of planks', sawhorse: 'Sawhorse' });
 Object.assign(OBJ_DESC, { lumber: 'Planks stacked to dry, ready for building.', sawhorse: 'A trestle for sawing planks on.' });
@@ -394,12 +394,12 @@ Object.assign(OBJ_DESC, { lumber: 'Planks stacked to dry, ready for building.', 
   const tips = UI.skillTips;
   ONGOING.push(() => { const t = task(); return { on: !!t, title: 'Slayer task', small: `${slayPts()} points`, text: t ? `Kill ${t.left} more ${TASK_BY[t.id].name} (of ${t.n}).` : 'No task. Get one from Slayer Master Vey at the Practice Yard.' }; });
   UI.skillTips = function (s) {
-    const L = lvl(s), nx = list => { const n = list.filter(x => x[0] > L).sort((a, b) => a[0] - b[0])[0]; return n ? `Next unlock at level ${n[0]}: ${n[1]}.` : 'You have unlocked everything.'; };
+    const L = lvl(s), nx = UI.nx(L);
     switch (s) {
       case 'runecraft': return 'Mine rune essence at the Rune Circle, west of the mine, and bind it at a runic altar to make runes. With more skill, each essence makes more than one rune. ' + nx([...Object.values(RC).map(r => [r.lvl, r.name + ' runes']), ...Object.values(RC).flatMap(r => [1, 2].map(m => [r.step * m, `${m + 1} ${r.name.toLowerCase()} runes per essence`]))]);
       case 'hunter': return `Lay snares and box traps on open grass outside the village, wait, then check them. You can look after ${maxTraps()} trap${maxTraps() > 1 ? 's' : ''} at once. ` + nx([...Object.values(PREY).map(p => [p.lvl, p.name.toLowerCase() + 's']), [20, 'box traps, and a second trap'], [40, 'a third trap'], [60, 'a fourth trap'], [80, 'a fifth trap']]);
       case 'slayer': return 'Get a task from Slayer Master Vey at the Practice Yard, and kill the monsters she names for Slayer xp and points. ' + nx(TASKS.filter(t => t.slayer).map(t => [t.slayer, t.name]));
-      case 'construction': return 'Saw a crafting bench at the sawhorse in the building yard east of the village, set it down, then make furniture at it and place it where you like. Planks come from your own logs, nails from bronze bars at the anvil. ' + nx(Object.values(TIER).map(t => [t.lvl, t.name.toLowerCase()]));
+      case 'construction': return 'Saw a crafting bench at the sawhorse in the building yard east of the village, set it down, then make furniture at it and place it where you like. Planks come from your own logs, nails from bronze bars at the anvil. Bookcases, beds, chests, curtains, tool racks and more come in plain wood, oak and maple. ' + nx([...Object.values(TIER).map(t => [t.lvl, t.name.toLowerCase()]), ...RECIPES.filter(r => r.station === 'craftbench').map(r => [r.lvl, ITEMS[r.out[0]].name.toLowerCase()])]);
     }
     return tips.call(this, s);
   };

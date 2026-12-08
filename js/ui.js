@@ -13,17 +13,25 @@ const img = spec => `<img src="${Art.iconUrl(spec)}" alt="" draggable="false">`;
 
 const UI = {
   dirty: true, tab: 'inv', mode: null, qty: 1, shop: null, station: null, selSkill: 'attack', dlg: null, resetArmed: false, held: false, pressed: 0,
-  TABS: [['inv', 'Items'], ['skills', 'Skills'], ['equip', 'Combat'], ['pray', 'Prayer'], ['magic', 'Magic'], ['quests', 'Quests'], ['opts', 'Menu']],
+  // the tab stones, in the order they sit (two across): fighting and skills first, then your things, then magic and the menu
+  TABS: [['combat', 'Combat'], ['skills', 'Skills'], ['quests', 'Quests'], ['inv', 'Items'], ['gear', 'Gear'], ['pray', 'Prayer'], ['magic', 'Magic'], ['opts', 'Menu']],
 
   init() {
     const tabs = $('#tabs');
-    const TI = { inv: ['ui_bag'], skills: ['ui_skills'], equip: ['ui_combat'], pray: ['ui_prayer'], magic: ['ui_magic'], quests: ['ui_quests'], opts: ['ui_menu'] };
-    this.TABS.forEach(([id, name]) => { const b = el('button', 'tab', `${img(TI[id])}<span>${name}</span>`); b.title = name; b.dataset.tab = id; b.onclick = () => { this.tab = id; this.resetArmed = false; if (id !== 'inv') this.castItem = null; this.dirty = true; }; tabs.appendChild(b); });
+    const TI = { inv: ['ui_bag'], skills: ['ui_skills'], combat: ['ui_combat'], gear: ['helm', '#8b8f99'], pray: ['ui_prayer'], magic: ['ui_magic'], quests: ['ui_quests'], opts: ['ui_menu'] };
+    // a tab stone opens its panel; tapping the open one again puts the panel away
+    this.TABS.forEach(([id, name]) => { const b = el('button', 'tab', `${img(TI[id])}<span>${name}</span>`); b.title = name; b.dataset.tab = id;
+      b.onclick = e => { e.stopPropagation(); const open = !document.body.classList.contains('closed');
+        if (open && this.tab === id && !this.mode) { this.setPanel(false); return; }
+        this.tab = id; this.resetArmed = false; if (id !== 'inv') this.castItem = null; if (!open) this.setPanel(true); this.dirty = true; Sfx.play('blip'); };
+      tabs.appendChild(b); });
     document.addEventListener('pointerdown', e => { this.held = true; if (!e.target.closest('#ctx')) this.closeMenu(); }, true);
     ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { setTimeout(() => this.held = false, 0); }, true));
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') { this.closeMenu(); this.closeModal(); }
       if ((e.key === ' ' || e.key === 'Enter') && this.dlg) { e.preventDefault(); this.nextLine(); }
+      // 1-9 pick an answer, the way the old games did
+      if (this.dlg && /^[1-9]$/.test(e.key)) { const b = document.querySelectorAll('#dialog .choices button')[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } }
     });
     $('#dialog').onclick = () => this.nextLine();
     document.addEventListener('contextmenu', e => e.preventDefault());
@@ -111,14 +119,27 @@ const UI = {
     document.body.classList.toggle('chatmin', !open); localStorage.setItem('emberhollow-chat', open ? 'open' : 'min');
     $('#chattog i').textContent = ''; const c = $('#chat'); c.scrollTop = c.scrollHeight;
   },
+  // the chat box's filter stones, as in the old games: everything, or only one kind of message
+  CHATF: [['all', 'All'], ['game', 'Game'], ['quest', 'Quests'], ['lvl', 'Levels']],
+  setChatFilter(f) {
+    this.chatF = f; try { localStorage.setItem('emberhollow-chatf', f); } catch (e) { }
+    $('#chat').dataset.f = f; document.querySelectorAll('#chatbar .cf').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+    const c = $('#chat'); c.scrollTop = c.scrollHeight;
+  },
   initChat() {
+    const bar = $('#chatbar');
+    for (const [f, name] of this.CHATF) { const b = el('button', 'cf', name); b.dataset.f = f; b.onclick = e => { e.stopPropagation(); if (document.body.classList.contains('chatmin')) this.setChat(true); this.setChatFilter(f); }; bar.appendChild(b); }
+    this.setChatFilter(localStorage.getItem('emberhollow-chatf') || 'all');
     this.setChat(localStorage.getItem('emberhollow-chat') === 'open');
     $('#chattog').addEventListener('click', e => { e.stopPropagation(); this.setChat(document.body.classList.contains('chatmin')); });
     $('#chat').addEventListener('click', e => e.stopPropagation());
     document.addEventListener('keydown', e => { if (e.key === 'Enter' && !this.dlg && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) this.setChat(document.body.classList.contains('chatmin')); });
   },
   toast(skill, level) {
-    const t = $('#toast'); t.innerHTML = `${img(SKILL_ICON[skill])}<div><b>Level up!</b><br>${SKILL_NAME[skill]} is now level ${level}</div>`;
+    // in the chat box's place, with the skill's picture: what you reached, and what it opens up (tap it to put it away)
+    const t = $('#toast'), a = /^[aeiou]/i.test(SKILL_NAME[skill]) ? 'an' : 'a', un = typeof skillUnlocks === 'function' ? skillUnlocks(skill).filter(u => u[0] === level).map(u => u[1]) : [];
+    t.innerHTML = `${img(SKILL_ICON[skill])}<div><b>Congratulations, you just advanced ${a} ${SKILL_NAME[skill]} level.</b><p>Your ${SKILL_NAME[skill]} level is now ${level}.</p>${un.length ? `<small>You can now: ${un.slice(0, 4).join(', ')}${un.length > 4 ? ' and more' : ''}.</small>` : ''}</div>`;
+    if (!t.onclick) t.onclick = e => { e.stopPropagation(); t.classList.remove('show'); };
     t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
   },
   // XP drops, as in the old RuneScape: each gain rises up into the XP counter under the minimap, and the counter ticks
@@ -191,9 +212,9 @@ const UI = {
     const d = this.dlg, box = $('#dialog'); box.hidden = false; d.at = performance.now();
     d.full = String(d.lines[d.i]); d.shown = 0; const line = d.i;
     const last = d.i === d.lines.length - 1, pick = last && d.choices;
-    box.innerHTML = `<b>${d.name}</b><p></p>` + (pick ? '<div class="choices"></div>' : `<i>${!last ? 'Tap here to continue' : 'Tap here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`);
+    box.innerHTML = `<b>${d.name}</b><p></p>` + (pick ? '<div class="choices"><u>Select an option</u></div>' : `<i>${!last ? 'Tap here to continue' : 'Tap here to finish'} <em>${d.i + 1} / ${d.lines.length}</em></i>`);
     if (pick) { const c = box.querySelector('.choices');
-      d.choices.forEach(([label, fn]) => { const btn = document.createElement('button'); btn.textContent = label;
+      d.choices.forEach(([label, fn], k) => { const btn = document.createElement('button'); btn.textContent = label; btn.dataset.k = k + 1;
         btn.onclick = e => { e.stopPropagation(); if (this.dlg !== d) return; this.dlg = null; box.hidden = true; Sfx.play('blip'); fn(); }; c.appendChild(btn); }); }
     const p = box.querySelector('p'), plain = !/[<&]/.test(d.full);
     if (!plain) { d.shown = d.full.length; p.innerHTML = d.full; return; }
@@ -263,7 +284,7 @@ const UI = {
       b.onclick = () => { if (k === 'x') { this.askX = !this.askX; } else { this.qty = k; this.askX = false; } this.dirty = true; };
       bar.appendChild(b);
     }
-    body.appendChild(bar);
+    const askX = () => {
     if (this.askX) {
       const f = el('div', 'askx'), inp = el('input'), ok = el('button', 'on', 'Set');
       inp.type = 'number'; inp.min = 1; inp.inputMode = 'numeric'; inp.placeholder = 'How many?'; if (X) inp.value = X;
@@ -271,6 +292,7 @@ const UI = {
       ok.onclick = set; inp.onkeydown = e => { if (e.key === 'Enter') set(); };
       f.append(inp, ok); body.appendChild(f); setTimeout(() => inp.focus(), 0);
     }
+    };
     // the items: in a tab only that tab's; searching looks through everything
     const grid = el('div', 'grid bank'); let shown = 0;
     P.bank.forEach((b, i) => {
@@ -299,22 +321,27 @@ const UI = {
     });
     if (!shown) grid.appendChild(el('div', 'hint', q ? 'Nothing in the bank by that name.' : 'Your bank is empty.'));
     body.appendChild(grid);
-    const all = el('button', 'wide', 'Deposit whole inventory'); all.onclick = () => depositAll();
-    const worn = el('button', 'wide', 'Deposit worn items'); worn.onclick = () => depositWorn();
-    const ph = el('button', 'wide' + (P.flags.bankPh ? ' on' : ''), 'Placeholders: ' + (P.flags.bankPh ? 'On' : 'Off'));
-    ph.onclick = () => { P.flags.bankPh = !P.flags.bankPh; if (!P.flags.bankPh) P.bank = P.bank.filter(b => b.n > 0); this.dirty = true; };
-    body.append(all, worn, ph);
-    body.appendChild(el('div', 'hint', 'Tap an item in your bag to deposit it, or one here to take it out. Hold an item here to move it to a tab, or to take out an amount you type (Withdraw-X).'));
+    askX();
+    // the old bank's bottom bar: placeholders, the amount stones, and the two deposit stones
+    const foot = el('div', 'bankfoot');
+    const ph = el('button', 'bf' + (P.flags.bankPh ? ' on' : ''), '<i class="phi"></i>'); ph.title = 'Placeholders: ' + (P.flags.bankPh ? 'on' : 'off') + '. An emptied slot keeps its place.';
+    ph.onclick = () => { P.flags.bankPh = !P.flags.bankPh; if (!P.flags.bankPh) P.bank = P.bank.filter(b => b.n > 0); msg('Placeholders are now ' + (P.flags.bankPh ? 'on' : 'off') + '.', 'dim'); this.dirty = true; };
+    const all = el('button', 'bf', img(['ui_bag'])); all.title = 'Deposit inventory'; all.onclick = () => depositAll();
+    const worn = el('button', 'bf', img(['helm', '#8b8f99'])); worn.title = 'Deposit worn items'; worn.onclick = () => depositWorn();
+    foot.append(ph, bar, all, worn); body.appendChild(foot);
+    body.appendChild(el('div', 'bankhint', 'Tap an item to take it out, or one in your bag to put it in. Hold for more.'));
   },
   slot(spec, n, title) { const d = el('div', 'slot', spec ? img(spec) + (n > 1 ? `<span class="n">${fmt(n)}</span>` : '') : ''); if (title) d.title = title; return d; },
   renderModal() {
     const m = $('#modal'); if (!this.mode) return;
-    m.innerHTML = '';
+    m.innerHTML = ''; m.classList.remove('makebar', 'makegrid');
     const head = el('div', 'mhead'), x = el('button', 'x', '✕'); x.onclick = () => this.closeModal();
     const body = el('div', 'mbody');
     if (this.mode === 'bank') {
       head.innerHTML = '<b>Bank of Emberhollow</b>';
       this.renderBank(body);
+    } else if (this.mode === 'guide') {
+      this.renderGuide(head, body);
     } else if (this.mode === 'handbook') {
       head.innerHTML = "<b>Adventurer's Handbook</b>";
       for (const [h, lines] of HANDBOOK) { body.appendChild(el('div', 'sub', h)); const ul = el('ul', 'hb'); for (const l of lines) ul.appendChild(el('li', '', l)); body.appendChild(ul); }
@@ -331,7 +358,7 @@ const UI = {
     } else if (this.mode === 'make') {
       const o = this.station, verb = objVerb(o);
       head.innerHTML = `<b>${o.title || verb + ' - what would you like to make?'}</b>`;
-      let list = RECIPES.filter(r => r.station === stationOf(o) && (typeof makeShown !== 'function' || makeShown(r))).map(r => ({ r, ok: canMake(r), have: r.in.some(([id]) => invCount(id) > 0) }));
+      let list = RECIPES.filter(r => r.station === stationOf(o) && !(o.t === 'fire' && r.kitchen) && (typeof makeShown !== 'function' || makeShown(r))).map(r => ({ r, ok: canMake(r), have: r.in.some(([id]) => invCount(id) > 0) }));
       // tabs by kind of thing (weapons, armour, tools...), shown when a bench makes more than one kind
       if (typeof makeTab === 'function') {
         const kinds = MAKE_TABS.filter(t => list.some(e => makeTab(e.r) === t));
@@ -343,17 +370,34 @@ const UI = {
           body.appendChild(bar); list = list.filter(e => makeTab(e.r) === this.makeTabs[key]);
         }
       }
-      list.sort((a, b) => (b.ok - a.ok) || (b.have - a.have) || (a.r.lvl - b.r.lvl));
+      // the old games' make menus: a few things to make sit in the chat box ("What would you like to make?" with the
+      // amount buttons top right, remembered); a bench with many sits in a window of item cells, each with what it needs
+      list.sort((a, b) => a.r.lvl - b.r.lvl);
+      const small = list.length <= 6 && !body.querySelector('.maketabs');
+      m.classList.add(small ? 'makebar' : 'makegrid');
+      if (this.makeQ == null) { this.makeQ = +localStorage.getItem('emberhollow-makeq') || 1e9; }
+      const qbar = el('div', 'makeq');
+      if (list.some(e => !e.r.run)) [1, 5, 10, 1e9].forEach(q => { const b = el('button', this.makeQ === q ? 'on' : '', q > 1e6 ? 'All' : q); b.onclick = () => { this.makeQ = q; try { localStorage.setItem('emberhollow-makeq', q); } catch (e) { } this.renderModal(); }; qbar.appendChild(b); });
+      if (small) { head.innerHTML = `<b>What would you like to make?</b>`; head.appendChild(qbar); }
+      else body.insertBefore(qbar, body.firstChild);
+      const cells = el('div', small ? 'makerow' : 'makecells');
       list.forEach(({ r, ok }) => {
         const it = ITEMS[r.out[0]], low = lvl(r.skill) < r.lvl;
-        const needs = r.needsText ? r.needsText() : r.in.map(([id, n]) => `<span class="${invCount(id) >= n ? '' : 'no'}">${n}× ${ITEMS[id].name}</span>`).join(', ') + (r.tool ? `, <span class="${invCount(r.tool) ? '' : 'no'}">${ITEMS[r.tool].name}</span>` : '') + (needsKnife(r) ? `, <span class="${invCount('knife') ? '' : 'no'}">Knife</span>` : '');
-        const many = r.run ? '' : r.batch ? ` (up to ${r.batch} at a time)` : r.out[1] > 1 ? ` ×${r.out[1]}` : '';
-        const row = el('div', 'recipe' + (ok ? '' : ' off'), `${img(it.icon)}<div class="rinfo"><b>${it.name}${many}</b><small><span class="${low ? 'no' : ''}">${SKILL_NAME[r.skill] || 'Level'} ${r.lvl}</span> · ${needs}</small></div>`);
-        const btns = el('div', 'rbtns');
-        if (r.run) { const b = el('button', '', r.btn || 'Go'); b.onclick = () => startMake(r, 1, o); btns.appendChild(b); }
-        else [1, 5, 1e9].forEach(q => { const b = el('button', '', q > 1e6 ? 'All' : q); b.onclick = () => startMake(r, q, o); btns.appendChild(b); });
-        row.appendChild(btns); body.appendChild(row);
+        const needs = r.needsText ? r.needsText() : r.in.map(([id, n]) => `<span class="${invCount(id) >= n ? 'ok' : 'no'}">${n}× ${ITEMS[id].name}</span>`).join(', ') + (r.tool ? `, <span class="${invCount(r.tool) ? 'ok' : 'no'}">${ITEMS[r.tool].name}</span>` : '') + (needsKnife(r) ? `, <span class="${invCount('knife') ? 'ok' : 'no'}">Knife</span>` : '');
+        const many = r.run ? '' : r.out[1] > 1 ? ` ×${r.out[1]}` : '';
+        const c = el('button', 'mk' + (ok ? '' : ' off') + (low ? ' low' : ''), small
+          ? `${img(it.icon)}<b>${it.name}${many}</b>`
+          : `${img(it.icon)}<div><b>${it.name}${many}</b><small><span class="${low ? 'no' : 'ok'}">Level ${r.lvl}</span> · ${needs}</small></div>`);
+        c.title = `${it.name}: ${SKILL_NAME[r.skill] || 'Level'} ${r.lvl}. Needs ${needs.replace(/<[^>]+>/g, '')}`;
+        const go = q => { if (performance.now() - this.pressed < 700) return; startMake(r, r.run ? 1 : q, o); };
+        c.onclick = () => go(this.makeQ);
+        const nm = { name: it.name, col: '#ffa94a' };
+        this.hold(c, () => (r.run ? [{ label: r.btn || 'Make', ...nm, fn: () => startMake(r, 1, o) }] : [1, 5, 10, 1e9].map(q => ({ label: q > 1e6 ? 'Make-All' : 'Make-' + q, ...nm, fn: () => startMake(r, q, o) })))
+          .concat([{ label: 'Needs', ...nm, sub: ': ' + needs.replace(/<[^>]+>/g, ''), fn: () => msg(`${it.name} needs ${needs.replace(/<[^>]+>/g, '')} (${SKILL_NAME[r.skill] || 'level'} ${r.lvl}).`) }]));
+        cells.appendChild(c);
       });
+      body.appendChild(cells);
+      if (small) body.appendChild(el('div', 'makehint', 'Tap what to make. Hold it to see what it needs.'));
     }
     head.appendChild(x); m.appendChild(head); m.appendChild(body);
   },
@@ -403,25 +447,47 @@ const UI = {
     if (this.castItem && !this.mode) { const c = el('div', 'hint cast', `<b>${TRANS_BY[this.castItem].name}:</b> tap an item to turn it into coins. <u>Cancel</u>`); c.onclick = () => { this.castItem = null; this.dirty = true; }; p.appendChild(c); }
     p.appendChild(el('div', 'hint', this.mode === 'bank' ? 'Tap an item to deposit it.' : this.mode === 'shop' ? 'Tap an item to sell it.' : `${INV_SIZE - invFree()} / ${INV_SIZE} slots used. Hold your finger on an item for more options.`));
   },
+  // ----- Skills: the old three-column stone grid, each cell the skill's icon and "level / level", total level last.
+  // Tap a skill for its guide: xp, what it is for, and every unlock from 1 to 99 -----
   tab_skills(p) {
-    const grid = el('div', 'skills');
+    const grid = el('div', 'skgrid');
     SKILLS.forEach(s => {
-      const L = baseLvl(s.id), xa = XP_TABLE[L], xb = XP_TABLE[L + 1], pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (P.xp[s.id] - xa) / (xb - xa)));
-      const bL = boosted(s.id), d = el('div', 'skill' + (this.selSkill === s.id ? ' on' : '') + (L >= 99 ? ' max' : ''), `${img(SKILL_ICON[s.id])}<span>${s.name}</span><b${bL !== L ? ' class="boost"' : ''}>${bL}</b><i style="width:${pc}%"></i>`);
-      d.onclick = () => { this.selSkill = s.id; this.dirty = true; }; grid.appendChild(d);
+      const L = baseLvl(s.id), bL = boosted(s.id), xa = XP_TABLE[L], xb = XP_TABLE[L + 1], pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (P.xp[s.id] - xa) / (xb - xa)));
+      const d = el('button', 'skc' + (L >= 99 ? ' max' : ''), `${img(SKILL_ICON[s.id])}<span><b${bL > L ? ' class="up"' : bL < L ? ' class="down"' : ''}>${bL}</b><b>${L}</b></span><i style="width:${pc}%"></i>`);
+      d.title = `${s.name}: ${Math.floor(P.xp[s.id]).toLocaleString()} xp`;
+      d.setAttribute('aria-label', `${s.name} level ${L}`);
+      d.onclick = () => { this.selSkill = s.id; this.openGuide(s.id); }; grid.appendChild(d);
     });
+    grid.appendChild(el('div', 'skc total', `<small>Total level:</small><b>${totalLevel()}</b>`));
     p.appendChild(grid);
-    const s = this.selSkill, L = baseLvl(s), xp = Math.floor(P.xp[s]), a = XP_TABLE[L], b = XP_TABLE[L + 1];
-    const pct = L >= 99 ? 100 : 100 * (xp - a) / (b - a);
-    p.appendChild(el('div', 'skillinfo', `<b>${SKILL_NAME[s]} - level ${L}</b><div class="bar"><div style="width:${pct}%"></div></div>` +
-      `<small>${xp.toLocaleString()} xp${L < 99 ? ` · ${(b - xp).toLocaleString()} xp to level ${L + 1}` : ' · Maximum level!'}</small><p>${this.skillTips(s)}</p>`));
+  },
+  openGuide(s) { this.guide = s; this.mode = 'guide'; $('#modal').hidden = false; this.dirty = true; Sfx.play('blip'); },
+  // a skill's guide window: the old games' list of levels down the left, the icon, and what opens there
+  renderGuide(head, body) {
+    const s = this.guide, L = baseLvl(s), xp = Math.floor(P.xp[s]), a = XP_TABLE[L], b = XP_TABLE[L + 1], pct = L >= 99 ? 100 : 100 * (xp - a) / (b - a);
+    head.innerHTML = `${img(SKILL_ICON[s])}<b>${SKILL_NAME[s]}</b>`; head.classList.add('ghead');
+    body.appendChild(el('div', 'gxp', `<b>Level ${L}</b><div class="bar"><div style="width:${pct}%"></div></div><small>${xp.toLocaleString()} xp${L < 99 ? ` · ${(b - xp).toLocaleString()} to level ${L + 1}` : ' · Maximum level!'}</small>`));
+    body.appendChild(el('p', 'gtip', this.skillTips(s).replace(/ ?(Next unlock at level \d+: [^.]*\.|You have unlocked everything\.)/, '')));
+    const list = skillUnlocks(s);
+    if (!list.length) { body.appendChild(el('div', 'hint', 'This skill has no unlocks: every level makes you a little better at it.')); return; }
+    const box = el('div', 'glist');
+    list.forEach(([lv, name, icon]) => box.appendChild(el('div', 'gl' + (L >= lv ? ' got' : ''), `<em>${lv}</em>${img(icon || SKILL_ICON[s])}<span>${name[0].toUpperCase() + name.slice(1)}</span>`)));
+    body.appendChild(box);
+  },
+  // each skill's tip text names its next unlock from a list; while skillUnlocks() is asking, that list is kept
+  nx(L) {
+    return list => {
+      if (this._cap) this._cap.push(...list);
+      const n = list.filter(x => x[0] > L).sort((a, b) => a[0] - b[0])[0];
+      return n ? `Next unlock at level ${n[0]}: ${n[1]}.` : 'You have unlocked everything.';
+    };
   },
   skillTips(s) {
-    const L = lvl(s), nx = (list) => { const n = list.filter(x => x[0] > L).sort((a, b) => a[0] - b[0])[0]; return n ? `Next unlock at level ${n[0]}: ${n[1]}.` : 'You have unlocked everything.'; };
+    const L = lvl(s), nx = UI.nx(L);
     const rec = st => RECIPES.filter(r => (Array.isArray(st) ? st : [st]).includes(r.station)).map(r => [r.lvl, ITEMS[r.out[0]].name]);
     switch (s) {
       case 'woodcutting': return 'Chop trees for logs. Better axes chop faster. ' + nx(Object.values(TREES).map(t => [t.lvl, t.name]));
-      case 'mining': return 'Mine rocks for ore. Better pickaxes mine faster. ' + nx(Object.values(ROCKS).map(t => [t.lvl, t.name]));
+      case 'mining': return 'Mine rocks for ore. Better pickaxes mine faster. ' + nx(Object.values(ROCKS).filter(t => !t.locked).map(t => [t.lvl, t.name]));
       case 'fishing': return 'Catch fish at fishing spots with the right tool. ' + nx(Object.values(FISHING).flatMap(f => f.fish.map(x => [x[1], ITEMS[x[0]].name.replace('Raw ', '')])));
       case 'cooking': return 'Cook raw food on a range. Higher levels burn less. ' + nx(rec('range'));
       case 'smithing': return 'Smelt ore at a furnace, then smith bars at an anvil. ' + nx(rec(['furnace', 'anvil']));
@@ -430,10 +496,10 @@ const UI = {
       case 'strength': return 'Raises the most damage you can deal in one hit.';
       case 'defence': return 'Makes enemies miss more often and lets you wear better armour. ' + nx(TIERS.map(t => [t.lvl, t.name + ' armour']));
       case 'hitpoints': return 'Your maximum health. It rises as you deal damage in combat.';
-      case 'ranged': return 'Fight from a distance with a bow and arrows. Wield a bow, then wield arrows into your ammo slot. Most arrows can be picked up again. ' + nx(BOWS.map(b => [b[5], b[2] + 'bows']).filter(b => b[0] > 1));
+      case 'ranged': return 'Fight from a distance: a bow with arrows, a crossbow with bolts, or thrown darts, javelins and knives. Wield the weapon, then put its ammunition in your ammo slot (thrown weapons are their own ammo). Most of it can be picked up again. ' + nx(BOWS.map(b => [b[5], b[2] + 'bows']).filter(b => b[0] > 1));
       case 'prayer': return 'Bury bones for xp, or offer them at the chapel altar for double. Turn prayers on in the Prayer tab: they use prayer points, which you recharge by praying at an altar. Transmutes on the Prayer tab turn items into coins for a few points (Lesser 45% of the value, Greater 60%). ' + nx([...PRAYERS, ...TRANSMUTES].map(p => [p.lvl, p.name]).sort((a, b) => a[0] - b[0]));
       case 'firemaking': return 'Tap logs in your bag and pick Light to make a fire on open ground (you need a tinderbox). You can cook on fires you light. ' + nx(Object.entries(FIRE_LOGS).map(([id, f]) => [f[0], ITEMS[id].name]));
-      case 'fletching': return 'Tap logs in your bag and pick Fletch to carve arrow shafts and bows with a knife. Add feathers to shafts, then arrowtips smithed at an anvil. ' + nx(rec('fletch'));
+      case 'fletching': return 'Tap logs in your bag and pick Fletch to carve arrow shafts, bows, crossbow stocks and javelin shafts with a knife. Add feathers to shafts, then tips smithed at an anvil, to make arrows, bolts, darts and javelins. ' + nx(rec('fletch'));
       case 'foraging': return 'Pick what grows wild: berries, mushrooms, herbs, nuts and flowers. Plants are picked clean and grow back, and now and then a seed comes away for planting. ' + nx(Object.values(FORAGE).map(f => [f.lvl, f.name]));
       case 'farming': return 'Plant seeds in garden patches with a trowel. They grow in real time, even while you are away; come back and harvest them when they are ripe. On the island everything grows ten times as fast. ' + nx(Object.values(FARM).map(f => [f.lvl, f.name.toLowerCase()]));
       case 'herblore': return 'Mix potions from a vial of water, a herb and one more ingredient, with a pestle and mortar. Tap a herb or vial in your pack and choose Mix, or use a mixing bench. Tap a potion and pick Drink to use it. ' + nx(RECIPES.filter(r => r.station === 'mix').map(r => [r.lvl, ITEMS[r.out[0]].name]));
@@ -443,14 +509,36 @@ const UI = {
     }
     return '';
   },
-  // a paper doll: each slot sits on the part of you it covers, over a picture of you in what you are wearing
-  tab_equip(p) {
+  // ----- Combat: what you are holding, your combat level, and the fighting styles as four stone slabs -----
+  tab_combat(p) {
+    const w = P.equip.weapon && ITEMS[P.equip.weapon], bow = weaponBow();
+    p.appendChild(el('div', 'cohead', `<b>${w ? w.name : 'Unarmed'}</b><small>Combat level: <em>${combatLevel()}</em></small>`));
+    const STY = bow ? [['accurate', 'Accurate', 'Ranged', SKILL_ICON.ranged, 'Your arrows hit more often and a little harder. Every hit trains Ranged.'],
+                       ['aggressive', 'Rapid', 'Ranged', ['arrow', '#b87a3d'], 'You shoot a beat faster, so more arrows fly. Every hit trains Ranged.'],
+                       ['defensive', 'Longrange', 'Ranged, Defence', ['ui_defence'], 'You can shoot from 2 squares further away. Hits train Ranged and Defence.']]
+                    : [['accurate', 'Accurate', 'Attack', ['ui_attack'], 'You hit more often. Every hit trains Attack, which lets you wield better weapons and land more hits.'],
+                       ['aggressive', 'Aggressive', 'Strength', ['ui_strength'], 'Your hits can be bigger. Every hit trains Strength, which raises your biggest hit.'],
+                       ['defensive', 'Defensive', 'Defence', ['ui_defence'], 'You are harder to hit. Every hit trains Defence, which lets you wear better armour and be hit less.']];
+    const grid = el('div', 'costyles');
+    STY.forEach(([id, name, trains, ic]) => {
+      const bt = el('button', 'costyle' + (P.style === id ? ' on' : ''), `${img(ic)}<b>${name}</b><small>${trains}</small>`);
+      bt.title = `${name}: trains ${trains}`; bt.onclick = () => { P.style = id; this.dirty = true; Sfx.play('blip'); }; grid.appendChild(bt);
+    });
+    p.appendChild(grid);
+    const cur = STY.find(x => x[0] === P.style) || STY[0];
+    p.appendChild(el('div', 'stylewhat', `<b>${cur[1]}</b> ${cur[4]}`));
+    const sp = autoSpell();
+    if (sp) { const c = el('div', 'hint cast', `Casting <b>${sp.name}</b> when you attack. <u>Stop casting</u>`); c.onclick = () => clickSpell(sp); p.appendChild(c); }
+    if (Combat.on) { const b = el('button', 'wide' + (Combat.auto ? ' on' : ''), 'Auto-fight: ' + (Combat.auto ? 'On' : 'Off')); b.onclick = () => { Combat.setAuto(!Combat.auto); this.dirty = true; }; p.appendChild(b); }
+  },
+  // ----- Gear: a paper doll, each slot on the part of you it covers, over a picture of you in what you are wearing -----
+  tab_gear(p) {
     const doll = el('div', 'doll'), fig = document.createElement('canvas');
     fig.width = 160; fig.height = 250; fig.className = 'dollfig';
     const g = fig.getContext('2d'); g.imageSmoothingEnabled = false;
     // the lines joining the slots, like stitching on a pattern
     const C = [26, 80, 134], R = [22, 72, 122, 172, 222], at = s => DOLL[s];
-    g.strokeStyle = '#5a4a38'; g.lineWidth = 3;
+    g.strokeStyle = '#4a4540'; g.lineWidth = 3;
     [['head', 'feet'], ['weapon', 'shield'], ['cape', 'ammo'], ['belt', 'trinket'], ['hands', 'ring']].forEach(([a, b]) => { const [c1, r1] = at(a), [c2, r2] = at(b); g.beginPath(); g.moveTo(C[c1], R[r1]); g.lineTo(C[c2], R[r2]); g.stroke(); });
     g.globalAlpha = .45; g.drawImage(Art.human(playerLook(), 2, 0), 16, 14, 128, 200);
     doll.appendChild(fig);
@@ -460,66 +548,61 @@ const UI = {
       d.style.left = (C[c] - 21) + 'px'; d.style.top = (R[r] - 21) + 'px';
       if (slot === 'ammo' && id) d.appendChild(el('span', 'n', P.ammo > 99999 ? Math.floor(P.ammo / 1000) + 'k' : P.ammo));
       d.title = id ? `${name}: ${ITEMS[id].name}. Tap to take it off.` : `${name}: nothing`;
-      d.onclick = () => { if (id) unequip(slot); else msg(`Nothing worn on your ${name.toLowerCase()}.`, 'dim'); };
-      d.oncontextmenu = e => { e.preventDefault(); if (id) this.menu(e.clientX, e.clientY, [{ label: 'Remove', name: ITEMS[id].name, col: '#ffa94a', fn: () => unequip(slot) }, { label: 'Examine', name: ITEMS[id].name, col: '#ffa94a', fn: () => msg(itemDesc(ITEMS[id])) }]); };
+      d.onclick = () => { if (performance.now() - this.pressed < 700) return; if (id) unequip(slot); else msg(`Nothing worn on your ${name.toLowerCase()}.`, 'dim'); };
+      if (id) this.hold(d, () => [{ label: 'Remove', name: ITEMS[id].name, col: '#ffa94a', fn: () => unequip(slot) }, { label: 'Examine', name: ITEMS[id].name, col: '#ffa94a', fn: () => msg(itemDesc(ITEMS[id])) }]);
       doll.appendChild(d);
     });
-    // the doll on the left, the combat styles on the right, and what the chosen style does under them
-    const top = el('div', 'eqtop'), right = el('div', 'eqstyles');
-    top.append(doll, right); p.appendChild(top);
-    const bow = weaponBow();
-    right.appendChild(el('div', 'sub', 'Combat style' + (bow ? ' (bow)' : '')));
-    const STY = bow ? [['accurate', 'Accurate', 'Trains Ranged', 'Your arrows hit more often and a little harder. Every hit trains Ranged.'],
-                       ['aggressive', 'Rapid', 'Trains Ranged', 'You shoot a beat faster, so more arrows fly. Every hit trains Ranged.'],
-                       ['defensive', 'Longrange', 'Ranged and Defence', 'You can shoot from 2 squares further away. Hits train Ranged and Defence.']]
-                    : [['accurate', 'Accurate', 'Trains Attack', 'You hit more often. Every hit trains Attack, which lets you wield better weapons and land more hits.'],
-                       ['aggressive', 'Aggressive', 'Trains Strength', 'Your hits can be bigger. Every hit trains Strength, which raises your biggest hit.'],
-                       ['defensive', 'Defensive', 'Trains Defence', 'You are harder to hit. Every hit trains Defence, which lets you wear better armour and be hit less.']];
-    STY.forEach(([id, name, d]) => {
-      const bt = el('button', 'style' + (P.style === id ? ' on' : ''), `<b>${name}</b><small>${d}</small>`); bt.onclick = () => { P.style = id; this.dirty = true; }; right.appendChild(bt);
-    });
-    const cur = STY.find(x => x[0] === P.style) || STY[0];
-    right.appendChild(el('div', 'stylewhat', `<b>${cur[1]}</b> ${cur[3]}`));
-    const sp = autoSpell();
-    if (sp) { const c = el('div', 'hint cast', `Casting <b>${sp.name}</b> when you attack. <u>Stop casting</u>`); c.onclick = () => clickSpell(sp); right.appendChild(c); }
-    const b = bonuses();
-    p.appendChild(el('div', 'hint', `Bonuses: <b>+${b.atk}</b> attack · <b>+${b.str}</b> strength · <b>+${b.def}</b> defence` + (b.rng || b.rstr ? ` · <b>+${b.rng}</b> ranged · <b>+${b.rstr}</b> arrow strength` : '') + (b.mag ? ` · <b>+${b.mag}</b> magic` : '')));
-    const worn = EQUIP_SLOTS.filter(([s]) => P.equip[s]).map(([s]) => ITEMS[P.equip[s]].name);
-    p.appendChild(el('div', 'hint', worn.length ? `Wearing: ${worn.join(', ')}. Tap a piece to take it off.` : 'You are wearing nothing special. Equip things from your items.'));
+    p.appendChild(doll);
+    // the bonuses all of it adds up to, in two columns like the old Equipment Stats
+    const b = bonuses(), rows = [['Attack', b.atk], ['Strength', b.str], ['Defence', b.def], ['Ranged', b.rng], ['Arrow str', b.rstr], ['Magic', b.mag]];
+    p.appendChild(el('div', 'gearstats', rows.map(([n, v]) => `<span>${n}</span><b class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${v > 0 ? '+' : ''}${v || 0}</b>`).join('')));
   },
+  // ----- Prayer: the old book of icons, five to a row; lit while on. The line under them tells you about the last one you tapped -----
   tab_pray(p) {
-    p.appendChild(el('div', 'sub', `Prayers <small>${Math.ceil(P.pp)} / ${lvl('prayer')} points</small>`));
-    const pg = el('div', 'prayers');
+    const L = lvl('prayer'), ICON = { def: ['ui_defence'], str: ['ui_strength'], atk: ['ui_attack'], rng: SKILL_ICON.ranged, mend: ['ui_hitpoints'], ward: ['ui_prayer'] };
+    p.appendChild(el('div', 'bookhead', `<b>Prayer</b><small>${Math.ceil(P.pp)} / ${L} points</small>`));
+    const g = el('div', 'iconbook'), tier = {};
+    const info = (name, lv, text, on) => { this.bookInfo = { tab: 'pray', html: `<b>${name}</b> <small>Level ${lv}</small><br>${text}` }; };
     PRAYERS.forEach(pr => {
-      const locked = lvl('prayer') < pr.lvl, on = P.prayers.includes(pr.id);
-      const what = pr.stat === 'mend' ? 'Heals twice as fast' : pr.stat === 'ward' ? 'Halves damage from attacks' : `+${Math.round(pr.amt * 100)}% ${PRAYER_TEXT[pr.stat]}`;
-      const bt = el('button', 'prayer' + (on ? ' on' : '') + (locked ? ' off' : ''), `<b>${pr.name}</b><small>${locked ? 'Level ' + pr.lvl : what}</small>`);
-      bt.onclick = () => togglePrayer(pr.id); pg.appendChild(bt);
+      const locked = L < pr.lvl, on = P.prayers.includes(pr.id), t = tier[pr.stat] = (tier[pr.stat] || 0) + 1;
+      const what = pr.stat === 'mend' ? 'Heals twice as fast.' : pr.stat === 'ward' ? 'Halves damage from attacks.' : `+${Math.round(pr.amt * 100)}% ${PRAYER_TEXT[pr.stat]}.`;
+      const bt = el('button', 'bk' + (on ? ' on' : '') + (locked ? ' off' : ''), `${img(ICON[pr.stat] || ['ui_prayer'])}<i>${'•'.repeat(Math.min(3, t))}</i>`);
+      bt.style.setProperty('--pc', PRAYER_COL[pr.stat] || '#f0e6c8'); bt.title = pr.name; bt.setAttribute('aria-label', pr.name);
+      bt.onclick = () => { info(pr.name, pr.lvl, what); if (locked) { msg(`You need a Prayer level of ${pr.lvl} to use ${pr.name}.`); this.dirty = true; } else togglePrayer(pr.id); };
+      g.appendChild(bt);
     });
-    p.appendChild(pg);
-    // one-off prayers: transmutes (pick one, then click an item in your bag)
-    p.appendChild(el('div', 'sub', 'Transmutes <small>prayer points, no runes</small>'));
-    const tg = el('div', 'prayers');
+    // one-off prayers: transmutes (pick one, then tap an item in your bag)
     TRANSMUTES.forEach(t => {
-      const locked = lvl('prayer') < t.lvl, on = this.castItem === t.id;
-      const bt = el('button', 'prayer' + (on ? ' on' : '') + (locked ? ' off' : ''), `<b>${t.name}</b><small>${locked ? 'Level ' + t.lvl : t.desc + ' ' + t.pp + ' points.'}</small>`);
-      bt.onclick = () => pickTransmute(t); tg.appendChild(bt);
+      const locked = L < t.lvl, on = this.castItem === t.id;
+      const bt = el('button', 'bk' + (on ? ' on' : '') + (locked ? ' off' : ''), `${img(ITEMS.coins.icon)}<i>${t.id.startsWith('greater') ? '••' : '•'}</i>`);
+      bt.style.setProperty('--pc', '#ffd84a'); bt.title = t.name; bt.setAttribute('aria-label', t.name);
+      bt.onclick = () => { info(t.name, t.lvl, `${t.desc} Costs ${t.pp} points.`); pickTransmute(t); this.dirty = true; };
+      g.appendChild(bt);
     });
-    p.appendChild(tg);
-    p.appendChild(el('div', 'hint', 'Tap a prayer to turn it on or off. Prayers drain your points while they are on; pray at the chapel altar to recharge. Bury bones (or offer them at the altar) to raise your Prayer level.'));
+    p.appendChild(g);
+    const bi = this.bookInfo && this.bookInfo.tab === 'pray' ? this.bookInfo.html : 'Tap a prayer to turn it on or off. They drain points while on; pray at an altar to recharge. Bury bones to raise your Prayer level.';
+    p.appendChild(el('div', 'bookinfo', bi));
   },
+  // ----- Magic: the spellbook as a grid of rune-marked icons, the chosen attack spell lit -----
   tab_magic(p) {
-    p.appendChild(el('div', 'sub', `Spellbook <small>Magic level ${lvl('magic')}</small>`));
-    const list = el('div', 'spells');
+    const L = lvl('magic');
+    p.appendChild(el('div', 'bookhead', `<b>Spellbook</b><small>Magic level ${L}</small>`));
+    const g = el('div', 'iconbook');
     SPELLS.forEach(sp => {
-      const locked = lvl('magic') < sp.lvl, on = P.spell === sp.id;
-      const runes = sp.runes.map(([id, n]) => { const free = id === staffRune(), ok = free || invCount(id) >= n; return `<span class="rn${ok ? '' : ' no'}">${img(ITEMS[id].icon)}${free ? '∞' : n}</span>`; }).join('') || '<span class="rn">No runes</span>';
-      const what = sp.max != null ? `Max hit ${sp.max}` : sp.desc;
-      const bt = el('button', 'spell' + (on ? ' on' : '') + (locked ? ' off' : ''), `<b>${sp.name}</b><small>${locked ? 'Level ' + sp.lvl : what}</small><div class="runes">${locked ? '' : runes}</div>`);
-      bt.onclick = () => clickSpell(sp); list.appendChild(bt);
+      const locked = L < sp.lvl, on = P.spell === sp.id, el0 = (sp.runes.find(([id]) => !/^(spirit|storm)_rune$/.test(id)) || sp.runes[0] || [])[0];
+      const ok = !locked && sp.runes.every(([id, n]) => id === staffRune() || invCount(id) >= n);
+      const bt = el('button', 'bk spellbk' + (on ? ' on' : '') + (locked ? ' off' : ok ? '' : ' norunes') + (/bolt/.test(sp.id) ? ' big' : ''), `${img(el0 ? ITEMS[el0].icon : ['ui_magic'])}`);
+      bt.style.setProperty('--pc', sp.col || '#c494e6'); bt.title = sp.name; bt.setAttribute('aria-label', sp.name);
+      bt.onclick = () => {
+        const runes = sp.runes.map(([id, n]) => { const free = id === staffRune(), has = free || invCount(id) >= n; return `<span class="rn${has ? '' : ' no'}">${img(ITEMS[id].icon)}${free ? '∞' : n}</span>`; }).join('');
+        this.bookInfo = { tab: 'magic', html: `<b>${sp.name}</b> <small>Level ${sp.lvl}${sp.max != null ? ' · max hit ' + sp.max : ''}</small><div class="runes">${runes}</div>${sp.max == null && sp.desc ? sp.desc : ''}` };
+        clickSpell(sp); this.dirty = true;
+      };
+      g.appendChild(bt);
     });
-    p.appendChild(list);
-    p.appendChild(el('div', 'hint', 'Tap a combat spell to fight with it (tap again to stop). Runes are sold by Magus Ilse at the Practice Yard.'));
+    p.appendChild(g);
+    const bi = this.bookInfo && this.bookInfo.tab === 'magic' ? this.bookInfo.html : 'Tap a combat spell to fight with it, and tap it again to stop. Runes are sold by Magus Ilse at the Practice Yard.';
+    p.appendChild(el('div', 'bookinfo', bi));
   },
   tab_quests(p) {
     // every quest sits in a group that folds open and shut; inside, the ones still to do come first, then the finished ones.
@@ -531,7 +614,9 @@ const UI = {
     };
     const questRow = q => {
       const st = P.quests[q.id] || 0, cls = st === 0 ? 'q0' : st >= q.done ? 'q2' : 'q1';
-      return el('div', 'quest ' + cls, `<b>${q.name}</b><small>${st === 0 ? 'Not started' : st >= q.done ? 'Complete' : 'In progress'}</small><p>${q.text[st]}</p>`);
+      const d = el('div', 'quest ' + cls + (this.qSel === q.id ? ' sel' : ''), `<b>${q.name}</b><small>${st === 0 ? 'Not started' : st >= q.done ? 'Complete' : 'In progress'}</small><p>${q.text[st]}</p>`);
+      d.onclick = () => { this.qSel = this.qSel === q.id ? null : q.id; this.dirty = true; Sfx.play('blip'); };
+      return d;
     };
     // its giver is not in this world (yet): nothing to start, so it is not listed
     const shown = QUESTS.filter(q => !(q.giver && !P.quests[q.id] && !G.npcs.some(n => n.type === q.giver)));
@@ -551,7 +636,7 @@ const UI = {
         head.onclick = () => { this.qOpen.ongoing = !open; try { localStorage.setItem('emberhollow-qopen', JSON.stringify(this.qOpen)); } catch (e) { } this.dirty = true; };
         p.appendChild(head);
         if (!open) continue;
-        const body = el('div', 'qbody'), box = el('div', 'qlist');
+        const body = el('div', 'qbody'), box = el('div', 'qlist ongo');
         if (!rows.length) body.appendChild(el('div', 'hint', 'Nothing yet. Long jobs, like a slayer task or a collection, show up here.'));
         rows.forEach(r => box.appendChild(el('div', 'quest ' + (r.on ? 'q1' : 'q0'), `<b>${r.title}</b><small>${r.small}</small><p>${r.text}</p>`)));
         body.appendChild(box); p.appendChild(body); continue;
@@ -635,4 +720,27 @@ async function checkUpdate(btn) {
     msg(`You have the newest version (build ${BUILD.build || '?'}).`);
   } catch (e) { msg('Could not reach the server. Check your connection and try again.'); }
   btn.disabled = false; btn.textContent = 'Check for update';
+}
+
+// every unlock of a skill from 1 to 99, as [level, name, icon]. It asks the skill's tip text, which lists them for its
+// "next unlock" line (UI.nx keeps the list while _cap is set). The icon is the item of that name, when there is one
+let ICON_BY_NAME = null;
+function skillUnlocks(s) {
+  UI._cap = [];
+  try { UI.skillTips(s); } catch (e) { }
+  const got = UI._cap; UI._cap = null;
+  if (!ICON_BY_NAME) { ICON_BY_NAME = {}; for (const id in ITEMS) { const n = (ITEMS[id].name || '').toLowerCase(); if (n && !ICON_BY_NAME[n]) ICON_BY_NAME[n] = ITEMS[id].icon; } }
+  const find = name => {
+    let n = String(name).toLowerCase().replace(/^(the|an?|\d+) /, '').replace(/ \(.*\)$/, '').replace(/ per essence$/, '').replace(/^pickpocketing /, '');
+    for (const t of [n, n.replace(/s$/, ''), n.replace(/es$/, ''), 'raw ' + n, n.replace(/ (tree|rock|weapons|armour|runes?)$/, ''), n.replace(/ tree$/, ' logs'), n.replace(/ rock$/, ' ore'), n.replace(/ runes?$/, ' rune'), n.replace(/ weapons$/, ' sword'), n.replace(/ armour$/, ' helm'), n === 'tree' ? 'logs' : ''])
+      if (t && ICON_BY_NAME[t]) return ICON_BY_NAME[t];
+    return null;
+  };
+  const seen = new Set(), out = [];
+  for (const [lv, name] of got) {
+    if (typeof lv !== 'number' || !name) continue;
+    const k = lv + '|' + String(name).toLowerCase(); if (seen.has(k)) continue; seen.add(k);
+    out.push([lv, String(name), find(name)]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
 }

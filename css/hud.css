@@ -1,0 +1,319 @@
+/* ================= The old-game layout, in Crypt stone (Dec 2026) =================
+   Laid out the way the old RuneScape does it on a phone held sideways: the minimap in the top-right corner with round
+   orbs (health, prayer, run) curving down its left side and the world map button under it; the tab stones under the
+   minimap, two across; the panel pops open to the left of the stones, in the bottom-right; the chat box sits in the
+   bottom-left, and conversations and level-ups take its place there.
+   Held upright, the tab stones run along the bottom and the panel opens above them.
+   Loaded after style.css, so it wins over it. The look (stone, iron, candle amber) comes from style.css's variables. */
+
+:root { --colw: 124px; --mapd: 112px; --tabsh: 40px; --panw: 214px; --panh: min(290px, calc(100vh - 106px)); --gap: 6px;
+  --sidew: calc(var(--colw) + var(--panw) + 3 * var(--gap)); --tabbar: 0px; --sideh: 42%; }
+@media (min-height: 560px) and (orientation: landscape) {
+  :root { --colw: 150px; --mapd: 140px; --tabsh: 48px; --panw: 252px; --panh: min(380px, calc(100vh - 140px)); }
+}
+
+/* ---------- the top-right corner: minimap, compass, orbs and the world map button ---------- */
+#mapwrap, body:not(.closed) #mapwrap { position: absolute; display: block; right: calc(var(--gap) + (var(--colw) - var(--mapd)) / 2 + env(safe-area-inset-right)); top: calc(var(--gap) + env(safe-area-inset-top));
+  width: var(--mapd); height: var(--mapd); z-index: 14; }
+#minimap { width: var(--mapd) !important; height: var(--mapd) !important; border-radius: 50%; border: 4px solid #1c1a19;
+  box-shadow: 0 0 0 1px #000, 0 0 0 4px #3d3936, 0 0 0 5px #000, inset 0 0 12px rgba(0,0,0,.7), 0 4px 12px rgba(0,0,0,.8); }
+/* the compass sits on the frame at the top left */
+#compass { left: -4px; top: -4px; width: 30px; height: 30px; }
+/* the world map: a small round stone at the bottom left of the frame, with a folded-map mark */
+#mapbtn { position: absolute; left: -4px; bottom: -6px; top: auto; width: 30px; height: 30px; margin: 0; padding: 0; border-radius: 50%; font-size: 0; z-index: 3; }
+#mapbtn::before { content: ''; position: absolute; inset: 8px 7px; background:
+  linear-gradient(90deg, #c9b48a 0 33%, #a8916a 33% 66%, #c9b48a 66%); clip-path: polygon(0 10%, 33% 0, 66% 10%, 100% 0, 100% 90%, 66% 100%, 33% 90%, 0 100%); }
+#mapbtn::after { content: ''; position: absolute; left: 13px; top: 11px; width: 4px; height: 4px; border-radius: 50%; background: var(--blood); }
+#viewbtn { right: -4px; left: auto; top: auto; bottom: -6px; }
+
+/* the orbs: a little stone plate with the number, and a round glass that fills from the bottom with the colour of what it counts */
+#mapwrap .orb { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: flex-start; width: 58px; height: 26px; margin: 0; padding: 0 0 0 5px;
+  font: bold 12px var(--serif); line-height: 1; color: #7ef06a; text-shadow: 1px 1px 0 #000; clip-path: none; isolation: auto; border: 1px solid #000; border-radius: 13px 13px 13px 13px;
+  background: linear-gradient(#24211f, #131211); box-shadow: inset 0 0 0 1px #3a3634, 0 1px 4px rgba(0,0,0,.7); cursor: default; --e: 100%; }
+#mapwrap .orb::before { display: none; }
+#mapwrap .orb::after { content: ''; position: absolute; inset: auto; right: -2px; top: -2px; width: 28px; height: 28px; border-radius: 50%; clip-path: none; z-index: 1;
+  border: 1px solid #000; box-shadow: 0 0 0 2px #3d3936, 0 0 0 3px #000, inset 0 3px 5px rgba(255,255,255,.18), inset 0 -4px 6px rgba(0,0,0,.45);
+  display: grid; place-items: center; font: 14px/1 var(--serif); color: rgba(255,255,255,.9); text-shadow: 0 1px 2px #000; }
+#mapwrap #orb { left: -52px; top: 10px; }
+#mapwrap #prayorb { left: -60px; top: 40px; }
+#mapwrap #runorb { left: -52px; top: 70px; }
+@media (min-height: 560px) and (orientation: landscape) { #mapwrap #orb { left: -50px; top: 16px; } #mapwrap #prayorb { left: -62px; top: 52px; } #mapwrap #runorb { left: -50px; top: 88px; } }
+#mapwrap #orb::after { content: '\2665'; background: linear-gradient(to top, #b8281a var(--e), #1e0907 var(--e)); }
+#mapwrap #orb.low { animation: hplow 1s ease-in-out infinite; color: #ff8a6a; }
+#mapwrap #prayorb { color: #e8dfcb; cursor: pointer; }
+#mapwrap #prayorb::after { content: '\2726'; background: linear-gradient(to top, #8a8270 var(--e), #15140f var(--e)); }
+#mapwrap #prayorb.on { background: linear-gradient(#24211f, #131211); animation: none; }
+#mapwrap #prayorb.on::after { background: linear-gradient(to top, color-mix(in srgb, var(--pc) 75%, #000) var(--e), #15140f var(--e)); box-shadow: 0 0 0 2px var(--pc), 0 0 0 3px #000, 0 0 10px var(--pc), inset 0 3px 5px rgba(255,255,255,.2); }
+#mapwrap #runorb { color: #f0d070; pointer-events: auto; }
+#mapwrap #runorb::after { content: '\00BB'; background: linear-gradient(to top, #b08a2a var(--e), #1e1808 var(--e)); }
+#mapwrap #runorb.on { background: linear-gradient(#24211f, #131211); }
+#mapwrap #runorb.on::after { box-shadow: 0 0 0 2px var(--em2), 0 0 0 3px #000, 0 0 8px var(--glow), inset 0 3px 5px rgba(255,255,255,.2); }
+
+/* ---------- the tab stones, under the minimap ---------- */
+#tabs { position: fixed; z-index: 16; right: calc(var(--gap) + env(safe-area-inset-right)); top: calc(var(--mapd) + 2 * var(--gap) + 10px + env(safe-area-inset-top)); width: var(--colw);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 5px; background: var(--stone), linear-gradient(#1c1a19, #121110); border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px #34302d, 0 3px 10px rgba(0,0,0,.7); }
+#tabs .tab { height: var(--tabsh); padding: 0; display: grid; place-items: center; border: 1px solid #000; border-radius: 2px; clip-path: none;
+  background: linear-gradient(#2c2927, #1d1b1a); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 -2px 0 rgba(0,0,0,.5), inset 0 0 0 1px #24211f; }
+#tabs .tab span { display: none; }
+#tabs .tab img { width: 26px; height: 26px; }
+@media (min-height: 560px) and (orientation: landscape) { #tabs .tab img { width: 30px; height: 30px; } }
+#tabs .tab:hover { background: linear-gradient(#332f2d, #211f1e); }
+/* the open tab: lit from inside, the way the old games light the chosen stone red */
+#tabs .tab.on { background: radial-gradient(ellipse at 50% 60%, rgba(200,60,30,.55), rgba(110,20,10,.35) 60%, transparent 85%), linear-gradient(#2e1a14, #1a0e0a);
+  box-shadow: inset 0 0 0 1px #6a2214, inset 0 1px 0 rgba(255,180,150,.2), 0 0 6px rgba(200,60,30,.35); }
+body.closed #tabs .tab.on { background: linear-gradient(#2c2927, #1d1b1a); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 -2px 0 rgba(0,0,0,.5), inset 0 0 0 1px #24211f; }
+#tabs .tab.on img { filter: drop-shadow(0 0 3px rgba(255,150,100,.6)); }
+
+/* ---------- the panel: pops open to the left of the tab stones ---------- */
+#paneltog { display: none !important; }
+#status { display: none; }
+#side, body:not(.closed) #side { position: fixed; top: auto; left: auto; right: calc(var(--colw) + 2 * var(--gap) + env(safe-area-inset-right)); bottom: calc(var(--gap) + env(safe-area-inset-bottom));
+  width: var(--panw); height: var(--panh); padding: 0; z-index: 15; transform: none; opacity: 1; visibility: visible;
+  transition: opacity .14s ease, transform .14s ease, visibility 0s; }
+body.closed #side { transform: translateY(10px); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s ease, transform .12s ease, visibility 0s .12s; }
+#panel { padding: 8px; height: 100%; }
+/* the bag: 4 across and 7 down, the items lying straight on the stone (no boxes), counts in yellow at the top left */
+.grid.inv { grid-template-columns: repeat(4, 1fr); grid-auto-rows: calc((var(--panh) - 16px - 12px) / 7); gap: 2px; }
+.grid.inv .slot { aspect-ratio: auto; background: none; border: 0; box-shadow: none; border-radius: 3px; }
+.grid.inv .slot img { width: auto; height: 86%; max-width: 86%; }
+.grid.inv .slot:hover { box-shadow: none; background: rgba(255,170,80,.06); }
+.grid.inv .slot:active { background: rgba(255,170,80,.14); }
+.grid.inv .slot .n { left: 3px; top: 1px; font: bold 11px var(--serif); color: #ffe05a; }
+#panel > .hint:last-child:not(.cast) { display: none; }
+
+/* ---------- the chat box: bottom left, with its filter stones under it ---------- */
+#topbar { display: none; }
+#chatwrap { position: absolute; z-index: 12; left: calc(var(--gap) + env(safe-area-inset-left)); bottom: calc(var(--gap) + env(safe-area-inset-bottom));
+  width: min(420px, calc(100% - var(--colw) - 4 * var(--gap) - 40px)); display: flex; flex-direction: column; align-items: stretch; pointer-events: none; }
+body:not(.closed) #chatwrap { width: min(420px, calc(100% - var(--sidew) - 2 * var(--gap))); }
+#chatwrap #chat { position: static; width: auto; max-height: none; height: 104px; margin: 0; pointer-events: auto; padding: 5px 8px; font: 12.5px/1.3 var(--serif);
+  background: var(--stone), linear-gradient(rgba(28,26,25,.94), rgba(16,15,14,.96)); border: 1px solid #000; border-radius: 1px 1px 0 0; box-shadow: inset 0 0 0 1px #34302d; }
+body.chatmin #chatwrap #chat { height: auto; max-height: 96px; padding: 0 0 4px; display: flex; flex-direction: column; justify-content: flex-end; }
+#chat div { color: #ece3cf; }
+#chat .dim { color: #a8a090; } #chat .quest { color: #8fd8e0; } #chat .lvl { color: #ffd23a; } #chat .bad { color: #ff7a6a; }
+body:not(.chatmin) #chat[data-f="game"] div.quest, body:not(.chatmin) #chat[data-f="game"] div.lvl,
+body:not(.chatmin) #chat[data-f="quest"] div:not(.quest), body:not(.chatmin) #chat[data-f="lvl"] div:not(.lvl) { display: none; }
+#chatbar { display: flex; gap: 2px; pointer-events: auto; }
+#chatbar button { flex: 1; height: 24px; padding: 0 6px; font: bold 11px var(--serif); letter-spacing: .4px; border-radius: 0; clip-path: none; position: relative; }
+#chatbar #chattog { flex: none; position: relative; inset: auto; margin: 0; width: auto; padding: 0 10px; border: 1px solid #000; background: linear-gradient(#2c2927, #1d1b1a);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px #24211f; color: var(--em2); }
+#chatbar #chattog::after { display: none; }
+#chatbar .cf.on { color: #fff3dc; background: radial-gradient(ellipse at 50% 120%, rgba(255,170,80,.4), transparent 70%), linear-gradient(#2e2218, #1a120c); box-shadow: inset 0 0 0 1px var(--emd); }
+body.chatmin #chatbar .cf { display: none; }
+body.chatmin #chatbar { justify-content: flex-start; }
+
+/* ---------- conversations and level-ups take the chat box's place ---------- */
+#view:has(#dialog:not([hidden])) #chatwrap, #view:has(#toast.show) #chatwrap { visibility: hidden; }
+#dialog, body:not(.closed) #dialog { left: calc(var(--gap) + env(safe-area-inset-left)); right: auto; top: auto; bottom: calc(var(--gap) + env(safe-area-inset-bottom)); transform: none;
+  width: min(520px, calc(100% - var(--colw) - 4 * var(--gap) - 40px)); min-height: 118px; padding: 8px 14px 6px; display: flex; flex-direction: column; justify-content: center; text-align: center; z-index: 13; }
+body:not(.closed) #dialog { width: min(520px, calc(100% - var(--sidew) - 2 * var(--gap))); }
+#dialog.withface { text-align: center; padding-left: 112px; min-height: 118px; }
+#dialog b { background: none; padding: 0; margin: 0 0 2px; color: #e0704a; font: bold 14px var(--serif); letter-spacing: .6px; }
+#dialog p { margin: 2px 0 4px; font-size: 14px; line-height: 1.35; color: var(--bone); }
+#dialog i { justify-content: center; color: #8fb0e0; font-size: 12px; }
+#dialog i em { color: var(--dim); font-size: 11px; }
+/* answers: plain lines, centred, under a red "Select an option", lit amber under a finger */
+#dialog .choices { gap: 0; margin-top: 2px; align-items: center; }
+#dialog .choices u { text-decoration: none; color: #e0704a; font: bold 12px var(--serif); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px; }
+#dialog .choices button { width: 100%; text-align: center; padding: 3px 8px; background: none; border: 0; box-shadow: none; color: var(--bone); font: 14px var(--serif); }
+#dialog .choices button:hover, #dialog .choices button:active { background: linear-gradient(90deg, transparent, rgba(255,170,80,.16), transparent); color: var(--em2); box-shadow: none; }
+
+/* the level-up message: the skill's picture on the left, the old wording, and what the new level opens up */
+#toast { left: calc(var(--gap) + env(safe-area-inset-left)); top: auto; bottom: calc(var(--gap) + env(safe-area-inset-bottom)); transform: none; z-index: 13;
+  width: min(520px, calc(100% - var(--colw) - 4 * var(--gap) - 40px)); min-height: 104px; padding: 10px 16px; gap: 14px; font: 13px/1.35 var(--serif); pointer-events: none; cursor: pointer; }
+body:not(.closed) #toast { width: min(520px, calc(100% - var(--sidew) - 2 * var(--gap))); }
+#toast img { width: 48px; height: 48px; flex: none; }
+#toast b { display: block; font: bold 14px var(--serif); color: var(--em2); }
+#toast p { margin: 4px 0 0; color: var(--bone); }
+#toast small { display: block; margin-top: 4px; color: var(--dim); }
+#toast.show { animation: lvlup 5.5s ease forwards; pointer-events: auto; }
+@keyframes lvlup { 0% { opacity: 0; transform: translateY(8px); } 5% { opacity: 1; transform: none; } 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* ---------- windows (bank, shop, benches) sit in the room left over ---------- */
+#modal, body:not(.closed) #modal { top: 50%; max-height: calc(100% - 2 * var(--gap)); left: calc((100% - var(--colw) - 2 * var(--gap)) / 2); width: min(460px, calc(100% - var(--colw) - 4 * var(--gap))); z-index: 17; }
+body:not(.closed) #modal { left: calc((100% - var(--sidew)) / 2); width: min(460px, calc(100% - var(--sidew) - 2 * var(--gap))); }
+
+/* the XP counter and drops: just left of the orbs */
+#xpdrops, body:not(.closed) #xpdrops { right: calc(var(--colw) + 70px + env(safe-area-inset-right)); top: calc(var(--gap) + 4px + env(safe-area-inset-top)); }
+
+/* the action and fighting buttons keep clear of the tab stones */
+#actbtn, #cbtns, body.closed #actbtn, body.closed #cbtns { right: calc(var(--colw) + 3 * var(--gap) + env(safe-area-inset-right)); bottom: 74px; }
+body:not(.closed) #actbtn, body:not(.closed) #cbtns { right: calc(var(--sidew) + 2 * var(--gap)); }
+
+/* ================= held upright: tab stones along the bottom, the panel above them ================= */
+@media (orientation: portrait) {
+  :root { --colw: 0px; --tabbar: 50px; --sideh: 40%; --panh: 100%; }
+  #mapwrap, body:not(.closed) #mapwrap { right: calc(var(--gap) + env(safe-area-inset-right)); }
+  #tabs { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    grid-template-columns: repeat(8, 1fr); border-width: 1px 0 0; }
+  #tabs .tab { height: 100%; }
+  #side, body:not(.closed) #side { left: var(--gap); right: var(--gap); width: auto; bottom: calc(var(--tabbar) + 4px + env(safe-area-inset-bottom)); height: var(--sideh); }
+  body.closed #side { transform: translateY(10px); }
+  .grid.inv { grid-template-columns: repeat(7, 1fr); grid-auto-rows: 46px; justify-content: stretch; }
+  #chatwrap, body:not(.closed) #chatwrap { width: calc(100% - 2 * var(--gap)); bottom: calc(var(--tabbar) + var(--gap) + env(safe-area-inset-bottom)); }
+  body:not(.closed) #chatwrap { bottom: calc(var(--tabbar) + var(--sideh) + 2 * var(--gap) + env(safe-area-inset-bottom)); }
+  #dialog, body:not(.closed) #dialog, #toast, body:not(.closed) #toast { width: calc(100% - 2 * var(--gap)); bottom: calc(var(--tabbar) + var(--gap) + env(safe-area-inset-bottom)); }
+  body:not(.closed) #dialog, body:not(.closed) #toast { bottom: calc(var(--tabbar) + var(--sideh) + 2 * var(--gap) + env(safe-area-inset-bottom)); }
+  #modal, body:not(.closed) #modal { left: 50%; width: calc(100% - 2 * var(--gap)); top: calc((100% - var(--tabbar)) / 2); max-height: calc(100% - var(--tabbar) - 2 * var(--gap)); }
+  body:not(.closed) #modal { top: calc((100% - var(--tabbar) - var(--sideh)) / 2); max-height: calc(100% - var(--tabbar) - var(--sideh) - 3 * var(--gap)); }
+  #xpdrops, body:not(.closed) #xpdrops { right: calc(var(--gap) + env(safe-area-inset-right)); top: calc(var(--mapd) + 3 * var(--gap) + 4px + env(safe-area-inset-top)); }
+  #actbtn, #cbtns, body.closed #actbtn, body.closed #cbtns { right: 22px; bottom: calc(var(--tabbar) + 74px); }
+  body:not(.closed) #actbtn, body:not(.closed) #cbtns { right: 22px; bottom: calc(var(--tabbar) + var(--sideh) + 74px); }
+}
+
+/* ================= the tabs' insides ================= */
+/* Combat: the weapon and your combat level, then the styles as big stone slabs, two across */
+.cohead { text-align: center; margin: 0 0 6px; }
+.cohead b { display: block; font: bold 14px var(--serif); color: var(--em2); letter-spacing: .4px; }
+.cohead small { font: 12px var(--serif); color: var(--dim); } .cohead em { font-style: normal; color: var(--bone); font-weight: bold; }
+.costyles { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.costyle { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px 5px; min-width: 0; }
+.costyle img { width: 28px; height: 28px; }
+.costyle b { font: bold 12px var(--serif); letter-spacing: .3px; } .costyle small { font: 10.5px var(--serif); color: var(--dim); }
+.costyle.on { background: radial-gradient(ellipse at 50% 60%, rgba(200,60,30,.5), rgba(110,20,10,.3) 60%, transparent 85%), linear-gradient(#2e1a14, #1a0e0a); box-shadow: inset 0 0 0 1px #6a2214; }
+.costyle.on small { color: #e8c0a8; }
+#panel .stylewhat { margin-top: 7px; }
+#panel .wide { margin-top: 8px; }
+/* Gear: the paper doll, then what it all adds up to */
+#panel .doll { margin: 0 auto 4px; }
+.gearstats { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 1px 8px; padding: 5px 8px; font: 12px var(--serif); background: rgba(0,0,0,.28); border: 1px solid #000; box-shadow: inset 0 0 0 1px #2a2725; }
+.gearstats span { color: var(--dim); } .gearstats b { text-align: right; color: var(--bone); font-weight: normal; }
+.gearstats b.up { color: #8fd86a; } .gearstats b.down { color: #ff7a6a; }
+
+/* ===== Skills tab: three-column stone grid, "boosted / base" in yellow, total level in the last cell ===== */
+#panel .skgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+#panel .skc { position: relative; display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 3px; margin: 0; min-width: 0;
+  background: linear-gradient(#26231f, #181614); border: 1px solid #000; border-radius: 1px; box-shadow: inset 0 1px 0 rgba(255,255,255,.06), inset 0 -1px 0 rgba(0,0,0,.5); cursor: pointer; overflow: hidden; }
+#panel .skc:active { filter: brightness(1.25); }
+#panel .skc img { width: 20px; height: 20px; flex: none; image-rendering: pixelated; }
+#panel .skc span { position: relative; flex: 0 1 36px; margin-left: auto; height: 26px; font: bold 11px/1 var(--serif); }
+#panel .skc span b { position: absolute; color: #ffd84a; text-shadow: 1px 1px 0 #000; }
+#panel .skc span b:first-child { left: 2px; top: 2px; }
+#panel .skc span b:last-child { right: 1px; bottom: 2px; }
+#panel .skc span::after { content: '/'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1, 1.5); color: #b9a46a; font-weight: normal; }
+#panel .skc span b.up { color: #7ee07e; } #panel .skc span b.down { color: #ff6a5a; }
+#panel .skc i { position: absolute; left: 1px; bottom: 1px; height: 2px; background: linear-gradient(90deg, #8a3a14, var(--em2)); opacity: .8; }
+#panel .skc.max span b { color: #ffe9a0; text-shadow: 0 0 4px rgba(255,200,90,.7), 1px 1px 0 #000; }
+#panel .skc.total { grid-column: 1 / -1; cursor: default; justify-content: center; gap: 6px; height: 26px; }
+#panel .skc.total small { color: #ffd84a; font: 12px var(--serif); }
+#panel .skc.total b { color: #ffd84a; font: bold 13px var(--serif); text-shadow: 1px 1px 0 #000; }
+
+/* ===== Skill guide window ===== */
+.mhead.ghead { justify-content: flex-start; gap: 8px; }
+.mhead.ghead img { width: 22px; height: 22px; image-rendering: pixelated; }
+.mhead.ghead .x { margin-left: auto; }
+.gxp { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; }
+.gxp b { color: var(--em2); font: bold 14px var(--serif); }
+.gxp .bar { height: 8px; background: #0c0b0a; border: 1px solid #000; box-shadow: 0 0 0 1px #3a3634; }
+.gxp .bar div { height: 100%; background: linear-gradient(#e0a050, #8a3a14); }
+.gxp small { grid-column: 2; color: var(--dim); font-size: 11px; }
+.gtip { margin: 7px 0 8px; color: var(--bone); font-size: 12px; line-height: 1.35; }
+.glist { display: flex; flex-direction: column; border: 1px solid #000; box-shadow: 0 0 0 1px #2c2927; background: #0f0e0d; }
+.gl { display: grid; grid-template-columns: 30px 28px 1fr; align-items: center; gap: 6px; padding: 2px 6px; min-height: 30px; color: #8d857b; }
+.gl:nth-child(odd) { background: rgba(255,255,255,.03); }
+.gl em { font: bold 13px var(--serif); font-style: normal; text-align: right; color: #77706a; }
+.gl img { width: 24px; height: 24px; image-rendering: pixelated; opacity: .45; filter: grayscale(.7); }
+.gl span { font-size: 12px; }
+.gl.got { color: var(--bone); }
+.gl.got em { color: #ffd84a; }
+.gl.got img { opacity: 1; filter: none; }
+
+/* ===== Prayer and Magic: icon books, five to a row ===== */
+#panel .bookhead { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px 4px; border-bottom: 1px solid #000; box-shadow: 0 1px 0 #3a3634; margin-bottom: 5px; }
+#panel .bookhead b { color: var(--em2); font: bold 13px var(--serif); }
+#panel .bookhead small { color: #ffd84a; font: 11px var(--serif); }
+#panel .iconbook { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+#panel .bk { position: relative; aspect-ratio: 1; max-height: 40px; margin: 0; padding: 0; display: grid; place-items: center; min-width: 0;
+  background: none; border: 1px solid transparent; border-radius: 2px; box-shadow: none; cursor: pointer; }
+#panel .bk img { width: 26px; height: 26px; image-rendering: pixelated; filter: drop-shadow(1px 1px 0 #000); }
+#panel .bk i { position: absolute; right: 2px; bottom: 0; font-style: normal; font-size: 9px; letter-spacing: -1px; color: var(--pc); text-shadow: 0 0 2px #000, 1px 1px 0 #000; }
+#panel .bk.on { border-color: color-mix(in srgb, var(--pc) 70%, #000); background: radial-gradient(circle, color-mix(in srgb, var(--pc) 35%, transparent), transparent 72%), #1a1816;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--pc) 55%, transparent), inset 0 0 0 1px #000; }
+#panel .bk.off img { filter: grayscale(1) brightness(.4); opacity: .6; }
+#panel .bk.off i { color: #555; }
+#panel .bk.norunes img { filter: grayscale(.6) brightness(.65) drop-shadow(1px 1px 0 #000); }
+#panel .spellbk.big img { width: 30px; height: 30px; filter: drop-shadow(0 0 3px var(--pc)) drop-shadow(1px 1px 0 #000); }
+#panel .spellbk.big.off img, #panel .spellbk.big.norunes img { filter: grayscale(.8) brightness(.5); }
+#panel .bk:active { transform: translateY(1px); }
+#panel .bookinfo { margin-top: 6px; padding: 5px 7px; min-height: 40px; font-size: 11.5px; line-height: 1.3; color: var(--bone);
+  background: #0f0e0d; border: 1px solid #000; box-shadow: 0 0 0 1px #2c2927; }
+#panel .bookinfo b { color: #ff9a2c; font-family: var(--serif); }
+#panel .bookinfo small { color: var(--dim); }
+#panel .bookinfo .runes { display: flex; gap: 6px; margin: 3px 0 1px; }
+#panel .bookinfo .rn { display: inline-flex; align-items: center; gap: 1px; color: #ffd84a; font-weight: bold; }
+#panel .bookinfo .rn img { width: 18px; height: 18px; image-rendering: pixelated; }
+#panel .bookinfo .rn.no { color: #ff6a5a; }
+
+/* ===== Quests: the old list, one coloured name per line (red to do, yellow under way, green done); tap one for its journal ===== */
+#panel .qlist { background: #0f0e0d; border: 1px solid #000; box-shadow: 0 0 0 1px #2c2927; padding: 2px 0; }
+#panel .qlist .quest { margin: 0; padding: 3px 8px; background: none; border: 0; box-shadow: none; border-radius: 0; opacity: 1; cursor: pointer; }
+#panel .qlist .quest b { display: inline; font: 12.5px var(--serif); letter-spacing: .2px; text-shadow: 1px 1px 0 #000; }
+#panel .qlist .quest.q0 b { color: #ff3a2a; } #panel .qlist .quest.q1 b { color: #ffe04a; } #panel .qlist .quest.q2 b { color: #3fdf4f; }
+#panel .qlist .quest small, #panel .qlist .quest p { display: none; }
+#panel .qlist .quest:active { background: rgba(255,255,255,.05); }
+#panel .qlist .quest.sel { background: rgba(255,170,80,.07); box-shadow: inset 2px 0 0 var(--em); }
+#panel .qlist .quest.sel small { display: inline; margin-left: 6px; font-size: 10.5px; }
+#panel .qlist .quest.sel p { display: block; margin: 3px 0 2px; font-size: 11.5px; line-height: 1.3; color: var(--bone); }
+#panel .qbody .lessons .lesson { border-radius: 1px; }
+#panel .qlist.ongo .quest { cursor: default; padding: 4px 8px; }
+#panel .qlist.ongo .quest b { color: var(--em2); }
+#panel .qlist.ongo .quest small { display: inline; margin-left: 6px; font-size: 10.5px; }
+#panel .qlist.ongo .quest p { display: block; margin: 2px 0 0; font-size: 11.5px; color: var(--bone); }
+
+/* ===== Make menus ===== */
+/* a few things: the chat box becomes "What would you like to make?", amount stones top right, the items in a row */
+#view:has(#modal.makebar:not([hidden])) #chatwrap { visibility: hidden; }
+#modal.makebar, body.closed #modal.makebar, body:not(.closed) #modal.makebar { left: calc(var(--gap) + env(safe-area-inset-left)); top: auto; bottom: calc(var(--gap) + env(safe-area-inset-bottom)); transform: none;
+  width: min(520px, calc(100% - var(--colw) - 4 * var(--gap) - 40px)); max-height: 150px; z-index: 13; }
+body:not(.closed) #modal.makebar { width: min(520px, calc(100% - var(--sidew) - 2 * var(--gap))); }
+#modal.makebar .mhead { padding: 4px 6px 4px 12px; gap: 6px; }
+#modal.makebar .mhead > b { flex: 1; color: #e0704a; font: bold 13px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#modal .makeq { display: flex; gap: 2px; }
+#modal .makeq button { min-width: 30px; padding: 3px 5px; font: bold 11px var(--serif); color: var(--bone); }
+#modal .makeq button.on { color: #ffd84a; }
+#modal.makebar .mbody { padding: 6px 8px 4px; }
+#modal .makerow { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+#modal .makerow .mk { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 74px; padding: 4px 2px 3px; margin: 0; background: none; border: 1px solid transparent; box-shadow: none; }
+#modal .makerow .mk img { width: 36px; height: 36px; image-rendering: pixelated; filter: drop-shadow(1px 1px 0 #000); }
+#modal .makerow .mk b { font: 10.5px/1.15 var(--serif); color: var(--bone); text-align: center; }
+#modal .makerow .mk:hover, #modal .makerow .mk:active { border-color: #000; background: radial-gradient(circle, rgba(255,170,80,.18), transparent 70%); }
+#modal .mk.off img { filter: grayscale(.7) brightness(.55); }
+#modal .mk.off b { color: #8d857b; }
+#modal .makehint { margin-top: 3px; text-align: center; color: #8fb0e0; font-size: 10.5px; }
+/* a bench with many: a window of item cells, two to a row, with level and what each needs (green have, red missing) */
+#modal.makegrid .makeq { justify-content: flex-end; margin-bottom: 6px; }
+#modal.makegrid .makeq::before { content: 'Amount:'; align-self: center; margin-right: 4px; color: var(--dim); font-size: 11px; }
+#modal .makecells { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; }
+#modal .makecells .mk { display: grid; grid-template-columns: 36px 1fr; align-items: center; gap: 6px; padding: 3px 5px; margin: 0; text-align: left; min-width: 0;
+  background: linear-gradient(#1f1d1c, #151413); border: 1px solid #000; box-shadow: inset 0 1px 0 #34302d; }
+#modal .makecells .mk img { width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(1px 1px 0 #000); }
+#modal .makecells .mk b { display: block; font: 12px var(--serif); color: #ff9a2c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#modal .makecells .mk small { display: block; font-size: 10px; line-height: 1.2; color: var(--dim); }
+#modal .makecells .mk small .ok { color: #3fdf4f; } #modal .makecells .mk small .no { color: #ff4a3a; }
+#modal .makecells .mk.low b { color: #8d857b; }
+#modal .makecells .mk:active { filter: brightness(1.2); }
+@media (orientation: portrait) {
+  #modal.makebar, body.closed #modal.makebar, body:not(.closed) #modal.makebar { width: calc(100% - 2 * var(--gap)); bottom: calc(var(--tabbar) + var(--gap) + env(safe-area-inset-bottom)); }
+  body:not(.closed) #modal.makebar { bottom: calc(var(--tabbar) + var(--sideh) + 2 * var(--gap) + env(safe-area-inset-bottom)); }
+  #modal .makecells { grid-template-columns: 1fr; }
+}
+
+/* ===== Bank: the bottom bar of stones (placeholders, amounts, deposit bag, deposit worn) ===== */
+#modal .bankfoot { display: flex; align-items: center; gap: 3px; margin-top: 6px; padding-top: 5px; border-top: 1px solid #000; box-shadow: inset 0 1px 0 #3a3634; }
+#modal .bankfoot .qtybar { flex: 1; justify-content: center; margin: 0; gap: 2px; }
+#modal .bankfoot .qtybar span { display: none; }
+#modal .bankfoot .qtybar button { min-width: 0; flex: 1; max-width: 44px; padding: 5px 2px; font: bold 11px var(--serif); }
+#modal .bankfoot .qtybar button.on { color: #ffd84a; }
+#modal .bf { flex: none; width: 36px; height: 30px; padding: 0; margin: 0; display: grid; place-items: center; }
+#modal .bf img { width: 24px; height: 24px; image-rendering: pixelated; }
+#modal .bf .phi { width: 16px; height: 16px; border: 2px dashed #8d857b; border-radius: 2px; }
+#modal .bf.on .phi { border-color: #ffd84a; box-shadow: 0 0 5px rgba(255,200,90,.5); }
+#modal .bankhint { margin-top: 4px; text-align: center; color: #8fb0e0; font-size: 10.5px; }
+#modal .grid.bank { min-height: 90px; }
+@media (orientation: portrait) {
+  #panel .skgrid { grid-template-columns: repeat(4, 1fr); }
+  #panel .skc { justify-content: center; gap: 6px; }
+  #panel .skc span { margin-left: 0; }
+  #panel .iconbook { grid-template-columns: repeat(7, 1fr); }
+}

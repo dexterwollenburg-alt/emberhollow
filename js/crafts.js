@@ -90,14 +90,14 @@ RECIPES.push({ id: 'fletch_javelin_shafts', station: 'fletch', skill: 'fletching
 // crossbow strings: sinew, dried over a fire from raw beef, then spun
 def('sinew', 'Sinew', ['sinew'], 4, { desc: 'Dried animal sinew. It can be spun into a crossbow string.' });
 def('cb_string', 'Crossbow string', ['cbstring'], 10, { desc: 'A tough string for a crossbow.' });
-RECIPES.push({ id: 'cook_sinew', station: 'range', skill: 'cooking', lvl: 1, xp: 3, in: [['raw_beef', 1]], out: ['sinew', 1], ticks: 4, stop: 1, verb: 'dry' });
+RECIPES.push({ id: 'cook_sinew', station: 'range', skill: 'cooking', lvl: 1, xp: 3, in: [['raw_beef', 1]], out: ['sinew', 1], ticks: 4, verb: 'dry' });
 RECIPES.push({ id: 'spin_cb_string', station: 'spinwheel', skill: 'weaving', lvl: 10, xp: 15, in: [['sinew', 1]], out: ['cb_string', 1], ticks: 3, verb: 'spin' });
 
 // ---------- Smithing: one-off pieces other trades use ----------
 // (steel nails are the same nails as bronze and iron ones, just more of them from a bar)
 [['bronze_wire', 'Bronze wire', 'wire', '#b87a3d', 'bronze', 5, 4, 'Thin bronze wire, for jewellery and traps.'],
  ['baking_tin', 'Baking tin', 'bakingtin', '#b87a3d', 'bronze', 8, 1, 'A tin for baking cakes in.'],
- ['roasting_spit', 'Roasting spit', 'spit', '#8b8f99', 'iron', 17, 1, 'An iron spit for roasting meat over a fire.'],
+ ['roasting_spit', 'Roasting spit', 'spit', '#b87a3d', 'bronze', 9, 1, 'A bronze spit for roasting meat over a fire.'],
  ['lantern_frame', 'Lantern frame', 'lanternframe', '#8b8f99', 'iron', 26, 1, 'An iron frame. Glass and a wick make it a lantern.'],
  ['nails', 'Nails', 'nails', '#cfd5dd', 'steel', 34, 35, ''],
  ['steel_studs', 'Steel studs', 'studs', '#cfd5dd', 'steel', 36, 1, 'Steel studs, for studding leather armour.'],
@@ -249,7 +249,7 @@ RECIPES.push({ id: 'fletch_silver_bolts', station: 'fletch', skill: 'fletching',
 // Ottilie's lesson: a few silver and gold bars to learn jewellery with, once, and where more comes from
 if (TEACH.gemcutting && Array.isArray(TEACH.gemcutting[0])) {
   TEACH.gemcutting[0].push(
-    'Once you can cut a stone, you can set it. Take these few bars of silver and gold, and use my jeweller\'s bench: a silver bar and a cut opal make an opal ring.',
+    'Once you can cut a stone, you can set it. Take these few bars of silver and gold, and another rough opal. Cut it, and at my jeweller\'s bench a silver bar and a cut opal make an opal ring. I sell more opals if you want them.',
     'Look after them. No silver or gold is dug on this island: the veins in the mine run too deep. You will not get more until you reach the mainland.');
 }
 {
@@ -257,8 +257,8 @@ if (TEACH.gemcutting && Array.isArray(TEACH.gemcutting[0])) {
   teach = function (type) {
     base(type);
     if (type === 'gemcutter' && !P.flags.jewelBars) {
-      P.flags.jewelBars = 1; giveItem('silver_bar', 3); giveItem('gold_bar', 2);
-      msg('Gemcutter Ottilie gives you 3 silver bars and 2 gold bars.', 'quest');
+      P.flags.jewelBars = 1; giveItem('silver_bar', 3); giveItem('gold_bar', 2); giveItem('uncut_opal', 1);
+      msg('Gemcutter Ottilie gives you 3 silver bars, 2 gold bars and an uncut opal.', 'quest');
     }
   };
 }
@@ -314,6 +314,7 @@ RECIPES.push({ id: 'mason_soft_clay', station: 'masonbench', skill: 'masonry', l
 RECIPES.push({ id: 'mason_roof_tile', station: 'masonbench', skill: 'masonry', lvl: 40, xp: 60, in: [['soft_clay', 1]], out: ['roof_tile', 4], ticks: 4, verb: 'shape and fire' });
 
 // ---------- kitchen basics (at the range: milling, dough, churning) ----------
+// kitchen: 1 marks work done at a range's worktop (grinding, mixing, churning): a campfire does not offer it
 const KR = (id, lvl, xp, inp, out, ex = {}) => RECIPES.push(Object.assign({ id: 'cook_' + id, station: 'range', skill: 'cooking', lvl, xp, in: inp, out, ticks: 4, verb: 'cook' }, ex));
 def('pot_of_flour', 'Pot of flour', ['flour', '#f0ead8'], 10, { desc: 'Barley ground fine.' });
 def('bread_dough', 'Bread dough', ['dough', '#ead6a8'], 8);
@@ -321,13 +322,13 @@ def('pie_shell', 'Pie shell', ['pieshell', '#e8c890', CLAY], 12, { desc: 'An emp
 def('cream', 'Cream', ['cream', '#f6f0e0', '#5a7ec0'], 10, { heal: 1 });
 def('butter', 'Butter', ['butter', '#f4e070'], 14, { desc: 'A pat of butter.' });
 def('cheese', 'Cheese', ['cheese', '#f0c850'], 18, { heal: 2 });
-KR('flour', 1, 2, [['barley', 2], ['clay_pot', 1]], ['pot_of_flour', 1], { verb: 'grind' });
-KR('dough', 1, 1, [['pot_of_flour', 1], ['water_pail', 1]], ['bread_dough', 1], { verb: 'mix', back: [['clay_pot', 1], ['pail', 1]] });
+KR('flour', 1, 2, [['barley', 2], ['clay_pot', 1]], ['pot_of_flour', 1], { verb: 'grind', kitchen: 1 });
+KR('dough', 1, 1, [['pot_of_flour', 1], ['water_pail', 1]], ['bread_dough', 1], { verb: 'mix', back: [['clay_pot', 1], ['pail', 1]], kitchen: 1 });
 KR('bread', 1, 40, [['bread_dough', 1]], ['bread', 1], { stop: 35, verb: 'bake' });
-KR('pie_shell', 7, 1, [['bread_dough', 1], ['pie_dish', 1]], ['pie_shell', 1], { verb: 'make' });
-KR('cream', 21, 18, [['milk_pail', 1]], ['cream', 1], { verb: 'churn', back: [['pail', 1]] });
-KR('butter', 38, 40.5, [['milk_pail', 1]], ['butter', 1], { verb: 'churn', back: [['pail', 1]] });
-KR('cheese', 48, 64, [['milk_pail', 1]], ['cheese', 1], { verb: 'churn', back: [['pail', 1]] });
+KR('pie_shell', 7, 1, [['bread_dough', 1], ['pie_dish', 1]], ['pie_shell', 1], { verb: 'make', kitchen: 1 });
+KR('cream', 21, 18, [['milk_pail', 1]], ['cream', 1], { verb: 'churn', back: [['pail', 1]], kitchen: 1 });
+KR('butter', 38, 40.5, [['milk_pail', 1]], ['butter', 1], { verb: 'churn', back: [['pail', 1]], kitchen: 1 });
+KR('cheese', 48, 64, [['milk_pail', 1]], ['cheese', 1], { verb: 'churn', back: [['pail', 1]], kitchen: 1 });
 
 // ---------- pies: two bites each; the skill pies give a small boost ----------
 // key, name, filling colour, level, xp, heal per bite, burn-stop level, filling, boost skill and amount
@@ -348,7 +349,7 @@ KR('cheese', 48, 64, [['milk_pail', 1]], ['cheese', 1], { verb: 'churn', back: [
 
 // ---------- stews, bakes, flatbreads and cakes ----------
 def('scrambled_eggs', 'Scrambled eggs', ['scrambled', '#f4d040'], 20, { heal: 5, after: 'bowl' });
-KR('scrambled_eggs', 13, 50, [['egg', 1], ['butter', 1], ['bowl', 1]], ['scrambled_eggs', 1], { stop: 40 });
+KR('scrambled_eggs', 13, 50, [['egg', 2], ['bowl', 1]], ['scrambled_eggs', 1], { stop: 40 });
 def('hearty_stew', 'Hearty stew', ['stew', '#8a4a2a', CLAY], 30, { heal: 11, after: 'bowl' });
 KR('hearty_stew', 25, 117, [['cooked_beef', 1], ['wild_mushroom', 1], ['bowl_of_water', 1]], ['hearty_stew', 1], { stop: 58 });
 def('fishcake', 'Fishcake', ['fishcake', '#d09040'], 30, { heal: 11 });
@@ -400,7 +401,7 @@ drink = function (i) {
   else msg(did.join(' '));
   UI.dirty = true;
 };
-[['hearthleaf_tea', 'Hearthleaf tea', '#a8c060', 8, 40, 'wild_herb', 'berries', { heal: 5 }, 'A warm cup. Heals 5.', null],
+[['hearthleaf_tea', 'Hearthleaf tea', '#a8c060', 8, 40, 'wild_herb', 'apple', { heal: 5 }, 'A warm cup. Heals 5.', null],
  ['restoring_draught', 'Restoring draught', '#e07aa0', 22, 62.5, 'moonleaf', 'spider_eggs', { restore: 1 }, 'A potion. Brings back skills that have been lowered.'],
  ['second_wind', 'Second-wind tonic', '#e8c870', 26, 67.5, 'moonleaf', 'honeycomb', { energy: 15 }, 'A potion. Gives back some run energy.'],
  ['battle_tonic', 'Battle tonic', '#c8a040', 36, 84, 'moonleaf', 'ground_fang', { boost: ['attack', 'strength'], b: 3, p: .1 }],
@@ -475,7 +476,7 @@ const FURN_ROOM = {}, YARD_LOOK = {};
 [['bookcase', ['Wooden bookcase', 'Oak bookcase', 'Maple bookcase'], [4, 29, 45], 'bookcase', 'Study', 4, [[['nails', 4]], [['nails', 4]], [['nails', 4]]], 0],
  ['bed', ['Wooden bed', 'Oak bed', 'Maple bed'], [20, 30, 40], 'bed', 'Bedroom', 3, [[['nails', 3], ['wool_cloth', 2]], [['nails', 3], ['wool_cloth', 2]], [['nails', 3], ['linen_cloth', 2], ['wool_cloth', 2]]], 30, { verb: 'Rest' }],
  ['wardrobe', ['Wooden wardrobe', 'Oak wardrobe', 'Maple wardrobe'], [27, 39, 51], 'wardrobe', 'Bedroom', 3, [[['nails', 3]], [['nails', 3]], [['nails', 3]]], 0],
- ['chest', ['Wooden chest', 'Oak chest', 'Maple chest'], [10, 25, 46], 'chest', 'Workshop', 2, [[['nails', 2], ['iron_bar', 1]], [['nails', 2], ['iron_bar', 1]], [['nails', 2], ['steel_bar', 1]]], 20],
+ ['chest', ['Wooden chest', 'Oak chest', 'Maple chest'], [10, 25, 46], 'chest', 'Workshop', 2, [[['nails', 2], ['bronze_bar', 1]], [['nails', 2], ['iron_bar', 1]], [['nails', 2], ['steel_bar', 1]]], 20],
  ['curtains', ['Linen curtains', 'Oak-railed curtains', 'Maple-railed curtains'], [18, 38, 54], 'curtains', 'Bedroom', 3, [[['linen_cloth', 2]], [['linen_cloth', 2]], [['wool_cloth', 2], ['linen_cloth', 2]]], 40],
  ['lectern', ['Wooden lectern', 'Oak lectern', 'Maple lectern'], [40, 47, 57], 'lectern', 'Study', 5, [[['nails', 2], ['ink', 1]], [['nails', 2], ['ink', 1]], [['nails', 2], ['ink', 2]]], 20],
  ['armour_stand', ['Wooden armour stand', 'Oak armour stand', 'Maple armour stand'], [28, 44, 55], 'armourstand', 'Workshop', 3, [[['iron_bar', 2]], [['steel_bar', 2]], [['steel_bar', 2]]], 40],
@@ -489,7 +490,7 @@ const FURN_ROOM = {}, YARD_LOOK = {};
     FURN_ROOM[id] = room; YARD_LOOK[id] = [fam, col, col2];
   }));
 // rugs are woven, not sawn: three of them, still made at the bench
-[['f_rug', 'Woven rug', 13, 60, [['woven_rug', 1]], '#b04a3a', '#e8c070'],
+[['f_rug', 'Woven rug', 13, 60, [['wool_cloth', 3]], '#b04a3a', '#e8c070'],
  ['f_fringed_rug', 'Fringed rug', 33, 150, [['woven_rug', 2], ['wool_cloth', 2]], '#3a6ab0', '#e8e0c8'],
  ['f_grand_rug', 'Grand rug', 53, 360, [['woven_rug', 2], ['silk_cloth', 1]], '#7a2a6a', '#e8b923']]
   .forEach(([id, name, l, xp, inp, col, col2]) => {
@@ -548,7 +549,7 @@ RECIPES.push({ id: 'fletch_maple_staff', station: 'fletch', skill: 'fletching', 
   .forEach(([id, name, k, l, xp, inp, eq, v, desc]) => {
     const col = RC[k].col;
     def(id, name, ['gale_staff', col], v, { equip: Object.assign({ slot: 'weapon' }, eq), staff: true, rune: k + '_rune', col, desc });
-    RECIPES.push({ id: 'craft_' + id, station: 'workbench', skill: 'runecraft', lvl: l, xp, in: inp, out: [id, 1], verb: 'charge', ticks: 4 });
+    RECIPES.push({ id: 'craft_' + id, station: 'runebench', skill: 'runecraft', lvl: l, xp, in: inp, out: [id, 1], verb: 'charge', ticks: 4 });
   });
 // Firemaking: pyre logs (logs rubbed with tallow) burn a bone for Prayer, as if offered at an altar; torches light caves
 const PYRE = [['pyre_logs', 'Pyre logs', 'logs', 5, 50.5, '#c9965a'], ['oak_pyre_logs', 'Oak pyre logs', 'oak_logs', 20, 70, '#a8733a'], ['willow_pyre_logs', 'Willow pyre logs', 'willow_logs', 35, 100, '#c0a060'],

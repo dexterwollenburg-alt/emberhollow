@@ -7,7 +7,7 @@
 // skill -> what the teacher wants to see: an item id, or a test on item ids
 const HANDIN = {
   fletching: 'arrow_shaft', smithing: 'bronze_bar', woodworking: 'wooden_shield',
-  cooking: id => RECIPES.some(r => r.skill === 'cooking' && r.out[0] === id),
+  cooking: id => isCookedFood(id),
   leatherworking: id => RECIPES.some(r => r.skill === 'leatherworking' && r.out[0] === id),
   herblore: 'mend_draught', runecraft: 'gale_rune', brewing: 'barley_ale', glassblowing: 'glass_bead', masonry: 'stone_brick',
   weaving: 'wool_cloth', gemcutting: 'opal', tinkering: 'cog', scribing: 'field_notes', candlemaking: 'tallow_candle', astronomy: 'sky_sketch',

@@ -567,7 +567,7 @@ const World = (() => {
       for (const [x, y, k] of [[25, 140, 'limestone'], [25, 143, 'limestone'], [24, 146, 'limestone'], [20, 138, 'sandstone'], [16, 138, 'sandstone'], [21, 147, 'sandstone'], [12, 140, 'granite'], [11, 144, 'granite'], [14, 147, 'marble'], [17, 148, 'marble']])
         rocky(x, y, (a, b) => put(a, b, 'quarry', k));
       rocky(22, 144, (a, b) => put(a, b, 'gemrock', 'low')); rocky(15, 141, (a, b) => put(a, b, 'gemrock', 'low')); rocky(13, 145, (a, b) => put(a, b, 'gemrock', 'high'));
-      spawn(['mason', 28, 141]); put(29, 143, 'masonbench'); deco(28, 139, 'sign', 'The Highland Quarry. Masonry lessons from Mason Gorran. Gem veins in the pit.');
+      spawn(['mason', 28, 141]); put(29, 143, 'masonbench'); deco(28, 139, 'sign', 'The Highland Quarry. Masonry lessons from Mason Gorran.');
       // Ottilie's workshop: up on the open grass above the quarry pools, its door facing the road, a paved path out to it
       for (let y = 128; y <= 134; y++) for (let x = 30; x <= 39; x++) { const g = get(x, y); if (g === T.WATER || g === T.WALL || g === T.STONE || g === T.WOOD) continue; objs[idx(x, y)] = null; set(x, y, T.GRASS); }
       lb({ parts: [{ x: 31, y: 129, w: 7, h: 5 }], floor: T.STONE, door: [37, 131], door2: [31, 131], roof: '#6a5a8a', sign: ['gem', '#3b5fe0', 1], chimney: [32, 129] });
@@ -666,8 +666,8 @@ const World = (() => {
     // (everything higher waits on the mainland, which will be its own map, reached by ship)
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const o = objs[idx(x, y)]; if (!o || o.t === 'agilpart') continue;
-      if (x >= 140 && !o.cave) continue;
-      if (o.t === 'rock' && ROCKS[o.k] && ROCKS[o.k].locked) continue; // the silver and gold veins stay, shut until the mainland // the dungeon is left as it is, out of reach (it moves to the mainland)
+      if (x >= 140 && !o.cave) continue; // the dungeon is left as it is, out of reach (it moves to the mainland)
+      if (o.t === 'rock' && ROCKS[o.k] && ROCKS[o.k].locked) continue; // the silver and gold veins stay, shut until the mainland
       const l = typeof objLevel === 'function' ? objLevel(o) : 1; if (l <= 1) continue;
       if (o.t === 'tree') o.k = 'tree';
       else if (FORAGE[o.t]) { if ((x * 5 + y * 3) % 3 === 0) o.t = 'berrybush'; else objs[idx(x, y)] = null; }

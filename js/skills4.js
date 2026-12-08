@@ -619,7 +619,7 @@ XOBJ.tradepost = { name: () => 'Trading post', verb: () => 'Trade', desc: o => `
 // ============================== shops, teachers and the hooks ==============================
 Object.assign(SHOPS, {
   glass: { name: "Ione's Glassworks", stock: ['blowpipe', 'spade', 'sand', 'seaweed', 'soda_ash'] },
-  mason: { name: "Gorran's Yard", stock: ['chisel', 'bronze_pickaxe', 'limestone'] },
+  mason: { name: "Gorran's Yard", stock: ['chisel', 'bronze_pickaxe', 'limestone', 'pail'] },
   weave: { name: "Maud's Mill", stock: ['shears', 'wool', 'flax'] },
   gemcut: { name: "Ottilie's Gems", stock: ['chisel', 'uncut_opal'] },
   tinker: { name: "Nodd's Bits and Bobs", stock: ['tinker_tools', 'scrap_metal'] },
@@ -669,8 +669,8 @@ Object.assign(TEACH, {
     'Here is a rough opal and a chisel. Tap my gem bench, pick Use and choose the opal. The vice holds it, the chisel takes off the dull rind, the wheel brings up the fire.',
     'Bring the cut stone back and let me look at it through the loupe.',
     'Opals first, then jade and topaz, and sapphires, emeralds, rubies and diamonds as your hand steadies.',
-    'The gem veins in the quarry below give the common stones, and the rarer ones turn up now and then while mining. The deep caves hide starstones.',
-    'A cut gem on a linen cord makes a pendant. Maud spins the thread.'], [['chisel', 1], ['uncut_opal', 1]]],
+    'No gems are dug on this island: buy rough opals from me. On the mainland the quarry gem veins give the common stones, and the deep caves hide starstones.',
+    'A cut gem on a linen cord makes a pendant. Maud spins the thread. With silver or gold, the bench beside it makes rings and more.'], [['chisel', 1], ['uncut_opal', 1]]],
   tinkering: [['Nothing is ever really broken. It is just waiting for a tinker.',
     "Here are two bits of scrap. Tap my bench, pick Use and choose Cog: two bits of scrap make one. Tinker's tools work straight from your bag.",
     'Bring the cog back to me and I will see if it turns true.',
@@ -729,11 +729,11 @@ Object.assign(NPCS, {
   glassblower: { name: 'Glassblower Ione', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Her cheeks are puffed from years of blowing glass.',
     act: [() => teach('glassblower'), () => UI.openShop('glass'), () => UI.talk('Glassblower Ione', ['Sand pits on the dunes, weed on the rocks. Burn, melt, blow.', 'Mind the furnace. Molten glass is hotter than anything in a smithy.', 'A pit runs out after a while, and the weed needs time to wash up again. Move along the dunes.', 'Herbalists want vials, the fishers want floats, Tinker Nodd wants lenses. A glassblower is never short of work.', 'Bring me crystal shards from the caves if you want to make something really special.'])] },
   mason: { name: 'Mason Gorran', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Covered in stone dust from head to toe.',
-    act: [() => teach('mason'), () => UI.openShop('mason'), () => UI.talk('Mason Gorran', ['Limestone on the near faces, sandstone and granite further in, marble at the very back.', 'A face gives out after a while. Move on to the next, and it will be ready again by the time you come back.', 'Square corners and a flat face. That is all a good brick is, and it takes years to get right.', 'Mind the edge of the pit.'])] },
+    act: [() => teach('mason'), () => UI.openShop('mason'), () => UI.talk('Mason Gorran', ['Limestone on the near faces, sandstone and granite further in, marble at the very back.', 'Potting is mason work too: clay from the mine, a pail of well water to soften it, then shape it at my bench. Pim wants every pot and pie dish you can make.', 'A face gives out after a while. Move on to the next, and it will be ready again by the time you come back.', 'Square corners and a flat face. That is all a good brick is, and it takes years to get right.', 'Mind the edge of the pit.'])] },
   weaver: { name: 'Weaver Maud', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She knits while she talks, and talks a great deal.',
     act: [() => teach('weaver'), () => UI.openShop('weave'), () => UI.talk('Weaver Maud', ['The sheep are in the pasture, the flax is in the field to the east.', 'A sheep needs a while to grow its wool back. Be patient with them.', 'Chandler Bess plaits her wicks from my yarn. Ottilie strings her pendants on my linen thread.', 'The shipwrights will want sailcloth by the bolt, once you can weave it.', 'Keep your tension even and your cloth will be even. Rush it and it puckers.'])] },
   gemcutter: { name: 'Gemcutter Ottilie', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A jeweller\'s loupe is screwed into one eye.',
-    act: [() => teach('gemcutter'), () => UI.openShop('gemcut'), () => UI.talk('Gemcutter Ottilie', ['The gem veins are in the quarry below. A pickaxe and a little patience.', 'They say starstones fall from the sky and work their way down into the deep caves.', 'Never rush a cut. A slipped chisel turns a ruby into gravel.', 'Aldous grinds my topaz for the gold on his illuminated pages.', 'Hold a cut opal to the light. See the fire move? That is what folk pay for.'])] },
+    act: [() => teach('gemcutter'), () => UI.openShop('gemcut'), () => UI.talk('Gemcutter Ottilie', ['On the mainland the gem veins lie in the quarry. Here, my opals are all there is.', 'They say starstones fall from the sky and work their way down into the deep caves.', 'Never rush a cut. A slipped chisel turns a ruby into gravel.', 'Aldous grinds my topaz for the gold on his illuminated pages.', 'Hold a cut opal to the light. See the fire move? That is what folk pay for.'])] },
   tinker: { name: 'Tinker Nodd', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Half a clock is sticking out of his pocket.',
     act: [() => teach('tinker'), () => UI.openShop('tinker'), () => UI.talk('Tinker Nodd', ['The scrap heaps fill up again. People throw out the most wonderful things.', 'A lantern needs a glass lens from Glassblower Ione on the dunes, and a candle from Chandler Bess.', 'The big work wants proper bars from a smith: iron for a lantern, steel for a spyglass or a diving helmet.', "Marisol's divers can only go so deep without one of my helmets.", 'Orrin wants a spyglass. I keep telling him to find me a star lens first.', 'Lose your tools and I will sell you another set. Scrap too, if the heaps are picked clean.'])] },
   scribe: { name: 'Scribe Aldous', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Ink on his fingers, ink on his nose, ink everywhere.',
@@ -761,13 +761,13 @@ Object.assign(OBJ_NAME, { glassworks: 'Glassworks', haypile: 'Hay', gravestone: 
 {
   const tips = UI.skillTips;
   UI.skillTips = function (s) {
-    const L = lvl(s), nx = list => { const n = list.filter(x => x[0] > L).sort((a, b) => a[0] - b[0])[0]; return n ? `Next unlock at level ${n[0]}: ${n[1]}.` : 'You have unlocked everything.'; };
+    const L = lvl(s), nx = UI.nx(L);
     const rec = st => RECIPES.filter(r => r.station === st).map(r => [r.lvl, ITEMS[r.out[0]].name.toLowerCase()]);
     switch (s) {
       case 'glassblowing': return 'Dig sand and gather seaweed on the dunes, make glass at the glassworks furnace and blow it at the bench. ' + nx(rec('glassbench'));
-      case 'masonry': return 'Quarry stone in the Highland Quarry and dress it at the mason\'s bench with a chisel. ' + nx([...STONES.map(s => [s[2], s[1].toLowerCase()]), ...rec('masonbench')]);
-      case 'weaving': return 'Shear sheep and pull flax by the Larkford pastures, spin at the wheel and weave at the loom. ' + nx(rec('loom'));
-      case 'gemcutting': return 'Cut gems with a chisel at a gem bench, and set them into pendants. ' + nx(rec('gembench'));
+      case 'masonry': return 'Quarry stone in the Highland Quarry and dress it at the mason\'s bench with a chisel. Mine clay in the island mine, soften it with a pail of water from a well, and shape it into pots, bowls and pie dishes for the kitchen. ' + nx([...STONES.map(s => [s[2], s[1].toLowerCase()]), ...rec('masonbench')]);
+      case 'weaving': return 'Shear sheep and pull flax by the Larkford pastures, spin thread, rope and crossbow string at the wheel, and weave at the loom. ' + nx([...rec('spinwheel'), ...rec('loom')]);
+      case 'gemcutting': return 'Cut gems with a chisel at a gem bench. At a jeweller\'s bench, set them in silver and gold: rings, necklaces, amulets, circlets and bolt tips. ' + nx([...rec('gembench'), ...rec('jewelbench')]);
       case 'tinkering': return 'Rummage the scrap heaps and build clockwork at the tinker\'s bench in Larkford. ' + nx(rec('tinkerbench'));
       case 'scribing': return 'Press reed paper, make ink from inkcaps, and write scrolls at a scribe\'s desk. Read a teleport scroll to travel. ' + nx(rec('scribedesk'));
       case 'candlemaking': return 'Render tallow and wax and dip candles at the Larkford chandlery. Candles light the caves. ' + nx(rec('dipvat'));
