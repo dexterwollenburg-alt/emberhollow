@@ -257,7 +257,7 @@ const World = (() => {
     }
     [[55, 21], [60, 20], [57, 33], [55, 58], [59, 66], [53, 38]].forEach(([x, y]) => deco(x, y, 'lamp'));
     for (const [x, y, t, k] of deco_later) deco(x, y, t, k);
-    deco(54, 51, 'sign'); deco(98, 50, 'sign'); deco(59, 35, 'sign');
+    deco(54, 51, 'sign', 'North: the square. West: the Practice Yard. South: Larkford and the Southreach.'); deco(98, 50, 'sign', 'East: the dock and Harbourmaster Quint. West: Emberhollow.'); deco(59, 35, 'sign', 'North: the mine. East: the farm. South: the square.');
     deco(21, 49, 'sign', "Woodsman's Camp. Lessons in Woodcutting, Firemaking and Fletching."); deco(41, 55, 'sign', 'Practice Yard. Lessons in Attack, Strength, Defence, Hitpoints and Ranged.');
     deco(53, 22, 'sign', 'The Mine. Mining lessons from Miner Dunn.'); deco(52, 36, 'sign', 'The Chapel. Prayer lessons from Brother Oswin.');
     deco(60, 59, 'sign', 'Mirror Lake. Fishing lessons from Old Gil.');
@@ -267,7 +267,7 @@ const World = (() => {
     // the market: four stalls in a ring around the fountain, well out in the open square away from the house walls, their counters turned in to the square,
     // each with its stallholder standing behind it on the outside
     const SQ = [56.5, 46.5];
-    [[54, 45, '#3f7a5a', 'stall1'], [59, 45, '#3f7a5a', 'stall2'], [54, 48, '#3f7a5a', 'stall1'], [59, 48, '#3f7a5a', 'stall3']].forEach(([x, y, k, look]) => {
+    [[54, 45, '#3f7a5a', 'stall1'], [59, 45, 'baker', 'stall2'], [54, 48, 'trinkets', 'stall1'], [59, 48, 'cloth', 'stall3']] /* (only the fruit stall can be stolen from on the island) */.forEach(([x, y, k, look]) => {
       objs[idx(x, y)] = null; put(x, y, 'stall', k);
       const ax = x - SQ[0], ay = y - SQ[1], al = Math.hypot(ax, ay);
       let best = null, bs = -9;
@@ -1070,7 +1070,7 @@ const World = (() => {
   }
 
   const REGIONS = {
-    surface: { x: 0, y: 0, w: 118, h: 158, name: 'Tutorial Island', labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Wolf Run', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Bandit Camp', 22, 69], ['Mirror Lake', 58, 78], ['Pondside Course', 32, 21], ['Allotments', 95, 26], ['Dock', 106, 44],
+    surface: { x: 0, y: 0, w: 118, h: 158, name: 'Tutorial Island', labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Old Watchtower', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Empty Camp', 22, 69], ['Mirror Lake', 58, 78], ['Pondside Course', 32, 21], ['Allotments', 76, 36], ['Dock', 106, 44],
       ['Larkford', 60, 107], ['Mistfen', 20, 103], ['The Hollows', 15, 121], ['Highland Quarry', 20, 133], ['Pastures', 62, 149], ['Star Hill', 92, 100], ['Glassworks', 95, 120], ['Lagoon', 112, 131]] },
     cellars: { x: 142, y: 138, w: 18, h: 11, name: 'Village Cellars', labels: [['Cellar', 148, 139], ['Storeroom', 156, 140]] },
     innup: { x: 149, y: 0, w: 12, h: 12, name: 'The inn, upstairs', labels: [['Bunk room', 154, 2]] },

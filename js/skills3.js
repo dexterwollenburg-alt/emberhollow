@@ -598,9 +598,9 @@ XATK.push(m => {
 });
 
 // ============================== shops, teachers and the hooks ==============================
-SHOPS.ships = { name: "Odell's Chandlery", stock: ['nails', 'plank', 'oak_plank', 'lobster_cage', 'harpoon', 'cooked_trout'] };
+SHOPS.ships = { name: "Odell's Chandlery", stock: ['nails', 'plank', 'cooked_shrimp'] };
 SHOPS.digs = { name: "Fenn's Field Supplies", stock: ['spade'] };
-SHOPS.brews = { name: "Hollis's Brewhouse", stock: ['barley', 'hops', 'barley_seed', 'hop_seed'] };
+SHOPS.brews = { name: "Hollis's Brewhouse", stock: ['barley', 'hops'] };
 SHOPS.stock = { name: "Hester's Dairy", stock: ['pail', 'shears'] };
 SHOPS.beasts = { name: "Wren's Menagerie", stock: ['hound_pup', 'raw_beef', 'raw_chicken'] }; // (magpies, otters and moles are the mainland's)
 SHOPS.general.stock.push('spade');
@@ -613,7 +613,7 @@ LESSONS.push(
 );
 TEACH.sailing = [['Every islander should know how to handle a boat. I will lend you my old skiff. Tap the mooring post at the end of the dock and pick Board.',
   'Tap the water to sail there. There is a tangle of driftwood a little way north: tap it and pick Salvage, and haul up whatever is caught in it. Tap the crate in your pack and pick Sort to see what you got.',
-  'Buoys you tap and Chart for your sea map. When you want to come ashore, tap a mooring post and pick Moor.',
+  'Tap the Seal Rocks buoy and pick Chart for your sea map; the yellow and red buoys only mark deeper water. When you want to come ashore, tap a mooring post and pick Moor.',
   'The coast is safe enough. Past the yellow buoys the outer waters need a cutter, and past the red ones the far reaches need a sloop, and more skill for both.',
   'Once you know the ropes I send cargo out to the islets: ask me for a Cargo-run. And bring me timber, nails and bars one day, and we will build you something faster.'], []];
 TEACH.archaeology = [['This field is full of the old islanders: their rubbish, their walls, their graves. All of it tells a story.',
@@ -625,7 +625,7 @@ TEACH.brewing = [['Brewing is patience. Put the makings in a vat, seal it, and c
   'Tap any of my three vats and pick Brew, then choose barley ale. Two sheaves of barley is all it needs.',
   'Then leave it be. When it has worked, tap the vat again and pick Fill-tankards. One vat fills four tankards, so keep four spaces free.',
   'Bring one tankard back to me, so I can taste it. The rest are yours: tap a tankard in your pack and pick Drink. It heals a little and lifts a skill or two for a while, but the lift wears off a level a minute.',
-  "Hops, berries, crab-apples and the farm's honeycomb make stronger brews. Grow barley and hops in any garden patch, pick hops off my vines, or buy them from me. Here, two sheaves of barley for your first vat."], [['barley', 2]]];
+  "Hops, berries, crab-apples and the farm's honeycomb make stronger brews. Pick hops off my vines or buy barley and hops from me. On the mainland you can grow your own. Here, two sheaves of barley for your first vat."], [['barley', 2]]];
 TEACH.beastcraft = [['Every creature in these pens was raised from an egg or a scrap of a thing. Raise one yourself and it will stay by you, and work for you.',
   'Tap my nest box and pick Raise to settle an egg or a young animal in it. Wait, then tap it again and pick Collect, and it is yours.',
   'Only one comes out with you at a time; the rest wait in the kennel. Tap the kennel to call another, or tap your companion and pick Dismiss to send it home.',
@@ -639,8 +639,8 @@ TEACH.husbandry = [['Animal husbandry is keeping the farm animals well, so they 
   "Sheep you shear for wool. They graze in the pastures south of Larkford: tap one with shears in your bag and pick Shear. I sell shears, and Weaver Maud by the pastures will spin what you bring her.",
   'Here is your pail. Collect an egg and fill the pail with milk, and you have the knack of it.'], [['pail', 1]]];
 Object.assign(NPCS, {
-  shipwright: { name: 'Shipwright Odell', opts: ['Learn', 'Boats', 'Cargo-run', 'Talk-to'], desc: 'Tar on his hands and a pencil behind each ear.',
-    act: [() => { if (!P.flags.boat) P.flags.boat = 1; teach('shipwright'); }, () => { if (!boatTier()) { UI.talk('Shipwright Odell', ['Learn the ropes from me first.']); return; } UI.openMake({ t: 'shipyard', title: `Boats - you sail ${an(BOATS[boatTier()].name.toLowerCase())}` }); }, () => cargoRun(),
+  shipwright: { name: 'Shipwright Odell', opts: ['Learn', 'Trade', 'Boats', 'Cargo-run', 'Talk-to'], desc: 'Tar on his hands and a pencil behind each ear.',
+    act: [() => { if (!P.flags.boat) P.flags.boat = 1; teach('shipwright'); }, () => UI.openShop('ships'), () => { if (!boatTier()) { UI.talk('Shipwright Odell', ['Learn the ropes from me first.']); return; } UI.openMake({ t: 'shipyard', title: `Boats - you sail ${an(BOATS[boatTier()].name.toLowerCase())}` }); }, () => cargoRun(),
       () => UI.talk('Shipwright Odell', [`You have charted ${Object.keys(charts()).length} of ${Object.keys(CHARTS).length} marks.`, 'The outer waters start at the yellow buoys, the far reaches at the red ones. Do not go past them in a boat that cannot take it.', 'Salvage is mostly driftwood and nails, but now and then a wreck gives up coins, or a casket.', 'You can board at any mooring post, here or out on the islets. Fighting from a boat is no good, mind: come ashore for that.'])] },
   antiquarian: { name: 'Antiquarian Fenn', opts: ['Learn', 'Donate', 'Trade', 'Talk-to'], desc: 'Dirt under her nails and a magnifying glass on a chain.',
     act: [() => teach('antiquarian'), () => donate(), () => UI.openShop('digs'), () => UI.talk('Antiquarian Fenn', [`My collection has ${Object.keys(museum()).length} of ${Object.keys(RELIC).length} pieces.`, 'A midden is only a rubbish heap, but rubbish is the most honest thing anyone leaves behind.', 'Finish a whole display, all four pieces from one kind of dig, and I pay a bonus.', 'The old islanders buried their chiefs in barrows on the mainland. Mind your manners if you ever dig one.'])] },

@@ -1,5 +1,5 @@
 {
-  "build": 277,
-  "date": "2026-12-08 01:28",
-  "note": "Old-school UI remake (skills grid and guides, prayer and spell books, quest list, make menus, bank bar) and tutorial island fixes after the crafting batches"
+  "build": 278,
+  "date": "2026-12-08 02:36",
+  "note": "Tutorial island audit fixes: leaving advice, practice-only shops, quest and lesson fixes, labels, run orb"
 }

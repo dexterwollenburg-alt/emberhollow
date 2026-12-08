@@ -3571,7 +3571,7 @@ const Render = (() => {
     // zoomed out past the middle the overhead view gets more rows (up to about 650 at the furthest), so the blocks shrink
     // with everything else instead of turning crunchy
     const rows = view === 'iso' ? 360 * Math.max(1, ZOOMS[zoom] / 6.1) : 360;
-    let ps = !pixel ? 1 / dpr : view === 'iso' || pixel === 2 ? Math.max(rows > 360 ? 1 : 2, Math.round(H * dpr / rows)) : Math.max(1, Math.round(H * dpr / 720));
+    let ps = !pixel ? 1 / dpr : pixel === 2 ? Math.max(rows > 360 ? 1 : 2, Math.round(H * dpr / rows)) : Math.max(1, Math.round(H * dpr / (view === 'iso' ? rows * 2 : 720))); // (fine: blocks half the size of chunky)
     // chunky in a close view (with the finishing pass on): draw at about half the block size and let the finishing pass
     // make the blocks, only where things are near (see uChunk in the post shader). The blocks are a little smaller than
     // the overhead view's (about 500 rows), which reads better that close up
@@ -5631,7 +5631,7 @@ const Render = (() => {
       mapGo(tx, ty); bigFlash = { t: performance.now() }; setTimeout(() => { bigFlash = null; closeMap(); }, 650);
     });
     document.addEventListener('keydown', e => {
-      if (e.key === 'm' || e.key === 'M') { if ($('#bigmap').hidden) openMap(); else closeMap(); }
+      if ((e.key === 'm' || e.key === 'M') && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { if ($('#bigmap').hidden) openMap(); else closeMap(); }
       if (e.key === 'Escape') closeMap();
     });
   }

@@ -204,33 +204,33 @@ const MOBS = {
 };
 
 const SHOPS = {
-  general: { name: "Odd's General Store", stock: ['small_net', 'fishing_rod', 'needle', 'tinderbox', 'knife', 'feather', 'bronze_axe', 'bronze_pickaxe', 'shortbow', 'bronze_arrow', 'cooked_shrimp'] },
-  smith: { name: "Brenna's Forge", stock: ['bronze_dagger', 'bronze_sword', 'bronze_helm', 'bronze_shield', 'iron_axe', 'iron_pickaxe', 'iron_dagger', 'iron_sword', 'steel_axe', 'steel_pickaxe'] },
-  fishing: { name: "Old Gil's Tackle", stock: ['small_net', 'fishing_rod', 'lobster_cage', 'harpoon'] },
+  general: { name: "Odd's General Store", stock: ['small_net', 'needle', 'tinderbox', 'knife', 'feather', 'bronze_axe', 'bronze_pickaxe', 'shortbow', 'bronze_arrow', 'cooked_shrimp'] },
+  smith: { name: "Brenna's Forge", stock: ['bronze_dagger', 'bronze_sword', 'bronze_helm', 'bronze_shield', 'bronze_axe', 'bronze_pickaxe'] }, // island shops sell practice gear only: iron and steel are mainland goods
+  fishing: { name: "Old Gil's Tackle", stock: ['small_net'] }, // rods, cages and harpoons are mainland gear: the island has only net spots
 };
 
 // the Adventurer's Handbook (Menu tab): how the game works, in short
 const HANDBOOK = [
   ['Getting about', ['Tap the ground to walk there. Tap a thing to do its first action: chop a tree, talk to someone, open a door.',
     'Hold your finger on anything to see every option.', 'Drag the ground with one finger to turn the camera, pinch to zoom. The compass by the map turns you back to north.',
-    'Tap Map under the little map for the world map. Teachers you still have lessons with are marked on it.', 'The button by the map cuts walls away when you are indoors.',
+    'Tap the round map button on the corner of the little map for the world map. Teachers you still have lessons with are marked on it.', 'Walls on the Menu tab (or the C key) cuts walls away when you are indoors.',
     'Double-tap the ground to run. Running uses run energy, the yellow circle by your health. Walking slowly fills it again, and standing still fills it faster.']],
   ['Your bag and gear', ['Tap an item in your bag to use it: eat food, wield a weapon, wear armour. Hold it for more options, like Drop.',
     'Your bag holds 28 things. Anything you leave with a banker, or in a bank chest, is kept safe for good.', 'The Gear tab shows what you have on. Tap a piece to take it off.']],
   ['Skills', ['Every skill goes from level 1 to 99, at an old-school pace. The more you do a thing, the better you get at it.',
     'Higher levels open better trees, ores, fish, recipes and gear. The Skills tab says what each level brings.', 'Skills feed each other: ore becomes bars, bars become armour; logs feed fires, fires cook fish.',
-    'Now and then a little glowing ember mote rises while you work. Tap it quickly for extra xp.']],
+    'On the mainland, a little glowing ember mote now and then rises while you work. Tap it quickly for extra xp.']],
   ['Fighting', ['Tap a creature to attack it. Fights go tick by tick, old-school style.',
     'Your combat style (Combat tab) picks the skill a fight trains: Accurate for Attack, Aggressive for Strength, Defensive for Defence. Hitpoints always grows.',
     "The level beside a creature's name is coloured: green is safe, yellow and orange are a stretch, red is far beyond you."]],
   ['Food, health and prayer', ['Cooked food heals you: tap it in your bag, even mid-fight. Raw food must be cooked on a range or a fire first.',
     'Prayers (Prayer tab) help in a fight but drain prayer points. Pray at an altar to fill them up again.']],
   ['Coins and trade', ['Shops buy almost anything, but they pay little for it, and never more than it would cost you to buy the makings.',
-    'The Transmutes on the Prayer tab turn an item into coins for a few prayer points: Lesser pays 45% of its value, Greater 60%.',
+    'Once your Prayer is high enough, the Transmutes on the Prayer tab turn an item into coins for a few prayer points: Lesser pays 45% of its value, Greater 60%.',
     "For full price, take things where they are wanted. Each trading post buys the other land's crafts, brews and scrolls, and pays more the better your Merchanting, up to level 50."]],
-  ['Tutorial Island', ['This island, and the Southreach over the bridges, is Tutorial Island. Nothing done here counts towards your levels: it is for learning.',
+  ['Tutorial Island', ['This island, with the Southreach round Larkford to the south, is Tutorial Island. Nothing done here counts towards your levels: it is for learning.',
     'Elder Maren in the square starts you off. Then every skill has a teacher with a lesson; your Quests tab lists them, and the map marks them.',
-    'The task board in the square shows what is left to do. When it is all ticked, Harbourmaster Quint on the east dock signs you off for the mainland.',
+    'The task board in the square shows what is left to do. When it is all ticked, Harbourmaster Quint on the east dock sets you one last trial, then signs you off for the mainland.',
     'When you leave, you take the starter kit your teachers gave you. Everything else stays behind.']],
 ];
 const QUESTS = [
@@ -238,7 +238,7 @@ const QUESTS = [
   // Each step after the first finishes by itself when you do the thing (firstStep() in js/game.js)
   { id: 'first', name: 'First Steps', kind: 'tut', done: 8, text: [
     'Speak to Elder Maren in the village square to begin.',
-    'Open the world map: tap Map under the minimap.',
+    'Open the world map: tap the round map button on the corner of the minimap.',
     'Put something in the bank. It is the building with the coins sign, west of the square: talk to Banker Tolly or use a bank chest.',
     'Wield the bronze dagger from your bag: tap it (or hold your finger on it and choose Wield).',
     'Go to the Practice Yard west of the village. Pick a combat style on the Combat tab, then hit a training dummy.',
@@ -259,7 +259,7 @@ const OBJ_DESC = {
   fence: 'A wooden fence.', crate: 'A wooden crate.', barrel: 'A barrel. Smells of apples.', well: 'The village well.', bush: 'A leafy bush.',
   fire: 'A crackling campfire.', bed: 'It looks comfy.', fish: 'I can see fish swimming in the water.',
   lamp: 'A lamp post. Someone lights it every evening.', sign: 'A signpost. All roads lead somewhere.', statue: 'A statue of the first settler of Emberhollow.',
-  bench: 'A good place to rest your feet.', stall_empty: 'The stall is empty. The stallholder will restock it soon.', woodpile: 'Firewood, stacked for winter.', stall: 'A market stall. Nobody is minding it right now.',
+  bench: 'A good place to rest your feet.', stall_empty: 'The stall is empty. The stallholder will restock it soon.', woodpile: 'Firewood, stacked for winter.', stall: 'A market stall. The stallholder keeps a close eye on this one.',
   cart: 'A sturdy wooden cart.', dummy: 'A straw training dummy, a little worse for wear.', target: 'An archery target.', rack: 'A rack of old practice weapons.',
   windmill: 'The farm windmill, grinding grain into flour.', crop: 'Vegetables, growing nicely.', scarecrow: 'He keeps the crows off the cabbages.',
   haybale: 'A bale of hay.', trough: 'A water trough for the cows.', coop: 'A hen house.', hive: 'A beehive. It hums gently.',
@@ -306,7 +306,7 @@ Object.assign(OBJ_DESC, {
   spit: 'Something is roasting on the spit. Best not to ask what.', cage: 'A rough wooden cage. It is empty, thankfully.', gobhut: 'The goblin chief\'s hut, stitched from hides.',
   gob_chest: 'A goblin loot chest. It has a cheap lock.', banner: 'A banner flapping in the wind.', bonepile: 'A heap of gnawed bones.', drum: 'A goblin war drum, made from a barrel and a cowhide.',
   hedge: 'A neatly clipped hedge.', planter: 'A flower box, bright with blooms.', washline: 'Washing hung out to dry.', toolboard: 'The toolmaker board: where every tool comes from, and which skill makes it.', taskboard: 'The island task board: everything a newcomer must do before the harbourmaster will sign them off.', noticeboard: 'The village notice board. Folk pin up news and odd jobs.',
-  bunting: 'Strings of little flags, left up from the last festival.', pond: 'A still woodland pond.', den: 'A wolf den, dug in under the rocks. It smells awful.',
+  bunting: 'Strings of little flags, left up from the last festival.', pond: 'A still woodland pond.', den: 'An old wolf den, dug in under the rocks. The wolves are long gone, but it still smells awful.',
   shrine: 'An old stone shrine in the heart of the grove. It feels peaceful here.', stump: 'An old tree stump.', mushrooms: 'A ring of toadstools.', berrybush: 'A bramble heavy with dark berries.',
   hunterhut: 'An old hunter\'s lean-to of branches and hide.', trap: 'A rusty old snare. Best not to step in it.', rockpile: 'A pile of loose rocks.', wagon: 'A covered wagon, its wheels sunk in the mud.',
   sacks: 'Sacks of grain and flour, tied off with twine.', bucket: 'A wooden bucket of water.', chopblock: 'A chopping block. Somebody left their axe in it.',

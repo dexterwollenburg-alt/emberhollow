@@ -29,7 +29,7 @@ const UI = {
     ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { setTimeout(() => this.held = false, 0); }, true));
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') { this.closeMenu(); this.closeModal(); }
-      if ((e.key === ' ' || e.key === 'Enter') && this.dlg) { e.preventDefault(); this.nextLine(); }
+      if ((e.key === ' ' || e.key === 'Enter') && this.dlg) { e.preventDefault(); e.stopImmediatePropagation(); this.nextLine(); return; } // (so the last line's Enter does not also open the chat)
       // 1-9 pick an answer, the way the old games did
       if (this.dlg && /^[1-9]$/.test(e.key)) { const b = document.querySelectorAll('#dialog .choices button')[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } }
     });
@@ -41,10 +41,12 @@ const UI = {
     this.setPanel(saved ? saved === 'open' : (!touch && innerWidth >= 1000), true);
     $('#paneltog').innerHTML = img(['ui_bag']);
     $('#paneltog').onclick = () => this.setPanel(document.body.classList.contains('closed'));
-    document.addEventListener('keydown', e => { if ((e.key === 'i' || e.key === 'I' || e.key === 'Tab') && !e.ctrlKey && !e.altKey) { e.preventDefault(); this.setPanel(document.body.classList.contains('closed')); } });
+    document.addEventListener('keydown', e => { if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; if ((e.key === 'i' || e.key === 'I' || e.key === 'Tab') && !e.ctrlKey && !e.altKey) { e.preventDefault(); this.setPanel(document.body.classList.contains('closed')); } });
     // controls: tap the world to walk and act, or a joystick on the left and an action button on the right
     this.controls = 'tap'; // tap to play only (the joystick went with the close views, to the PC game)
     this.initActionButton(); this.initChat();
+    // tap the run orb to keep running on or off (a double-tap still runs to that one spot)
+    { const r = $('#runorb'); if (r) r.onclick = e => { e.stopPropagation(); P.flags.runOn = !P.flags.runOn; P.tiredSaid = false; r._on = null; this.runOrb(); Sfx.play('blip'); msg(P.flags.runOn ? 'Run on.' : 'Run off.', 'dim'); }; }
   },
   setPanel(open, quiet) {
     document.body.classList.toggle('closed', !open);
@@ -154,10 +156,12 @@ const UI = {
     const m = this.xpMode(), fmt = n => Math.floor(n).toLocaleString('en-GB'), act = this.xpAct || (this.xpAct = new Map());
     c.classList.toggle('off', m === 2); c.classList.toggle('rows', m === 1);
     if (m === 2) { c.innerHTML = ''; return; }
-    if (m === 0) { const tot = SKILLS.reduce((a, s) => a + (P.xp[s.id] || 0), 0); c.innerHTML = `<b>Total</b><span>${fmt(tot)}</span>`; c.title = 'Total XP. Tap to switch.'; }
+    const pr = onIsland(P.x, P.y) ? (this.prXp || (this.prXp = {})) : null; // on Tutorial Island the counter adds up practice instead
+    if (m === 0) { const tot = pr ? Object.values(pr).reduce((a, b) => a + b, 0) : SKILLS.reduce((a, s) => a + (P.xp[s.id] || 0), 0); c.innerHTML = `<b>${pr ? 'Practice' : 'Total'}</b><span>${fmt(tot)}</span>`; c.title = pr ? 'Practice XP this visit: worth this much on the mainland. Tap to switch.' : 'Total XP. Tap to switch.'; }
     else {
       // one row per skill: its name and level on top, your XP out of what the next level needs below, a bar along the bottom
       c.innerHTML = [...act.keys()].map(s => {
+        if (pr) return `<div class="xprow${act.get(s).fading ? ' idle' : ''}" data-s="${s}" title="${SKILL_NAME[s]} practice: worth this much on the mainland. Nothing here counts towards your levels.">${img(SKILL_ICON[s])}<div class="xl"><b>${SKILL_NAME[s]} practice</b><span>${fmt(pr[s] || 0)} XP</span></div></div>`;
         const L = baseLvl(s), a = XP_TABLE[L], b = XP_TABLE[L + 1], xp = P.xp[s] || 0, pc = L >= 99 ? 100 : Math.max(0, Math.min(100, 100 * (xp - a) / (b - a)));
         return `<div class="xprow${act.get(s).fading ? ' idle' : ''}" data-s="${s}" title="${L >= 99 ? `${SKILL_NAME[s]}: ${fmt(xp)} XP, level 99.` : `${SKILL_NAME[s]} level ${L}: ${fmt(b - xp)} XP to level ${L + 1}.`}">${img(SKILL_ICON[s])}<div class="xl"><b>${SKILL_NAME[s]} level ${L}</b><span>${L >= 99 ? fmt(xp) : fmt(xp) + ' / ' + fmt(b)}</span></div><i style="width:${pc}%"></i></div>`;
       }).join('');
@@ -170,6 +174,7 @@ const UI = {
     const box = $('#xpdrops'), last = box.lastChild, act = this.xpAct || (this.xpAct = new Map()), c = $('#xpctr');
     // this skill's row: add it if new, and (re)start its 10 seconds; the counter as a whole shows while any row is left
     const was = act.get(skill); if (was) { clearTimeout(was.timer); clearTimeout(was.gone); }
+    if (practice) { const pr = this.prXp || (this.prXp = {}); pr[skill] = (pr[skill] || 0) + amt; }
     const row = { fading: false };
     row.timer = setTimeout(() => { row.fading = true; this.xpCounter(); row.gone = setTimeout(() => { act.delete(skill); if (!act.size && this.xpMode() === 1 && c) c.classList.add('idle'); this.xpCounter(); }, 800); }, 10000);
     act.set(skill, row);
@@ -405,7 +410,7 @@ const UI = {
   // the yellow circle by the health one: run energy. Kept up to date every frame (main.js), without redrawing the panel
   runOrb() {
     this.prayOrb(); const r = $('#runorb'); if (!r || !P) return;
-    const en = Math.floor(P.energy != null ? P.energy : 100), on = !!((P.runPath || G.sprint) && P.energy >= 1);
+    const en = Math.floor(P.energy != null ? P.energy : 100), on = !!((P.runPath || G.sprint || P.flags.runOn) && P.energy >= 1);
     if (r._en === en && r._on === on) return; r._en = en; r._on = on;
     r.textContent = en; r.style.setProperty('--e', en + '%'); r.classList.toggle('on', on);
   },
@@ -424,7 +429,6 @@ const UI = {
     this.dirty = false;
     const hp = P.hp, mh = maxHp();
     const pp = Math.ceil(P.pp), pm = lvl('prayer');
-    $('#status').innerHTML = `<div class="hpbar"><div style="width:${100 * hp / mh}%"></div><span>HP ${hp} / ${mh}</span></div><div class="hpbar pp"><div style="width:${100 * pp / pm}%"></div><span>Prayer ${pp} / ${pm}</span></div><div class="cb">Combat level <b>${combatLevel()}</b> · Total level <b>${totalLevel()}</b></div>`;
     { const o = $('#orb'); o.textContent = hp; o.style.setProperty('--e', Math.max(0, Math.min(100, 100 * hp / mh)) + '%'); o.classList.toggle('low', hp <= mh * .3); }
     this.runOrb(); this.xpCounter();
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === this.tab));
@@ -580,7 +584,7 @@ const UI = {
       g.appendChild(bt);
     });
     p.appendChild(g);
-    const bi = this.bookInfo && this.bookInfo.tab === 'pray' ? this.bookInfo.html : 'Tap a prayer to turn it on or off. They drain points while on; pray at an altar to recharge. Bury bones to raise your Prayer level.';
+    const bi = this.bookInfo && this.bookInfo.tab === 'pray' ? this.bookInfo.html : 'Tap a prayer to turn it on or off. They drain points while on; pray at an altar to recharge. Bury bones to train Prayer.';
     p.appendChild(el('div', 'bookinfo', bi));
   },
   // ----- Magic: the spellbook as a grid of rune-marked icons, the chosen attack spell lit -----

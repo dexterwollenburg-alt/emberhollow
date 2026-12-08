@@ -392,7 +392,7 @@ for (const [k, name, l, xp, col, desc, ex] of FUNGI) {
   SPORE[k + '_spores'] = { id: k, name, lvl: l, xp, mins: 2 + l / 10, col };
 }
 gatherNode('fungus', { skill: 'mycology', verb: 'Pick', start: 'You start picking mushrooms.', dead: 'Only stalks are left. More will come up.', fx: 'leaf', col: '#c8b8a0', every: 3, kinds: FKINDS,
-  after: (o, K) => { P.flags.pickedShroom = 1; if (Math.random() < .15) { giveItem(o.k + '_spores'); msg('You shake some spores into a twist of paper.', 'dim'); } } });
+  after: (o, K) => { P.flags.pickedShroom = 1; if (lessonReady('mycology')) lessonLater('mycology'); if (Math.random() < .15) { giveItem(o.k + '_spores'); msg('You shake some spores into a twist of paper.', 'dim'); } } });
 // ink from inkcaps, at any scribe's desk
 RECIPES.push({ id: 'scribe_ink', station: 'scribedesk', skill: 'scribing', lvl: 1, xp: 3, in: [['inkcap', 1]], out: ['ink', 4], ticks: 2, verb: 'make' });
 // mushroom beds: sow spores, come back later, pick a crop
@@ -511,6 +511,7 @@ LESSON_GATE.performance = () => !!P.flags.firstTip;
 LESSON_GATE.warding = () => !!P.flags.banished;
 // the Mycology lesson is picking a mushroom and sowing a bed
 LESSON_GATE.mycology = () => !!(P.flags.pickedShroom && P.flags.sowedBed);
+LESSON_GATE.merchanting = () => !!P.flags.soldBale; // the lesson is the bale run, not any sale
 XACT.perform = a => {
   P.anim = G.tick; const ins = a.ins, t = G.tick - a.start;
   if (Sfx.on && Sfx.ctx && !G.fast) try { Sfx.tone(NOTES[(t * 3 + (t >> 2)) % NOTES.length] * (ins[0] === 'harp' ? 1 : .5), .35, ins[5], .025); } catch (e) {}
@@ -596,7 +597,7 @@ function tradePost(o) {
   const sell = P.inv.filter(s => s && GOOD[s.id] && GOOD[s.id].to === here);
   if (sell.length) {
     let coins = 0, xp = 0; const bonus = 1 + lvl('merchanting') * .003 + lvl('performance') * .002;
-    for (const s of sell) { const g = GOOD[s.id]; coins += Math.round(g.price * bonus); xp += g.xp; removeItem(s.id); }
+    for (const s of sell) { const g = GOOD[s.id]; coins += Math.round(g.price * bonus); xp += g.xp; removeItem(s.id); if (s.id === 'wool_bales') P.flags.soldBale = 1; }
     giveItem('coins', coins); addXp('merchanting', xp); Sfx.play('coin'); fx(P.x, P.y, 'level', 10, '#e8b923');
     msg(`You sell ${sell.length} load${sell.length > 1 ? 's' : ''} of goods for ${coins} coins.`, 'quest'); return;
   }
@@ -620,7 +621,7 @@ XOBJ.tradepost = { name: () => 'Trading post', verb: () => 'Trade', desc: o => `
 Object.assign(SHOPS, {
   glass: { name: "Ione's Glassworks", stock: ['blowpipe', 'spade', 'sand', 'seaweed', 'soda_ash'] },
   mason: { name: "Gorran's Yard", stock: ['chisel', 'bronze_pickaxe', 'limestone', 'pail'] },
-  weave: { name: "Maud's Mill", stock: ['shears', 'wool', 'flax'] },
+  weave: { name: "Maud's Mill", stock: ['shears', 'wool'] },
   gemcut: { name: "Ottilie's Gems", stock: ['chisel', 'uncut_opal'] },
   tinker: { name: "Nodd's Bits and Bobs", stock: ['tinker_tools', 'scrap_metal'] },
   scribe: { name: "Aldous's Stationery", stock: ['quill', 'reeds', 'inkcap', 'paper', 'ink'] },
@@ -729,11 +730,11 @@ Object.assign(NPCS, {
   glassblower: { name: 'Glassblower Ione', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Her cheeks are puffed from years of blowing glass.',
     act: [() => teach('glassblower'), () => UI.openShop('glass'), () => UI.talk('Glassblower Ione', ['Sand pits on the dunes, weed on the rocks. Burn, melt, blow.', 'Mind the furnace. Molten glass is hotter than anything in a smithy.', 'A pit runs out after a while, and the weed needs time to wash up again. Move along the dunes.', 'Herbalists want vials, the fishers want floats, Tinker Nodd wants lenses. A glassblower is never short of work.', 'Bring me crystal shards from the caves if you want to make something really special.'])] },
   mason: { name: 'Mason Gorran', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Covered in stone dust from head to toe.',
-    act: [() => teach('mason'), () => UI.openShop('mason'), () => UI.talk('Mason Gorran', ['Limestone on the near faces, sandstone and granite further in, marble at the very back.', 'Potting is mason work too: clay from the mine, a pail of well water to soften it, then shape it at my bench. Pim wants every pot and pie dish you can make.', 'A face gives out after a while. Move on to the next, and it will be ready again by the time you come back.', 'Square corners and a flat face. That is all a good brick is, and it takes years to get right.', 'Mind the edge of the pit.'])] },
+    act: [() => teach('mason'), () => UI.openShop('mason'), () => UI.talk('Mason Gorran', ['This quarry gives limestone. Sandstone, granite and marble wait in the mainland quarries.', 'Potting is mason work too: clay from the mine, a pail of well water to soften it, then shape it at my bench. Pim wants every pot and pie dish you can make.', 'A face gives out after a while. Move on to the next, and it will be ready again by the time you come back.', 'Square corners and a flat face. That is all a good brick is, and it takes years to get right.', 'Mind the edge of the pit.'])] },
   weaver: { name: 'Weaver Maud', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She knits while she talks, and talks a great deal.',
     act: [() => teach('weaver'), () => UI.openShop('weave'), () => UI.talk('Weaver Maud', ['The sheep are in the pasture, the flax is in the field to the east.', 'A sheep needs a while to grow its wool back. Be patient with them.', 'Chandler Bess plaits her wicks from my yarn. Ottilie strings her pendants on my linen thread.', 'The shipwrights will want sailcloth by the bolt, once you can weave it.', 'Keep your tension even and your cloth will be even. Rush it and it puckers.'])] },
   gemcutter: { name: 'Gemcutter Ottilie', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A jeweller\'s loupe is screwed into one eye.',
-    act: [() => teach('gemcutter'), () => UI.openShop('gemcut'), () => UI.talk('Gemcutter Ottilie', ['On the mainland the gem veins lie in the quarry. Here, my opals are all there is.', 'They say starstones fall from the sky and work their way down into the deep caves.', 'Never rush a cut. A slipped chisel turns a ruby into gravel.', 'Aldous grinds my topaz for the gold on his illuminated pages.', 'Hold a cut opal to the light. See the fire move? That is what folk pay for.'])] },
+    act: [() => teach('gemcutter'), () => UI.openShop('gemcut'), () => UI.talk('Gemcutter Ottilie', ['On the mainland the gem veins lie in the quarry. Here the mine gives up the odd gem, and my opals do for practice.', 'They say starstones fall from the sky and work their way down into the deep caves.', 'Never rush a cut. A slipped chisel turns a ruby into gravel.', 'Aldous grinds my topaz for the gold on his illuminated pages.', 'Hold a cut opal to the light. See the fire move? That is what folk pay for.'])] },
   tinker: { name: 'Tinker Nodd', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Half a clock is sticking out of his pocket.',
     act: [() => teach('tinker'), () => UI.openShop('tinker'), () => UI.talk('Tinker Nodd', ['The scrap heaps fill up again. People throw out the most wonderful things.', 'A lantern needs a glass lens from Glassblower Ione on the dunes, and a candle from Chandler Bess.', 'The big work wants proper bars from a smith: iron for a lantern, steel for a spyglass or a diving helmet.', "Marisol's divers can only go so deep without one of my helmets.", 'Orrin wants a spyglass. I keep telling him to find me a star lens first.', 'Lose your tools and I will sell you another set. Scrap too, if the heaps are picked clean.'])] },
   scribe: { name: 'Scribe Aldous', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Ink on his fingers, ink on his nose, ink everywhere.',
@@ -741,9 +742,9 @@ Object.assign(NPCS, {
   chandler: { name: 'Chandler Bess', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She smells of warm wax and honey.',
     act: [() => teach('chandler'), () => UI.openShop('candles'), () => UI.talk('Chandler Bess', ['Raw beef from the cows, honeycomb from the hives at the farm. Wicks from yarn.', 'Tallow smokes and smells, but it is cheap. Beeswax is what the chapel wants.', 'Dip slowly. Too fast and the wax runs off before it sets.', 'The cavers will thank you for a good candle.'])] },
   diver: { name: 'Diver Marisol', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Salt in her hair and a shell on a string round her neck.',
-    act: [() => teach('diver'), () => UI.openShop('dive'), () => UI.talk('Diver Marisol', ['The dive spots get deeper the further out along the pier you go.', 'A strong swimmer stays down longer. Agility helps your breath, they say.', 'Oyster meat cooks up nicely, and a pearl is worth a good deal to a jeweller.', 'Tinker Nodd makes diving helmets. You will want one for the drop-off.'])] },
+    act: [() => teach('diver'), () => UI.openShop('dive'), () => UI.talk('Diver Marisol', ['These are all shallows. The deep dives are off the mainland coast.', 'A strong swimmer stays down longer. Agility helps your breath, they say.', 'Oyster meat cooks up nicely, and a pearl is worth a good deal to a jeweller.', 'Tinker Nodd makes diving helmets. You will want one for the drop-off.'])] },
   caver: { name: 'Caver Dunstan', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Muddy from boots to helmet, and grinning.',
-    act: [() => teach('caver'), () => UI.openShop('caves'), () => UI.talk('Caver Dunstan', ['If you get stuck down there, look for a low passage back to the main cavern. There is always one.', 'Squeezing and climbing work your legs as much as your nerve. You will find your Agility comes along too.', 'Chip the crystal clusters with a pickaxe. Glassblower Ione sets the clear shards in her finest work.', 'The deep passages start past the sump in the lower caves. Bring a good light.'])] },
+    act: [() => teach('caver'), () => UI.openShop('caves'), () => UI.talk('Caver Dunstan', ['If you get stuck down there, look for a low passage back to the main cavern. There is always one.', 'Squeezing and climbing work your legs as much as your nerve. You will find your Agility comes along too.', 'Chip the crystal clusters with a pickaxe. Glassblower Ione sets the clear shards in her finest work.', 'On the mainland the caves go much deeper, past sumps and down to the lower caverns. Bring a good light.'])] },
   mycologist: { name: 'Mycologist Thistle', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'A tiny, mossy person with a basket of mushrooms.',
     act: [() => teach('mycologist'), () => UI.openShop('shrooms'), () => UI.talk('Mycologist Thistle', ['My beds are beside the hut. Sow, wait, pick. Mushrooms are patient things.', 'On the mainland, ghostcaps grow where the dead walk. Do not linger there after dark.', 'Keep back a few spores from every crop. Then you never have to go looking again.', 'Aldous makes his ink from my inkcaps. Bess wants glowcaps for her lanterns, and the wardens want ghostcaps.', 'A button mushroom on a stick, roasted over a fire. Nothing better on a wet fen evening.', 'Mind the pools. The fen looks like grass right up until it is water.'])] },
   stargazer: { name: 'Stargazer Orrin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'He squints at you as if you were very far away.',

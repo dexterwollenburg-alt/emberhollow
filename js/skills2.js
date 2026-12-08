@@ -369,7 +369,7 @@ TEACH.hunter = [['Snares catch rabbits, and grouse once you know what you are do
 TEACH.slayer = [['I hand out tasks: kill so many of one kind of beast. Do it, and you learn where every creature is weakest. That is Slayer.',
   'Tap me and pick Get-task. Your first will be rats: there are some in the practice pit right beside me. Kill one on your task and you have learned the trade.',
   'Only kills on your task count. Your Quests tab keeps count of how many are left. Finish a task and you earn points: tap me and pick Rewards to spend them.',
-  'Some things, like the gloom crawlers in the tunnels under the mine, cannot be hurt at all until you have the Slayer level to know how.',
+  'Some things on the mainland, like gloom crawlers, cannot be hurt at all until you have the Slayer level to know how.',
   'Come back for a new task whenever you finish one. Every tenth task earns extra points.'], []];
 TEACH.construction = [['This is my building yard. Every builder starts the same way: with a crafting bench of their own.',
   'Tap my sawhorse, pick Saw and choose Crafting bench. Three planks and two nails. Then tap an empty spot on the paving and pick Place to set it down.',

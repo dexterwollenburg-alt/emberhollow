@@ -872,10 +872,10 @@ function lockTick(a) {
   P.action = null;
 }
 const NOTICES = [
-  'WANTED: brave souls to clear the goblin camps east of the farm and down by the south-east shore. The chief wears a tin crown. Reward: whatever he is carrying.',
+  'WANTED: brave souls to clear the goblin camps: Redfang Camp in the hills to the north-east, and Mudfoot Camp to the south-east. The chief wears a tin crown. Reward: whatever he is carrying.',
   'LOST: one lockpick, somewhere near the goblin camp. If found, do NOT use it on the goblins\' loot chests. - N.',
   'Woodcutters! Birds are nesting in the trees this season. Keep an eye out for fallen nests: some hold more than eggs.',
-  'Miners! Gems have been turning up in the mine. Della at the market cuts and buys them, and sells chisels if you want to cut your own.',
+  'Miners! Gems have been turning up in the mine. Gemcutter Ottilie cuts and buys them, and sells chisels if you want to cut your own.',
   'Fishermen: the shoals have been wandering. If your spot goes quiet, look for the ripples nearby.',
   'Firekeeper Ash says: any fire will take more logs. Stand by it and keep feeding it, and it will keep you busy all night.',
   'Folk tale: when you work hard, a little ember of Emberhollow sometimes rises from the work. Catch it quick, they say, and you learn twice as fast.',
@@ -925,7 +925,7 @@ function harbourTalk() {
 const PIT = { x0: 22, y0: 53, x1: 24, y1: 57, gate: [23, 51] };
 const inPit = (x, y) => x >= PIT.x0 && x <= PIT.x1 && y >= PIT.y0 && y <= PIT.y1;
 // the toolmaker board: every common tool, which skill makes it and from what, and who sells one on the island
-const TOOLS_BOARD = ['bronze_axe', 'bronze_pickaxe', 'tinderbox', 'knife', 'needle', 'chisel', 'saw', 'spade', 'trowel', 'small_net', 'fishing_rod', 'snare'];
+const TOOLS_BOARD = ['bronze_axe', 'bronze_pickaxe', 'tinderbox', 'knife', 'needle', 'chisel', 'saw', 'spade', 'trowel', 'small_net', 'snare'];
 function readTools() {
   const line = id => {
     const it = ITEMS[id]; if (!it) return null;
@@ -1443,7 +1443,7 @@ function playerTick() {
   // running (a double click, or Shift held): one tile more each tick
   // run energy (the yellow circle): running uses it up; walking gets it back slowly, standing still faster
   if (P.energy == null) P.energy = 100;
-  const wantRun = (P.runPath || G.sprint) && !(typeof afloat === 'function' && afloat()) && P.path.length > 0;
+  const wantRun = (P.runPath || G.sprint || P.flags.runOn) && !(typeof afloat === 'function' && afloat()) && P.path.length > 0;
   if (wantRun && P.energy < 1 && !P.tiredSaid) { P.tiredSaid = true; msg('You are too tired to run. Walk or stand still for a while to get your breath back.'); }
   const running = wantRun && P.energy >= 1;
   if (!P.path.length && !P.goal) P.runPath = false;
@@ -1545,24 +1545,24 @@ const TEACH = {
   fletching: [['A good arrow starts as a plain log and a sharp knife. Here is a log to carve.',
     'Open your bag, tap the log and pick Fletch, then choose Arrow shafts. One log makes fifteen. The knife works straight from your bag.',
     'Bring me a shaft and I will see how straight you carve.',
-    'After that, add a feather to each shaft for headless arrows, then arrowtips. Brenna at the smithy will show you how to smith tips at the anvil.',
+    'After that, add a feather to each shaft for headless arrows. Arrowtips come off a smith anvil, once your Smithing is up to it on the mainland.',
     'Chickens on the farm drop feathers, and Odd sells them too. Bows come later, once your hands know the wood.'], [['knife', 1], ['logs', 1]]],
   attack: [() => ['Welcome to the yard. Fighting trains four skills at once, and your combat style picks which.',
     P.equip.weapon ? `Good, you already have ${an(ITEMS[P.equip.weapon].name.toLowerCase())} in your hand.`
-      : invCount('bronze_dagger') ? 'I see you have a bronze dagger from your starter kit. Open your items with the bag button at the bottom right, tap the dagger and pick Wield. Fists will not get you far.'
-      : 'Here, take this bronze dagger. Open your items with the bag button at the bottom right, tap the dagger and pick Wield.',
+      : invCount('bronze_dagger') ? 'I see you have a bronze dagger from your starter kit. Open your Items tab, one of the stones under the little map, tap the dagger and pick Wield. Fists will not get you far.'
+      : 'Here, take this bronze dagger. Open your Items tab, one of the stones under the little map, tap the dagger and pick Wield.',
     'Accurate trains Attack: you hit more often. Aggressive trains Strength: you hit harder. Defensive trains Defence: you get hit less.',
-    'To change style, open the bag button, then the Combat tab. Three buttons there, Accurate, Aggressive and Defensive: tap one and it stays on until you change it.',
+    'To change style, open the Combat tab, the first of the stones under the little map. Three buttons there, Accurate, Aggressive and Defensive: tap one and it stays on until you change it.',
     'Start with Accurate and hit a dummy. Then switch to Aggressive, then Defensive. Every hit trains Hitpoints, your health, as well.',
     'Here you can practise on chickens, cows, rats and goblins. Wolves, bandits and worse wait on the mainland.'], [['bronze_dagger', 1]]],
   ranged: [['A bow lets you fight from a distance, so they never get close enough to touch you.',
-    'Open your items with the bag button, tap the bow and pick Wield. Then tap the arrows and pick Wield too: they go in your ammo slot.',
+    'Open your Items tab, tap the bow and pick Wield. Then tap the arrows and pick Wield too: they go in your ammo slot.',
     'Tap one of the archery targets and pick Attack to shoot it. Most arrows can be picked up from the ground afterwards.',
     'On the Combat tab, Rapid shoots faster and Longrange lets you stand further back. When you want to fight up close again, wield your sword or dagger.'], [['shortbow', 1], ['bronze_arrow', 30]]],
   mining: [['Rocks hold ore. Every rock in this mine is copper or tin, which is where every miner starts.',
     'Tap a rock and pick Mine, and you keep at it until you get some ore. Your pickaxe works straight from your bag. A mined-out rock grows back in a little while.',
     'Rocks with orange nuggets in them are copper; the ones with silvery plates are tin. Mine one of each, then take them to Brenna at the smithy. She will show you how to melt them into a bronze bar.',
-    'Now and then you will find a gem in the rock. Della at the market buys them, and cut ones fetch more. Iron, coal and the rest are found on the mainland.'], [['bronze_pickaxe', 1]]],
+    'Now and then you will find a gem in the rock. Gemcutter Ottilie buys them, and cut ones fetch more. Iron, coal and the rest are found on the mainland.'], [['bronze_pickaxe', 1]]],
   // (Brenna hands over one copper and one tin ore if you have none, and says where more comes from)
   smithing: [() => {
     const cu = invCount('copper_ore'), sn = invCount('tin_ore'), has = n => n > 1 ? n + ' ' : 'some ';
@@ -1573,7 +1573,7 @@ const TEACH = {
       `When you want more ore, dig it yourself at the mine north of the village. ${NPCS.miner.name} will show you how.`,
       'Then hammer bars into a dagger, nails and more at the anvil beside it. Better metals need more skill.'];
   }, [['copper_ore', 1], ['tin_ore', 1]]],
-  fishing: [['Shrimp bite right here on the north shore. Tap the ripples and pick Net.', 'Trout and salmon want a rod, on the west bank by the willows. Lobster and swordfish are out by the dock.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
+  fishing: [['Shrimp bite right here on the north shore. Tap the ripples and pick Net.', 'Here it is shrimp and the net. Rods, cages and harpoons are for the mainland, where the trout, salmon and lobster are.', 'The shoals wander. When your spot goes quiet, look for ripples close by. And if you haul up a casket, open it!'], [['small_net', 1]]],
   cooking: [['Raw food does you no good. Use my range, or any fire, to cook it.', 'Tap the range, pick Cooked shrimp and cook it. Then bring it to me and I will see how you did.', 'The better you get, the less you burn. Cooked food heals you: tap it in your bag and pick Eat.'], [['raw_shrimp', 1]]],
   leatherworking: [['Leather comes from cowhides. Cows drop them, and I tan them for two coins each: tap me and pick Tan hides.',
     'With a needle and thread and a piece of leather you can stitch gloves, boots and more at my leatherworking bench. The needle works straight from your bag.',
@@ -1606,7 +1606,7 @@ function kitNotes(skill, kit) {
     const nm = it.name.toLowerCase(), pl = /s$/.test(nm), one = pl ? 'some ' + nm : an(nm), held = HELD_SKILLS.has(skill) && it.equip;
     const tool = it.equip || KIT_TOOLS.has(id) || RECIPES.some(r => r.tool === id);
     if (P.equip.weapon === id || P.equip.ammo === id) out.push(`Good, you already have ${one} ready to use.`);
-    else if (invCount(id)) out.push(held ? `I see you already have ${one} in your bag. Open your items with the bag button, tap it and pick Wield.`
+    else if (invCount(id)) out.push(held ? `I see you already have ${one} in your bag. Open your Items tab, tap it and pick Wield.`
       : tool ? `I see you already have ${one} in your bag. That will do: ${pl ? 'they work' : 'it works'} straight from your bag, so you can get to work.` : `You already have ${one} with you, so use ${pl ? 'those' : 'that'}.`);
     else if (P.bank.some(b => b.id === id && b.n > 0)) out.push(`You have ${one} in the bank already. Fetch it before you start.`);
   }
@@ -1622,7 +1622,7 @@ function lessonDone(skill) {
   P.lessons[skill] = 2; questMsg(`Lesson complete: ${SKILL_NAME[skill]}!`); if (!G.fast) Sfx.play('chime');
   { const t = LESSON_NEXT[skill] && LESSON_NEXT[skill](); if (t) msg(t, 'quest'); }
   if (!P.flags.graduated && islandLessons().every(([sk]) => P.lessons[sk] === 2)) {
-    P.flags.graduated = 1; questMsg('You have finished every lesson on Tutorial Island! When the ships to the mainland start sailing, you can leave from the east dock.');
+    P.flags.graduated = 1; questMsg('You have finished every lesson on Tutorial Island! Finish the rest of the task board in the square, then see Harbourmaster Quint at the east dock for one last trial.');
     questMsg('You will take only the starter tools the teachers gave you. Everything else stays behind.'); if (!G.fast) Sfx.play('level');
   }
   if (LESSONS.every(([sk]) => P.lessons[sk] === 2) && !P.flags.lessonsDone) {
@@ -1633,8 +1633,7 @@ function guideTalk() {
   const left = LESSONS.filter(([sk]) => P.lessons[sk] !== 2), next = left.find(([sk]) => !P.lessons[sk]) || left[0];
   const lines = ['Welcome to Emberhollow! Every skill on this island has a teacher, and every teacher has a lesson for you.',
     'Your Quests tab lists them all: who to see, where to find them, and what to do.',
-    'This is Tutorial Island, and the Southreach over the bridges is part of it too: nothing you do here counts towards your levels. Learn every skill here; the mainland, where everything counts, lies beyond.',
-    'One more thing: while you work, a little glowing ember mote sometimes rises nearby. Tap it quickly for extra xp!'];
+    'This is Tutorial Island, and the Southreach, the land round Larkford to the south, is part of it too: nothing you do here counts towards your levels. Learn every skill here; the mainland, where everything counts, lies beyond.'];
   if (!left.length) lines.push('And you have done every one of them! The island has nothing left to teach you. Go and make your name.');
   else lines.push(`If you are not sure where to begin, try ${NPCS[next[1]].name} at the ${next[2].split(',')[0]}. Signposts mark each place.`);
   UI.talk('Guide Esk', lines);
@@ -1754,10 +1753,10 @@ function firstStep(ev) {
 }
 function elderTalk() {
   const N = 'Elder Maren', q = P.quests.first || 0, step = QUESTS[0].text[q];
-  if (q === 0) UI.talk(N, ['Welcome to Emberhollow, traveller. You look like someone who could make a life here.', 'This island is where newcomers learn. Nothing you do here counts towards your levels: that starts on the mainland, once you have learned what the island can teach.', 'Before the teachers, let me show you how things work. Take these shrimp; you will want them later.', 'First, open your world map. Tap Map under the little map at the top.'],
+  if (q === 0) UI.talk(N, ['Welcome to Emberhollow, traveller. You look like someone who could make a life here.', 'This island is where newcomers learn. Nothing you do here counts towards your levels: that starts on the mainland, once you have learned what the island can teach.', 'Before the teachers, let me show you how things work. Take these shrimp; you will want them later.', 'First, open your world map. Tap the round map button on the corner of the little map, at the top.'],
     () => { P.quests.first = 1; P.flags.fs2 = 1; giveItem('cooked_shrimp', 2); questMsg('Quest started: First Steps. ' + QUESTS[0].text[1]); });
   else if (q < 7) elderMenu(['Still learning the ropes? Here is what to do next.', step, 'Anything else you want to ask me?']);
-  else if (q === 7) UI.talk(N, ['Map, bank, a blade in your hand, a full belly and a prayer. You are ready.', 'Take these coins and this amulet. Now go and find the teachers: every skill has one somewhere on the island. Guide Esk, here in the square, knows where they all are.', 'Your Quests tab keeps a list of the lessons. When every one is done, the harbourmaster will let you sail for the mainland.', 'And if you ever want coins to buy things and try them out, the job board here in the square pays a bounty for goblins, as often as you like. Ask me any time.'],
+  else if (q === 7) UI.talk(N, ['Map, bank, a blade in your hand, a full belly and a prayer. You are ready.', 'Take these coins and this amulet. Now go and find the teachers: every skill has one somewhere on the island. Guide Esk, here in the square, knows where they all are.', 'Your Quests tab keeps a list of the lessons. When every one is done and the task board in the square is all ticked, Harbourmaster Quint will set you one last trial before you sail.', 'And if you ever want coins to buy things and try them out, the job board here in the square pays a bounty for goblins, as often as you like. Ask me any time.'],
     () => { giveItem('coins', 150); giveItem('amulet_vigor'); P.quests.first = 8; questMsg('Quest complete: First Steps!'); Sfx.play('level'); });
   else elderMenu(['Good to see you keeping busy. The village is better for it. What can I help you with?']);
 }
@@ -1774,8 +1773,8 @@ function talkTree(name, tree, key) {
 // Elder Maren's questions: what to do next, how to leave the island, how to try every skill, and how to earn coins
 const ELDER_TREE = {
   menu: { say: () => ['What else would you like to know?'], opts: () => ELDER_ASK },
-  next: { say: () => { const q = P.quests.first || 0; return q < 7 ? ['Finish your first steps with me: ' + QUESTS[0].text[q]] : ['Find the teachers. Every skill has one somewhere on the island, and each will give you a short lesson and the tools to start.', 'The island task board in the square keeps count of what you have done. Guide Esk, beside it, knows where everyone is.']; }, opts: () => ELDER_ASK },
-  leave: { say: ['To leave for the mainland, take a lesson from every teacher on the island. The task board in the square ticks them off as you go.', 'When they are all done, see Harbourmaster Quint at the east dock. He will set you one last trial before he signs you off and lets you sail.', 'Nothing else is needed. Anything extra you do here is for practice.'], opts: () => ELDER_ASK },
+  next: { say: () => { const q = P.quests.first || 0; return q < 7 ? ['Finish your first steps with me: ' + QUESTS[0].text[q]] : ['Find the teachers. Every skill has one somewhere on the island, and each will give you a short lesson and the tools to start.', 'The island task board in the square keeps count of what you have done. Guide Esk, by the market stalls, knows where everyone is.']; }, opts: () => ELDER_ASK },
+  leave: { say: ['To leave for the mainland, tick off everything on the island task board in the square: your first steps with me, a lesson from every teacher, and the few jobs that tie the skills together.', 'When it is all ticked, see Harbourmaster Quint at the east dock. She will set you one last trial before she signs you off and lets you sail.', 'Anything else you do here is for practice.'], opts: () => ELDER_ASK },
   skills: { say: ["Every skill has a teacher. Guide Esk in the square can point you to each one, and the Adventurer's Handbook on the Menu tab explains them all.", 'The toolmaker board by the smithy shows which skill makes which tool.', 'Nothing you do on the island counts towards your levels, so try anything you like. Make mistakes. That is what the island is for.'], opts: () => ELDER_ASK },
   coins: { say: () => [`If you need coins to buy materials and try things out, read the job board in the square. It always has a goblin bounty: ${BOUNTY.n} goblins for ${BOUNTY.coins} coins.`, 'You can take it as often as you like, and the shops will buy what you make, too.', 'It is only for your own use. You do not need it to leave the island.'], opts: () => ELDER_ASK },
 };

@@ -99,7 +99,7 @@ if (typeof BOATS !== 'undefined') { if (BOATS[2]) BOATS[2].mats.push(['sailcloth
 def('flax_seed', 'Flax seed', ['seed', '#8a7a4a'], 3, { desc: 'Plant it in a garden patch to grow flax.' });
 SEEDS.push(['flax_seed', 'Flax seed', '#8aa8d8']);
 FARM.flax_seed = { id: 'flax_seed', lvl: 7, pxp: 9, hxp: 10, item: 'flax', mins: 12, name: 'Flax', col: '#8aa8d8' };
-if (SHOPS.weave && !SHOPS.weave.stock.includes('flax_seed')) SHOPS.weave.stock.push('flax_seed');
+// (flax seed needs Farming 7, so Maud does not sell it on the island; the flax field drops it now and then)
 
 // ---------- Candlemaking feeds Prayer: light a candle at any altar ----------
 const CANDLE_PRAYER = { altar_candle: 60, beeswax_candle: 16, scented_candle: 24 };
@@ -202,6 +202,7 @@ function objLevel(o) {
   if (FORAGE[t]) return FORAGE[t].lvl;
   if (t === 'fish') return FISHING[k] ? Math.min(...FISHING[k].fish.map(f => f[1])) : 1;
   if (t === 'stall') return STALLS[k] ? STALLS[k].lvl : 1;
+  if (t === 'gob_chest') return CHEST_LVL;
   if (t === 'runealtar') return RC[k] ? RC[k].lvl : 1;
   if (t === 'digspot') return DIGS[k] ? DIGS[k].lvl : 1;
   if (t === 'wreck') return WRECKS[k] ? WRECKS[k].lvl : 1;
@@ -267,7 +268,7 @@ for (const L of LINKED) {
   d.act[ti] = (...a) => {
     const q = P.quests[L.id] || 0, N = who;
     if ((P.quests.first || 0) < 8 || q === L.steps.length + 2) return talk0(...a);
-    if (q === 0) UI.talk(N, L.hello, () => { P.quests[L.id] = 1; questMsg(`Quest started: ${L.name}. ${L.steps[0][2]}`); });
+    if (q === 0) UI.talk(N, L.hello, () => { P.quests[L.id] = 1; questMsg(`Quest started: ${L.name}. ${L.steps[0][2]}`); qHeld(L); });
     else if (q > L.steps.length) UI.talk(N, ['There, you did it. That is how one trade feeds the next.'], () => { for (const [id, n] of L.reward) giveItem(id, n); P.quests[L.id] = L.steps.length + 2; questMsg(`Quest complete: ${L.name}!`); if (!G.fast) Sfx.play('level'); });
     else UI.talk(N, ['Keep at it.', L.steps[q - 1][2]]);
   };
@@ -279,12 +280,20 @@ setInterval(() => {
   else if (Render.night < .15 && P.flags.tipNight && !P.flags.tipDay) { P.flags.tipDay = 1; msg('The sun is up again. Nothing on the island stops at night: work by lamplight, or wait for the day if you like to see far.', 'quest'); }
 }, 3000);
 // something happened that a lesson step might be waiting for: 'get' (an item came into your bag), 'wear', 'eat', 'fire', 'tip', 'sell', 'buy', 'kill'
+// a 'get' step you can already meet (the thing is in your bag or worn) ticks itself straight away
+function qHeld(L) {
+  const has = f => P.inv.some(s => s && f(s.id)) || Object.values(P.equip).some(e => e && f(e));
+  for (let q = P.quests[L.id] || 0, s = L.steps[q - 1]; s && s[0] === 'get' && has(s[1]); q = P.quests[L.id], s = L.steps[q - 1]) {
+    P.quests[L.id] = q + 1; questMsg(q + 1 > L.steps.length ? `${L.name}: done! Go back to ${NPCS[L.giver].name} ${L.where}.` : `${L.name}: done! Next: ${L.steps[q][2]}`);
+  }
+}
 function qEvent(ev, id) {
   if (ev === 'kill' && P.quests.grad === 1 && id && id.type === 'goblin_chief') { P.quests.grad = 2; if (!G.fast) Sfx.play('chime'); questMsg("The Islander's trial: the goblin chief is beaten! Now bring Harbourmaster Quint something cooked, a bronze bar and some logs."); }
   for (const L of LINKED) {
-    const q = P.quests[L.id] || 0, s = L.steps[q - 1]; if (!s || s[0] !== ev || !s[1](id)) continue;
+    const q = P.quests[L.id] || 0, s = L.steps[q - 1]; if (!s || s[0] !== ev || !s[1](id)) { if (s && s[0] === 'get') qHeld(L); continue; } // (older saves stuck on a step they already meet catch up)
     P.quests[L.id] = q + 1; if (!G.fast) Sfx.play('chime');
     questMsg(q + 1 > L.steps.length ? `${L.name}: done! Go back to ${NPCS[L.giver].name} ${L.where}.` : `${L.name}: done! Next: ${L.steps[q][2]}`);
+    qHeld(L);
   }
 }
 
@@ -303,7 +312,7 @@ XOBJ.noticeboard = {
   use: (o, g) => {
     const b = bounty(); if (g.opt == null && b && !b.left) g = { opt: 'collect' };
     if (g.opt === 'take') { if (b) { msg('You already have the goblin bounty.'); return; } P.flags.bounty = { left: BOUNTY.n }; Sfx.play('blip');
-      UI.talk('Job board', [`GOBLIN BOUNTY. ${BOUNTY.n} goblins, ${BOUNTY.coins} coins, paid at this board. Any goblin will do: Redfang Camp to the north-east, or Mudfoot Camp past the farm.`, 'You take a tally slip from the board. (You can take the job again as often as you like.)']); return; }
+      UI.talk('Job board', [`GOBLIN BOUNTY. ${BOUNTY.n} goblins, ${BOUNTY.coins} coins, paid at this board. Any goblin will do: Redfang Camp to the north-east, or Mudfoot Camp to the south-east.`, 'You take a tally slip from the board. (You can take the job again as often as you like.)']); return; }
     if (g.opt === 'collect') { if (!b || b.left) return; P.flags.bounty = null; giveItem('coins', BOUNTY.coins); Sfx.play('coin'); fx(o.x, o.y, 'level', 8, '#e8b923');
       P.flags.bountyN = (P.flags.bountyN || 0) + 1; msg(`You hand in your tally slip and collect ${BOUNTY.coins} coins. (Bounties done: ${P.flags.bountyN}.)`, 'quest'); UI.dirty = true; return; }
     const i = Math.floor(Math.random() * NOTICES.length);
