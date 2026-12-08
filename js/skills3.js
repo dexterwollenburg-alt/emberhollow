@@ -28,13 +28,13 @@ const boatTier = () => P.flags.boat || 0;
 const zoneOk = z => lvl('sailing') >= ZONES[z].lvl && boatTier() >= ZONES[z].boat;
 const afloat = () => !!(P && P.flags.afloat);
 // while you are afloat, the sea is your floor and the land your wall
-function seaBlocked(x, y) { return x < 0 || y < 0 || x >= 140 || y >= World.H || World.get(x, y) !== World.T.WATER || !!World.obj(x, y) || !zoneOk(seaZone(x)); }
+function seaBlocked(x, y) { return x < 0 || y < 0 || x >= World.LW || y >= World.H || World.get(x, y) !== World.T.WATER || !!World.obj(x, y) || !zoneOk(seaZone(x)); }
 {
   const sea = f => function (...a) { if (!afloat()) return f.apply(this, a); World.setSea(seaBlocked); try { return f.apply(this, a); } finally { World.setSea(null); } };
   playerTick = sea(playerTick); freeMove = sea(freeMove);
   const walk = sea(walkTo);
   walkTo = (x, y) => {
-    if (afloat() && World.get(x, y) === World.T.WATER && x < 140 && !zoneOk(seaZone(x))) {
+    if (afloat() && World.get(x, y) === World.T.WATER && x < World.LW && !zoneOk(seaZone(x))) {
       const z = ZONES[seaZone(x)]; msg(`The swell out in ${z.name} is too much for your ${BOATS[boatTier()].name.toLowerCase()}. You need Sailing level ${z.lvl} and ${an(BOATS[z.boat].name.toLowerCase())} or better.`); return;
     }
     walk(x, y);
@@ -182,6 +182,8 @@ def('boat_cutter', 'Cutter', ['boat', '#a8733a'], 0); def('boat_sloop', 'Sloop',
 function sailTick() {
   if (!G.sailInit) {
     G.sailInit = true;
+    // (boats and their berths are on the island: a boat is never out on the mainland's water)
+    if (P.flags.afloat && World.land !== 'island') P.flags.afloat = 0;
     if (P.flags.afloat) { const s = P.flags.seaAt; if (s && World.get(s[0], s[1]) === World.T.WATER && !World.obj(s[0], s[1])) teleport(s[0], s[1]); else P.flags.afloat = 0; }
   }
   if (!afloat()) return;
@@ -637,7 +639,7 @@ TEACH.husbandry = [['Animal husbandry is keeping the farm animals well, so they 
   'The hens are in the pen at the top of the farm. Tap the hen house and pick Collect-eggs. Fry an egg on a range and it makes a fine breakfast.',
   'Then take this pail into the cow field, tap a cow and pick Milk. A pail of milk heals you, and you keep the pail to fill again.',
   'A hen lays when she is ready, and a cow needs a while before she gives more, so let them rest between visits.',
-  "Sheep you shear for wool. They graze in the pastures south of Larkford: tap one with shears in your bag and pick Shear. I sell shears, and Weaver Maud by the pastures will spin what you bring her.",
+  "Sheep you shear for wool. They graze in the pastures south of Kettleby: tap one with shears in your bag and pick Shear. I sell shears, and Weaver Maud by the pastures will spin what you bring her.",
   'Here is your pail. Collect an egg and fill the pail with milk, and you have the knack of it.'], [['pail', 1]]];
 Object.assign(NPCS, {
   shipwright: { name: 'Shipwright Odell', opts: ['Learn', 'Trade', 'Boats', 'Cargo-run', 'Talk-to'], desc: 'Tar on his hands and a pencil behind each ear.',

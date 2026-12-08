@@ -203,11 +203,11 @@ const Render = (() => {
   const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
   // grass varies with the ground: woodland floor under the trees, drier grass up the slopes, heather on the tops
   let woods = null;
-  // the Mistfen: low, wet ground in the south-west, with its own murky green, sedge, rushes and brown pools
-  const fenAt = (x, y) => ((x - 22) / 15.5) ** 2 + ((y - 102) / 9.5) ** 2 + Math.sin(x * .7) * Math.sin(y * .9) * .12 < 1;
+  // the Reedmere: low, wet ground in the south-west, with its own murky green, sedge, rushes and brown pools
+  const fenAt = (x, y) => World.land === 'island' && ((x - 22) / 15.5) ** 2 + ((y - 102) / 9.5) ** 2 + Math.sin(x * .7) * Math.sin(y * .9) * .12 < 1;
   function grassKind(x, y) {
     if (fenAt(x, y)) return 'fen';
-    if (!woods) { woods = new Uint8Array(World.W * World.H); for (let j = 0; j < World.H; j++) for (let i = 0; i < 140; i++) { const o = World.obj(i, j); if (o && o.t === 'tree') for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (i + a >= 0 && j + b >= 0) woods[(j + b) * World.W + i + a]++; } }
+    if (!woods) { woods = new Uint8Array(World.W * World.H); for (let j = 0; j < World.H; j++) for (let i = 0; i < World.LW; i++) { const o = World.obj(i, j); if (o && o.t === 'tree') for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (i + a >= 0 && j + b >= 0) woods[(j + b) * World.W + i + a]++; } }
     const e = World.elev[y * (World.W + 1) + x], jit = ((hash(x, y) >>> 3) % 100) / 100 - .5;
     if (e + jit * .5 > 2.1) return 'heath';
     if (woods[y * World.W + x] + jit * 2 >= 3) return 'forest';
@@ -221,10 +221,10 @@ const Render = (() => {
   function grassWeights() {
     if (gw) return gw;
     const W = World.W, kinds = new Int8Array(W * World.H).fill(-2);
-    for (let y = 0; y < World.H; y++) for (let x = 0; x < 140; x++) if (GRASSY(World.get(x, y))) { const k = grassKind(x, y); kinds[y * W + x] = k in GK ? GK[k] : -1; }
+    for (let y = 0; y < World.H; y++) for (let x = 0; x < World.LW; x++) if (GRASSY(World.get(x, y))) { const k = grassKind(x, y); kinds[y * W + x] = k in GK ? GK[k] : -1; }
     gw = new Float32Array((W + 1) * (World.H + 1) * 4);
     const R = 3;
-    for (let j = 0; j <= World.H; j++) for (let i = 0; i <= 141 && i <= W; i++) {
+    for (let j = 0; j <= World.H; j++) for (let i = 0; i <= World.LW + 1 && i <= W; i++) {
       let tot = 0; const acc = [0, 0, 0, 0];
       for (let b = j - R; b < j + R; b++) for (let a = i - R; a < i + R; a++) {
         if (a < 0 || b < 0 || a >= W || b >= World.H) continue;
@@ -289,7 +289,7 @@ const Render = (() => {
     let name = TER[t];
     // grass tiles all share the meadow picture; woodland litter, dry tufts or heather are sprinkled on by chance,
     // more often the deeper into that kind of ground, so the details thin out gradually at the edges
-    if (t === T.GRASS && x < 140) {
+    if (t === T.GRASS && x < World.LW) {
       const w = grassWeights(), o = (y * (World.W + 1) + x) * 4, o2 = ((y + 1) * (World.W + 1) + x + 1) * 4, r = ((hash(x, y) >>> 5) % 1000) / 1000;
       const wf = (w[o] + w[o2]) / 2, wu = (w[o + 1] + w[o2 + 1]) / 2, wh = (w[o + 2] + w[o2 + 2]) / 2;
       name = r < wf ? 'forestd' : r < wf + wu ? 'uplandd' : r < wf + wu + wh ? 'heathd' : 'grass';
@@ -388,7 +388,7 @@ const Render = (() => {
       const w = GRASSY(t) ? Math.sin(x * .09 + Math.sin(y * .07) * 2) * .5 + Math.sin(y * .13 - x * .05) * .5 + Math.min(1.2, e * .4) : 0;
       if (GRASSY(t) || t === T.ROCKY) k *= 1 + Math.min(.12, e * .04);
       for (const [cx, cy] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) { const q = k * ao(cx, cy); let tn = [1, 1, 1];
-        if (blendT(t) >= 0 && x < 140) { grassTint(cx - .5, cy - .5, _gt); const ga = Math.max(0, Math.min(1, grassAt(cx - .5, cy - .5))); tn = [0, 1, 2].map(z => 1 + (_gt[z] - 1) * ga); } col.push(q * (1 + w * .07) * tn[0], q * (1 + w * .02) * tn[1], q * (1 - w * .1) * tn[2]); }
+        if (blendT(t) >= 0 && x < World.LW) { grassTint(cx - .5, cy - .5, _gt); const ga = Math.max(0, Math.min(1, grassAt(cx - .5, cy - .5))); tn = [0, 1, 2].map(z => 1 + (_gt[z] - 1) * ga); } col.push(q * (1 + w * .07) * tn[0], q * (1 + w * .02) * tn[1], q * (1 - w * .1) * tn[2]); }
       const pr = plotAt(x, y);
       if (!pr) { idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); n += 4; continue; }
       // a plot: the tile is cut 3 x 3 along the plot's edges; the eight cells round the edge stay ground, the middle
@@ -413,13 +413,13 @@ const Render = (() => {
       const pm = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); pm.receiveShadow = true; pm.userData.ground = true; scene.add(pm); }
     // the water is one sheet over the whole island: the land sloping down into it makes the shoreline, so shores
     // follow the lie of the ground in smooth curves instead of the edges of tiles (cut into strips, for culling)
-    for (let z0 = -.5; z0 < World.H - .5; z0 += 16) for (let x0 = -.5; x0 < 139.5; x0 += 20) {
-      const x1 = Math.min(139.5, x0 + 20), z1 = Math.min(World.H - .5, z0 + 16);
+    for (let z0 = -.5; z0 < World.H - .5; z0 += 16) for (let x0 = -.5; x0 < World.LW - .5; x0 += 20) {
+      const x1 = Math.min(World.LW - .5, x0 + 20), z1 = Math.min(World.H - .5, z0 + 16);
       wpos.push(x0, -.14, z0, x1, -.14, z0, x0, -.14, z1, x1, -.14, z1); wuv.push(x0 + .5, -z0 - .5, x1 + .5, -z0 - .5, x0 + .5, -z1 - .5, x1 + .5, -z1 - .5);
     }
     // and on past the map on every side, as the open sea, out beyond the horizon (its water reads as deep, the depth
     // maps holding their edge values out there)
-    { const R = 2500, X0 = -.5, X1 = 139.5, Z0 = -.5, Z1 = World.H - .5;
+    { const R = 2500, X0 = -.5, X1 = World.LW - .5, Z0 = -.5, Z1 = World.H - .5;
       for (const [x0, x1, z0, z1] of [[-R, X0, -R, Z1 + R], [X1, X1 + R, -R, Z1 + R], [X0, X1, -R, Z0], [X0, X1, Z1, Z1 + R]]) {
         wpos.push(x0, -.14, z0, x1, -.14, z0, x0, -.14, z1, x1, -.14, z1); wuv.push(x0 + .5, -z0 - .5, x1 + .5, -z0 - .5, x0 + .5, -z1 - .5, x1 + .5, -z1 - .5); } }
     const g = new THREE.BufferGeometry();
@@ -433,7 +433,7 @@ const Render = (() => {
       sh.fragmentShader = 'uniform float uFoam;\nuniform float uT;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         // each wave that breaks runs a little way up the shore as a thin sheet of water with a foamy edge, then slides
         // back, leaving the sand dark and wet for a moment
-        if (vWP.x < 140. && vWP.y > -.2 && vWP.y < -.06) {
+        if (vWP.x < ${World.LW.toFixed(1)} && vWP.y > -.2 && vWP.y < -.06) {
         float wn = sin(vWP.x * .37 + vWP.z * .23) * .5 + sin(vWP.x * .13 - vWP.z * .31) * .5;
         float wp = fract(uT * .13 + wn * .22);
           float surge = smoothstep(0., .12, wp) * (1. - smoothstep(.12, .55, wp));
@@ -447,7 +447,7 @@ const Render = (() => {
         }`).replace('#include <fog_fragment>', `
         // the sea bed fades into the open sea at the edges of the map, like the water above it (but never the dungeon);
         // this comes before the fog, so the haze lies over it just as it lies over the open sea beyond
-        float edge = vWP.x > 141. || vWP.y > -.16 ? 0. : max(max(smoothstep(133., 139.5, vWP.x), smoothstep(3.5, -.5, vWP.x)), max(smoothstep(2.5, -.5, vWP.z), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWP.z)));
+        float edge = vWP.x > ${(World.LW + 1).toFixed(1)} || vWP.y > -.16 ? 0. : max(max(smoothstep(${(World.LW - 7).toFixed(1)}, ${(World.LW - .5).toFixed(1)}, vWP.x), smoothstep(3.5, -.5, vWP.x)), max(smoothstep(2.5, -.5, vWP.z), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWP.z)));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge);
         #include <fog_fragment>`);
       sh.uniforms.uSea = { value: sky.sea };
@@ -493,7 +493,7 @@ const Render = (() => {
         vec3 deep = vec3(.13, .33, .62), mid = vec3(.2, .45, .74), shal = vec3(.36, .66, .8);
         vec3 c = mix(shal, mid, smoothstep(.04, .5, dep));
         c = mix(c, deep, smoothstep(.35, .95, dep));
-        // the Mistfen's pools are brown-green and still, not blue
+        // the Reedmere's pools are brown-green and still, not blue
         float fen = 1. - smoothstep(.8, 1.05, pow((vWXZ.x - 22.) / 15.5, 2.) + pow((vWXZ.y - 102.) / 9.5, 2.));
         c = mix(c, vec3(.27, .31, .19) * (1. - dep * .35), fen * .85);
         float pt = sin(px.x * .23 + uT * .12) + sin(px.y * .19 - uT * .09) + sin((px.x + px.y) * .13 + 1.7);
@@ -531,11 +531,11 @@ const Render = (() => {
         c = mix(c, vec3(.82, .92, .98), sh2 * step(.86, gl) * gmask * .32);
         // in the close views the open sea is one plain deep blue with only its slow swells: the map's deep water eases
         // into it over its last forty tiles (growing opaque), so it carries on past the edge with no line, out into the haze
-        float open = (1. - uEdgeK) * smoothstep(.55, 1., dep) * max(max(smoothstep(100., 139.5, vWXZ.x), smoothstep(39., -.5, vWXZ.x)), max(smoothstep(39., -.5, vWXZ.y), smoothstep(${(World.H - 40.).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWXZ.y)));
-        open = max(open, (1. - uEdgeK) * (1. - step(-.5, vWXZ.x) * step(vWXZ.x, 139.5) * step(-.5, vWXZ.y) * step(vWXZ.y, ${(World.H - .5).toFixed(1)})));
+        float open = (1. - uEdgeK) * smoothstep(.55, 1., dep) * max(max(smoothstep(${(World.LW - 40).toFixed(1)}, ${(World.LW - .5).toFixed(1)}, vWXZ.x), smoothstep(39., -.5, vWXZ.x)), max(smoothstep(39., -.5, vWXZ.y), smoothstep(${(World.H - 40.).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWXZ.y)));
+        open = max(open, (1. - uEdgeK) * (1. - step(-.5, vWXZ.x) * step(vWXZ.x, ${(World.LW - .5).toFixed(1)}) * step(-.5, vWXZ.y) * step(vWXZ.y, ${(World.H - .5).toFixed(1)})));
         c = mix(c, deep * (1. + sw * .045), open);
         diffuseColor = vec4(pow(c, vec3(2.2)), mix(mix(.62, .86, smoothstep(0., .6, dep)), 1., open));`).replace('#include <fog_fragment>', `
-        float edge = max(max(smoothstep(133., 139.5, vWXZ.x), smoothstep(3.5, -.5, vWXZ.x)), max(smoothstep(2.5, -.5, vWXZ.y), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWXZ.y)));
+        float edge = max(max(smoothstep(${(World.LW - 7).toFixed(1)}, ${(World.LW - .5).toFixed(1)}, vWXZ.x), smoothstep(3.5, -.5, vWXZ.x)), max(smoothstep(2.5, -.5, vWXZ.y), smoothstep(${(World.H - 3.5).toFixed(1)}, ${(World.H - .5).toFixed(1)}, vWXZ.y)));
         gl_FragColor = vec4(mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(uSea, 1.)).rgb, edge * uEdgeK), mix(gl_FragColor.a, 1., edge));
         // looked at low across it, water mirrors the sky: towards the horizon it pales into the sky's horizon colour
         #ifdef USE_FOG
@@ -602,7 +602,7 @@ const Render = (() => {
         for (let i = 0; i < n; i++) {
           const px = x - .5 + ((i % gn) + .15 + rand() * .7) / gn, pz = y - .5 + (Math.floor(i / gn) % gn + .15 + rand() * .7) / gn;
           if (edge && grassAt(px, pz) < .55) continue;
-          const tn = x < 140 ? grassTint(px, pz, _gt) : null, sc = (.8 + rand() * .45) * (tn ? 1 + .15 * tn.up - .1 * tn.f + .2 * tn.fen : 1);
+          const tn = x < World.LW ? grassTint(px, pz, _gt) : null, sc = (.8 + rand() * .45) * (tn ? 1 + .15 * tn.up - .1 * tn.f + .2 * tn.fen : 1);
           // the meadow is uneven: patches of long grass (two or three times as tall) drift across it, and here and
           // there a tall tuft; along paths and edges it stays short, as if trodden
           const pn = Math.sin(px * .31 + 1.7) * Math.sin(pz * .27 + .4) + Math.sin((px + pz) * .13 + 2.1) * .6 + Math.sin(px * .9 - pz * .7) * .25;
@@ -2477,7 +2477,7 @@ const Render = (() => {
           fruit(o).add(ICO, '#f1ede4', M(x - .05, y + .4, z, .1, .13, .1)).add(ICO, '#e8e0c8', M(x + .07, y + .4, z + .04, .1, .12, .1)).box('#f4f1e8', x + .2, y + .38, z - .15, .2, .01, .04, .6);
           break;
         }
-        // ---------- the Southreach skills ----------
+        // ---------- the south shore skills ----------
         case 'glassfurnace':
           B.box('#a8503a', x, y + .5, z, .9, 1, .8).box('#8a4030', x, y + 1.02, z, .94, .06, .84).add(CYL12, '#7a3a2a', M(x + .2, y + 1.4, z - .15, .3, .8, .3)).box('#2a1a14', x, y + .38, z + .41, .46, .34, .02);
           { const g = new THREE.Mesh(BOX, FLAME); g.scale.set(.38, .26, .02); g.position.set(x, y + .36, z + .42); scene.add(g); anim.glows.push(g); }
@@ -2602,7 +2602,7 @@ const Render = (() => {
           if (o.t === 'ropedrop') B.add(CYL, '#b8945a', M(x, y + .3, z, .04, 1.2, .04)).box(iron, x, y + .9, z - .3, .1, .1, .1); else B.box('#5a5262', x, y + .4, z, .3, .06, .3).box('#5a5262', x, y + .9, z, .3, .06, .3);
           break;
         case 'cavemouth':
-          if (x < 140) {
+          if (x < World.LW) {
             B.add(DODE, '#6d6872', M(x - .85, y + .8, z - .1, .9, 1.6, 1.1, h % 4)).add(DODE, '#66616b', M(x + .85, y + .75, z - .1, .9, 1.5, 1.1, h % 3)).add(DODE, '#7d7882', M(x, y + 1.6, z - .15, 2.2, .8, 1.3, h % 5))
               .box('#0d0b10', x, y + .6, z + .25, .9, 1.2, .1);
             for (const s2 of [-1, 1]) B.box('#6b4423', x + s2 * .5, y + .65, z + .4, .12, 1.3, .12).box('#5a3a1e', x + s2 * .5, y + .04, z + .4, .18, .08, .18);
@@ -2929,7 +2929,7 @@ const Render = (() => {
     // fresh water (a pond or the creek, not the sea): grass close by and no beach sand anywhere near
     const pondAt = (x, z) => { let g = 0; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const t = World.get(x + a, z + b); if (t === T.SAND) return false; if (GRASSY(t) && Math.abs(a) < 3 && Math.abs(b) < 3) g++; } return g > 0; };
     // small ground details: grass tufts, mushrooms in the woods, reeds and lilies on the lake
-    for (let z = 0; z < World.H; z++) for (let x = 0; x < 140; x++) {
+    for (let z = 0; z < World.H; z++) for (let x = 0; x < World.LW; x++) {
       const t = World.get(x, z), h = hash(x, z), q = h % 61, y = heightAt(x, z);
       if (World.obj(x, z)) continue;
       if (GRASSY(t) && q < 3) for (let i = 0; i < 4; i++) { const a = i * 1.6 + h % 5; B.add(CONE, ['#3d7530', '#5fa046', '#6bb04f'][i % 3], M(x + Math.cos(a) * .12 + (q - 1) * .15, y + .1, z + Math.sin(a) * .12, .07, .2 + (i % 2) * .08, .07, 0, Math.cos(a) * .2, Math.sin(a) * .2)); }
@@ -2958,7 +2958,7 @@ const Render = (() => {
       }
     }
     // the dock: plank decking on posts, with a bollard and a coil of rope
-    for (let z = 0; z < World.H; z++) for (let x = 0; x < 140; x++) {
+    for (let z = 0; z < World.H; z++) for (let x = 0; x < World.LW; x++) {
       if (World.get(x, z) !== T.BRIDGE) continue;
       // which way the bridge runs: planks lie across it, railings run along its sides
       const onto = (a, b) => { const q = World.get(a, b); return q === T.BRIDGE || q === T.PATH || q === T.COBBLE; }, ew = onto(x - 1, z) && onto(x + 1, z) || !(onto(x, z - 1) && onto(x, z + 1));
@@ -3003,7 +3003,7 @@ const Render = (() => {
       box('#8a5a2b', .58, -.04, 0, .06, .16, .4); box('#8a5a2b', -.56, -.04, 0, .06, .16, .3); box('#a8733a', 0, .0, 0, .14, .04, .42); box('#c9965a', .2, .04, 0, .9, .02, .03);
     }
     // ground details: grass tufts, wildflowers, ferns in the woods, flower beds in front of houses, bits on the beach, lily pads
-    for (let z = 0; z < World.H; z++) for (let x = 0; x < 140; x++) {
+    for (let z = 0; z < World.H; z++) for (let x = 0; x < World.LW; x++) {
       const t = World.get(x, z), h = hash(x, z), y = heightAt(x, z);
       if (World.obj(x, z)) continue;
       // the fen: lily pads on the pools, cattails crowding their banks, dead snags standing in the sedge
@@ -5344,7 +5344,7 @@ const Render = (() => {
     mctx.setTransform(MS * sn, MS * cs, -MS * cs, MS * sn, w / 2, h / 2); mctx.translate(-px - .5, -pz - .5);
     // only the place you are in shows: the island, or the one cellar or cave you have climbed down into
     { const R = typeof placeHere === 'function' ? placeHere() : null;
-      if (!R || R === World.REGIONS.surface) mctx.drawImage(World.mini, 0, 0, 140, World.H, 0, 0, 140, World.H);
+      if (!R || R === World.REGIONS.surface) mctx.drawImage(World.mini, 0, 0, World.LW, World.H, 0, 0, World.LW, World.H);
       else mctx.drawImage(World.mini, R.x, R.y, R.w, R.h, R.x, R.y, R.w, R.h); }
     const dot = (x, y, col, r) => { mctx.fillStyle = col; mctx.fillRect(x + .5 - r / 2, y + .5 - r / 2, r, r); };
     for (const g of G.ground) dot(g.x, g.y, '#ff5a5a', 1);
@@ -5374,6 +5374,7 @@ const Render = (() => {
   let mapView = null;
   function drawMap() {
     const R = typeof placeHere === 'function' ? placeHere() : deep() ? World.REGIONS.depths : World.REGIONS.surface, r = bm.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    { const t = document.querySelector('#bigmap .mhead b'); if (t) t.textContent = World.land === 'island' ? 'Map of Emberhollow' : 'Map of the Southreach'; }
     const Wc = bm.width = Math.max(1, Math.round(r.width * d)), Hc = bm.height = Math.max(1, Math.round(r.height * d));
     const span = (R.w + R.h) * RT, k = Math.min(Wc / span, Hc / span, 11 * d), cx = R.x + R.w / 2, cy = R.y + R.h / 2;
     const at = (x, y) => [Wc / 2 + ((x - cx) - (y - cy)) * RT * k, Hc / 2 + ((x - cx) + (y - cy)) * RT * k];

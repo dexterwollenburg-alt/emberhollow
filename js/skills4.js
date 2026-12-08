@@ -1,5 +1,5 @@
 'use strict';
-// Emberhollow - fourteen more skills, all taught in the Southreach below the island:
+// Emberhollow - fourteen more skills, all taught on the island's south shore:
 // Glassblowing, Masonry, Weaving, Gemcutting, Tinkering, Scribing, Candlemaking (making things),
 // Diving, Spelunking, Mycology, Astronomy, Performance, Warding and Merchanting.
 // Like skills2.js and skills3.js, they call in through the hook tables in game.js; world.js puts their places on the map.
@@ -105,7 +105,7 @@ gatherNode('kelpbed', { skill: 'glassblowing', verb: 'Gather', start: 'You start
   kinds: { shore: { name: 'Seaweed', lvl: 1, xp: 3, item: 'seaweed', base: .6, deplete: .1, respawn: 25, desc: 'Brown weed washed up on the rocks.' } } });
 
 // ============================== MASONRY ==============================
-// Quarry stone in the highlands with a pickaxe, then dress it with a chisel at a mason's bench.
+// Quarry stone in Tor Quarry with a pickaxe, then dress it with a chisel at a mason's bench.
 const STONES = [['limestone', 'Limestone', 1, 10, '#d8d2c0', .5], ['sandstone', 'Sandstone', 15, 18, '#d8a870', .42], ['granite', 'Granite', 30, 30, '#8a8690', .35], ['marble', 'Marble', 50, 48, '#eeeae6', .28]];
 const QKINDS = {};
 for (const [id, name, l, xp, col, base] of STONES) {
@@ -127,7 +127,7 @@ for (const [id, name, l, xp, ins, col, n] of MASON) {
 station('masonbench', "Mason's bench", 'A heavy bench scarred by a thousand chisel blows.', "Mason's bench - what would you like to carve?");
 
 // ============================== WEAVING ==============================
-// Shear the sheep in the Southreach pastures and pull flax in the field beside them, spin it at the mill,
+// Shear the sheep in the Kettleby pastures and pull flax in the field beside them, spin it at the mill,
 // then weave cloth, caps, sails and rugs at the loom.
 item('shears', 'Shears', ['knife', '#b0b0b8'], 6, 'For shearing sheep.');
 item('wool', 'Wool', ['yarn', '#f4f0e6'], 3, 'A fleece of raw wool. Spin it into yarn.');
@@ -235,13 +235,13 @@ item('paper', 'Paper', ['scroll', '#f4efe0'], 5, 'A sheet of rough reed paper.',
 item('ink', 'Ink', ['vial', '#1a1a2a'], 5, 'A pot of black ink.', { stack: true });
 recipes('paperpress', 'scribing', 'press', null, [['paper', 1, 6, [['reeds', 2]]]]);
 station('paperpress', 'Paper press', 'A screw press for squeezing pulped reeds into sheets.', 'Paper press - what would you like to make?');
-const TELES = { village: ['Emberhollow', [56, 49]], larkford: ['Larkford', [60, 108]], dock: ['the east dock', [100, 48]], dunes: ['the Glassworks dunes', [95, 121]], highlands: ['the Highland Quarry', [23, 127]], fen: ['the Mistfen', [30, 99]] };
+const TELES = { village: ['Emberhollow', [56, 49]], larkford: ['Kettleby', [60, 108]], dock: ['the east dock', [100, 48]], dunes: ['the Sandkiln dunes', [95, 121]], highlands: ['Tor Quarry', [23, 127]], fen: ['the Reedmere', [30, 99]] };
 const SCROLLS = [
   ['field_notes', 'Field notes', 1, 10, [['paper', 1], ['ink', 1]], null, 'Neat notes on island plants and animals. Collectors buy them.'],
-  ['scroll_village', 'Emberhollow scroll', 8, 18, [['paper', 1], ['ink', 1]], 'village'], ['scroll_larkford', 'Larkford scroll', 16, 26, [['paper', 1], ['ink', 1]], 'larkford'],
-  ['scroll_dock', 'East dock scroll', 24, 34, [['paper', 1], ['ink', 2]], 'dock'], ['scroll_fen', 'Mistfen scroll', 30, 40, [['paper', 1], ['ink', 2]], 'fen'],
+  ['scroll_village', 'Emberhollow scroll', 8, 18, [['paper', 1], ['ink', 1]], 'village'], ['scroll_larkford', 'Kettleby scroll', 16, 26, [['paper', 1], ['ink', 1]], 'larkford'],
+  ['scroll_dock', 'East dock scroll', 24, 34, [['paper', 1], ['ink', 2]], 'dock'], ['scroll_fen', 'Reedmere scroll', 30, 40, [['paper', 1], ['ink', 2]], 'fen'],
   ['scroll_dunes', 'Dunes scroll', 36, 46, [['paper', 1], ['ink', 2]], 'dunes'], ['illuminated_page', 'Illuminated page', 42, 70, [['paper', 2], ['ink', 2], ['topaz', 1]], null, 'A page painted with gold and gem colours.'],
-  ['scroll_highlands', 'Highlands scroll', 48, 60, [['paper', 1], ['ink', 3]], 'highlands'], ['bound_book', 'Bound book', 56, 110, [['paper', 8], ['ink', 4], ['leather', 1]], null, 'A whole book, bound in leather. Worth a good deal.'],
+  ['scroll_highlands', 'Tor Quarry scroll', 48, 60, [['paper', 1], ['ink', 3]], 'highlands'], ['bound_book', 'Bound book', 56, 110, [['paper', 8], ['ink', 4], ['leather', 1]], null, 'A whole book, bound in leather. Worth a good deal.'],
 ];
 for (const [id, name, l, xp, ins, to, desc] of SCROLLS) {
   item(id, name, ['scroll', to ? '#c8a0e8' : '#e8d8a0'], 8 + l * 3, to ? `Read it to be taken to ${TELES[to][0]}. It crumbles to dust as you do.` : desc, to ? { tele: to } : {});
@@ -251,6 +251,7 @@ station('scribedesk', "Scribe's desk", 'A sloped desk, with ink stains older tha
 XINV.push((s, i, out, nm) => { const to = ITEMS[s.id].tele; if (to) out.unshift({ label: 'Read', ...nm, fn: () => readScroll(s.id) }); });
 function readScroll(id) {
   if (afloat()) { msg('You cannot read that out here on the water. The wind would take it.'); return; }
+  if (World.land !== 'island') { msg('The words name places on Tutorial Island, far across the sea. They will not carry you that far.'); return; }
   const [name, at] = TELES[ITEMS[id].tele]; removeItem(id); clearActivity(); P.path = [];
   fx(P.x, P.y, 'level', 14, '#c8a0e8'); Sfx.play('chime'); teleport(at[0], at[1]); msg(`The words glow and fade, and you find yourself at ${name}.`);
 }
@@ -280,7 +281,7 @@ station('tallowpot', 'Rendering pot', 'A big iron pot over a low fire. It smells
 station('dipvat', 'Dipping vat', 'A vat of warm wax, with wicks hanging over it to dip.', 'Dipping vat - what would you like to dip?');
 
 // ============================== DIVING ==============================
-// Dive from the lagoon pier south-east of Larkford. Deeper water needs more skill, and the deepest a diving helmet.
+// Dive from the Pearl Bay pier south-east of Kettleby. Deeper water needs more skill, and the deepest a diving helmet.
 // You come up for a breath every so often; a helmet lets you stay down longer.
 item('oyster', 'Oyster', ['shell', '#a8a098'], 10, 'A closed oyster. Open it with a knife: there may be a pearl inside.');
 item('pearl', 'Pearl', ['pearl', '#f4f0f0'], 90, 'A lustrous white pearl.');
@@ -312,7 +313,7 @@ XINV.push((s, i, out, nm) => { if (s.id === 'oyster') out.unshift({ label: 'Open
 } }); });
 
 // ============================== SPELUNKING ==============================
-// The caves under the Highland Quarry. Squeeze, climb and wade through three loops of passages, each harder
+// The caves under Tor Quarry. Squeeze, climb and wade through three loops of passages, each harder
 // than the last; the deeper loops need a light. Crystals and glowcaps grow down there too.
 // Each obstacle: where it stands, model, start tile, the steps across (x, y, height), level, xp, and whether you need a light.
 const CAVE_IN = [152, 103], CAVE_OUT = [9, 127];
@@ -377,7 +378,7 @@ gatherNode('cavecrystal', { skill: 'spelunking', toolType: 'pickaxe', verb: 'Chi
   } });
 
 // ============================== MYCOLOGY ==============================
-// Pick wild mushrooms in the Mistfen (and glowcaps in the caves), keep the spores that sometimes come with them,
+// Pick wild mushrooms in the Reedmere (and glowcaps in the caves), keep the spores that sometimes come with them,
 // and grow them in Mycologist Thistle's mushroom beds.
 const FUNGI = [
   ['button', 'Button mushroom', 1, 8, '#e8dcc8', 'Little white mushrooms, good to eat.', { heal: 2 }],
@@ -422,7 +423,7 @@ XOBJ.shroombed = {
 };
 
 // ============================== ASTRONOMY ==============================
-// Watch the night sky through the telescopes on Star Hill and chart each constellation. In the day the telescopes
+// Watch the night sky through the telescopes on Gazer's Knoll and chart each constellation. In the day the telescopes
 // can only show you the sun and moons, which teach you less. Turn your notes into star charts at the desk.
 const STARS = [
   ['lantern', 'The Lantern', 1, 'woodcutting'], ['heron', 'The Heron', 8, 'fishing'], ['anvil', 'The Anvil', 16, 'smithing'], ['twinfish', 'The Twin Fish', 24, 'diving'],
@@ -455,13 +456,13 @@ RECIPES.push({ id: 'star_chart', station: 'stardesk', skill: 'astronomy', lvl: 5
 station('stardesk', 'Star desk', 'A wide desk under a round window, covered in charts.', 'Star desk - what would you like to draw?');
 
 // ============================== PERFORMANCE ==============================
-// Play for the crowds at the bandstand in Larkford. Better instruments play better tunes, which earn more.
+// Play for the crowds at the bandstand in Kettleby. Better instruments play better tunes, which earn more.
 const INSTR = [['reed_pipe', 'Reed pipe', 1, 1, 15, 'triangle'], ['lute', 'Lute', 15, 1.4, 120, 'sawtooth'], ['fiddle', 'Fiddle', 30, 1.8, 600, 'sawtooth'], ['harp', 'Harp', 45, 2.3, 2000, 'sine']];
 for (const [id, name, l, m, v] of INSTR) item(id, name, ['lute', ['#c8a860', '#a8733a', '#8a4a2a', '#c9a23a'][INSTR.findIndex(i => i[0] === id)]], v, `A ${name.toLowerCase()}. You need Performance level ${l} to play it well.`);
 const TUNES = [[1, 'a simple jig'], [10, 'a fishing song'], [20, 'a slow ballad'], [30, 'a reel'], [40, 'the Ballad of the Ember King'], [50, 'a dazzling air'], [60, 'a song of your own']];
 const NOTES = [262, 294, 330, 392, 440, 523, 587, 659];
 function bestInstr() { let b = null; for (const i of INSTR) if (owns(i[0]) && lvl('performance') >= i[2]) b = i; return b; }
-XOBJ.bandstand = { name: () => 'Bandstand', verb: () => 'Perform', desc: () => 'A painted bandstand in the middle of Larkford. A tune played here draws a crowd from all over the square.',
+XOBJ.bandstand = { name: () => 'Bandstand', verb: () => 'Perform', desc: () => 'A painted bandstand in the middle of Kettleby. A tune played here draws a crowd from all over the square.',
   use: o => startPerform(o) };
 // you can play anywhere, but coins only come from people who hear you: they walk up and drop them in your hat
 XINV.push((s, i, out, nm) => { const ins = INSTR.find(x => x[0] === s.id); if (ins) out.push({ label: 'Play', ...nm, fn: () => { if (agilBusy()) return; clearActivity(); P.path = []; startPerform(null, ins); } }); });
@@ -477,7 +478,7 @@ function startPerform(o, pick) {
   if (o) face(P, o.x, o.y);
   P.action = { kind: 'perform', ins, start: G.tick, obj: o || null, stage: !!o, tips: 0 };
   msg(`You strike up a tune on your ${ins[1].toLowerCase()}.`, 'dim');
-  if (!audience(P.action).length) msg('Nobody is about to hear you. Play where people gather, like Larkford square, and they will come over and tip.', 'dim');
+  if (!audience(P.action).length) msg('Nobody is about to hear you. Play where people gather, like Kettleby square, and they will come over and tip.', 'dim');
 }
 const hearRange = a => a.stage ? 13 : 8;
 // the townsfolk who can hear you: awake, out and about, not busy at a counter
@@ -536,7 +537,7 @@ XACT.perform = a => {
 };
 
 // ============================== WARDING ==============================
-// Restless lights drift in the Hollows south of the Mistfen. Draw wards at the warden's table and banish them.
+// Restless lights drift in Gloomdell south of the Reedmere. Draw wards at the warden's table and banish them.
 // A ward is used up on banishing; stronger lights need stronger wards.
 item('sea_salt', 'Sea salt', ['ore', '#f4f4f0'], 4, 'Coarse salt scraped from the pans on the dunes.');
 const WARDS = [
@@ -572,10 +573,10 @@ gatherNode('saltpan', { skill: 'warding', verb: 'Scrape', start: 'You start scra
   kinds: { pan: { name: 'Salt pan', lvl: 1, xp: 2, item: 'sea_salt', base: .7, deplete: .1, respawn: 30, desc: 'A shallow pan where sea water dries to salt.' } } });
 
 // ============================== MERCHANTING ==============================
-// Buy goods at one trading post and sell them at the other: Larkford's goods sell in Emberhollow, and
-// Emberhollow's in Larkford. Better goods cost more, earn more, and need more skill to deal in.
+// Buy goods at one trading post and sell them at the other: Kettleby's goods sell in Emberhollow, and
+// Emberhollow's in Kettleby. Better goods cost more, earn more, and need more skill to deal in.
 const GOODS = [
-  // level, goods from Emberhollow (sold in Larkford), goods from Larkford (sold in Emberhollow), cost, price, xp
+  // level, goods from Emberhollow (sold in Kettleby), goods from Kettleby (sold in Emberhollow), cost, price, xp
   [1, ['grain_sacks', 'Sacks of grain'], ['wool_bales', 'Bales of wool'], 30, 45, 25],
   [10, ['smoked_fish', 'Smoked fish'], ['candle_boxes', 'Box of candles'], 90, 130, 55],
   [20, ['iron_tools', 'Iron tools'], ['glassware', 'Glassware'], 220, 300, 100],
@@ -586,7 +587,7 @@ const GOODS = [
 const GOOD = {};
 for (const [l, [nid, nn], [sid, sn], cost, price, xp] of GOODS) {
   for (const [id, name, from, to] of [[nid, nn, 'emberhollow', 'larkford'], [sid, sn, 'larkford', 'emberhollow']]) {
-    item(id, name, ['crate', from === 'emberhollow' ? '#a8733a' : '#8a6a9a'], cost, `Trade goods from ${from === 'emberhollow' ? 'Emberhollow' : 'Larkford'}. They sell for more at the ${to === 'larkford' ? 'Larkford' : 'Emberhollow'} trading post.`);
+    item(id, name, ['crate', from === 'emberhollow' ? '#a8733a' : '#8a6a9a'], cost, `Trade goods from ${from === 'emberhollow' ? 'Emberhollow' : 'Kettleby'}. They sell for more at the ${to === 'larkford' ? 'Kettleby' : 'Emberhollow'} trading post.`);
     GOOD[id] = { lvl: l, from, to, cost, price, xp, name };
   }
 }
@@ -594,7 +595,7 @@ for (const [l, [nid, nn], [sid, sn], cost, price, xp] of GOODS) {
 const LOAD = { grain_sacks: 'a sack of grain', wool_bales: 'a bale of wool', smoked_fish: 'a crate of smoked fish', candle_boxes: 'a box of candles', iron_tools: 'a crate of iron tools',
   glassware: 'a crate of glassware', fine_ale: 'a cask of ale', dyed_cloth: 'a bolt of dyed cloth', cheese_wheels: 'a cheese wheel', marble_goods: 'a crate of marble goods', village_lace: 'a box of village lace', star_maps: 'a case of star maps' };
 for (const id in LOAD) if (ITEMS[id]) ITEMS[id].one = LOAD[id];
-const POSTS = { emberhollow: 'the Emberhollow trading post, on the village square by the market', larkford: "the Larkford trading post, at Factor Quill's counter" };
+const POSTS = { emberhollow: 'the Emberhollow trading post, on the village square by the market', larkford: "the Kettleby trading post, at Factor Quill's counter" };
 function tradePost(o) {
   const here = o.k, N = 'Trading post';
   const sell = P.inv.filter(s => s && GOOD[s.id] && GOOD[s.id].to === here);
@@ -608,7 +609,7 @@ function tradePost(o) {
   if (here === 'larkford' && P.lessons.merchanting === 1 && !invCount('wool_bales') && invCount('coins') < GOOD.wool_bales.cost) {
     const n = GOOD.wool_bales.cost - invCount('coins'); giveItem('coins', n); msg(`Factor Quill stakes you ${n} coins for your first load. "Pay me back in trade."`, 'quest');
   }
-  UI.openMake({ t: 'trade_' + here, x: o.x, y: o.y, title: `${here === 'larkford' ? 'Larkford' : 'Emberhollow'} trading post - buy goods to carry to ${here === 'larkford' ? 'Emberhollow' : 'Larkford'}` });
+  UI.openMake({ t: 'trade_' + here, x: o.x, y: o.y, title: `${here === 'larkford' ? 'Kettleby' : 'Emberhollow'} trading post - buy goods to carry to ${here === 'larkford' ? 'Emberhollow' : 'Kettleby'}` });
 }
 for (const id in GOOD) {
   const g = GOOD[id];
@@ -622,7 +623,7 @@ XOBJ.tradepost = { name: () => 'Trading post', verb: () => 'Trade', desc: o => `
 
 // ============================== shops, teachers and the hooks ==============================
 Object.assign(SHOPS, {
-  glass: { name: "Ione's Glassworks", stock: ['blowpipe', 'spade', 'sand', 'seaweed', 'soda_ash'] },
+  glass: { name: "Ione's Sandkilns", stock: ['blowpipe', 'spade', 'sand', 'seaweed', 'soda_ash'] },
   mason: { name: "Gorran's Yard", stock: ['chisel', 'bronze_pickaxe', 'limestone', 'pail'] },
   weave: { name: "Maud's Mill", stock: ['shears', 'wool'] },
   gemcut: { name: "Ottilie's Gems", stock: ['chisel', 'uncut_opal'] },
@@ -637,20 +638,20 @@ Object.assign(SHOPS, {
   wards: { name: "Sefa's Wards", stock: ['chalk'] },
 });
 LESSONS.push(
-  ['glassblowing', 'glassblower', 'The Glassworks, on the dunes of the Southreach', 'Dig sand and gather seaweed, burn the weed to soda ash and melt glass at the furnace, then blow a glass bead at the bench.'],
-  ['masonry', 'mason', 'The Highland Quarry, south-west of Larkford', "Quarry some limestone, then carve it into a limestone brick at the mason's bench."],
-  ['weaving', 'weaver', "Maud's Mill, by the Larkford pastures", 'Spin your wool into yarn at the spinning wheel, then weave the yarn into wool cloth on the loom.'],
-  ['gemcutting', 'gemcutter', 'The gem cutter\'s hut, above the Highland Quarry', 'Cut your rough opal with a chisel at the gem bench, then show Ottilie the cut stone.'],
-  ['tinkering', 'tinker', "The tinker's workshop, Larkford", 'Build a cog at the tinker\'s bench.'],
-  ['scribing', 'scribe', 'The scriptorium, Larkford', 'Press reeds into paper, make ink from an inkcap at a scribe\'s desk, then write some field notes there.'],
-  ['candlemaking', 'chandler', 'The chandlery, Larkford', 'Render raw beef into tallow in the rendering pot, then dip a tallow candle at the dipping vat.'],
-  ['diving', 'diver', 'The lagoon pier, past the Glassworks', 'Dive in the shallows off the pier until you bring up an oyster, then open it with your knife.'],
-  ['spelunking', 'caver', 'The cave mouth, in the Highland Quarry', 'Go down into the caves and make a whole loop of the upper passages: the squeeze, the boulder and the ledge.'],
-  ['mycology', 'mycologist', 'Thistle\'s hut, in the Mistfen', 'Pick some button mushrooms, then sow spores in one of the mushroom beds by her hut.'],
-  ['astronomy', 'stargazer', 'The observatory on Star Hill, east of Larkford', 'Observe through a telescope until you have a star note, then draw a sky sketch at the star desk.'],
-  ['performance', 'bard', 'The bandstand, Larkford square', 'Play your reed pipe at the bandstand until someone in the crowd tips you.'],
-  ['warding', 'warden', "The warden's hut, at the edge of the Hollows", "Draw a chalk ward at the warden's table, then banish a faint light with it."],
-  ['merchanting', 'factor', 'The trading post, Larkford', 'Buy a bale of wool from Factor Quill in Larkford, carry it to the trading post on Emberhollow square and sell it there.'],
+  ['glassblowing', 'glassblower', 'The Sandkilns, on the dunes of the south shore', 'Dig sand and gather seaweed, burn the weed to soda ash and melt glass at the furnace, then blow a glass bead at the bench.'],
+  ['masonry', 'mason', 'Tor Quarry, south-west of Kettleby', "Quarry some limestone, then carve it into a limestone brick at the mason's bench."],
+  ['weaving', 'weaver', "Maud's Mill, by the Kettleby pastures", 'Spin your wool into yarn at the spinning wheel, then weave the yarn into wool cloth on the loom.'],
+  ['gemcutting', 'gemcutter', 'The gem cutter\'s hut, above Tor Quarry', 'Cut your rough opal with a chisel at the gem bench, then show Ottilie the cut stone.'],
+  ['tinkering', 'tinker', "The tinker's workshop, Kettleby", 'Build a cog at the tinker\'s bench.'],
+  ['scribing', 'scribe', 'The scriptorium, Kettleby', 'Press reeds into paper, make ink from an inkcap at a scribe\'s desk, then write some field notes there.'],
+  ['candlemaking', 'chandler', 'The chandlery, Kettleby', 'Render raw beef into tallow in the rendering pot, then dip a tallow candle at the dipping vat.'],
+  ['diving', 'diver', 'The Pearl Bay pier, past the Sandkilns', 'Dive in the shallows off the pier until you bring up an oyster, then open it with your knife.'],
+  ['spelunking', 'caver', 'The cave mouth, in Tor Quarry', 'Go down into the caves and make a whole loop of the upper passages: the squeeze, the boulder and the ledge.'],
+  ['mycology', 'mycologist', 'Thistle\'s hut, in the Reedmere', 'Pick some button mushrooms, then sow spores in one of the mushroom beds by her hut.'],
+  ['astronomy', 'stargazer', "The observatory on Gazer's Knoll, east of Kettleby", 'Observe through a telescope until you have a star note, then draw a sky sketch at the star desk.'],
+  ['performance', 'bard', 'The bandstand, Kettleby square', 'Play your reed pipe at the bandstand until someone in the crowd tips you.'],
+  ['warding', 'warden', "The warden's hut, at the edge of Gloomdell", "Draw a chalk ward at the warden's table, then banish a faint light with it."],
+  ['merchanting', 'factor', 'The trading post, Kettleby', 'Buy a bale of wool from Factor Quill in Kettleby, carry it to the trading post on Emberhollow square and sell it there.'],
 );
 Object.assign(TEACH, {
   glassblowing: [['Sand, weed and fire, that is all glass is.',
@@ -684,14 +685,14 @@ Object.assign(TEACH, {
     'First, paper. Tap the paper press at the back and pick Press: two reeds make a sheet.',
     'Then ink. Tap either desk and make ink: one inkcap mushroom gives four pots.',
     'Now write. With your quill in your pack, use a desk again and write field notes: a sheet of paper and a pot of ink. Bring them to me.',
-    'Reeds grow in the Mistfen to the west, and inkcaps come up in the damp there too. Or buy them here.',
-    'Later come the travel scrolls: Emberhollow, Larkford, the dock and further. Read one and off you go, but each is only good once.'], [['quill', 1], ['reeds', 2], ['inkcap', 1]]],
+    'Reeds grow in the Reedmere to the west, and inkcaps come up in the damp there too. Or buy them here.',
+    'Later come the travel scrolls: Emberhollow, Kettleby, the dock and further. Read one and off you go, but each is only good once.'], [['quill', 1], ['reeds', 2], ['inkcap', 1]]],
   candlemaking: [['A good candle is a little piece of the sun you can carry into the dark. The cavers buy all I make.',
     'Tap my rendering pot, pick Use, and render this raw beef down into tallow.',
     'Then tap the dipping vat, pick Use, and dip a tallow candle: a lump of tallow and a wick. Bring me your first candle, so I can see it burn.',
     'Beeswax comes from honeycomb, and burns cleaner. Later you can plait your own wicks from yarn, in the pot.',
     'Scented candles sell well. Storm candles and glowcap candles last longest in the caves.'], [['raw_beef', 1], ['wick', 2]]],
-  diving: [['The lagoon is the best diving on the island, if you can hold your breath.',
+  diving: [['Pearl Bay is the best diving on the island, if you can hold your breath.',
     'Walk out along the pier, tap the shallows beside it and pick Dive. You keep diving until you stop or your pack is full.',
     'You will come up for air now and then, and dive again by yourself. Sand, weed, sea glass and sponges come up, and oysters.',
     'When you bring up an oyster, tap it in your pack and pick Open, with this knife. Sometimes there is a pearl inside. Open one for me.',
@@ -701,7 +702,7 @@ Object.assign(TEACH, {
     'Do all three in a row and you have made a loop. Loops are where the real learning is. Make one for me.',
     'Every chamber has a low passage back to the main cavern, if you get stuck, and the knotted rope there takes you back up to daylight.',
     'The lower and deep passages are dark, so carry a light: here are two candles. Candles gutter out down there; a lantern lasts. Watch for crystals in the walls, and glowcaps.'], [['tallow_candle', 2]]],
-  mycology: [['The Mistfen is the best mushroom ground on the island. Damp, dark and rotten, just how they like it.',
+  mycology: [['The Reedmere is the best mushroom ground on the island. Damp, dark and rotten, just how they like it.',
     'Button mushrooms grow in the grass just west of my hut. Tap a clump and pick Pick.',
     'Now and then you shake loose some spores. Here are two twists of button spores to start you off.',
     'Then tap one of my mushroom beds, the dark beds beside the hut, and pick Sow. Come back in a few minutes and pick a whole crop.',
@@ -718,7 +719,7 @@ Object.assign(TEACH, {
     'Earn one tip up there and I will call you a musician. You can play anywhere, too: press and hold on yourself (or tap your instrument in your bag) and pick Play. But coins only come from people who can hear you.',
     'This reed pipe is all you need to start. Later come the lute, the fiddle and the harp, each sweeter and better paid. The joiners make the pipes and lute bodies, and the tinkers string them.',
     'Practise, practise, practise.'], [['reed_pipe', 1]]],
-  warding: [['Lights drift over the Hollows. Old islanders, they say, who never went to their rest.',
+  warding: [['Lights drift over Gloomdell. Old islanders, they say, who never went to their rest.',
     'Here are four sticks of chalk. Tap my table, pick Use and choose Chalk ward: two sticks draw one ward.',
     'Then walk out to the faint lights, just west of the hut among the graves. Tap one and pick Banish, and hold your ward up to it.',
     'Each ward is used up when you banish with it, and the light drifts back after a while. Draw another and send it off again.',
@@ -741,7 +742,7 @@ Object.assign(NPCS, {
   tinker: { name: 'Tinker Nodd', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Half a clock is sticking out of his pocket.',
     act: [() => teach('tinker'), () => UI.openShop('tinker'), () => UI.talk('Tinker Nodd', ['The scrap heaps fill up again. People throw out the most wonderful things.', 'A lantern needs a glass lens from Glassblower Ione on the dunes, and a candle from Chandler Bess.', 'The big work wants proper bars from a smith: iron for a lantern, steel for a spyglass or a diving helmet.', "Marisol's divers can only go so deep without one of my helmets.", 'Orrin wants a spyglass. I keep telling him to find me a star lens first.', 'Lose your tools and I will sell you another set. Scrap too, if the heaps are picked clean.'])] },
   scribe: { name: 'Scribe Aldous', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Ink on his fingers, ink on his nose, ink everywhere.',
-    act: [() => teach('scribe'), () => UI.openShop('scribe'), () => UI.talk('Scribe Aldous', ['Reeds from the pools in the Mistfen. Inkcaps I keep on my shelf, if you need one. Paper in the press, ink at the desk.', 'A teleport scroll is only good once. Write plenty.', 'Collectors pay for neat field notes. Smudge them and they pay for nothing.', 'Out in the world, mycologists grow inkcaps in their beds. Thistle can tell you about that.', 'One day you may bind a whole book: leather from the tanner, and gold and gem colours for the pages.', 'Star charts from Orrin, scrolls from me. Between us we could map the whole world.'])] },
+    act: [() => teach('scribe'), () => UI.openShop('scribe'), () => UI.talk('Scribe Aldous', ['Reeds from the pools in the Reedmere. Inkcaps I keep on my shelf, if you need one. Paper in the press, ink at the desk.', 'A teleport scroll is only good once. Write plenty.', 'Collectors pay for neat field notes. Smudge them and they pay for nothing.', 'Out in the world, mycologists grow inkcaps in their beds. Thistle can tell you about that.', 'One day you may bind a whole book: leather from the tanner, and gold and gem colours for the pages.', 'Star charts from Orrin, scrolls from me. Between us we could map the whole world.'])] },
   chandler: { name: 'Chandler Bess', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'She smells of warm wax and honey.',
     act: [() => teach('chandler'), () => UI.openShop('candles'), () => UI.talk('Chandler Bess', ['Raw beef from the cows, honeycomb from the hives at the farm. Wicks from yarn.', 'Tallow smokes and smells, but it is cheap. Beeswax is what the chapel wants.', 'Dip slowly. Too fast and the wax runs off before it sets.', 'The cavers will thank you for a good candle.'])] },
   diver: { name: 'Diver Marisol', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Salt in her hair and a shell on a string round her neck.',
@@ -768,24 +769,24 @@ Object.assign(OBJ_NAME, { glassworks: 'Glassworks', haypile: 'Hay', gravestone: 
     const L = lvl(s), nx = UI.nx(L);
     const rec = st => RECIPES.filter(r => r.station === st && r.skill === s).map(r => [r.lvl, ITEMS[r.out[0]].name.toLowerCase()]);
     switch (s) {
-      case 'glassblowing': return 'Dig sand and gather seaweed on the dunes, make glass at the glassworks furnace and blow it at the bench. ' + nx(rec('glassbench'));
-      case 'masonry': return 'Quarry stone in the Highland Quarry and dress it at the mason\'s bench with a chisel. Mine clay in the island mine, soften it with a pail of water from a well, and shape it into pots, bowls and pie dishes for the kitchen. ' + nx([...STONES.map(s => [s[2], s[1].toLowerCase()]), ...rec('masonbench')]);
-      case 'weaving': return 'Shear sheep and pull flax by the Larkford pastures, spin thread, rope and crossbow string at the wheel, and weave at the loom. ' + nx([...rec('spinwheel'), ...rec('loom')]);
+      case 'glassblowing': return 'Dig sand and gather seaweed on the dunes, make glass at the Sandkilns furnace and blow it at the bench. ' + nx(rec('glassbench'));
+      case 'masonry': return 'Quarry stone in Tor Quarry and dress it at the mason\'s bench with a chisel. Mine clay in the island mine, soften it with a pail of water from a well, and shape it into pots, bowls and pie dishes for the kitchen. ' + nx([...STONES.map(s => [s[2], s[1].toLowerCase()]), ...rec('masonbench')]);
+      case 'weaving': return 'Shear sheep and pull flax by the Kettleby pastures, spin thread, rope and crossbow string at the wheel, and weave at the loom. ' + nx([...rec('spinwheel'), ...rec('loom')]);
       case 'gemcutting': return 'Cut gems with a chisel at a gem bench. At a jeweller\'s bench, set them in silver and gold: rings, necklaces, amulets, circlets and bolt tips. ' + nx([...rec('gembench'), ...rec('jewelbench')]);
-      case 'tinkering': return 'Rummage the scrap heaps and build clockwork at the tinker\'s bench in Larkford. ' + nx(rec('tinkerbench'));
+      case 'tinkering': return 'Rummage the scrap heaps and build clockwork at the tinker\'s bench in Kettleby. ' + nx(rec('tinkerbench'));
       case 'scribing': return 'Press reed paper, make ink from inkcaps, and write scrolls at a scribe\'s desk. Read a teleport scroll to travel. ' + nx(rec('scribedesk'));
-      case 'candlemaking': return 'Render tallow and wax and dip candles at the Larkford chandlery. Candles light the caves. ' + nx(rec('dipvat'));
-      case 'diving': return 'Dive from the lagoon pier past the Glassworks. ' + nx((() => { const firstHelm = Math.min(...Object.values(DIVES).filter(d => d.helmet).map(d => d.lvl)); return Object.values(DIVES).map(d => [d.lvl, nameCase(d.name) + (d.helmet && d.lvl === firstHelm ? ' (from here on, sites need a diving helmet)' : '')]); })());
-      case 'spelunking': return 'Squeeze, climb and wade through the caves under the Highland Quarry. The lower and deep passages need a light. ' + nx(Object.values(CAVES).map(c => [c.lvl, c.name.toLowerCase()]));
-      case 'mycology': return 'Pick mushrooms in the Mistfen and grow them from spores in Thistle\'s beds. ' + nx(FUNGI.map(f => [f[2], plural(nameCase(f[1]))]));
-      case 'astronomy': return `Observe the night sky from the telescopes on Star Hill. ${Object.keys(stars()).length} of ${STARS.length} constellations charted. ` + nx(STARS.map(s => [s[2], s[1]]));
-      case 'performance': return 'Play at the bandstand in Larkford square for xp and tips. ' + nx(INSTR.map(i => [i[2], 'the ' + i[1].toLowerCase()]));
-      case 'warding': return 'Draw wards at the warden\'s table and banish the lights in the Hollows. ' + nx(Object.values(WISPS).map(w => [w[0], w[3].toLowerCase() + 's']));
-      case 'merchanting': return 'Carry goods between the Larkford and Emberhollow trading posts. ' + nx(GOODS.map(g => [g[0], g[1][1].toLowerCase() + ' and ' + g[2][1].toLowerCase()]));
+      case 'candlemaking': return 'Render tallow and wax and dip candles at the Kettleby chandlery. Candles light the caves. ' + nx(rec('dipvat'));
+      case 'diving': return 'Dive from the Pearl Bay pier past the Sandkilns. ' + nx((() => { const firstHelm = Math.min(...Object.values(DIVES).filter(d => d.helmet).map(d => d.lvl)); return Object.values(DIVES).map(d => [d.lvl, nameCase(d.name) + (d.helmet && d.lvl === firstHelm ? ' (from here on, sites need a diving helmet)' : '')]); })());
+      case 'spelunking': return 'Squeeze, climb and wade through the caves under Tor Quarry. The lower and deep passages need a light. ' + nx(Object.values(CAVES).map(c => [c.lvl, c.name.toLowerCase()]));
+      case 'mycology': return 'Pick mushrooms in the Reedmere and grow them from spores in Thistle\'s beds. ' + nx(FUNGI.map(f => [f[2], plural(nameCase(f[1]))]));
+      case 'astronomy': return `Observe the night sky from the telescopes on Gazer's Knoll. ${Object.keys(stars()).length} of ${STARS.length} constellations charted. ` + nx(STARS.map(s => [s[2], s[1]]));
+      case 'performance': return 'Play at the bandstand in Kettleby square for xp and tips. ' + nx(INSTR.map(i => [i[2], 'the ' + i[1].toLowerCase()]));
+      case 'warding': return 'Draw wards at the warden\'s table and banish the lights in Gloomdell. ' + nx(Object.values(WISPS).map(w => [w[0], w[3].toLowerCase() + 's']));
+      case 'merchanting': return 'Carry goods between the Kettleby and Emberhollow trading posts. ' + nx(GOODS.map(g => [g[0], g[1][1].toLowerCase() + ' and ' + g[2][1].toLowerCase()]));
     }
     return tips.call(this, s);
   };
-  ONGOING.push(() => Object.keys(stars()).length && { on: false, title: 'The night sky', small: `${Object.keys(stars()).length} / ${STARS.length} charted`, text: 'Observe the stars from Star Hill, at night.' });
+  ONGOING.push(() => Object.keys(stars()).length && { on: false, title: 'The night sky', small: `${Object.keys(stars()).length} / ${STARS.length} charted`, text: "Observe the stars from Gazer's Knoll, at night." });
 }
 
 // how a batch of these reads in messages ("You render 2 lumps of tallow.")

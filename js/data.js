@@ -252,7 +252,7 @@ const HANDBOOK = [
   ['Coins and trade', ['Shops buy almost anything, but they pay little for it, and never more than it would cost you to buy the makings.',
     'Once your Prayer is high enough, the Transmutes on the Prayer tab turn an item into coins for a few prayer points: Lesser pays 45% of its value, Greater 60%.',
     "For full price, take things where they are wanted. Each trading post buys the other land's crafts, brews and scrolls, and pays more the better your Merchanting, up to level 50."]],
-  ['Tutorial Island', ['This island, with the Southreach round Larkford to the south, is Tutorial Island. Nothing done here counts towards your levels: it is for learning.',
+  ['Tutorial Island', ['This island, with the south shore round Kettleby, is Tutorial Island. Nothing done here counts towards your levels: it is for learning.',
     'Elder Maren in the square starts you off. Then every skill has a teacher with a lesson; your Quests tab lists them, and the map marks them.',
     'The task board in the square shows what is left to do. When it is all ticked, Harbourmaster Quint on the east dock sets you one last trial, then signs you off for the mainland.',
     'When you leave, you take the starter kit your teachers gave you. Everything else stays behind.']],

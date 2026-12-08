@@ -43,6 +43,10 @@ const makeEl = (id) => {
 const byId = id => { if (!elements.has(id)) elements.set(id, makeEl(id)); return elements.get(id); };
 
 const store = new Map();
+// SMOKE_LAND=mainland node tools/smoke.mjs runs the same test on the mainland map: it starts from a save that has
+// already crossed over (the map is chosen from the save as the page loads, see World.land)
+const LAND = process.env.SMOKE_LAND === 'mainland' ? 'mainland' : 'island';
+if (LAND === 'mainland') store.set('emberhollow-save-v1', JSON.stringify({ v: 1, t: Date.now(), x: 60, y: 45, hp: 10, xp: {}, inv: [], bank: [], equip: {}, flags: { graduated: 1, leftIsland: 1 }, land: 'mainland' }));
 const g = globalThis;
 Object.assign(g, {
   window: g, self: g,
@@ -85,6 +89,7 @@ const run = (what, f) => { try { return f(); } catch (e) { fail(what, e); } };
 await wait(400);
 for (let i = 0; i < 600 && !L('typeof P !== "undefined" && P && !G.whenReady'); i++) { const fs2 = rafs.splice(0); for (const f of fs2) run('a frame during loading', () => f(performance.now())); await wait(5); }
 run('start-up', () => { if (!L('typeof P !== "undefined" && !!P')) throw new Error('the game never made a player: start-up did not finish'); });
+run('the right land', () => { const l = L('World.land'); if (l !== LAND) throw new Error('the map built was ' + l + ', not ' + LAND); });
 run('loading screen', () => { if (L('G.whenReady')) throw new Error('the world never finished loading (the Continue button would stay on "Please wait")'); });
 // play: press Continue, then run the game for a few minutes of game time, walking about and saving
 if (!errors.length) {
@@ -122,7 +127,7 @@ run('every menu option', () => {
         try { reset(); teleport(spot[0], spot[1]); o.fn(); for (let k = 0; k < 6; k++) tick(); if (UI.dlg && UI.dlg.lines) UI.dlg = null; }
         catch (e) { bad.push(what + ' / ' + o.label + ': ' + e.message); } });
     };
-    for (const o of World.objs) { if (!o || o.x >= 140 || seen.has('o' + o.t + (o.k || ''))) continue; seen.add('o' + o.t + (o.k || '')); tryAt(o.x, o.y, o.t + (o.k ? ':' + o.k : '')); }
+    for (const o of World.objs) { if (!o || o.x >= World.LW || seen.has('o' + o.t + (o.k || ''))) continue; seen.add('o' + o.t + (o.k || '')); tryAt(o.x, o.y, o.t + (o.k ? ':' + o.k : '')); }
     for (const n of G.npcs) { if (seen.has('n' + n.type)) continue; seen.add('n' + n.type); tryAt(n.x, n.y, 'npc ' + n.type); }
     for (const id in ITEMS) { if (id === 'coins') continue; try { reset(); P.inv[0] = { id, n: 1 }; const opts = invOptions(0);
         opts.forEach(o => { if (/Drop|Destroy|Sell|Bury|Read/.test(o.label)) return; try { reset(); P.inv[0] = { id, n: 1 }; o.fn(); for (let k = 0; k < 3; k++) tick(); } catch (e) { bad.push('item ' + id + ' / ' + o.label + ': ' + e.message); } }); }
@@ -137,5 +142,5 @@ run('every menu option', () => {
 run('caught errors', () => { const e = L('G.errs || []'); if (e.length) throw new Error('the game caught ' + e.length + ' error(s): ' + [...new Set(e)].slice(0, 4).join(' | ')); });
 fs.rmSync(tmp, { recursive: true, force: true });
 if (errors.length) { console.error('START-UP TEST FAILED\n - ' + errors.slice(0, 8).join('\n - ')); process.exit(1); }
-console.log(`start-up test passed: the world loaded, ${L('G.tick')} ticks played, saved and loaded again.`);
+console.log(`start-up test passed (${LAND}): the world loaded, ${L('G.tick')} ticks played, saved and loaded again.`);
 process.exit(0);

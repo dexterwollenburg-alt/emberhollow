@@ -3,7 +3,14 @@
 const World = (() => {
   // the map: the island and the eastern sea (x below 140) with the caves beyond; the island first filled rows 0-95,
   // and the Southreach was added below it (OH keeps the old island's own generation exactly as it was)
-  const W = 200, H = 160, OH = 96;
+  // Which land the save is on: Tutorial Island, or the mainland (the Southreach Lowlands). Each is a map of its own, and
+  // sailing between them saves and reloads the page (goToLand in js/places.js), so the map is chosen here, once.
+  const LAND = (() => { try { for (const k of ['emberhollow-save-v1', 'emberhollow-save-v1-bak']) { const d = JSON.parse(localStorage.getItem(k) || 'null'); if (d && d.v === 1 && Array.isArray(d.inv) && d.xp) return d.land === 'mainland' ? 'mainland' : 'island'; } } catch (e) { /* no storage */ } return 'island'; })();
+  const MAINLAND = LAND === 'mainland';
+  const W = MAINLAND ? 130 : 200, H = MAINLAND ? 130 : 160, OH = 96;
+  // LW: the land part of the map runs x 0 to LW - 1 (on the island the caves and places lie east of it)
+  const LW = MAINLAND ? W : 140, SPAWN = MAINLAND ? [60, 45] : [55, 49];
+  let COB = [56, 47]; // roads are cobbled within 13 tiles of here (the village square)
   const INN_UP = [108, -50];  // the inn's upper floor is built this far from the inn (out past the island, x 150-159)
   // the empty strip between the old island and the Southreach is cut out once everything is placed: rows CUT0 to
   // CUT0 + CUT - 1 go, and everything south of them (west of x 140) slides up by CUT rows
@@ -66,7 +73,7 @@ const World = (() => {
           const t = get(x, y);
           if (t === T.VOID || t === T.WALL || t === T.WOOD || t === T.STONE || t === T.BRIDGE) continue;
           if (t === T.WATER) { if (r > .7) set(x, y, T.BRIDGE); continue; }
-          set(x, y, cobble && Math.hypot(x - 56, y - 47) < 13 ? T.COBBLE : T.PATH);
+          set(x, y, cobble && Math.hypot(x - COB[0], y - COB[1]) < 13 ? T.COBBLE : T.PATH);
         }
       }
     }
@@ -75,6 +82,7 @@ const World = (() => {
   function mobs(type, list) { list.forEach(([x, y]) => { mobSpawns.push({ type, x, y }); reserved.add(idx(x, y)); }); }
 
   function build() {
+    if (MAINLAND) return buildMainland();
     const rand = Art.rng(1337);
     // --- the island ---
     rect(0, 0, 140, H, T.WATER);
@@ -257,7 +265,7 @@ const World = (() => {
     }
     [[55, 21], [60, 20], [57, 33], [55, 58], [59, 66], [53, 38]].forEach(([x, y]) => deco(x, y, 'lamp'));
     for (const [x, y, t, k] of deco_later) deco(x, y, t, k);
-    deco(54, 51, 'sign', 'North: the square. West: the Practice Yard. South: Larkford and the Southreach.'); deco(98, 50, 'sign', 'East: the dock and Harbourmaster Quint. West: Emberhollow.'); deco(59, 35, 'sign', 'North: the mine. East: the farm. South: the square.');
+    deco(54, 51, 'sign', 'North: the square. West: the Practice Yard. South: Kettleby and the south shore.'); deco(98, 50, 'sign', 'East: the dock and Harbourmaster Quint. West: Emberhollow.'); deco(59, 35, 'sign', 'North: the mine. East: the farm. South: the square.');
     deco(21, 49, 'sign', "Woodsman's Camp. Lessons in Woodcutting, Firemaking and Fletching."); deco(41, 55, 'sign', 'Practice Yard. Lessons in Attack, Strength, Defence, Hitpoints and Ranged.');
     deco(53, 22, 'sign', 'The Mine. Mining lessons from Miner Dunn.'); deco(52, 36, 'sign', 'The Chapel. Prayer lessons from Brother Oswin.');
     deco(60, 59, 'sign', 'Mirror Lake. Fishing lessons from Old Gil.');
@@ -494,8 +502,8 @@ const World = (() => {
     wipe(93, 50); spawn(['beastkeeper', 93, 50]); reserved.add(idx(94, 51)); reserved.add(idx(94, 52)); deco(90, 50, 'sign', 'The beast pens. Beastcraft lessons from Beastkeeper Wren.');
     // ============================== the Southreach ==============================
     // New land below the island, joined to it by a neck of land south of the Barrow Field and a bridge east of the
-    // lake. The newest skills are taught here: a market town (Larkford), the Mistfen and the Hollows, the Highland
-    // Quarry with the caves beneath it, the pastures, Star Hill, and the dunes and lagoon of the south-east coast.
+    // lake. The newest skills are taught here: a market town (Kettleby), the Reedmere and Gloomdell, Tor
+    // Quarry with the caves beneath it, the pastures, Gazer's Knoll, and the Sandkiln dunes and Pearl Bay on the south-east coast.
     {
       const sr = Art.rng(5151);
       const grassy = (x, y) => get(x, y) === T.GRASS || get(x, y) === T.FLOWER;
@@ -509,7 +517,7 @@ const World = (() => {
         const dd = Math.abs(x - 25 - Math.sin(y * .45) * 1.2), t = get(x, y);
         if (dd < 4.5 && (t === T.WATER || t === T.SAND)) set(x, y, T.GRASS); else if (dd < 6 && t === T.WATER) set(x, y, T.SAND);
       }
-      // ground: the Mistfen's pools, the Hollows, the quarry pit, the dunes and the town square
+      // ground: the Reedmere's pools, Gloomdell, the quarry pit, the dunes and the town square
       ellipse(22, 112, 15, 9, (x, y, v) => { if (v < 1 && get(x, y) === T.FLOWER) set(x, y, T.GRASS); });
       for (let i = 0; i < 16; i++) { const cx = 10 + sr() * 24, cy = 105 + sr() * 14, rx = 1.2 + sr() * 1.8, ry = 1 + sr() * 1.3; ellipse(cx, cy, rx, ry, (x, y, v) => { if (v < 1 && grassy(x, y) && Math.hypot(x - 33, y - 106) > 6) set(x, y, T.WATER); }); }
       // more, smaller pools and puddles through the fen, on their own dice (so nothing else on the map moves)
@@ -520,7 +528,7 @@ const World = (() => {
       ellipse(18, 142, 8, 5, (x, y, v) => { if (v < 1 - (Math.sin(x * 1.3) + Math.sin(y * 1.7)) * .05 && grassy(x, y)) set(x, y, T.ROCKY); });
       for (let y = 116; y < H; y++) for (let x = 84; x < 120; x++) if (grassy(x, y) && x > 89 + Math.sin(y * .3) * 3 + Math.max(0, 126 - y) * .8) set(x, y, T.SAND);
       ellipse(60, 114, 6.5, 4.5, (x, y, v) => { if (v < 1 - (Math.sin(x * 1.7) + Math.sin(y * 2.3)) * .08) set(x, y, T.COBBLE); });
-      // --- Larkford ---
+      // --- Kettleby ---
       const lb = (spec) => building(Object.assign({ floor: T.WOOD }, spec));
       lb({ parts: [{ x: 50, y: 103, w: 6, h: 5 }], door: [53, 107], roof: '#a8603a', sign: ['candle', '#f0e0b0'], chimney: [51, 103] });
       lb({ parts: [{ x: 64, y: 102, w: 6, h: 5 }, { cx: 70.5, cy: 104, r: 1.8, ht: 2.6 }], floor: T.STONE, door: [66, 106], roof: '#5a4a7a', sign: ['quill'] });
@@ -533,10 +541,10 @@ const World = (() => {
       put(71, 117, 'tinkerbench'); put(74, 119, 'tinkerbench'); furn(74, 117, 'shelf'); spawn(['tinker', 72, 119]);
       put(56, 123, 'spinwheel'); put(57, 125, 'spinwheel'); put(61, 123, 'loom'); put(62, 125, 'loom'); spawn(['weaver', 59, 124]);
       put(60, 114, 'bandstand'); spawn(['bard', 62, 113]);
-      // townsfolk who potter about Larkford, and stop to listen (and tip) when someone plays
+      // townsfolk who potter about Kettleby, and stop to listen (and tip) when someone plays
       spawn(['villager', 57, 112, 'villager2'], ['villager', 63, 110, 'villager3'], ['villager', 66, 114, 'villager'], ['villager', 52, 111, 'villager4']);
       for (const [x, y, t, k] of [[56, 111, 'lamp'], [64, 117, 'lamp'], [55, 117, 'bench'], [65, 111, 'bench'], [57, 109, 'well'], [44, 115, 'wagon'], [76, 121, 'scrapheap', 'heap'], [77, 118, 'scrapheap', 'heap'], [76, 124, 'scrapheap', 'heap'], [43, 119, 'crate', 'pair'], [53, 109, 'barrel']]) { clear(x, y); put(x, y, t, k); }
-      deco(58, 108, 'sign', 'Larkford. Candles, scrolls, trade, tinkering and weaving. The bandstand is free to play.');
+      deco(58, 108, 'sign', 'Kettleby. Candles, scrolls, trade, tinkering and weaving. The bandstand is free to play.');
       // --- the pastures and the flax field ---
       for (let y = 130; y <= 146; y++) for (let x = 50; x <= 74; x++) { clear(x, y); if (get(x, y) === T.FLOWER) set(x, y, T.GRASS); }
       for (let x = 50; x <= 74; x++) { if (x !== 62) put(x, 130, 'fence'); put(x, 146, 'fence'); }
@@ -545,7 +553,7 @@ const World = (() => {
       deco(66, 141, 'trough'); deco(53, 144, 'haybale');
       for (let y = 131; y <= 139; y++) for (let x = 77; x <= 84; x++) if (grassy(x, y) && (x + y) % 2 === 0) { clear(x, y); put(x, y, 'flax', 'field'); }
       deco(63, 128, 'sign', "The pastures. Weaving lessons from Weaver Maud, at the mill.");
-      // --- the Mistfen ---
+      // --- the Reedmere ---
       lb({ parts: [{ x: 31, y: 104, w: 5, h: 4 }], door: [33, 107], roof: '#5a6a3a', sign: ['shroom', '#c8a070'] });
       spawn(['mycologist', 32, 105]); furn(34, 105, 'shelf');
       for (const [x, y, k] of [[37, 104, 0], [37, 106, 1], [37, 108, 2]]) { clear(x, y); set(x, y, T.GRASS); put(x, y, 'shroombed', k); }
@@ -554,20 +562,20 @@ const World = (() => {
         near(x, y, (a, b) => put(a, b, 'fungus', k));
       // reed beds at the edges of the pools
       { let n = 0; for (let y = 104; y < 121 && n < 7; y++) for (let x = 9; x < 35 && n < 7; x++) if (grassy(x, y) && !objs[idx(x, y)] && get(x + 1, y) === T.WATER && sr() < .25) { put(x, y, 'reedbed', 'fen'); n++; } }
-      deco(35, 110, 'sign', "The Mistfen. Mycology lessons from Mycologist Thistle. Reeds for paper at the pools.");
-      // --- the Hollows ---
+      deco(35, 110, 'sign', "The Reedmere. Mycology lessons from Mycologist Thistle. Reeds for paper at the pools.");
+      // --- Gloomdell ---
       lb({ parts: [{ x: 24, y: 127, w: 5, h: 4 }], floor: T.STONE, door: [26, 127], roof: '#4a4a5a', sign: ['ward', '#b8a0e8'] });
       put(27, 129, 'wardtable'); spawn(['warden', 25, 129]);
       for (const [x, y] of [[13, 123], [17, 123], [11, 128], [15, 129], [19, 129], [9, 125]]) near(x, y, (a, b) => deco(a, b, 'grave'));
       for (const [x, y, k] of [[21, 124, 'faint'], [22, 126, 'faint'], [19, 127, 'faint'], [16, 124, 'restless'], [14, 127, 'restless'], [11, 125, 'wailing'], [12, 129, 'wailing'], [8, 127, 'grave'], [9, 123, 'grave'], [6, 125, 'dread']])
         near(x, y, (a, b) => put(a, b, 'wisp', k));
-      deco(28, 125, 'sign', "The Hollows. Warding lessons from Warden Sefa. Mind the lights.");
-      // --- the Highland Quarry and the caves ---
+      deco(28, 125, 'sign', "Gloomdell. Warding lessons from Warden Sefa. Mind the lights.");
+      // --- Tor Quarry and the caves ---
       const rocky = (x, y, f) => { for (let r = 0; r < 4; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const tx = x + a, ty = y + b; if (get(tx, ty) === T.ROCKY && !objs[idx(tx, ty)]) return f(tx, ty); } return null; };
       for (const [x, y, k] of [[25, 140, 'limestone'], [25, 143, 'limestone'], [24, 146, 'limestone'], [20, 138, 'sandstone'], [16, 138, 'sandstone'], [21, 147, 'sandstone'], [12, 140, 'granite'], [11, 144, 'granite'], [14, 147, 'marble'], [17, 148, 'marble']])
         rocky(x, y, (a, b) => put(a, b, 'quarry', k));
       rocky(22, 144, (a, b) => put(a, b, 'gemrock', 'low')); rocky(15, 141, (a, b) => put(a, b, 'gemrock', 'low')); rocky(13, 145, (a, b) => put(a, b, 'gemrock', 'high'));
-      spawn(['mason', 28, 141]); put(29, 143, 'masonbench'); deco(28, 139, 'sign', 'The Highland Quarry. Masonry lessons from Mason Gorran.');
+      spawn(['mason', 28, 141]); put(29, 143, 'masonbench'); deco(28, 139, 'sign', 'Tor Quarry. Masonry lessons from Mason Gorran.');
       // Ottilie's workshop: up on the open grass above the quarry pools, its door facing the road, a paved path out to it
       for (let y = 128; y <= 134; y++) for (let x = 30; x <= 39; x++) { const g = get(x, y); if (g === T.WATER || g === T.WALL || g === T.STONE || g === T.WOOD) continue; objs[idx(x, y)] = null; set(x, y, T.GRASS); }
       lb({ parts: [{ x: 31, y: 129, w: 7, h: 5 }], floor: T.STONE, door: [37, 131], door2: [31, 131], roof: '#6a5a8a', sign: ['gem', '#3b5fe0', 1], chimney: [32, 129] });
@@ -578,22 +586,22 @@ const World = (() => {
       deco(39, 129, 'sign', "Ottilie's Gems. Gemcutting lessons from Gemcutter Ottilie.");
       clear(9, 136); set(9, 136, T.ROCKY); put(9, 136, 'cavemouth'); reserved.add(idx(9, 137)); spawn(['caver', 11, 137]);
       deco(12, 135, 'sign', 'The cave mouth. Spelunking lessons from Caver Dunstan. Bring a light for the deeper passages.');
-      // --- Star Hill ---
+      // --- Gazer's Knoll ---
       lb({ parts: [{ x: 89, y: 108, w: 6, h: 4 }, { cx: 95.6, cy: 109.6, r: 1.6, ht: 2.6 }], floor: T.STONE, door: [91, 111], roof: '#2a3a6a', sign: ['star'], sleep: ['Stargazer Orrin'] });
       put(90, 109, 'stardesk'); for (const [x, y] of [[90, 105], [94, 105]]) { clear(x, y); put(x, y, 'telescope'); }
-      spawn(['stargazer', 92, 105]); deco(87, 106, 'sign', 'Star Hill. Astronomy lessons from Stargazer Orrin. The stars come out at night.');
-      // --- the Glassworks on the dunes, and the lagoon pier ---
+      spawn(['stargazer', 92, 105]); deco(87, 106, 'sign', "Gazer's Knoll. Astronomy lessons from Stargazer Orrin. The stars come out at night.");
+      // --- the Sandkilns on the dunes, and the Pearl Bay pier ---
       lb({ parts: [{ x: 91, y: 124, w: 7, h: 5 }], floor: T.STONE, door: [94, 124], roof: '#8a4a3a', sign: ['glass', '#8fd0e0'], chimney: [97, 126] });
       put(92, 125, 'glassfurnace'); put(95, 127, 'glassbench'); put(96, 125, 'glassbench'); spawn(['glassblower', 93, 127]);
       const sandy = (x, y, f) => { for (let r = 0; r < 4; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const tx = x + a, ty = y + b; if (get(tx, ty) === T.SAND && !objs[idx(tx, ty)] && !reserved.has(idx(tx, ty))) return f(tx, ty); } return null; };
       for (const [x, y] of [[100, 128], [102, 132], [99, 135], [103, 140]]) sandy(x, y, (a, b) => put(a, b, 'sandpit', 'dune'));
       for (const [x, y] of [[96, 146], [99, 148], [102, 145]]) sandy(x, y, (a, b) => put(a, b, 'saltpan', 'pan'));
       { let n = 0; for (let y = 120; y < 152 && n < 6; y += 1) for (let x = 100; x < 116 && n < 6; x++) if (get(x, y) === T.SAND && get(x + 1, y) === T.WATER && !objs[idx(x, y)] && y % 5 === 0) { put(x, y, 'kelpbed', 'shore'); n++; } }
-      deco(98, 123, 'sign', 'The Glassworks. Glassblowing lessons from Glassblower Ione. Sand pits on the dunes, weed on the shore.');
+      deco(98, 123, 'sign', 'The Sandkilns. Glassblowing lessons from Glassblower Ione. Sand pits on the dunes, weed on the shore.');
       { let lx = 96; while (get(lx, 136) !== T.WATER && lx < 130) lx++;
         for (let x = lx; x < lx + 12; x++) set(x, 136, T.BRIDGE);
-        berth('lagoon', 'the lagoon pier', lx + 12, 136, [lx + 11, 136], [lx + 12, 137]);
-        wipe(lx - 1, 135); spawn(['diver', lx - 1, 135]); deco(lx - 2, 137, 'sign', 'The lagoon pier. Diving lessons from Diver Marisol. Deeper further out.');
+        berth('lagoon', 'the Pearl Bay pier', lx + 12, 136, [lx + 11, 136], [lx + 12, 137]);
+        wipe(lx - 1, 135); spawn(['diver', lx - 1, 135]); deco(lx - 2, 137, 'sign', 'The Pearl Bay pier. Diving lessons from Diver Marisol. Deeper further out.');
         for (const [dx, k] of [[1, 'shallows'], [3, 'shallows'], [5, 'kelp'], [7, 'coral'], [9, 'dropoff'], [11, 'trench']]) { for (const y of [135, 137]) if (get(lx + dx, y) === T.WATER && !objs[idx(lx + dx, y)]) put(lx + dx, y, 'divespot', k); }
       }
       // --- the roads ---
@@ -604,19 +612,19 @@ const World = (() => {
       road([[66, 113], [76, 112], [84, 110], [90, 112]], .75);
       road([[64, 118], [72, 124], [84, 126], [93, 123]], .75); road([[96, 130], [100, 135], [106, 136]], .75);
       road([[59, 121], [61, 129]], .75);
-      deco(72, 98, 'sign', 'South: Larkford and the Southreach. North: Emberhollow.');
+      deco(72, 98, 'sign', 'South: Kettleby and the south shore. North: Emberhollow.');
       // the Emberhollow trading post, on the village square
       for (const [x, y] of [[61, 49], [61, 45], [51, 45], [51, 49], [62, 47]]) if (!objs[idx(x, y)] && !reserved.has(idx(x, y)) && [T.COBBLE, T.PATH, T.GRASS].includes(get(x, y))) { put(x, y, 'tradepost', 'emberhollow'); break; }
       // ---------- a few more level-1 places in the Southreach ----------
       const keep = [], area = (x0, y0, x1, y1, ground) => { keep.push([x0, y0, x1, y1]); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { wipe(x, y); if (ground && (grassy(x, y) || get(x, y) === T.SAND)) set(x, y, ground); } };
-      // bank chests at the east end of Larkford
+      // bank chests at the east end of Kettleby
       area(79, 102, 85, 106, T.COBBLE); put(80, 104, 'bank'); put(82, 104, 'bank'); deco(78, 105, 'barrel'); deco(84, 105, 'crate', 'pair'); deco(84, 102, 'lamp');
-      deco(78, 102, 'sign', 'Larkford bank chests.');
-      // the Larkford smithy and workshop: furnace, anvil, a leather bench and a range
+      deco(78, 102, 'sign', 'Kettleby bank chests.');
+      // the Kettleby smithy and workshop: furnace, anvil, a leather bench and a range
       area(34, 113, 44, 121);
       lb({ parts: [{ x: 35, y: 114, w: 8, h: 6 }], floor: T.STONE, door: [42, 117], roof: '#6a3a2a', sign: ['sword', '#cfd5dd'], chimney: [36, 114] });
       put(36, 115, 'furnace'); put(38, 115, 'anvil'); put(40, 115, 'workbench'); put(36, 118, 'range'); furn(40, 118, 'barrel'); furn(38, 118, 'rack');
-      deco(44, 115, 'sign', 'The Larkford smithy. Furnace, anvil, leather bench and a range, free to all.');
+      deco(44, 115, 'sign', 'The Kettleby smithy. Furnace, anvil, leather bench and a range, free to all.');
       // the alehouse with its own vats, and a hop yard
       area(36, 122, 47, 129);
       lb({ parts: [{ x: 37, y: 123, w: 7, h: 5 }], door: [43, 125], roof: '#7a3a2a', sign: ['tankard', '#d8a040'], chimney: [38, 123] });
@@ -639,7 +647,7 @@ const World = (() => {
         if (q < .045) put(x, y, 'tree', sr() < .25 ? 'oak' : 'tree'); else if (q < .055) put(x, y, 'bush'); else if (q < .06) deco(x, y, 'berrybush'); else if (q < .064) deco(x, y, 'flowerpatch'); else if (q < .067) deco(x, y, 'boulder');
       }
     }
-    // --- the caves under the Highland Quarry (Spelunking) ---
+    // --- the caves under Tor Quarry (Spelunking) ---
     {
       const room = (x, y, w, h) => rect(x, y, w, h, T.CAVE), cell = (x, y) => set(x, y, T.CAVE);
       room(150, 100, 9, 17); room(162, 100, 9, 7); room(162, 110, 9, 7); room(150, 120, 11, 9); room(164, 120, 9, 9); room(176, 118, 13, 15); room(176, 100, 13, 15);
@@ -747,7 +755,7 @@ const World = (() => {
       // (its middle is walled off from the sea by the neck of land and the bridge, so it is filled as plain water)
       for (let y = 87; y <= 101; y++) for (let x = 4; x <= 108; x++) {
         if (get(x, y) !== T.WATER) continue;
-        if (((x - 22) / 16) ** 2 + ((y - 102) / 10) ** 2 < 1) continue; // (the Mistfen's own pools stay: draining them left a hard straight shore)
+        if (((x - 22) / 16) ** 2 + ((y - 102) / 10) ** 2 < 1) continue; // (the Reedmere's own pools stay: draining them left a hard straight shore)
         let ok = true; for (let b = -2; b <= 2 && ok; b++) for (let a = -2; a <= 2; a++) { const i = idx(x + a, y + b); if (objs[i] && get(x + a, y + b) === T.WATER) { ok = false; break; } }
         if (ok) set(x, y, T.GRASS);
       }
@@ -905,7 +913,7 @@ const World = (() => {
       const at = (d, i, j) => Math.min(d[idx(Math.max(0, Math.min(LW - 1, i - 1)), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.min(LW - 1, i), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.max(0, Math.min(LW - 1, i - 1)), Math.min(H - 1, j))], d[idx(Math.min(LW - 1, i), Math.min(H - 1, j))]);
       // places that sit on a flat piece of ground: [x, y, radius, height] (no height: flattened where it already is)
       const PLAT = [[15, 9, 5, 1.9], [58, 14, 7, 1.1], [90, 17, 8, 1.6], [86, 74, 6, .15], [17, 76, 5, 1], [19, 44, 4], [36, 57, 6], [14, 58, 4], [9, 18, 3], [9, 40, 3], [98, 42, 2], [32, 29, 6], [95, 31, 4], [54, 31, 3], [39, 11, 4], [84, 54, 4], [94, 54, 4], [34, 84, 6], [44, 21, 5],
-        // the Southreach: Larkford and the pastures flat, the fen low, the quarry up on its plateau, Star Hill high
+        // the Southreach: Kettleby and the pastures flat, the fen low, the quarry up on its plateau, Gazer's Knoll high
         [60, 114, 9, .4], [62, 138, 9, .5], [22, 112, 9, .2], [16, 126, 7, .35], [20, 142, 9, 1.9], [33, 135, 3], [92, 107, 5, 2.6], [81, 135, 4, .4], [82, 104, 4], [39, 117, 6], [41, 125, 6]].map(p => p[0] < 140 && p[1] >= CUT0 + CUT ? [p[0], p[1] - CUT, ...p.slice(2)] : p);
       const raw = (i, j) => { const f = fbm(i, j), hill = .35 + Math.pow(Math.max(0, f - .2) / .8, 1.25) * 4.2;
         return hill * ss(1, 4.5, at(dWater, i, j)) * ss(2, 5.5, at(dBuild, i, j)) * ss(1.5, 5, at(dFarm, i, j)) * ss(7, 15, Math.hypot(i - 57, j - 48)); };
@@ -919,24 +927,7 @@ const World = (() => {
     // no slope steeper than you could walk up: wherever the ground climbs faster than SLOPE per tile, the top is cut back
     // into a longer, gentler rise (the hills keep their height inland and spread out towards the water and the paths),
     // then the creases that leaves are softened
-    {
-      const CW = W + 1, RH = H + 1, LW = 141, SLOPE = .36, D = SLOPE * Math.SQRT2, e = elev;
-      const fixed = new Uint8Array(CW * RH); for (let i = 0; i < e.length; i++) if (e[i] < .02) fixed[i] = 1;
-      for (let it = 0; it < 40; it++) {
-        let ch = false;
-        const relax = (i, j) => { const c = j * CW + i; let v = e[c];
-          for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b) continue; const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= LW || y >= RH) continue;
-            const lim = e[y * CW + x] + (a && b ? D : SLOPE); if (v > lim) v = lim; }
-          if (v < e[c] - 1e-4) { e[c] = v; ch = true; } };
-        for (let j = 0; j < RH; j++) for (let i = 0; i < LW; i++) relax(i, j);
-        for (let j = RH - 1; j >= 0; j--) for (let i = LW - 1; i >= 0; i--) relax(i, j);
-        if (!ch) break;
-      }
-      for (let pass = 0; pass < 2; pass++) { const c0 = e.slice();
-        for (let j = 1; j < RH - 1; j++) for (let i = 1; i < LW - 1; i++) { const c = j * CW + i; if (fixed[c]) continue;
-          let sum = 0, w = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const k = (a || b) ? (a && b ? .5 : 1) : 2; sum += c0[(j + b) * CW + i + a] * k; w += k; }
-          e[c] = Math.min(c0[c], sum / w) * .5 + sum / w * .5; } }
-    }
+    relaxSlopes(141);
     // the ore rocks in the quarry pit rise out of the ground: where they stand, the ground lifts into a rocky bank,
     // higher where several stand together, so the ore shows in the face of a hillock rather than in a loose boulder
     {
@@ -998,7 +989,184 @@ const World = (() => {
       if (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || !WALK[get(x, y)] || get(x, y) === T.BRIDGE) continue;
       const o = put(x, y, post ? 'waylantern' : 'lamp'); if (post) o.dir = [dx, dy];
     }
-    // --- minimap picture ---
+    makeMini(140);
+  }
+
+  // ======================================================================================================
+  // The mainland: the first stretch of the Southreach Lowlands (levels about 15-45). You land at Larkford Harbour on the
+  // north coast; Larkford town is just south, with the River Lark and its willows to the west, the quarry to the east,
+  // the Greywood (wolves, spiders, and the old ruins with their golems) to the south-west, and the road south to Ashby.
+  function buildMainland() {
+    const rand = Art.rng(2611);
+    COB = [60, 42];
+    rect(0, 0, W, H, T.WATER);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const d = Math.min(x - (6 + Math.sin(y * .29) * 1.5), (W - 7 + Math.sin(y * .21 + 1) * 1.5) - x, y - (13 + Math.sin(x * .27) * 1.2), (H - 8 + Math.sin(x * .19 + 2) * 1.4) - y);
+      if (d >= 1.5) set(x, y, rand() < .03 ? T.FLOWER : T.GRASS); else if (d >= 0) set(x, y, T.SAND);
+    }
+    // the River Lark runs from the north coast down the west side into the Reedwater
+    const RIVER = [[26, 10], [25, 20], [27, 30], [25, 40], [26, 50], [28, 60], [27, 70], [30, 79], [35, 86]];
+    for (let i = 0; i < RIVER.length - 1; i++) {
+      const [ax, ay] = RIVER[i], [bx, by] = RIVER[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 4);
+      for (let k = 0; k <= n; k++) { const py = ay + (by - ay) * k / n, px = ax + (bx - ax) * k / n + Math.sin(py * .5) * .7; ellipse(px, py, 1.3, 1.3, (x, y, v) => { if (v < 1) set(x, y, T.WATER); }); }
+    }
+    ellipse(39, 90, 6, 4, (x, y, v) => { if (v < 1) set(x, y, T.WATER); else if (v < 1.4 && get(x, y) !== T.WATER) set(x, y, T.SAND); });
+    // Glimmer Mere, east: the moonsilver rocks on its far shore are only reached the long way round
+    ellipse(100, 82, 10, 6, (x, y, v) => { if (v < 1) set(x, y, T.WATER); else if (v < 1.3 && get(x, y) !== T.WATER) set(x, y, T.SAND); });
+    ellipse(114, 82, 2.6, 3.2, (x, y, v) => { if (v < 1 && get(x, y) !== T.WATER) set(x, y, T.ROCKY); });
+    // the quarry, and the old ruins in the far south-west
+    ellipse(100, 38, 9, 6, (x, y, v) => { if (v < 1 - (Math.sin(x * 1.3) + Math.sin(y * 1.7)) * .03) set(x, y, T.ROCKY); });
+    ellipse(16, 115, 6, 5, (x, y, v) => { if (v < 1 && get(x, y) !== T.WATER) set(x, y, rand() < .5 ? T.ROCKY : T.PATH); });
+    // camps: the goblins north-east of town, the bandits off the south road
+    ellipse(85, 22, 5, 3.6, (x, y, v) => { if (v < .95) set(x, y, T.PATH); });
+    ellipse(71, 85, 4, 3, (x, y, v) => { if (v < .95) set(x, y, T.PATH); });
+    // --- the harbour pier, out into the sea ---
+    rect(59, 3, 3, 11, T.BRIDGE);
+    // --- roads ---
+    road([[60, 13], [60, 20], [59, 28], [60.5, 35], [60, 41]], 1, true);
+    road([[55, 42], [46, 43], [38, 43.5], [30, 44], [22, 45], [12, 46]], 1, true);
+    road([[65, 42], [74, 41.6], [84, 41], [92, 39.5]], 1, true);
+    road([[60, 46], [61, 55], [59, 65], [61, 75], [60, 85], [62, 95], [61, 104], [62, 112]], 1, true);
+    road([[60, 20], [70, 21], [79, 22]], .6);
+    road([[20, 45], [18, 58], [17, 72], [19, 86], [17, 100], [18, 109]], .6);
+    // the square
+    ellipse(60, 42, 6.5, 4.5, (x, y, v) => { if (v < 1 - (Math.sin(x * 1.7) + Math.sin(y * 2.3)) * .08) set(x, y, T.COBBLE); });
+    // --- Larkford ---
+    building({ parts: [{ x: 48, y: 32, w: 9, h: 6 }], floor: T.STONE, door: [52, 37], roof: '#56688c', sign: ['coins'] });
+    building({ parts: [{ x: 64, y: 31, w: 7, h: 6 }], floor: T.WOOD, door: [67, 36], roof: '#3f7a5a', sign: ['bag'] });
+    building({ parts: [{ x: 66, y: 48, w: 8, h: 6 }], floor: T.STONE, door: [69, 48], roof: '#5a5560', sign: ['sword', '#cfd5dd'], chimney: [66, 52] });
+    building({ parts: [{ x: 46, y: 47, w: 9, h: 6 }], floor: T.WOOD, door: [51, 47], roof: '#a8463a', sign: ['meat', '#a5602f'], chimney: [46, 49] });
+    building({ parts: [{ x: 39, y: 37, w: 5, h: 4 }], floor: T.WOOD, door: [43, 38], roof: '#7a5a3a', chimney: [39, 37] });
+    building({ parts: [{ x: 76, y: 35, w: 5, h: 4, ridge: 'z' }], floor: T.WOOD, door: [78, 38], roof: '#4a6a7a' });
+    building({ parts: [{ x: 52, y: 56, w: 5, h: 4 }], floor: T.WOOD, door: [56, 57], roof: '#6a5a6a', chimney: [52, 59] });
+    // Ashby, a hamlet down the south road
+    building({ parts: [{ x: 54, y: 98, w: 5, h: 4 }], floor: T.WOOD, door: [58, 99], roof: '#8a6a4a', chimney: [54, 98] });
+    building({ parts: [{ x: 66, y: 101, w: 5, h: 4, ridge: 'z' }], floor: T.WOOD, door: [66, 102], roof: '#5a6a4a' });
+    const lane = pts => road(pts, .55, true);
+    lane([[52, 38], [55, 40]]); lane([[67, 37], [65, 39]]); lane([[69, 47], [66, 45]]); lane([[51, 46], [54, 44]]);
+    lane([[44, 38], [46, 42]]); lane([[78, 39], [77, 41]]); lane([[57, 57], [60, 57]]); lane([[59, 99], [61, 99]]); lane([[65, 102], [62, 102]]);
+    // furniture
+    put(50, 33, 'bank'); put(54, 33, 'bank'); furn(49, 36, 'plant'); furn(55, 36, 'chest'); furn(55, 34, 'shelf', 'coins'); rugs.push([51, 34, 3, 2, '#7a2a2a']);
+    furn(65, 32, 'shelf', 'jars'); furn(69, 32, 'shelf', 'bolts'); furn(66, 33, 'counter'); furn(68, 33, 'counter'); furn(65, 35, 'barrel'); furn(69, 35, 'crate');
+    put(67, 51, 'furnace'); put(71, 51, 'anvil'); furn(72, 49, 'barrel'); furn(72, 52, 'rack'); furn(67, 49, 'chest');
+    put(47, 50, 'range'); furn(47, 48, 'counter'); furn(53, 49, 'barrel'); furn(52, 51, 'table', 'food'); furn(51, 51, 'chair', 'e'); furn(53, 51, 'chair', 'w'); furn(49, 51, 'pots');
+    furn(40, 38, 'bed'); furn(41, 39, 'table', 'candle'); furn(77, 36, 'bed'); furn(79, 37, 'chest'); furn(53, 57, 'bed'); furn(54, 58, 'table', 'candle');
+    furn(55, 99, 'bed'); furn(56, 100, 'chest'); furn(69, 102, 'bed'); furn(68, 103, 'table', 'candle');
+    { const f = put(60, 42, 'fountain', 'mid'); for (const [x, y] of [[61, 42], [60, 43], [61, 43]]) put(x, y, 'fountainpart').part = f; }
+    // --- the quarry: copper and tin by the road, iron further in, coal at the back ---
+    [[94, 36, 'copper'], [93, 38, 'copper'], [95, 40, 'copper'], [95, 34, 'tin'], [94, 41, 'tin'], [96, 42, 'tin'],
+      [99, 34, 'iron'], [101, 37, 'iron'], [100, 41, 'iron'], [98, 43, 'iron'], [104, 35, 'coal'], [106, 37, 'coal'], [105, 39, 'coal'], [103, 42, 'coal'],
+      [114, 81, 'moonsilver'], [115, 83, 'moonsilver']].forEach(([x, y, k]) => { set(x, y, T.ROCKY); put(x, y, 'rock', k); });
+    // --- fishing: shoals and shrimp off the harbour, trout and salmon in the river (each spot keeps its bank clear) ---
+    const keep = (x, y) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) reserved.add(idx(x + a, y + b)); };
+    const fishAt = (x, y, k) => { put(x, y, 'fish', k); keep(x, y); };
+    [[50, 'shoal'], [54, 'net'], [66, 'shoal'], [71, 'net']].forEach(([x, k]) => { for (let y = 24; y >= 0; y--) if (get(x, y) === T.WATER) { fishAt(x, y, k); break; } });
+    [[30, 'rod'], [52, 'rod'], [60, 'rod'], [70, 'bait']].forEach(([y, k]) => { for (let x = 16; x < 36; x++) if (get(x, y) === T.WATER) { fishAt(x, y, k); break; } });
+    // --- folk ---
+    npcSpawns.push(['portmaster', 61, 7], ['larkbanker', 52, 33], ['larkshop', 67, 32], ['larksmith', 69, 50]);
+    npcSpawns.forEach(([, x, y]) => reserved.add(idx(x, y)));
+    // --- monsters: each list is nudged onto the nearest open ground ---
+    const open = (x, y) => inb(x, y) && WALK[get(x, y)] && get(x, y) !== T.BRIDGE && !objs[idx(x, y)] && !reserved.has(idx(x, y));
+    const spot = (x, y) => { for (let r = 0; r < 6; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (open(x + a, y + b)) return [x + a, y + b]; return [x, y]; };
+    const crowd = (type, list) => mobs(type, list.map(([x, y]) => spot(x, y)));
+    crowd('rat', [[55, 18], [65, 18], [57, 23], [64, 25]]);
+    crowd('goblin', [[82, 21], [85, 19], [88, 22], [84, 24], [87, 25], [81, 23]]); crowd('goblin_shaman', [[86, 21]]);
+    crowd('wolf', [[13, 66], [21, 72], [12, 79], [22, 82], [14, 88]]);
+    crowd('spider', [[23, 95], [27, 99], [12, 99], [24, 105]]);
+    crowd('bandit', [[68, 83], [72, 87], [74, 83], [69, 88]]);
+    crowd('golem', [[14, 113], [19, 116], [13, 119]]);
+    // camps and ruins
+    const NO_DECO = new Set([T.PATH, T.COBBLE, T.BRIDGE, T.WOOD, T.STONE, T.WALL, T.WATER, T.VOID]);
+    const deco = (x, y, t, k) => (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || NO_DECO.has(get(x, y))) ? null : put(x, y, t, k);
+    const free = (x, y, t, k) => (!inb(x, y) || objs[idx(x, y)] || reserved.has(idx(x, y)) || !WALK[get(x, y)] || get(x, y) === T.BRIDGE) ? null : put(x, y, t, k);
+    free(85, 22, 'fire'); free(82, 20, 'tent', '#7a4a3a'); free(88, 20, 'tent', '#6a7a3a'); free(84, 25, 'bonepile'); free(89, 23, 'totem'); free(81, 22, 'banner', '#a83c3c');
+    free(71, 85, 'fire'); free(69, 83, 'tent', '#5a4a3a'); free(73, 87, 'crate'); free(73, 84, 'barrel');
+    for (const [x, y] of [[12, 112], [18, 111], [21, 117], [11, 117], [16, 120], [20, 113]]) free(x, y, 'ruin');
+    free(16, 116, 'statue');
+    // the harbour: crates and nets by the landing
+    free(57, 14, 'crate'); free(57, 15, 'barrel'); free(63, 14, 'netrack'); free(63, 15, 'crate');
+    // lamps round the square and up the harbour road
+    for (const [x, y] of [[53, 39], [67, 39], [53, 45], [67, 45], [58, 30], [62, 22], [58, 16]]) free(x, y, 'lamp');
+    free(64, 46, 'well');
+    // signs
+    deco(62, 15, 'sign', 'Larkford Harbour. Portmaster Hesk sails to Emberhollow. South: Larkford.');
+    deco(56, 47, 'sign', 'Larkford. North: the harbour. West: the River Lark. East: the quarry. South: the road to Ashby.');
+    deco(31, 46, 'sign', 'The River Lark. Willows along the banks; trout and salmon in the water.');
+    deco(90, 42, 'sign', 'Larkford Quarry. Copper and tin by the road, iron further in, coal at the back.');
+    deco(72, 19, 'sign', 'Goblins ahead. Turn back.');
+    deco(21, 57, 'sign', 'The Greywood. Wolves. Further south: spiders, and the old ruins.');
+    deco(63, 72, 'sign', 'South: Ashby. Bandits have been seen on this road.');
+    deco(63, 97, 'sign', 'Ashby. North: Larkford.');
+    deco(91, 76, 'sign', 'Glimmer Mere. Something glints on the far shore.');
+    // --- trees: plain trees and oaks round the town, willows along the river, the Greywood thick in the south-west ---
+    const tree = (x, y, k) => { const g = get(x, y); if ((g === T.GRASS || g === T.FLOWER) && !objs[idx(x, y)] && !reserved.has(idx(x, y))) put(x, y, 'tree', k); };
+    const nearWater = (x, y, r) => { for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (get(x + a, y + b) === T.WATER) return true; return false; };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const q = rand(), dTown = Math.hypot(x - 60, y - 42);
+      if (dTown < 13 || (x > 52 && x < 68 && y < 22) || (Math.abs(x - 61) < 4 && y > 95 && y < 106)) continue;
+      if (y >= 20 && y <= 64 && x < 40 && nearWater(x, y, 2) && !nearWater(x, y, 0)) { if (y >= 34 && y <= 50 && q < .12) tree(x, y, 'willow'); else if (q < .04) tree(x, y, 'tree'); continue; } // (one willow stand, about 8 trees, per WORLD_SPREAD B3)
+      if (x < 25 && y > 58 && y < 108) { if (q < .16) tree(x, y, rand() < .08 ? 'oak' : 'tree'); else if (q < .18) deco(x, y, 'bush'); else if (q < .19) deco(x, y, 'mushrooms'); continue; }
+      if (dTown < 32) { if (q < .045) tree(x, y, rand() < .07 ? 'oak' : 'tree'); else if (q < .052) deco(x, y, 'bush'); continue; }
+      if (q < .022) tree(x, y, rand() < .05 ? 'oak' : 'tree'); else if (q < .028) deco(x, y, 'bush'); else if (q < .031) deco(x, y, 'boulder');
+    }
+    // the lone yew, out in the far south-east corner
+    tree(116, 115, 'yew'); free(114, 117, 'boulder'); free(118, 113, 'boulder');
+    // --- foraging ---
+    const forage = (x, y, t) => { const [a, b] = spot(x, y); deco(a, b, t); };
+    [[45, 56, 'berrybush'], [74, 55, 'berrybush'], [47, 28, 'berrybush'], [76, 28, 'berrybush'], [15, 64, 'mushrooms'], [20, 76, 'mushrooms'], [12, 92, 'mushrooms'],
+      [31, 36, 'herbpatch'], [21, 52, 'herbpatch'], [32, 66, 'herbpatch'], [84, 55, 'nutbush'], [90, 60, 'nutbush'], [80, 68, 'nutbush'],
+      [48, 76, 'flowerpatch'], [52, 86, 'flowerpatch'], [74, 96, 'flowerpatch'], [56, 104, 'crabtree'], [69, 107, 'crabtree']].forEach(([x, y, t]) => forage(x, y, t));
+    // --- the lie of the land: gentle hills, flat in town, by the water and round the camps ---
+    {
+      const CW = W + 1, ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+      const h2 = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+      const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = ss(0, 1, x - i), v = ss(0, 1, y - j);
+        return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; };
+      const fbm = (x, y) => vn(x / 21 + 9.1, y / 21 + 1.7) * .58 + vn(x / 10 + 5, y / 10 + 8) * .29 + vn(x / 4.7, y / 4.7 + 3) * .13;
+      const dist = src => { const d = new Float32Array(W * H).fill(99), q = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (src(x, y)) { d[idx(x, y)] = 0; q.push(idx(x, y)); }
+        for (let h = 0; h < q.length; h++) { const c = q[h], cx = c % W, cy = (c / W) | 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + a, ny = cy + b; if (!inb(nx, ny)) continue; const n = idx(nx, ny); if (d[n] > d[c] + 1) { d[n] = d[c] + 1; q.push(n); } } }
+        return d; };
+      const dWater = dist((x, y) => { const t = get(x, y); return t === T.WATER || t === T.SAND || t === T.BRIDGE; });
+      const inB = new Uint8Array(W * H); for (const b of buildings) for (const i of b.tiles) inB[i] = 1;
+      const dBuild = dist((x, y) => inB[idx(x, y)]);
+      const at = (d, i, j) => Math.min(d[idx(Math.max(0, Math.min(W - 1, i - 1)), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.min(W - 1, i), Math.max(0, Math.min(H - 1, j - 1)))], d[idx(Math.max(0, Math.min(W - 1, i - 1)), Math.min(H - 1, j))], d[idx(Math.min(W - 1, i), Math.min(H - 1, j))]);
+      const PLAT = [[100, 38, 7, 1.1], [85, 22, 5, 1.4], [71, 85, 4], [16, 115, 6, 1.8], [62, 101, 7, .4], [114, 82, 3, .8], [116, 115, 3]];
+      const raw = (i, j) => { const f = fbm(i, j), hill = .35 + Math.pow(Math.max(0, f - .2) / .8, 1.25) * 4.2;
+        return hill * ss(1, 4.5, at(dWater, i, j)) * ss(2, 5.5, at(dBuild, i, j)) * ss(7, 15, Math.hypot(i - 60, j - 42)); };
+      const pv = PLAT.map(([x, y, r, h]) => h != null ? h : raw(x, y));
+      for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) {
+        let e = raw(i, j);
+        PLAT.forEach(([x, y, r], k) => { const w = 1 - ss(r, r + 5, Math.hypot(i - .5 - x, j - .5 - y)); if (w > 0) e += (pv[k] - e) * w * ss(.5, 3, at(dWater, i, j)); });
+        elev[j * CW + i] = e;
+      }
+    }
+    relaxSlopes(W + 1);
+    { const CW = W + 1, n = new Uint8Array(CW * (H + 1));
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = objs[idx(x, y)]; if (!o || o.t !== 'rock' || ter[idx(x, y)] !== T.ROCKY) continue; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) n[(y + b) * CW + x + a]++; }
+      for (let i = 0; i < n.length; i++) if (n[i]) elev[i] += Math.min(1.3, .45 + n[i] * .25); }
+    makeMini(W);
+  }
+
+  function relaxSlopes(LW) {
+      const CW = W + 1, RH = H + 1, SLOPE = .36, D = SLOPE * Math.SQRT2, e = elev;
+      const fixed = new Uint8Array(CW * RH); for (let i = 0; i < e.length; i++) if (e[i] < .02) fixed[i] = 1;
+      for (let it = 0; it < 40; it++) {
+        let ch = false;
+        const relax = (i, j) => { const c = j * CW + i; let v = e[c];
+          for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b) continue; const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= LW || y >= RH) continue;
+            const lim = e[y * CW + x] + (a && b ? D : SLOPE); if (v > lim) v = lim; }
+          if (v < e[c] - 1e-4) { e[c] = v; ch = true; } };
+        for (let j = 0; j < RH; j++) for (let i = 0; i < LW; i++) relax(i, j);
+        for (let j = RH - 1; j >= 0; j--) for (let i = LW - 1; i >= 0; i--) relax(i, j);
+        if (!ch) break;
+      }
+      for (let pass = 0; pass < 2; pass++) { const c0 = e.slice();
+        for (let j = 1; j < RH - 1; j++) for (let i = 1; i < LW - 1; i++) { const c = j * CW + i; if (fixed[c]) continue;
+          let sum = 0, w = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const k = (a || b) ? (a && b ? .5 : 1) : 2; sum += c0[(j + b) * CW + i + a] * k; w += k; }
+          e[c] = Math.min(c0[c], sum / w) * .5 + sum / w * .5; } }
+  }
+  // --- the minimap picture (hill shading on the land part, x below LW) ---
+  function makeMini(LW) {
     mini = document.createElement('canvas'); mini.width = W; mini.height = H;
     const g = mini.getContext('2d');
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -1006,7 +1174,7 @@ const World = (() => {
       g.fillStyle = o ? (o.t === 'tree' ? '#2c5e26' : o.t === 'rock' ? '#5a5652' : o.t === 'fish' ? '#9fd0ff' : o.t === 'fence' ? '#8a5a2b' : MINI_OBJ[o.t] || (DECOR.has(o.t) ? MINI[ter[idx(x, y)]] : '#c9a23a')) : MINI[ter[idx(x, y)]];
       g.fillRect(x, y, 1, 1);
       // hill shading: slopes facing the light are brighter, the far sides darker
-      if (x < 140 && ter[idx(x, y)] !== T.WATER) { const CW = W + 1, sl = (elev[y * CW + x] - elev[(y + 1) * CW + x + 1]) * .9 + elev[y * CW + x] * .04;
+      if (x < LW && ter[idx(x, y)] !== T.WATER) { const CW = W + 1, sl = (elev[y * CW + x] - elev[(y + 1) * CW + x + 1]) * .9 + elev[y * CW + x] * .04;
         if (Math.abs(sl) > .02) { g.fillStyle = sl > 0 ? `rgba(255,250,220,${Math.min(.35, sl)})` : `rgba(10,20,10,${Math.min(.4, -sl)})`; g.fillRect(x, y, 1, 1); } }
     }
   }
@@ -1069,13 +1237,15 @@ const World = (() => {
     return out;
   }
 
-  const REGIONS = {
+  const REGIONS = MAINLAND ? {
+    surface: { x: 0, y: 0, w: W, h: H, name: 'The Southreach', labels: [['Larkford Harbour', 60, 2], ['Larkford', 60, 28], ['River Lark', 20, 30], ['Larkford Quarry', 100, 29], ['Goblin camp', 85, 15], ['The Greywood', 15, 70], ['Reedwater', 39, 84], ['Old Ruins', 16, 107], ['Ashby', 62, 93], ['Bandit camp', 71, 79], ['Glimmer Mere', 100, 74], ['Lone yew', 116, 109]] },
+  } : {
     surface: { x: 0, y: 0, w: 118, h: 158, name: 'Tutorial Island', labels: [['Redfang Camp', 90, 8], ['Mudfoot Camp', 86, 66], ['Emberhollow', 56, 41], ['West Woods', 24, 56], ["Woodsman's Camp", 19, 38], ['Practice Yard', 36, 51], ["Forager's Glade", 14, 53], ['Old Grove', 15, 8], ['Old Watchtower', 16, 22], ['Mine', 58, 4], ['Farm', 81, 28], ['Empty Camp', 22, 69], ['Mirror Lake', 58, 78], ['Pondside Course', 32, 21], ['Allotments', 76, 36], ['Dock', 106, 44],
-      ['Larkford', 60, 107], ['Mistfen', 20, 103], ['The Hollows', 15, 121], ['Highland Quarry', 20, 133], ['Pastures', 62, 149], ['Star Hill', 92, 100], ['Glassworks', 95, 120], ['Lagoon', 112, 131]] },
+      ['Kettleby', 60, 107], ['Reedmere', 20, 103], ['Gloomdell', 15, 121], ['Tor Quarry', 20, 133], ['Pastures', 62, 149], ["Gazer's Knoll", 92, 100], ['Sandkilns', 95, 120], ['Pearl Bay', 112, 131]] },
     cellars: { x: 142, y: 138, w: 18, h: 11, name: 'Village Cellars', labels: [['Cellar', 148, 139], ['Storeroom', 156, 140]] },
     innup: { x: 149, y: 0, w: 12, h: 12, name: 'The inn, upstairs', labels: [['Bunk room', 154, 2]] },
     grotto: { x: 164, y: 135, w: 32, h: 22, name: 'Glowworm Grotto', labels: [['Glowworm Grotto', 178, 138], ['Still Pool', 190, 147]] },
     depths: { x: 147, y: 12, w: 46, h: 122, name: 'The Depths', labels: [['Ladder', 156, 42], ['Bone Hall', 177, 38], ['Moonsilver Cavern', 178, 13], ['Throne Room', 178, 63], ['Main Cavern', 154, 98], ['Crystal Gallery', 182, 98], ['Sump Cavern', 182, 116]] },
   };
-  return { INN_UP, bunting: [[54, 45, 59, 45], [54, 48, 59, 48], [54, 45, 54, 48], [59, 45, 59, 48]], W, H, T, build, get, obj, blocked, findPath, setSea: f => { sea = f; }, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
+  return { INN_UP, land: LAND, LW, SPAWN, bunting: MAINLAND ? [] : [[54, 45, 59, 45], [54, 48, 59, 48], [54, 45, 54, 48], [59, 45, 59, 48]], W, H, T, build, get, obj, blocked, findPath, setSea: f => { sea = f; }, REGIONS, buildings, rugs, inside, mobSpawns, npcSpawns, objs, idx, elev, get mini() { return mini; } };
 })();

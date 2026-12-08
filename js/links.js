@@ -30,7 +30,7 @@ link({ id: 'burn_seaweed', station: 'range', skill: 'firemaking', lvl: 1, xp: 14
 link({ id: 'paperpress_logs', station: 'paperpress', skill: 'scribing', lvl: 12, xp: 14, in: [['logs', 1]], out: ['paper', 2], verb: 'press' });
 
 // ---------- Archaeology and Astronomy feed Scribing ----------
-item('dig_journal', 'Dig journal', ['book', '#5a7a3a'], 160, 'Careful drawings of an old find. The Larkford trading post pays well for them.');
+item('dig_journal', 'Dig journal', ['book', '#5a7a3a'], 160, 'Careful drawings of an old find. The Kettleby trading post pays well for them.');
 item('star_atlas', 'Star atlas', ['book', '#2a3a7a'], 420, 'Every chart of the night sky, bound in leather. Sailors navigate by it.');
 link({ id: 'scribe_dig_journal', station: 'scribedesk', skill: 'scribing', lvl: 22, xp: 55, in: [['paper', 2], ['ink', 1], ['painted_sherd', 1]], out: ['dig_journal', 1], verb: 'write up' });
 link({ id: 'scribe_star_atlas', station: 'scribedesk', skill: 'scribing', lvl: 50, xp: 140, in: [['star_chart', 3], ['paper', 2], ['ink', 2], ['leather', 1]], out: ['star_atlas', 1], ticks: 5, verb: 'bind' });
@@ -138,11 +138,11 @@ const candleFor = () => Object.keys(CANDLE_PRAYER).sort((a, b) => CANDLE_PRAYER[
 // ---------- Merchanting buys from everyone: each trading post wants the other land's crafts ----------
 // Long-press the trading post: a "Sell" line for each wanted thing you carry, for a good price and Merchanting xp.
 const WANTS = {
-  // Emberhollow wants what the Southreach makes
+  // Emberhollow wants what Kettleby makes
   emberhollow: ['wool_cloth', 'linen_cloth', 'woven_rug', 'tapestry', 'silk_cloth', 'tallow_candle', 'beeswax_candle', 'scented_candle', 'glass_bottle', 'stained_glass',
     'crystal_vase', 'stone_brick', 'millstone', 'marble_bust', 'gargoyle', 'star_chart', 'star_atlas', 'bound_book', 'illuminated_page', 'music_box', 'clockwork_mouse',
     'clockwork_bird', 'pearl', 'black_pearl', 'coral', 'sea_glass', 'sponge', 'chanterelle', 'ghostcap'],
-  // Larkford wants what the old island makes
+  // Kettleby wants what the old island makes
   larkford: ['plank', 'oak_plank', 'maple_plank', 'iron_bar', 'steel_bar', 'cooked_trout', 'cooked_salmon', 'cooked_lobster', 'cooked_swordfish', 'barley_ale', 'bramble_wine',
     'honey_mead', 'apple_cider', 'hop_bitter', 'dark_stout', 'moon_brandy', 'ember_porter', 'scroll_village', 'scroll_larkford', 'scroll_dock', 'scroll_fen',
     'scroll_dunes', 'scroll_highlands', 'leather', 'sapphire', 'emerald', 'ruby', 'diamond', 'hazelnuts', 'honeybloom', 'bronze_torc', 'burial_urn', 'carved_figure', 'ships_bell',
@@ -180,7 +180,7 @@ const LINKS = {
   glassblowing: 'Vials for Herblore, lenses for Tinkering and Astronomy. Soda ash can be burnt from seaweed on any fire (Firemaking).',
   masonry: 'Bricks, blocks and slabs for Construction; chalk for Warding.',
   weaving: 'Strings for instruments, nets and mage robes. Thread for instruments (Construction) and jewellery (Gemcutting), sailcloth for bigger boats (Sailing), wicks for Candlemaking. Grow flax with Farming.',
-  gemcutting: 'Gems from Mining, Spelunking and Archaeology; cut gems for Construction, Runecrafting staves, pearl necklaces and the Larkford trading post.',
+  gemcutting: 'Gems from Mining, Spelunking and Archaeology; cut gems for Construction, Runecrafting staves, pearl necklaces and the Kettleby trading post.',
   tinkering: 'Takes bars from Smithing, lenses from Glassblowing and candles. Makes the diving helmet, lantern and spyglass.',
   scribing: 'Reeds from the fen or logs from Woodcutting make paper; ink from Mycology. Write up finds (Archaeology) and star charts (Astronomy).',
   candlemaking: 'Light for Spelunking; light candles at an altar for Prayer.',
@@ -232,10 +232,10 @@ const LINKED = [
       ['get', id => /^bronze_/.test(id) && !!ITEMS[id].equip, 'Hammer the bar into something you can wear or wield at the anvil in the smithy.'],
       ['wear', id => /^bronze_/.test(id), 'Wear or wield the bronze piece you made.']] },
   { id: 'song', name: 'A song for supper', giver: 'cook', where: 'in the inn kitchen', reward: [['cooked_chicken', 3], ['coins', 40]],
-    hello: ['Hungry? In this village a tune buys a meal. Get yourself an instrument, play for the folk at the bandstand in Larkford, and see what they give you.', 'Then cook yourself a proper supper and eat it. Music, money, food: that is how a wanderer gets by.'],
+    hello: ['Hungry? In this village a tune buys a meal. Get yourself an instrument, play for the folk at the bandstand in Kettleby, and see what they give you.', 'Then cook yourself a proper supper and eat it. Music, money, food: that is how a wanderer gets by.'],
     steps: [
-      ['get', id => ['reed_pipe', 'lute', 'fiddle', 'harp'].includes(id), 'Get an instrument. Bard Lirra in Larkford sells them.'],
-      ['tip', () => true, 'Play at the bandstand in Larkford until someone drops a coin in your hat.'],
+      ['get', id => ['reed_pipe', 'lute', 'fiddle', 'harp'].includes(id), 'Get an instrument. Bard Lirra in Kettleby sells them.'],
+      ['tip', () => true, 'Play at the bandstand in Kettleby until someone drops a coin in your hat.'],
       ['get', isCookedFood, 'Cook something to eat, on a range or a fire.'],
       ['eat', () => true, 'Eat your supper.']] },
   { id: 'land', name: 'Living off the land', giver: 'forager', where: "in the Forager's Glade", reward: [['berry_seed', 3], ['coins', 30]],

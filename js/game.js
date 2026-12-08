@@ -5,7 +5,7 @@ let P = null;
 // hooks for the later skills (skills2.js): their objects, actions, per-tick upkeep, kills, item options and attack rules
 const XOBJ = {}, XACT = {}, XTICK = [], XKILL = [], XINV = [], XATK = [], XMULT = [];
 const xMult = m => XMULT.reduce((a, f) => a * f(m), 1);
-const SPAWN = [55, 49];
+const SPAWN = World.SPAWN; // where you start, and wake up after a knock-out (each land has its own)
 
 // ---------- sound ----------
 const Sfx = {
@@ -73,7 +73,7 @@ function newPlayer() {
   const xp = {}; SKILLS.forEach(s => xp[s.id] = 0); xp.hitpoints = XP_TABLE[10];
   const p = { x: SPAWN[0], y: SPAWN[1], trail: [[SPAWN[0], SPAWN[1]]], path: [], goal: null, action: null, hp: 10, xp,
     inv: new Array(INV_SIZE).fill(null), bank: [], equip: {}, style: 'accurate', atkCd: 0, eatAt: 0, quests: {}, flags: {}, dir: 2, anim: -9, lastHit: -99, swing: 0,
-    pp: 1, prayers: [], ammo: 0, stunUntil: 0, buryAt: 0, lessons: {}, farm: {}, boost: {}, spell: null };
+    pp: 1, prayers: [], ammo: 0, stunUntil: 0, buryAt: 0, lessons: {}, farm: {}, boost: {}, spell: null, land: 'island' };
   p.inv[0] = { id: 'bronze_axe', n: 1 }; p.inv[1] = { id: 'bronze_pickaxe', n: 1 }; p.inv[2] = { id: 'bronze_dagger', n: 1 }; p.inv[3] = { id: 'coins', n: 25 };
   p.inv[4] = { id: 'tinderbox', n: 1 }; p.inv[5] = { id: 'knife', n: 1 };
   return p;
@@ -336,7 +336,7 @@ const SIGN_KIND = { coins: 'Bank', bag: 'General store', sword: 'Smithy', meat: 
   shroom: "Mycologist's hut", ward: "Warden's lodge", gem: "Gem cutter's", star: 'Observatory', glass: 'Glassworks' };
 function signText(b) {
   // just the name of the place: the shop's own name where it has one, else "<keeper>'s <kind of place>"
-  const kind = SIGN_KIND[b.sign[0]] || 'Shop', town = b.dy > 96 ? 'Larkford' : 'Emberhollow';
+  const kind = SIGN_KIND[b.sign[0]] || 'Shop', town = b.dy > 96 ? 'Kettleby' : 'Emberhollow';
   if (b.sign[0] === 'coins') return `<b>${town} Bank</b>`;
   const keeps = n => /openShop|teach\(/.test(NPCS[n.type].act.map(String).join(' ')), rs = G.npcs.filter(n => bldAt(n.hx, n.hy) === b);
   // nobody keeping it from inside: whoever trades or teaches just outside the door
@@ -702,8 +702,8 @@ function mobAttack(m, mul = 1, acc = 1, scale = 1) {
   else if (!P.goal && !P.path.length && !agilBusy()) { P.action = null; UI.closeModal(); P.goal = { kind: 'mob', mob: m }; }
 }
 function die() {
-  const pit = inPit(P.x, P.y);
-  msg(pit ? 'The rats get the better of you! You come round at the pit gate, with everything you had. In the practice pit nothing is ever lost.' : 'Oh dear, you have been knocked out! You wake up back in the village.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
+  const pit = World.land === 'island' && inPit(P.x, P.y);
+  msg(pit ? 'The rats get the better of you! You come round at the pit gate, with everything you had. In the practice pit nothing is ever lost.' : World.land === 'island' ? 'Oh dear, you have been knocked out! You wake up back in the village.' : 'Oh dear, you have been knocked out! You wake up in Larkford square.', 'bad'); Sfx.play('death'); P.prayers = []; P.stunUntil = 0;
   if (pit) teleport(PIT.gate[0], PIT.gate[1]); else teleport(SPAWN[0], SPAWN[1]); P.hp = maxHp(); P.dir = 2; P.roll = null; P.lift = null; P.agilBase = null; P._onRope = null; Combat.focus = null; Combat.lock = null; Combat.bolts = [];
   for (const m of G.mobs) m.target = false;
   UI.closeModal(); UI.dirty = true;
@@ -914,7 +914,8 @@ const isCookedFood = id => !!(ITEMS[id] && ITEMS[id].heal && RECIPES.some(r => r
 const GRAD_NEED = [[isCookedFood, 'something cooked to eat'], [id => id === 'bronze_bar', 'a bronze bar'], [id => id === 'logs', 'some logs']];
 function harbourTalk() {
   const N = 'Harbourmaster Quint', left = islandTasks().filter(x => !x[1]), g = P.quests.grad || 0;
-  if (g === 3) UI.talk(N, ['You are on my list for the first ship to the mainland. She is still being fitted out.', 'When she sails, you will be aboard, sash and all. Until then the island is yours to wander.']);
+  if (g === 3 && graduated()) UI.talk(N, ['The ship to the mainland is ready whenever you are. Choose Sail to the mainland and I will take you across to Larkford.', 'You can sail back here whenever you like, from the harbour there.']);
+  else if (g === 3 || (P.flags.signedOff && !graduated())) UI.talk(N, ['You are signed off, sash and all. The ship to the mainland is ready, but I only take those who have finished every lesson on the island.', `You have ${lessonsLeft()} left. Your Quests tab lists them.`]);
   else if (left.length && !P.flags.signedOff) UI.talk(N, ['Off the island? Not yet, friend. Everyone finishes the task board in the square first.', 'You still have to do: ' + left.map(x => x[0].replace(/ \(.*\)/, '')).join('; ') + '.']);
   else if (g === 0) UI.talk(N, ['Let me see your list... every box ticked. Well done.', "One last thing before I sign you off: the Islander's trial. The mainland is not as kind as this place.",
     'First, beat the goblin chief. He keeps a hut in Redfang Camp, in the hills to the north-east.',
@@ -1124,7 +1125,7 @@ function nextErrand(n) {
   }
   // villagers: first, a tune being played nearby draws a crowd
   if (typeof listenTo === 'function' && listenTo(n)) return;
-  // Larkford's folk keep to their own town: the square, the shops, a chat
+  // Kettleby's folk keep to their own town: the square, the shops, a chat
   if (n.town) {
     const T = n.town;
     if (r < .35) { const b = bldAt(...T.homes[Math.floor(Math.random() * T.homes.length)]); n.target = { linger: [8, 22] }; if (b && goTo(n, spotIn(b, n))) return; }
@@ -1183,7 +1184,7 @@ function stallFront(o) { if (o.y >= 96) return [o.x, o.y + 1]; const ax = 56.5 -
 // ---------- night: townsfolk go home to bed ----------
 // Villagers sleep in their own cottages, farmers and guards bed down at the inn. The first to bed gets the bed;
 // anyone else rolls out a bedroll on the floor. They get up again in the morning.
-// Larkford: the square round the bandstand, and the shops its folk drop into
+// Kettleby: the square round the bandstand, and the shops its folk drop into
 const TOWNS = { larkford: { x: 60, y: 103, r: 7, homes: [[52, 95], [66, 94], [48, 108], [72, 108], [59, 114]], ok: (x, y) => World.get(x, y) !== World.T.WATER } };
 // The inn's beds are bunks in the bunk room upstairs (a place of its own, see World.INN_UP): two to a bunk, the
 // second up the ladder. Guests walk to the foot of the stairs and arrive at the top, as you do.
@@ -1273,7 +1274,8 @@ function npcsTick() {
   // night falls when the sky is well dark, and ends once it is getting light (a little either way, so nobody dithers at dusk)
   const nv = typeof Render !== 'undefined' ? Render.night : 0;
   if (nv > .6) G.isNight = true; else if (nv < .3 || G.isNight === undefined) G.isNight = nv > .45;
-  if (!G.lifeInit) lifeInit();
+  // (the daily round of jobs, homes and beds is laid out for the island's village: on the mainland folk just potter)
+  if (!G.lifeInit) { if (World.land === 'island') lifeInit(); else G.lifeInit = true; }
   G.raining = typeof Render !== 'undefined' && Render.raining;
   for (const n of G.npcs) {
     n.trail = [[n.x, n.y]];
@@ -1373,7 +1375,7 @@ function arrive(g) {
     default: if (XOBJ[o.t]) XOBJ[o.t].use(o, g); break;
     case 'bank': UI.openBank(); break;
     case 'ladder':
-      if (o.k === 'down') { teleport(155, 48); msg('You climb down into the dark.'); } else { teleport(21, 120); msg('You climb back up into the Hollows.'); }
+      if (o.k === 'down') { teleport(155, 48); msg('You climb down into the dark.'); } else { teleport(21, 120); msg('You climb back up into Gloomdell.'); }
       break;
   }
 }
@@ -1644,7 +1646,7 @@ function guideTalk() {
   const left = LESSONS.filter(([sk]) => P.lessons[sk] !== 2), next = left.find(([sk]) => !P.lessons[sk]) || left[0];
   const lines = ['Welcome to Emberhollow! Every skill on this island has a teacher, and every teacher has a lesson for you.',
     'Your Quests tab lists them all: who to see, where to find them, and what to do.',
-    'This is Tutorial Island, and the Southreach, the land round Larkford to the south, is part of it too: nothing you do here counts towards your levels. Learn every skill here; the mainland, where everything counts, lies beyond.'];
+    'This is Tutorial Island, and the south shore, the land round Kettleby, is part of it too: nothing you do here counts towards your levels. Learn every skill here; the mainland, where everything counts, lies beyond.'];
   if (!left.length) lines.push('And you have done every one of them! The island has nothing left to teach you. Go and make your name.');
   else lines.push(`If you are not sure where to begin, try ${NPCS[next[1]].name} at the ${next[2].split(',')[0]}. Signposts mark each place.`);
   UI.talk('Guide Esk', lines);
@@ -1653,8 +1655,8 @@ function guideTalk() {
 // ---------- Tutorial Island ----------
 // The old island (and the calm water round it) only teaches: nothing done there gives xp. The way south is shut until
 // every lesson whose teacher lives on the island is done. The first time you cross, you keep only the starter kit.
-// For now the whole map is Tutorial Island: the mainland will be its own map, reached by ship from the east dock.
-const onIsland = (x, y) => true;
+// The mainland is its own map (World.land), reached by ship from the east dock: Harbourmaster Quint sails you across.
+const onIsland = (x, y) => World.land === 'island';
 let _isleLessons = null;
 const islandLessons = () => _isleLessons || (_isleLessons = LESSONS.slice()); // every lesson, on both islands
 // saves from before the island became a tutorial already have levels: they keep everything and come and go freely
@@ -1672,8 +1674,8 @@ function leaveIsland() {
   P.inv = new Array(INV_SIZE).fill(null); P.bank = []; P.equip = {}; P.ammo = 0;
   let i = 0; P.inv[i++] = { id: 'coins', n: 525 };
   for (const [id, n] of kit) { if (i < INV_SIZE) P.inv[i++] = { id, n }; else P.bank.push({ id, n }); }
-  questMsg('You step off Tutorial Island. Everything you gathered there stays behind: you set out with the starter kit and 525 coins.');
-  questMsg('From here on, everything counts. Larkford is just to the south.');
+  const say = ['You step off Tutorial Island. Everything you gathered there stays behind: you set out with the starter kit and 525 coins.', 'From here on, everything counts. Larkford is just south of the harbour.'];
+  say.forEach(m => questMsg(m)); P.flags.arriveSay = say; // (said again when you land: the crossing reloads the page)
   UI.dirty = true; if (!G.fast) Sfx.play('level');
 }
 // the way south: held shut until the lessons are done
@@ -1692,11 +1694,21 @@ function islandGate(f) {
     return r;
   };
 }
-// (islandGate and leaveIsland wait for the ship to the mainland: nothing calls them yet)
+// (islandGate is not used: the way off the island is the ship, below)
+const lessonsLeft = () => { const n = islandLessons().filter(([sk]) => P.lessons[sk] !== 2).length; return n + (n === 1 ? ' lesson' : ' lessons'); };
+// Quint's ship to the mainland: only once every island lesson is done. The first crossing leaves your island things
+// behind (leaveIsland); after that it is just the journey (goToLand, in js/places.js).
+function sailToMainland() {
+  const N = 'Harbourmaster Quint';
+  if (!graduated()) { UI.talk(N, [`Not yet, friend. You have ${lessonsLeft()} left on the island. Your Quests tab lists them.`]); return; }
+  const first = !P.flags.leftIsland;
+  UI.talk(N, first ? ['All aboard for Larkford. Mind: what you gathered on the island stays here. You take the starter kit and some coins.', 'Hold on to the rail.'] : ['Back to Larkford? Hop in.'],
+    () => { if (!P.flags.leftIsland) leaveIsland(); goToLand('mainland', MAIN_PIER[0], MAIN_PIER[1]); });
+}
 
 // ---------- villagers and quests ----------
 const NPCS = {
-  harbourmaster: { name: 'Harbourmaster Quint', opts: ['Talk-to', 'Tasks'], act: [() => harbourTalk(), () => readTasks()], desc: 'She keeps the east dock, and the list of who may leave the island.' },
+  harbourmaster: { name: 'Harbourmaster Quint', get opts() { return P && graduated() ? ['Talk-to', 'Tasks', 'Sail to the mainland'] : ['Talk-to', 'Tasks']; }, act: [() => harbourTalk(), () => readTasks(), () => sailToMainland()], desc: 'She keeps the east dock, and the list of who may leave the island.' },
   elder: { name: 'Elder Maren', opts: ['Talk-to'], act: [() => elderTalk()], desc: 'The village elder. She has seen a lot of winters.' },
   banker: { name: 'Banker Tolly', opts: ['Bank', 'Talk-to'], desc: 'He counts things. Constantly.',
     act: [() => UI.openBank(), () => UI.talk('Banker Tolly', ['Welcome to the Bank of Emberhollow. Anything you leave with me is kept safe, and it stays safe even if you get knocked out.', 'The chests behind me work too, if I look busy.'])] },
@@ -1717,7 +1729,7 @@ const NPCS = {
   firekeeper: { name: 'Firekeeper Ash', opts: ['Learn', 'Talk-to'], desc: 'Her eyebrows have been singed more than once.',
     act: [() => teach('firekeeper'), () => UI.talk('Firekeeper Ash', ['This fire has not gone out in eleven years. I will not be the one to let it.', 'Hale chops, I burn. It is a good arrangement.', 'A fire you light burns out after a while. Feed it if you want it to last.', 'Lost your tinderbox? Odd sells them at the general store.', 'Never light one on a floor. Wood burns, and so do houses.'])] },
   bowyer: { name: 'Bowyer Tobin', opts: ['Learn', 'Talk-to'], desc: 'Always whittling something.',
-    act: [() => teach('bowyer'), () => UI.talk('Bowyer Tobin', ['Carve with the grain, never against it. The wood tells you which way it wants to go.', 'Cut a feather down and you have a quill. Aldous in Larkford will want those.', 'A shortbow first, then a longbow. Oak, willow, maple and yew bows wait on the mainland.', 'The archery targets are at the practice yard, west of the village. Try your arrows there.', 'Lost your knife? Odd sells them at the general store.'])] },
+    act: [() => teach('bowyer'), () => UI.talk('Bowyer Tobin', ['Carve with the grain, never against it. The wood tells you which way it wants to go.', 'Cut a feather down and you have a quill. Aldous in Kettleby will want those.', 'A shortbow first, then a longbow. Oak, willow, maple and yew bows wait on the mainland.', 'The archery targets are at the practice yard, west of the village. Try your arrows there.', 'Lost your knife? Odd sells them at the general store.'])] },
   instructor: { name: 'Sergeant Bram', opts: ['Learn', 'Fighting tips'], act: [() => teach('instructor'), () => UI.talk('Sergeant Bram', ['Fights here go turn by turn: tap a monster and you will trade blows until one of you drops.', 'Your combat style on the Combat tab picks what a fight trains. Eat when your health gets low: tap food in your bag, even mid-fight.'])], desc: 'Teaches the village to fight. Loudly.' },
   archer: { name: 'Archer Lin', opts: ['Learn', 'Talk-to'], desc: 'She never seems to miss.',
     act: [() => teach('archer'), () => UI.talk('Archer Lin', ['Breathe out, then loose. Never the other way round.', 'Run out of arrows and your bow is only a stick. Pick them up after a fight.', "Tobin at the woodsman's camp teaches fletching. Make your own arrows and you will never run short.", 'Odd sells bows and arrows at the general store, if you lose yours.', 'Better bows and arrows need more skill. Oak and willow bows are carved on the mainland.'])] },
@@ -1796,5 +1808,5 @@ function captainTalk() {
   if (q === 0) UI.talk(N, ['Halt. That ladder leads down somewhere old, and something down there has woken up.', 'The gravediggers call it the Hollow King. Skeletons and worse walk the tunnels because of it.', 'If you think you are strong enough, go down and put it to rest. Bring good armour and plenty of food.'], () => { P.quests.king = 1; questMsg('Quest started: The Hollow King.'); });
   else if (q === 1) UI.talk(N, ['The Hollow King still walks. It waits in the deepest chamber, south of the skeleton hall.']);
   else if (q === 2) UI.talk(N, ['It is done? I can feel it. The air is lighter already.', 'Emberhollow owes you a great debt. Take this, with my thanks.'], () => { giveItem('coins', 1500); ['attack', 'strength', 'defence'].forEach(s => addXp(s, 3000)); P.quests.king = 3; questMsg('Quest complete: The Hollow King!'); Sfx.play('level'); });
-  else UI.talk(N, ['The Hollows are safe again, thanks to you. Well, safer.']);
+  else UI.talk(N, ['Gloomdell is safe again, thanks to you. Well, safer.']);
 }

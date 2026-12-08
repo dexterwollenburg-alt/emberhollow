@@ -11,7 +11,7 @@ const Save = {
     if (a && a.kind === 'gather') resume = { k: 'g', x: a.obj.x, y: a.obj.y };
     else if (g && g.kind === 'obj' && g.auto) resume = { k: 'g', x: g.obj.x, y: g.obj.y };
     else if (a && a.kind === 'make') resume = { k: 'm', id: a.r.id, left: a.left, x: a.obj.x, y: a.obj.y };
-    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, pp: P.pp, prayers: P.prayers, ammo: P.ammo, lessons: P.lessons, farm: P.farm, spell: P.spell, energy: Math.round(P.energy), resume, sound: Sfx.on, music: Music.on };
+    const d = { v: 1, t: Date.now(), x: P.x, y: P.y, hp: P.hp, xp: P.xp, inv: P.inv, bank: P.bank, equip: P.equip, style: P.style, quests: P.quests, flags: P.flags, pp: P.pp, prayers: P.prayers, ammo: P.ammo, lessons: P.lessons, farm: P.farm, spell: P.spell, energy: Math.round(P.energy), resume, sound: Sfx.on, music: Music.on, land: P.land || World.land };
     if (this.other) return false; // another copy of the game took over this save (see claim below): leave it alone
     if (localStorage.getItem(this.KEY + '-owner') !== this.id) { this.lost(); return false; }
     // a second copy, refreshed every ten minutes from a save that reads properly, in case the main one is ever spoiled
@@ -112,7 +112,8 @@ const Save = {
     P.ammo = d.ammo || 0; if (!P.ammo) delete P.equip.ammo; P.lessons = d.lessons || {}; if (P.lessons.crafting != null) { P.lessons.leatherworking = Math.max(P.lessons.leatherworking || 0, P.lessons.crafting); delete P.lessons.crafting; } P.farm = d.farm || {}; P.spell = d.spell && SPELL_BY[d.spell] ? d.spell : null;
     P.pp = d.pp != null ? Math.min(d.pp, lvl('prayer')) : lvl('prayer'); P.prayers = (d.prayers || []).filter(id => PRAYERS.some(p => p.id === id));
     // saves from before the island was joined into one (build of 5 December): the south slid up 10 rows then
-    if (d.t && d.t < 1796445092000) {
+    P.land = d.land || 'island';
+    if (d.t && d.t < 1796445092000 && P.land === 'island') {
       const up = (x, y) => x < 140 && y >= 99, k2 = {};
       if (up(d.x, d.y)) d.y -= 10;
       for (const k in P.farm) { const [x, y] = k.split(',').map(Number); k2[up(x, y) ? x + ',' + (y - 10) : k] = P.farm[k]; } P.farm = k2;
@@ -173,10 +174,17 @@ function boot() {
   spotsInit();
   UI.init();
   const had = Save.load();
-  if (had && P.x < 140 && !(P.flags && P.flags.afloat) && World.blocked(P.x, P.y)) { P.x = SPAWN[0]; P.y = SPAWN[1]; P.trail = [[P.x, P.y]]; }
+  P.land = World.land; // (the map was chosen from the save as the page loaded: see World.land)
+  // just landed from a crossing (goToLand): step ashore where the ship came in
+  const arrive = P.flags && P.flags.arrive;
+  if (arrive) { delete P.flags.arrive; if (!World.blocked(arrive[0], arrive[1])) { P.x = arrive[0]; P.y = arrive[1]; P.trail = [[P.x, P.y]]; } }
+  if (had && P.x < World.LW && !(P.flags && P.flags.afloat) && World.blocked(P.x, P.y)) { P.x = SPAWN[0]; P.y = SPAWN[1]; P.trail = [[P.x, P.y]]; }
+  if (P.x >= World.W || P.y >= World.H) { P.x = SPAWN[0]; P.y = SPAWN[1]; P.trail = [[P.x, P.y]]; }
   Render.init();
   if (had) {
-    msg('Welcome back to Emberhollow.', 'quest');
+    if (P.flags.arriveSay) { for (const m of P.flags.arriveSay) msg(m, 'quest'); delete P.flags.arriveSay; }
+    else if (arrive) msg(World.land === 'island' ? 'You step ashore on Tutorial Island, at the east dock.' : 'You step ashore at Larkford Harbour.', 'quest');
+    else msg(World.land === 'island' ? 'Welcome back to Emberhollow.' : 'Welcome back to the Southreach.', 'quest');
     // older saves: hand out the tools for the new skills once
     if (!P.flags.kit2) { P.flags.kit2 = 1; giveItem('tinderbox'); giveItem('knife'); msg('New skills have come to Emberhollow: Ranged, Prayer, Firemaking, Fletching and Thieving. You have been given a tinderbox and a knife.', 'quest'); }
     if (!P.flags.kit3) { P.flags.kit3 = 1; msg('Four new skills have come to Emberhollow: Magic, Agility, Herblore and Farming. Each has a teacher on the island: your Quests tab says where.', 'quest'); }

@@ -27,7 +27,7 @@ ROCKS.essence = { name: 'Essence rock', lvl: 1, xp: 5, item: 'rune_essence', bas
 const RC = {};
 [['gale', 1, 5, 11], ['spirit', 2, 5.5, 14], ['tide', 5, 6, 19], ['stone', 9, 6.5, 26], ['ember', 14, 7, 35], ['storm', 27, 8.5, 59], ['weave', 44, 9, 91]]
   .forEach(([k, l, xp, step]) => { const R = RUNES.find(r => r[0] === k); RC[k] = { k, lvl: l, xp, step, rune: k + '_rune', name: R[1], col: R[2] }; });
-// the gale altar is in the island's Rune Circle; every other altar stands at the Rune Stones in the Southreach
+// the gale altar is in the island's Rune Circle; every other altar stands at the Rune Stones on the island's south shore
 const RC_AT = { gale: [39, 8], spirit: [41, 90], tide: [47, 90], stone: [48, 93], ember: [40, 93], storm: [41, 96], weave: [47, 96] }; // (all but gale wait for the mainland)
 const rcPer = R => 1 + Math.floor(lvl('runecraft') / R.step);
 XOBJ.runealtar = {
@@ -78,7 +78,8 @@ const maxTraps = () => Math.min(5, 1 + Math.floor(lvl('hunter') / 20));
 const inVillage = (x, y) => x > 32 && x < 82 && y > 24 && y < 70;
 const huntable = (x, y) => { const t = World.get(x, y); return x < 140 && (t === World.T.GRASS || t === World.T.FLOWER) && !World.obj(x, y) && !inVillage(x, y); };
 // the traps you have out are kept in your save, and stand in the world as objects of type 'htrap'
-const traps = () => P.flags.traps || (P.flags.traps = []);
+// (each land keeps its own: traps laid on the mainland are in flags.trapsM)
+const traps = () => World.land === 'island' ? P.flags.traps || (P.flags.traps = []) : P.flags.trapsM || (P.flags.trapsM = []);
 function placeTrap(tr) { const o = { x: tr.x, y: tr.y, t: 'htrap', k: tr.k, tr }; World.objs[World.idx(tr.x, tr.y)] = o; G.htraps.push(o); return o; }
 function liftTrap(o) {
   if (World.obj(o.x, o.y) === o) World.objs[World.idx(o.x, o.y)] = null;
@@ -420,7 +421,7 @@ Object.assign(OBJ_DESC, { lumber: 'Planks stacked to dry, ready for building.', 
 // sawn at the sawhorse or by Moss), nails from bronze bars (Mining, Smithing). What stands in the yard is kept in
 // your save (P.flags.yard) and stands in the world as objects of type 'yardpiece'.
 const YARD = { x0: 81, y0: 51, x1: 85, y1: 56 };
-const inYard = (x, y) => x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1;
+const inYard = (x, y) => World.land === 'island' && x >= YARD.x0 && x <= YARD.x1 && y >= YARD.y0 && y <= YARD.y1;
 def('craft_bench', 'Crafting bench', ['plank', '#7d5230'], 0, { desc: 'A crafting bench, ready to set down in the building yard. Furniture is made at it.' });
 // what can stand in the yard: the item it is carried as, and what you do with it once it is down
 const PIECES = { craft_bench: { verb: 'Make-furniture' }, f_bench: { verb: 'Rest', heal: 1 }, f_chair: { verb: 'Rest', heal: 1 }, f_nightstand: { verb: null } };
@@ -444,6 +445,7 @@ const yardFree = (x, y) => inYard(x, y) && !World.obj(x, y) && !(P.x === x && P.
 function yardTick() {
   if (G.yard) return;
   G.yard = [];
+  if (World.land !== 'island') return; // the yard is on the island: what stands there stays in your save for when you are back
   // the old marked squares (before build 147): whatever stood on them stays where it was
   const OLD = { seat: ['f_bench', 'bench'], chair: ['f_chair', 'chair'], stand: ['f_nightstand', 'nightstand'] }, h = P.flags.house;
   if (h) for (const k in OLD) if (h[k] === OLD[k][1]) { const [x, y] = HOUSE[k].at; yard().push({ id: OLD[k][0], x, y, r: 0 }); delete h[k]; }

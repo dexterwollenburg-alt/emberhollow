@@ -33,7 +33,8 @@ Object.assign(OBJ_NAME, { patch: 'Garden patch', compost: 'Compost heap', herbta
 Object.assign(OBJ_DESC, { herbbed: 'A raised bed of herbs: sage, lavender, chamomile, mint. Sorrel keeps them for her own brews.', dryrack: 'Bunches of herbs hung upside down to dry. The whole garden smells of them.', brewpot: 'A little cauldron simmering over the coals. Something green and bubbling.' });
 Object.assign(OBJ_DESC, { compost: 'A heap of compost, steaming gently. It smells like hard work.', herbtable: 'A bench for mixing potions, stained every colour there is.', potshelf: 'Rows of little bottles, every one labelled in tiny writing.' });
 
-const patchKey = o => o.x + ',' + o.y;
+// (patches on the mainland are kept apart from the island's: their keys start 'm:')
+const patchKey = o => (World.land === 'island' ? '' : 'm:') + o.x + ',' + o.y;
 // what is growing in a patch: the seed, how far grown (0 to 1), and whether it is ready
 function patchState(o) {
   const s = P && P.farm && P.farm[patchKey(o)]; if (!s || !FARM[s.seed]) return null;
