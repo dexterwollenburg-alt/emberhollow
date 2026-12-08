@@ -232,7 +232,8 @@ const World = (() => {
       put(x, y, 'rock', (x < 55 ? x < 51 : (x * 7 + y * 3) % 2) ? 'copper' : 'tin');
     });
     // one silver and one gold vein, too deep to mine on the island (js/crafts.js): the coach points them out
-    [[63, 11, 'silver'], [50, 16, 'gold']].forEach(([cx, cy, k]) => {
+    // (and two clay rocks, for the potters at the masonry bench)
+    [[63, 11, 'silver'], [50, 16, 'gold'], [65, 15, 'clay'], [48, 12, 'clay']].forEach(([cx, cy, k]) => {
       for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         const x = cx + dx, y = cy + dy;
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || (x >= 55 && x <= 59) || get(x, y) !== T.ROCKY) continue;

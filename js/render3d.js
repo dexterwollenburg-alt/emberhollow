@@ -1482,6 +1482,9 @@ const Render = (() => {
     silver: { stone: ['#a4a6ae', '#9a9ca6'], size: [1, 1], chunk(B) {
       B.box('#e8ecf2', 0, 0, .12, .36, .06, .08, .3, .2, .1).box('#f6f8fc', .04, .1, .15, .26, .05, .07, -.5, .3, .2).box('#cfd4dc', -.1, -.1, .14, .22, .05, .07, .9, .1, .4)
         .add(ICO, '#f2f4f8', M(.12, -.04, .2, .07, .06, .06)).add(ICO, '#e0e4ea', M(-.14, .08, .2, .06, .05, .05, 1)).add(ICO, '#ffffff', M(.02, .02, .22, .05, .04, .04, 2)); } },
+    // clay: soft rounded lumps of pale brown-grey clay, smoothed and slumped
+    clay: { stone: ['#8a7a6a', '#7e6e60'], size: [1.1, .8], chunk(B) {
+      B.add(ICO, '#a89480', M(0, 0, .1, .32, .2, .28, .3)).add(ICO, '#b8a48e', M(.14, .06, .14, .18, .12, .16, 1)).add(ICO, '#988470', M(-.14, -.04, .14, .17, .11, .15, 2)); } },
     // gold: rich yellow nuggets glinting out of a dark stone
     gold: { stone: ['#6e6258', '#625850'], size: [1, 1], chunk(B) {
       B.add(ICO, '#d9a52c', M(0, 0, .12, .26, .22, .22, .4)).add(ICO, '#f2c448', M(.12, .08, .18, .14, .12, .12, 1)).add(ICO, '#b8861e', M(-.12, -.06, .16, .15, .13, .13, 2))

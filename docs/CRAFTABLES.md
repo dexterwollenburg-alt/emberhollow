@@ -149,27 +149,31 @@ eggs from Husbandry ✅. A new **butter churn** station and the millstone ✅ (M
 
 | Lvl | Item | Inputs | Station | XP | Heals | Status | OSRS item |
 |---|---|---|---|---|---|---|---|
-| 1 | Barley flour | 2 barley | mill (millstone) | 2 | — | 🔜⚙️ station | pot of flour |
-| 1 | Bread dough | flour + vial/pail of water | range (prep) | 1 | — | 🔜 | bread dough |
-| 1 | Bread | bread dough | range | 40 | 5 | 🔜 (item ✅) | bread |
-| 7 | Pie shell | bread dough + pie dish (Pottery) | range (prep) | 1 | — | 🔜 | pie shell |
-| 21 | Cream | milk pail | churn | 18 | 1 | 🔜⚙️ | pot of cream |
-| 38 | Butter | milk pail | churn | 40.5 | — | 🔜 | pat of butter |
-| 48 | Cheese | milk pail | churn | 64 | 2 | 🔜 | cheese |
+| 1 | Barley flour | 2 barley | mill (millstone) | 2 | — | ✅ | pot of flour |
+| 1 | Bread dough | flour + vial/pail of water | range (prep) | 1 | — | ✅ | bread dough |
+| 1 | Bread | bread dough | range | 40 | 5 | ✅ | bread |
+| 7 | Pie shell | bread dough + pie dish (Pottery) | range (prep) | 1 | — | ✅ | pie shell |
+| 21 | Cream | milk pail | churn | 18 | 1 | ✅ | pot of cream |
+| 38 | Butter | milk pail | churn | 40.5 | — | ✅ | pat of butter |
+| 48 | Cheese | milk pail | churn | 64 | 2 | ✅ | cheese |
+
+**In (batch 4):** there is no churn or mill station yet, so milling, mixing and churning happen at the range (the
+kitchen). Water comes from the **wells**, which now fill an empty pail or a bowl. Pails, flour pots and the baking tin
+come back once a recipe is made. Bread dough is flour + a pail of water (no vial).
 
 ### 2c. New: pies (two bites each, like OSRS; skill pies give a small boost)
 
 | Lvl | Item | Filling | XP | Heals ×2 | Boost | Status | OSRS item |
 |---|---|---|---|---|---|---|---|
-| 10 | Bramble pie | berries | 78 | 5+5 | — | 🔜 | redberry pie |
-| 20 | Beef pie | cooked beef | 110 | 6+6 | — | 🔜 | meat pie |
-| 30 | Crab-apple pie | crab apple | 130 | 7+7 | — | 🔜 | apple pie |
-| 34 | Hedgerow pie | hazelnuts + berries + crab apple | 138 | 6+6 | +3 Farming | 🔜 | garden pie |
-| 47 | Fisher's pie | cooked trout + cooked salmon | 164 | 6+6 | +3 Fishing | 🔜 | fish pie |
-| 52 | Moonleaf pie | moonleaf + honeybloom | 180 | 6+6 | +4 Herblore | 🔜 | botanical pie |
-| 60 | Chanterelle pie | chanterelle + butter | 200 | 8+8 | +4 Leatherworking | 🔜 | mushroom pie |
+| 10 | Bramble pie | berries | 78 | 5+5 | — | ✅ | redberry pie |
+| 20 | Beef pie | cooked beef | 110 | 6+6 | — | ✅ | meat pie |
+| 30 | Crab-apple pie | crab apple | 130 | 7+7 | — | ✅ | apple pie |
+| 34 | Hedgerow pie | hazelnuts + berries + crab apple | 138 | 6+6 | +3 Farming | ✅ | garden pie |
+| 47 | Fisher's pie | cooked trout + cooked salmon | 164 | 6+6 | +3 Fishing | ✅ | fish pie |
+| 52 | Moonleaf pie | moonleaf + honeybloom | 180 | 6+6 | +4 Herblore | ✅ | botanical pie |
+| 60 | Chanterelle pie | chanterelle + butter | 200 | 8+8 | +4 Leatherworking | ✅ | mushroom pie |
 | 70 | Captain's pie | halibut + lobster | 210 | 8+8 | +5 Fishing | 🗺️ halibut | admiral pie |
-| 73 | Ember pie | ember root + emberfungus | 220 | 10+10 | +4 Fletching | 🔜 | dragonfruit pie |
+| 73 | Ember pie | ember root + emberfungus | 220 | 10+10 | +4 Fletching | ✅ | dragonfruit pie |
 | 85 | Hunter's pie | salamander steak + boar | 240 | 11+11 | +4 Ranged, +5 Slayer | 🗺️ | wild pie |
 | 95 | Starfall pie | starflower + snow lotus | 260 | 11+11 | +5 Agility | 🗺️ | summer pie |
 
@@ -177,16 +181,19 @@ eggs from Husbandry ✅. A new **butter churn** station and the millstone ✅ (M
 
 | Lvl | Item | Inputs | XP | Heals | Status | OSRS item |
 |---|---|---|---|---|---|---|
-| 13 | Scrambled eggs | egg + butter + bowl | 50 | 5 | 🔜 | scrambled egg |
-| 25 | Hearty stew | cooked beef + wild mushroom + bowl of water | 117 | 11 | 🔜 | stew |
-| 31 | Fishcake | cooked trout + flour + egg | 100 | 11 | 🔜 | fishcake |
-| 35 | Cheese flatbread | dough + cheese | 143 | 7+7 | 🔜 | plain pizza |
-| 40 | Honey cake | flour + egg + milk + baking tin | 180 | 4×3 | 🔜 | cake |
-| 45 | Beef flatbread | cheese flatbread + cooked beef | 26 (+143) | 8+8 | 🔜 | meat pizza |
-| 50 | Honey-glazed cake | honey cake + honeycomb | 30 | 5×3 | 🔜 | chocolate cake |
-| 55 | Oyster flatbread | cheese flatbread + cooked oyster | 39 | 9+9 | 🔜 | anchovy pizza |
-| 60 | Ember curry | cooked beef + ember root + bowl of water | 280 | 19 | 🔜 | curry |
-| 65 | Orchard flatbread | cheese flatbread + crab apple + honeycomb | 45 | 11+11 | 🔜 | pineapple pizza |
+| 13 | Scrambled eggs | egg + butter + bowl | 50 | 5 | ✅ | scrambled egg |
+| 25 | Hearty stew | cooked beef + wild mushroom + bowl of water | 117 | 11 | ✅ | stew |
+| 31 | Fishcake | cooked trout + flour + egg | 100 | 11 | ✅ | fishcake |
+| 35 | Cheese flatbread | dough + cheese | 143 | 7+7 | ✅ | plain pizza |
+| 40 | Honey cake | flour + egg + milk + baking tin | 180 | 4×3 | ✅ | cake |
+| 45 | Beef flatbread | cheese flatbread + cooked beef | 26 (+143) | 8+8 | ✅ | meat pizza |
+| 50 | Honey-glazed cake | honey cake + honeycomb | 30 | 5×3 | ✅ | chocolate cake |
+| 55 | Oyster flatbread | cheese flatbread + cooked oyster | 39 | 9+9 | ✅ | anchovy pizza |
+| 60 | Ember curry | cooked beef + ember root + bowl of water | 280 | 19 | ✅ | curry |
+| 65 | Orchard flatbread | cheese flatbread + crab apple + honeycomb | 45 | 11+11 | ✅ | pineapple pizza |
+
+Pies are eaten in two bites (half a pie, then the dish comes back); cakes in three slices; flatbreads in two halves;
+stews and eggs give the bowl back. Skill pies boost their skill for a while.
 
 ### 2e. New fish and meat (wait for Fishing and Hunter content)
 The cooking level and xp for each catch already planned in `PROGRESSION.md` (Fishing table), matched to OSRS:
@@ -195,7 +202,7 @@ The cooking level and xp for each catch already planned in `PROGRESSION.md` (Fis
 |---|---|---|---|---|---|
 | 1 | Sprats | 40 | 4 | 🗺️ Fishing 5 | sardine/anchovy |
 | 10 | Perch | 60 | 6 | 🗺️ Fishing 10 | mackerel/herring |
-| 16 | Roast hare | 70 | 7 | 🔜 (rabbit ✅ on a roasting spit) | roast rabbit |
+| 16 | Roast hare | 70 | 7 | ✅ (rabbit on a roasting spit) | roast rabbit |
 | 18 | Crayfish | 75 | 7 | 🗺️ Fishing 15 | cod |
 | 28 | Eel | 95 | 9 | 🗺️ Fishing 25 | slimy eel |
 | 30 | Boar steak | 100 | 10 | 🗺️ Hunter 33 | larupia/graahk |
@@ -446,21 +453,20 @@ silk cloth 60.
 | 40+ | Silk / mistweave / star-silk / tidecloth robes | | loom | | 🗺️ | (already planned) | splitbark etc. |
 | 73 | Cotton cloth | 2 cotton yarn | loom | 132 | 🗺️ cotton (Farming 40) | bolt of cotton |
 
-### 5g. Pottery (Masonry, at the masonry bench) ⚙️
-Decided: **Masonry owns pottery.** Pots are shaped and fired at the masonry bench, no new stations. There is no clay in
-the game yet, so this adds a **clay rock** (Mining 1, in the island mine) and **soft clay** (clay + a pail or vial of
-water). The xp below is shaping and firing added together, given in one step.
+### 5g. Pottery (Masonry, at the masonry bench)
+Decided: **Masonry owns pottery.** Pots are shaped and fired at the masonry bench, no new stations. Two **clay rocks**
+(Mining 1) are in the island mine, and **soft clay** is clay + a pail of water (the pail comes back). The xp below is shaping and firing added together, given in one step.
 
 | Lvl | Item | Shape + fire XP | Status | Feeds | OSRS item |
 |---|---|---|---|---|---|
-| 1 | Clay pot | 6.3 + 6.3 | 🔜⚙️ | Cooking (flour pot), Herblore | pot |
-| 3 | Clay cup | 8.5 + 8.5 | 🔜⚙️ | Brewing | cup |
-| 7 | Pie dish | 15 + 10 | 🔜⚙️ | Cooking pies | pie dish |
-| 8 | Bowl | 18 + 15 | 🔜⚙️ | Cooking stews | bowl |
-| 19 | Plant pot | 20 + 17.5 | 🔜⚙️ | Farming tree saplings | plant pot |
-| 25 | Pot lid | 20 + 20 | 🔜⚙️ | Cooking (preserves) | pot lid |
-| 32 | Clay jug | 25 + 25 | 🔜⚙️ | Brewing, Cooking water | (ours) |
-| 40 | Roof tile ×4 | 30 + 30 | 🔜⚙️ | Construction (relic item ✅ exists) | (ours) |
+| 1 | Clay pot | 6.3 + 6.3 | ✅ | Cooking (flour pot), Herblore | pot |
+| 3 | Clay cup | 8.5 + 8.5 | ✅ | Brewing | cup |
+| 7 | Pie dish | 15 + 10 | ✅ | Cooking pies | pie dish |
+| 8 | Bowl | 18 + 15 | ✅ | Cooking stews | bowl |
+| 19 | Plant pot | 20 + 17.5 | ✅ | Farming tree saplings | plant pot |
+| 25 | Pot lid | 20 + 20 | ✅ | Cooking (preserves) | pot lid |
+| 32 | Clay jug | 25 + 25 | ✅ | Brewing, Cooking water | (ours) |
+| 40 | Roof tile ×4 | 30 + 30 | ✅ | Construction (relic item ✅ exists) | (ours) |
 
 ---
 

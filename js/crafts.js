@@ -262,3 +262,118 @@ if (TEACH.gemcutting && Array.isArray(TEACH.gemcutting[0])) {
     }
   };
 }
+
+// ===================== Batch 4: Cooking, with the water and pottery it needs =====================
+// ---------- containers come back ----------
+// A recipe's `back` list is handed back once it is made (or burnt): the pail the water was in, the pot the flour was in,
+// the baking tin. Food's `after` is what is left in your hand when you eat it: half a pie, the next slice, the dish or bowl.
+{
+  const base = makeTick;
+  makeTick = function (a) {
+    const r = a.r, before = r.back && invCount(r.out[0]) + invCount('burnt_food');
+    base(a);
+    if (r.back) { const made = invCount(r.out[0]) + invCount('burnt_food') - before; if (made > 0) for (const [id, n] of r.back) giveItem(id, n * made / r.out[1]); }
+  };
+}
+{
+  const base = eat;
+  eat = function (i) {
+    const s = P.inv[i], it = s && ITEMS[s.id];
+    base(i);
+    if (!it || P.inv[i]) return; // (too soon after the last bite: nothing was eaten)
+    if (it.after) P.inv[i] = { id: it.after, n: 1 };
+    if (it.boostSkill) { P.boost[it.boostSkill] = Math.max(P.boost[it.boostSkill] || 0, it.boostAmt); msg(`You feel your ${SKILL_NAME[it.boostSkill]} rise.`, 'dim'); }
+    UI.dirty = true;
+  };
+}
+
+// ---------- well water ----------
+// Wells are water sources: fill a pail or a bowl at one. Water goes into dough, soft clay and stews.
+station('well', 'Well', 'A stone well with a bucket on a rope. The water is cold and clean.', 'Well - what would you like to fill?');
+const WATER = '#5a9ad8';
+def('water_pail', 'Pail of water', ['pail', WATER], 6, { desc: 'Cold well water.' });
+def('bowl_of_water', 'Bowl of water', ['stew', WATER, '#b8643a'], 4, { desc: 'A bowl of well water, for a stew.' });
+RECIPES.push({ id: 'fill_pail', station: 'well', skill: 'cooking', lvl: 1, xp: 0, in: [['pail', 1]], out: ['water_pail', 1], ticks: 2, verb: 'fill' },
+  { id: 'fill_bowl', station: 'well', skill: 'cooking', lvl: 1, xp: 0, in: [['bowl', 1]], out: ['bowl_of_water', 1], ticks: 2, verb: 'fill' });
+
+// ---------- pottery (Masonry, at the masonry bench) ----------
+// Clay from the clay rocks in the island mine, softened with water, then shaped and fired in one go.
+const CLAY = '#b8643a';
+def('clay', 'Clay', ['clay', '#8a7a6a'], 2, { desc: 'Stiff grey clay. Work some water into it to soften it.' });
+def('soft_clay', 'Soft clay', ['clay', '#a89480'], 4, { desc: 'Clay soft enough to shape.' });
+ROCKS.clay = { name: 'Clay rock', lvl: 1, xp: 5, item: 'clay', base: 0.4, respawn: 3, col: '#a89480' };
+RECIPES.push({ id: 'mason_soft_clay', station: 'masonbench', skill: 'masonry', lvl: 1, xp: 1, in: [['clay', 1], ['water_pail', 1]], out: ['soft_clay', 1], back: [['pail', 1]], ticks: 2, verb: 'soften' });
+[['clay_pot', 'Clay pot', 'pot', 1, 12.6, 'For flour, among other things.'], ['clay_cup', 'Clay cup', 'cup', 3, 17, 'A plain fired cup.'],
+ ['pie_dish', 'Pie dish', 'piedish', 7, 25, 'A shallow dish for baking pies.'], ['bowl', 'Bowl', 'bowl', 8, 33, 'A fired clay bowl, for stews and eggs.'],
+ ['plant_pot', 'Plant pot', 'plantpot', 19, 37.5, 'A pot for growing saplings.'], ['pot_lid', 'Pot lid', 'potlid', 25, 40, 'A lid for a clay pot.'],
+ ['clay_jug', 'Clay jug', 'jug', 32, 50, 'A jug with a good pouring lip.']]
+  .forEach(([id, n, ic, l, xp, desc]) => {
+    def(id, n, [ic, CLAY], 4 + l, { desc });
+    RECIPES.push({ id: 'mason_' + id, station: 'masonbench', skill: 'masonry', lvl: l, xp, in: [['soft_clay', 1]], out: [id, 1], ticks: 4, verb: 'shape and fire' });
+  });
+RECIPES.push({ id: 'mason_roof_tile', station: 'masonbench', skill: 'masonry', lvl: 40, xp: 60, in: [['soft_clay', 1]], out: ['roof_tile', 4], ticks: 4, verb: 'shape and fire' });
+
+// ---------- kitchen basics (at the range: milling, dough, churning) ----------
+const KR = (id, lvl, xp, inp, out, ex = {}) => RECIPES.push(Object.assign({ id: 'cook_' + id, station: 'range', skill: 'cooking', lvl, xp, in: inp, out, ticks: 4, verb: 'cook' }, ex));
+def('pot_of_flour', 'Pot of flour', ['flour', '#f0ead8'], 10, { desc: 'Barley ground fine.' });
+def('bread_dough', 'Bread dough', ['dough', '#ead6a8'], 8);
+def('pie_shell', 'Pie shell', ['pieshell', '#e8c890', CLAY], 12, { desc: 'An empty pastry case in a pie dish.' });
+def('cream', 'Cream', ['cream', '#f6f0e0', '#5a7ec0'], 10, { heal: 1 });
+def('butter', 'Butter', ['butter', '#f4e070'], 14, { desc: 'A pat of butter.' });
+def('cheese', 'Cheese', ['cheese', '#f0c850'], 18, { heal: 2 });
+KR('flour', 1, 2, [['barley', 2], ['clay_pot', 1]], ['pot_of_flour', 1], { verb: 'grind' });
+KR('dough', 1, 1, [['pot_of_flour', 1], ['water_pail', 1]], ['bread_dough', 1], { verb: 'mix', back: [['clay_pot', 1], ['pail', 1]] });
+KR('bread', 1, 40, [['bread_dough', 1]], ['bread', 1], { stop: 35, verb: 'bake' });
+KR('pie_shell', 7, 1, [['bread_dough', 1], ['pie_dish', 1]], ['pie_shell', 1], { verb: 'make' });
+KR('cream', 21, 18, [['milk_pail', 1]], ['cream', 1], { verb: 'churn', back: [['pail', 1]] });
+KR('butter', 38, 40.5, [['milk_pail', 1]], ['butter', 1], { verb: 'churn', back: [['pail', 1]] });
+KR('cheese', 48, 64, [['milk_pail', 1]], ['cheese', 1], { verb: 'churn', back: [['pail', 1]] });
+
+// ---------- pies: two bites each; the skill pies give a small boost ----------
+// key, name, filling colour, level, xp, heal per bite, burn-stop level, filling, boost skill and amount
+[['bramble', 'Bramble pie', '#7a2a5a', 10, 78, 5, 38, [['berries', 1]]],
+ ['beef', 'Beef pie', '#8a4a2a', 20, 110, 6, 50, [['cooked_beef', 1]]],
+ ['crab_apple', 'Crab-apple pie', '#c8a040', 30, 130, 7, 58, [['crab_apple', 1]]],
+ ['hedgerow', 'Hedgerow pie', '#7a8a3a', 34, 138, 6, 62, [['hazelnuts', 1], ['berries', 1], ['crab_apple', 1]], 'farming', 3],
+ ['fisher', "Fisher's pie", '#d8b080', 47, 164, 6, 72, [['cooked_trout', 1], ['cooked_salmon', 1]], 'fishing', 3],
+ ['moonleaf', 'Moonleaf pie', '#6a9aa0', 52, 180, 6, 76, [['moonleaf', 1], ['honeybloom', 1]], 'herblore', 4],
+ ['chanterelle', 'Chanterelle pie', '#d89a40', 60, 200, 8, 84, [['chanterelle', 1], ['butter', 1]], 'leatherworking', 4],
+ ['ember', 'Ember pie', '#e0502a', 73, 220, 10, 94, [['ember_root', 1], ['emberfungus', 1]], 'fletching', 4]]
+  .forEach(([k, n, col, l, xp, heal, stop, fill, sk, amt]) => {
+    const id = k + '_pie', half = 'half_' + id, bo = sk ? { boostSkill: sk, boostAmt: amt } : {};
+    def(half, 'Half a ' + n.toLowerCase(), ['pie', col, CLAY], 8 + l, Object.assign({ heal, after: 'pie_dish' }, bo));
+    def(id, n, ['pie', col, CLAY], 16 + l * 2, Object.assign({ heal, after: half, desc: 'Two good bites, and you keep the dish.' }, bo));
+    KR(id, l, xp, [['pie_shell', 1], ...fill], [id, 1], { stop, verb: 'bake' });
+  });
+
+// ---------- stews, bakes, flatbreads and cakes ----------
+def('scrambled_eggs', 'Scrambled eggs', ['scrambled', '#f4d040'], 20, { heal: 5, after: 'bowl' });
+KR('scrambled_eggs', 13, 50, [['egg', 1], ['butter', 1], ['bowl', 1]], ['scrambled_eggs', 1], { stop: 40 });
+def('hearty_stew', 'Hearty stew', ['stew', '#8a4a2a', CLAY], 30, { heal: 11, after: 'bowl' });
+KR('hearty_stew', 25, 117, [['cooked_beef', 1], ['wild_mushroom', 1], ['bowl_of_water', 1]], ['hearty_stew', 1], { stop: 58 });
+def('fishcake', 'Fishcake', ['fishcake', '#d09040'], 30, { heal: 11 });
+KR('fishcake', 31, 100, [['cooked_trout', 1], ['pot_of_flour', 1], ['egg', 1]], ['fishcake', 1], { stop: 60, back: [['clay_pot', 1]] });
+def('ember_curry', 'Ember curry', ['stew', '#d8502a', CLAY], 60, { heal: 19, after: 'bowl' });
+KR('ember_curry', 60, 280, [['cooked_beef', 1], ['ember_root', 1], ['bowl_of_water', 1]], ['ember_curry', 1], { stop: 84 });
+// flatbreads: two halves each
+[['cheese_flatbread', 'Cheese flatbread', '#e8c048', 35, 143, 7, [['bread_dough', 1], ['cheese', 1]], 68],
+ ['beef_flatbread', 'Beef flatbread', '#a8502a', 45, 26, 8, [['cheese_flatbread', 1], ['cooked_beef', 1]]],
+ ['oyster_flatbread', 'Oyster flatbread', '#c8a890', 55, 39, 9, [['cheese_flatbread', 1], ['cooked_oyster', 1]]],
+ ['orchard_flatbread', 'Orchard flatbread', '#d8b040', 65, 45, 11, [['cheese_flatbread', 1], ['crab_apple', 1], ['honeycomb', 1]]]]
+  .forEach(([id, n, col, l, xp, heal, inp, stop]) => {
+    def('half_' + id, 'Half a ' + n.toLowerCase(), ['flatbread', col], 6 + l, { heal });
+    def(id, n, ['flatbread', col], 12 + l * 2, { heal, after: 'half_' + id });
+    KR(id, l, xp, inp, [id, 1], stop ? { stop, verb: 'bake' } : { verb: 'top' });
+  });
+// cakes: three slices each, and the baking tin comes back
+[['honey_cake', 'Honey cake', '#f0e0c0', 40, 180, 4, [['pot_of_flour', 1], ['egg', 1], ['milk_pail', 1], ['baking_tin', 1]], [['clay_pot', 1], ['pail', 1], ['baking_tin', 1]], 70],
+ ['glazed_cake', 'Honey-glazed cake', '#d89a40', 50, 30, 5, [['honey_cake', 1], ['honeycomb', 1]], null]]
+  .forEach(([id, n, col, l, xp, heal, inp, back, stop]) => {
+    def(id + '_slice', 'Slice of ' + n.toLowerCase(), ['cake', col], 4 + l / 2, { heal });
+    def(id + '_2', '2/3 ' + n.toLowerCase(), ['cake', col], 8 + l, { heal, after: id + '_slice' });
+    def(id, n, ['cake', col], 12 + l * 2, { heal, after: id + '_2', desc: 'Three good slices.' });
+    KR(id, l, xp, inp, [id, 1], Object.assign(stop ? { stop, verb: 'bake' } : { verb: 'glaze' }, back ? { back } : {}));
+  });
+// roast hare: a rabbit turned on a roasting spit
+def('roast_hare', 'Roast hare', ['meat', '#8a5a2a'], 20, { heal: 7 });
+KR('roast_hare', 16, 70, [['raw_rabbit', 1]], ['roast_hare', 1], { stop: 50, tool: 'roasting_spit', verb: 'roast' });
