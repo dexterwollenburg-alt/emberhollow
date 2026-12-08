@@ -171,3 +171,94 @@ LW('hardened_leather', 25, 5, [['leather', 1], ['tallow', 1]], null, 'harden');
 // the fox-fur cloak: warm and quiet; later it will help with Hunter catches (docs/CRAFTABLES.md)
 def('fox_cloak', 'Fox-fur cloak', ['cloak', '#c8602a', '#5a4630'], 220, { equip: { slot: 'cape', def: 1 }, col: '#c8602a', desc: 'A soft fox-fur cloak. Animals barely hear you coming.' });
 LW('fox_cloak', 26, 75, [['fox_fur', 3], ['wool_cloth', 1]], 'needle');
+
+// ===================== Batch 3: Jewellery and gem bolt tips =====================
+// At the jeweller's bench, on the Gemcutting skill. Silver takes the soft gems, gold the hard ones, as in Old School.
+// Until Magic can enchant them, each piece gives a small bonus: rings strength, necklaces defence, bracelets (worn in
+// the trinket slot) ranged accuracy, amulets a little of everything and some magic. Amulets are strung with yarn.
+const SILVER = '#d8dde6', GOLD = '#f2c448';
+const JW = (id, lvl, xp, inp, out = 1) => RECIPES.push({ id: 'jewel_' + id, station: 'jewelbench', skill: 'gemcutting', lvl, xp, in: inp, out: [id, out], ticks: 4, verb: 'make' });
+// kind: icon with a gem, slot, icon without one
+const JEWEL_KIND = { ring: ['ring', 'ring', 'ring_plain'], necklace: ['necklace', 'neck', 'necklace_plain'], bracelet: ['bracelet', 'trinket', 'bracelet_plain'], amulet: ['gemamulet', 'neck', 'amulet_plain'] };
+function jewelStats(kind, t) {
+  if (kind === 'ring') return { str: t };
+  if (kind === 'necklace') return { def: t };
+  if (kind === 'bracelet') return { rng: t };
+  return { atk: t, str: Math.ceil(t / 2), def: Math.ceil(t / 2), mag: t };
+}
+// metal, gem (null: plain gold), strength of the piece, [ring, necklace, bracelet, amulet] levels and xp
+[['silver', 'opal', 1, [1, 16, 22, 27], [10, 35, 45, 55]],
+ ['silver', 'jade', 2, [13, 25, 29, 34], [32, 54, 60, 70]],
+ ['silver', 'topaz', 3, [16, 32, 38, 45], [35, 70, 75, 80]],
+ ['gold', null, 1, [5, 6, 7, 8], [15, 20, 25, 30]],
+ ['gold', 'sapphire', 3, [20, 22, 23, 24], [40, 55, 60, 65]],
+ ['gold', 'emerald', 4, [27, 29, 30, 31], [55, 60, 65, 70]],
+ ['gold', 'ruby', 5, [34, 40, 42, 50], [70, 75, 80, 85]],
+ ['gold', 'diamond', 6, [43, 56, 58, 70], [85, 90, 95, 100]],
+ ['gold', 'starstone', 8, [55, 72, 74, 80], [100, 105, 110, 150]]]
+  .forEach(([metal, gem, t, lv, xp]) => {
+    const mcol = metal === 'silver' ? SILVER : GOLD, gcol = gem && ITEMS[gem].icon[1];
+    ['ring', 'necklace', 'bracelet', 'amulet'].forEach((kind, k) => {
+      const [ic, slot, plain] = JEWEL_KIND[kind], id = (gem || 'gold') + '_' + kind;
+      const inp = [[metal + '_bar', 1]]; if (gem) inp.push([gem, 1]); if (kind === 'amulet') inp.push(['yarn', 1]);
+      const name = gem ? ITEMS[gem].name + ' ' + kind : 'Gold ' + kind;
+      def(id, name, gem ? [ic, mcol, gcol] : [plain, mcol], (ITEMS[metal + '_bar'].value + (gem ? ITEMS[gem].value : 0)) * 1.5,
+        { equip: Object.assign({ slot }, jewelStats(kind, t)), desc: kind === 'amulet' ? 'Strung on a cord of yarn. One day a mage could enchant it.' : 'One day a mage could enchant it.' });
+      JW(id, lv[k], xp[k], inp);
+    });
+  });
+// silver, other
+def('silver_sigil', 'Silver sigil', ['sigil', SILVER], 120, { equip: { slot: 'neck', def: 1 }, desc: 'A silver flame on a cord, the sign of the hearth. Priests will bless it, one day.' });
+JW('silver_sigil', 16, 50, [['silver_bar', 1]]);
+def('silver_sickle', 'Silver sickle', ['sickle', SILVER], 120, { desc: 'A bright silver sickle. Foragers swear by them.' });
+JW('silver_sickle', 18, 50, [['silver_bar', 1]]);
+def('silver_circlet', 'Silver circlet', ['circlet', SILVER, '#d0203a'], 120, { equip: { slot: 'head', def: 1, mag: 2 }, desc: 'A thin silver band. Runecrafters bind runes into circlets like this.' });
+JW('silver_circlet', 23, 52.5, [['silver_bar', 1]]);
+def('gold_circlet', 'Gold circlet', ['circlet', GOLD, '#d0203a'], 230, { equip: { slot: 'head', def: 1, mag: 4 }, desc: 'A heavy gold band, for the stronger rune circlets.' });
+JW('gold_circlet', 42, 35, [['gold_bar', 1]]);
+def('silver_bolt_tips', 'Silver bolt tips', ['bolttips', SILVER], 8, { stack: true });
+JW('silver_bolt_tips', 21, 50, [['silver_bar', 1]], 10);
+def('silver_bolts', 'Silver bolts', ['bolts', SILVER], 12, { stack: true, akind: 'bolt', col: SILVER, equip: { slot: 'ammo', rstr: 18 }, desc: 'The restless dead fear silver.' });
+RECIPES.push({ id: 'fletch_silver_bolts', station: 'fletch', skill: 'fletching', lvl: 43, xp: 2.5, batch: 10, in: [['silver_bolt_tips', 1], ['feather', 1]], out: ['silver_bolts', 1], ticks: 3, verb: 'fletch' });
+
+// gem bolt tips (cut at the gem bench: one gem gives 12) and gem-tipped bolts (base bolts + tips, at the fletching bench).
+// gem, tips level and xp, base bolts, bolts level and xp, extra ranged strength
+[['opal', 11, 1.5, 'bronze_bolts', 11, 1.6, 2], ['jade', 26, 2.4, 'iron_bolts', 26, 2.4, 3], ['topaz', 48, 3.9, 'steel_bolts', 48, 3.9, 4],
+ ['sapphire', 56, 4, 'moonsilver_bolts', 56, 4.7, 4], ['emerald', 58, 5.5, 'moonsilver_bolts', 58, 5.5, 5]]
+  .forEach(([gem, tl, tx, base, bl, bx, plus]) => {
+    const gcol = ITEMS[gem].icon[1], gn = ITEMS[gem].name;
+    def(gem + '_bolt_tips', gn + ' bolt tips', ['bolttips', gcol], ITEMS[gem].value / 10, { stack: true });
+    RECIPES.push({ id: 'cut_' + gem + '_bolt_tips', station: 'gembench', skill: 'gemcutting', lvl: tl, xp: tx, in: [[gem, 1]], out: [gem + '_bolt_tips', 12], ticks: 4, tool: 'chisel', verb: 'cut' });
+    const b = ITEMS[base];
+    def(gem + '_bolts', gn + '-tipped bolts', ['gembolts', b.col, gcol], b.value + ITEMS[gem].value / 10, { stack: true, akind: 'bolt', col: b.col,
+      equip: { slot: 'ammo', rstr: b.equip.rstr + plus }, desc: 'Gem-tipped bolts. An enchanter could wake the stone in them, one day.' });
+    RECIPES.push({ id: 'fletch_' + gem + '_bolts', station: 'fletch', skill: 'fletching', lvl: bl, xp: bx, batch: 10, in: [[base, 1], [gem + '_bolt_tips', 1]], out: [gem + '_bolts', 1], ticks: 3, verb: 'fletch' });
+  });
+
+// the make menu: jewellery tab for bracelets, circlets and sigils too; the sickle is a tool
+{
+  const base = makeTab;
+  makeTab = function (r) {
+    const id = r.out[0], e = ITEMS[id] && ITEMS[id].equip;
+    if (e && /_ring$|_necklace$|_bracelet$|_amulet$|circlet|sigil/.test(id)) return 'Jewellery';
+    if (id === 'silver_sickle') return 'Tools';
+    return base(r);
+  };
+}
+
+// Ottilie's lesson: a few silver and gold bars to learn jewellery with, once, and where more comes from
+if (TEACH.gemcutting && Array.isArray(TEACH.gemcutting[0])) {
+  TEACH.gemcutting[0].push(
+    'Once you can cut a stone, you can set it. Take these few bars of silver and gold, and use my jeweller\'s bench: a silver bar and a cut opal make an opal ring.',
+    'Look after them. No silver or gold is dug on this island: the veins in the mine run too deep. You will not get more until you reach the mainland.');
+}
+{
+  const base = teach;
+  teach = function (type) {
+    base(type);
+    if (type === 'gemcutter' && !P.flags.jewelBars) {
+      P.flags.jewelBars = 1; giveItem('silver_bar', 3); giveItem('gold_bar', 2);
+      msg('Gemcutter Ottilie gives you 3 silver bars and 2 gold bars.', 'quest');
+    }
+  };
+}

@@ -232,21 +232,21 @@ Skipped: OSRS potatoes, sweetcorn and onions (we have no such crops; see §11 if
 | 9 | Bronze crossbow | stock + bronze limbs + crossbow string | 1 | 18 | ✅ | bronze crossbow |
 | 9 | Bronze bolts | bolt tips + feather | 1 (×10) | 0.5 | ✅ | bronze bolts |
 | 10/22/37/52 | Bronze/iron/steel/moonsilver darts | dart tips + feather | 1 (×10) | 1.8/3.8/7.5/11.2 | ✅ | darts |
-| 11 | Opal-tipped bolts | bronze bolts + opal bolt tips | 1 (×10) | 1.6 | 🔜 | opal bolts |
+| 11 | Opal-tipped bolts | bronze bolts + opal bolt tips | 1 (×10) | 1.6 | ✅ | opal bolts |
 | 24 | Oak crossbow stock | oak logs | 1 | 16 | ✅ | oak stock |
-| 26 | Jade-tipped bolts | iron bolts + jade tips | (×10) | 2.4 | 🔜 | jade bolts |
+| 26 | Jade-tipped bolts | iron bolts + jade tips | (×10) | 2.4 | ✅ | jade bolts |
 | 39 | Willow crossbow stock | willow logs | 1 | 22 | ✅ | willow stock |
 | 39 | Iron crossbow | oak stock + iron limbs + string | 1 | 66 | ✅ | iron crossbow |
 | 39 | Iron bolts | iron bolt tips + feather | (×10) | 1.5 | ✅ | |
-| 43 | Silver bolts | silver bolt tips + feather | (×10) | 2.5 | 🔜⚙️ (extra damage to the restless dead, a Warding link) | silver bolts |
+| 43 | Silver bolts | silver bolt tips + feather | (×10) | 2.5 | ✅ (extra damage to the restless dead, a Warding link) | silver bolts |
 | 46 | Steel crossbow | willow stock + steel limbs + string | 1 | 81 | ✅ | |
 | 46 | Steel bolts | steel bolt tips + feather | (×10) | 3.5 | ✅ | |
-| 48 | Topaz-tipped bolts | steel bolts + topaz tips | (×10) | 3.9 | 🔜 | topaz bolts |
+| 48 | Topaz-tipped bolts | steel bolts + topaz tips | (×10) | 3.9 | ✅ | topaz bolts |
 | 69 | Yew crossbow stock | yew logs | 1 | 50 | 🗺️ (for the later metals) | yew stock |
 | 54 | Maple crossbow stock | maple logs | 1 | 32 | ✅ | maple stock |
 | 54 | Moonsilver crossbow | maple stock + moonsilver limbs + string | 1 | 96 | ✅ | mithril crossbow |
 | 54 | Moonsilver bolts | tips + feather | (×10) | 5 | ✅ | |
-| 56/58 | Sapphire/emerald-tipped bolts | moonsilver bolts + tips | (×10) | 4.7/5.5 | 🔜 | |
+| 56/58 | Sapphire/emerald-tipped bolts | moonsilver bolts + tips | (×10) | 4.7/5.5 | ✅ | |
 | 63/65 | Ruby/diamond-tipped bolts | tidesteel bolts + tips | (×10) | 6.3/7 | 🗺️ | |
 | 71 | Starstone-tipped bolts | starmetal bolts + tips | (×10) | 8.2 | 🗺️ | dragonstone bolts |
 | 61–90 | Emberite → aetherite arrows, darts, bolts, crossbows | | | | 🗺️ | adamant → dragon |
@@ -346,12 +346,12 @@ starstone 55). Pendants on linen thread ✅ (10–62) stay as the no-metal start
 
 | Lvl | Item | Inputs | Makes | XP | Status | OSRS item |
 |---|---|---|---|---|---|---|
-| 11 | Opal bolt tips | opal | 12 | 1.5 | 🔜 | opal bolt tips |
-| 26 | Jade bolt tips | jade | 12 | 2.4 | 🔜 | |
-| 48 | Topaz bolt tips | topaz | 12 | 3.9 | 🔜 | |
-| 56/58 | Sapphire/emerald bolt tips | gem | 12 | 4/5.5 | 🔜 | |
-| 63/65 | Ruby/diamond bolt tips | gem | 12 | 6.3/7 | 🔜 | |
-| 71 | Starstone bolt tips | starstone | 12 | 8.2 | 🔜 | dragonstone tips |
+| 11 | Opal bolt tips | opal | 12 | 1.5 | ✅ | opal bolt tips |
+| 26 | Jade bolt tips | jade | 12 | 2.4 | ✅ | |
+| 48 | Topaz bolt tips | topaz | 12 | 3.9 | ✅ | |
+| 56/58 | Sapphire/emerald bolt tips | gem | 12 | 4/5.5 | ✅ | |
+| 63/65 | Ruby/diamond bolt tips | gem | 12 | 6.3/7 | 🗺️ (no bolts to tip until tidesteel) | |
+| 71 | Starstone bolt tips | starstone | 12 | 8.2 | 🗺️ (no bolts to tip until tidesteel) | dragonstone tips |
 | 62/68/80/90 | Cut firegarnet / frost pearl / voidstone / heartgem | uncut | 1 | 152/167/185/200 | 🗺️ | onyx / zenyte |
 
 ### 5c. Jewellery (jeweller's bench, Gemcutting skill)
@@ -374,10 +374,10 @@ piece gives a small stat bonus and sells well to the trading posts.
 
 | Lvl | Item | Inputs | XP | Status | Feeds | OSRS item |
 |---|---|---|---|---|---|---|
-| 16 | Silver sigil | silver bar | 50 | 🔜 | Prayer (§10), worn on the neck | holy symbol |
-| 18 | Silver sickle | silver bar | 50 | 🔜 | Foraging and Mycology tool (+1 per pick sometimes) | silver sickle |
-| 21 | Silver bolt tips ×10 | silver bar | 50 | 🔜 | Fletching silver bolts | silver bolts (unf) |
-| 23 | Silver circlet | silver bar | 52.5 | 🔜 | Runecraft circlets (§8) | tiara |
+| 16 | Silver sigil | silver bar | 50 | ✅ | Prayer (§10), worn on the neck | holy symbol |
+| 18 | Silver sickle | silver bar | 50 | ✅ | Foraging and Mycology tool (+1 per pick sometimes) | silver sickle |
+| 21 | Silver bolt tips ×10 | silver bar | 50 | ✅ | Fletching silver bolts | silver bolts (unf) |
+| 23 | Silver circlet | silver bar | 52.5 | ✅ | Runecraft circlets (§8) | tiara |
 
 **Gold line:**
 
@@ -392,7 +392,13 @@ piece gives a small stat bonus and sells well to the trading posts.
 | Firegarnet 🗺️ | 67 | 82 | 84 | 90 | 115/120/125/165 | onyx |
 | Heartgem 🗺️ | 89 | 92 | 95 | 98 | 150/165/180/200 | zenyte |
 
-Plus a **gold circlet** at 42 (35 xp), for the stronger rune circlets. That is 12 silver + 24 gold pieces in the game
+Plus a **gold circlet** at 42 (35 xp), for the stronger rune circlets.
+
+**In (batch 3):** the silver and gold lines above, the gold circlet, and the silver pieces. Until enchanting, rings give
+strength, necklaces defence, bracelets (trinket slot) ranged accuracy, and amulets a little of everything plus magic.
+Amulets are strung with a ball of yarn. Gemcutter Ottilie's lesson now hands over 3 silver and 2 gold bars, once only,
+and says no more can be had until the mainland. The sigil's Prayer use, the sickle's Foraging bonus and silver bolts'
+extra damage to the undead come later ⚙️. That is 12 silver + 24 gold pieces in the game
 now, plus 8 later.
 
 ### 5d. Glassblowing (glass bench, blowpipe)
@@ -482,7 +488,7 @@ OSRS Prayer makes nothing itself. The craftable side, mapped:
 | Lvl | Item | Where | Status | OSRS item |
 |---|---|---|---|---|
 | 1 / 55 | Altar candle, beeswax candle | (Candlemaking ✅) | ✅ | — |
-| 16 | Silver sigil | jeweller's bench (§5c); blessed at an altar (Prayer 16) for +bonus | 🔜 | holy symbol |
+| 16 | Silver sigil | jeweller's bench (§5c); blessed at an altar (Prayer 16) for +bonus | ✅ | holy symbol |
 | 5–65 | Pyre logs | Firemaking (§6) | 🔜 | pyre logs |
 | — | Bone dust | bones + pestle; scattered for half bury xp, and a Farming compost | 🔜 | bonemeal |
 | 30s+ | Boar / salamander / elk / wyrm bones | drops | 🗺️ | bones tiers |
