@@ -415,3 +415,50 @@ drink = function (i) {
     RECIPES.push({ id: 'mix_' + id, station: 'mix', skill: 'herblore', lvl: l, xp, in: [['vial', 1], [herb, 1], [sec, 1]], out: [id, 1], ticks: 2, tool: tool === null ? undefined : 'pestle', verb: tool === null ? 'brew' : 'mix' });
     MIX_ITEMS.add(sec);
   });
+// ---------- Batch 6: Glassblowing, Weaving, Woodworking ----------
+const RP = (id, station, skill, lvl, xp, inp, out, tool, verb, extra) => RECIPES.push(Object.assign({ id, station, skill, lvl, xp, in: inp, out, ticks: 3, tool, verb }, extra || {}));
+// glass: a drinking glass, jars, a fishbowl and three lanterns that never burn out
+def('drinking_glass', 'Drinking glass', ['drinkglass', '#c8e8f0'], 8, { desc: 'A plain glass. A pint served in one sells for more.' });
+def('specimen_jar', 'Specimen jar', ['jar', '#c8e8f0'], 20, { desc: 'A glass jar with a stopper. Hunters keep caught bugs in them.' });
+def('fishbowl', 'Fishbowl', ['fishbowl', '#a8d8f0'], 45, { desc: 'A round glass bowl. It would look nice on a shelf with a minnow in it.' });
+def('candle_lantern', 'Candle lantern', ['candlelantern', '#f0d890'], 30, { lasts: 1, desc: 'A candle behind glass. The draught cannot get at it, so it never gutters out.' });
+def('oil_lantern', 'Oil lantern', ['oillantern', '#e8b040'], 90, { lasts: 1, desc: 'An iron lantern with a tallow wick. Brighter than a candle, and it lasts.' });
+def('hooded_lantern', 'Hooded lantern', ['hoodlantern', '#f0c060'], 160, { lasts: 1, desc: 'A steel lantern with a lens and a hood: it throws a beam into dark caves.' });
+LIGHTS.unshift('hooded_lantern', 'oil_lantern', 'candle_lantern');
+RP('blow_drinking_glass', 'glassbench', 'glassblowing', 1, 17.5, [['molten_glass', 1]], ['drinking_glass', 1], 'blowpipe', 'blow');
+RP('blow_candle_lantern', 'glassbench', 'glassblowing', 4, 19, [['molten_glass', 1], ['tallow_candle', 1]], ['candle_lantern', 1], 'blowpipe', 'blow');
+RP('blow_specimen_jar', 'glassbench', 'glassblowing', 16, 30, [['molten_glass', 1]], ['specimen_jar', 1], 'blowpipe', 'blow');
+RP('blow_oil_lantern', 'glassbench', 'glassblowing', 26, 50, [['molten_glass', 1], ['lantern_frame', 1], ['tallow', 1]], ['oil_lantern', 1], 'blowpipe', 'blow');
+RP('blow_fishbowl', 'glassbench', 'glassblowing', 42, 42.5, [['molten_glass', 1]], ['fishbowl', 1], 'blowpipe', 'blow');
+RP('blow_hooded_lantern', 'glassbench', 'glassblowing', 49, 55, [['glass_lens', 1], ['hooded_lantern_frame', 1], ['tallow', 1]], ['hooded_lantern', 1], 'blowpipe', 'fit');
+// weaving: rope and a sack at the wheel and loom, and nets for bugs and diving
+def('rope', 'Rope', ['rope', '#c8a868'], 18, { desc: 'Three threads twisted tight. Sailors, climbers and cavers all want rope.' });
+def('sack', 'Sack', ['sack', '#c8b080'], 12, { desc: 'An empty linen sack. Farmers fill them with produce.' });
+def('bug_net', 'Bug net', ['bugnet', '#e8e0c8'], 30, { desc: 'A fine net on a pole, for catching bugs and moths.' });
+def('drift_net', 'Drift net', ['driftnet', '#a8c0c8'], 60, { desc: 'A long net that drifts with the tide. Divers leave them out to catch shrimp.' });
+RP('spin_rope', 'spinwheel', 'weaving', 20, 25, [['linen_thread', 3]], ['rope', 1], undefined, 'twist');
+RP('weave_sack', 'loom', 'weaving', 21, 38, [['linen_thread', 4]], ['sack', 1], undefined, 'weave');
+RP('weave_bug_net', 'loom', 'weaving', 24, 30, [['linen_thread', 3], ['logs', 1]], ['bug_net', 1], undefined, 'knot');
+RP('weave_drift_net', 'loom', 'weaving', 26, 55, [['linen_cloth', 2]], ['drift_net', 1], undefined, 'weave');
+// woodworking: hunter sticks, a basket and a shield from each wood
+def('noose_pole', 'Noose pole', ['noosepole', '#8a6a3a'], 20, { desc: 'A pole with a running loop of thread. Hunters slip it over small beasts.' });
+def('teasing_stick', 'Teasing stick', ['teasestick', '#9a7a4a'], 8, { desc: 'A long thin stick for poking burrows and teasing things out.' });
+def('willow_basket', 'Willow basket', ['basket', '#b89a5a'], 40, { desc: 'Woven willow. Farmers carry fruit in them.' });
+RP('wood_teasing_stick', 'workbench', 'woodworking', 14, 10, [['logs', 1]], ['teasing_stick', 1], 'knife', 'whittle');
+RP('wood_noose_pole', 'workbench', 'woodworking', 12, 20, [['logs', 1], ['linen_thread', 1]], ['noose_pole', 1], 'knife', 'make');
+RP('wood_willow_basket', 'workbench', 'woodworking', 36, 56, [['willow_logs', 3]], ['willow_basket', 1], 'knife', 'weave');
+[['oak', '#a87a42', 27, 50, 3, 10], ['willow', '#c0a060', 42, 83, 4, 20], ['maple', '#c8803a', 57, 116.5, 6, 30], ['yew', '#7a4a2a', 72, 150, 8, 40]]
+  .forEach(([w, col, l, xp, d, req]) => {
+    def(w + '_shield', w[0].toUpperCase() + w.slice(1) + ' shield', ['shield', col], 10 + l * 3, { equip: { slot: 'shield', def: d, req: { defence: req } }, col, desc: `Two ${w} logs planed and pegged into a round shield.` });
+    RP('wood_' + w + '_shield', 'workbench', 'woodworking', l, xp, [[w + '_logs', 2]], [w + '_shield', 1], 'saw', 'make');
+  });
+// make menu: potions under Potions; lanterns, jars, nets, rope, sacks and baskets under Tools
+{
+  const base = makeTab;
+  makeTab = function (r) {
+    const id = r.out[0], it = ITEMS[id] || {};
+    if (it.drink && r.skill === 'herblore') return 'Potions';
+    if (it.lasts || /^(specimen_jar|rope|sack|bug_net|drift_net|willow_basket|noose_pole|teasing_stick)$/.test(id)) return 'Tools';
+    return base(r);
+  };
+}

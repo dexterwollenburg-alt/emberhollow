@@ -415,15 +415,17 @@ Existing ✅: glass bead 1, vial 6, bottle 12, lens 20, float 28, star lens 36, 
 
 | Lvl | Item | Inputs | XP | Status | Feeds | OSRS item |
 |---|---|---|---|---|---|---|
-| 1 | Drinking glass | molten glass | 17.5 | 🔜 | Brewing (serve a pint: sells for more) | beer glass |
-| 4 | Candle lantern | molten glass, then + tallow candle | 19 | 🔜 | a light you can carry (Candlemaking link) | candle lantern |
-| 16 | Specimen jar | molten glass | 30 | 🔜 | Hunter: bug-catching (§9) | butterfly/impling jar |
-| 26 | Oil lantern | molten glass + lantern frame (Smithing) + tallow | 50 | 🔜 | brighter light, lasts longer | oil lantern |
-| 42 | Fishbowl | molten glass | 42.5 | 🔜 | Construction decoration; holds a minnow | fishbowl |
-| 49 | Hooded lantern | molten glass lens + hooded frame (Smithing 49) | 55 | 🔜 | a beam of light for caves (Spelunking) | bullseye lantern |
+| 1 | Drinking glass | molten glass | 17.5 | ✅ | Brewing (serve a pint: sells for more) | beer glass |
+| 4 | Candle lantern | molten glass, then + tallow candle | 19 | ✅ | a light you can carry (Candlemaking link) | candle lantern |
+| 16 | Specimen jar | molten glass | 30 | ✅ | Hunter: bug-catching (§9) | butterfly/impling jar |
+| 26 | Oil lantern | molten glass + lantern frame (Smithing) + tallow | 50 | ✅ | brighter light, lasts longer | oil lantern |
+| 42 | Fishbowl | molten glass | 42.5 | ✅ | Construction decoration; holds a minnow | fishbowl |
+| 49 | Hooded lantern | molten glass lens + hooded frame (Smithing 49) | 55 | ✅ | a beam of light for caves (Spelunking) | bullseye lantern |
 | 70/80/90 | Starglass lens, crystal orb, the Great Lens | | | 🗺️ | (already planned) | light orb |
 
 Lighting any lantern with a tinderbox gives no xp, like OSRS.
+
+Done: lanterns never gutter out in caves (candle, oil and hooded lanterns are tried first). Brightness and the beam are not modelled yet; the specimen jar waits for bug-catching (§9).
 
 ### 5e. Woodworking (woodworking bench, saw)
 Existing ✅: wooden shield 1, reed pipe 3, lute body 14, lute 18, box trap 24, fiddle body 28, fiddle 32, harp frame 42,
@@ -431,14 +433,16 @@ harp 48. New, mapped from OSRS's fletched shields and basket-weaving:
 
 | Lvl | Item | Inputs | XP | Status | OSRS item |
 |---|---|---|---|---|---|
-| 12 | Noose pole | logs + linen thread | 20 | 🔜 | noose wand |
-| 14 | Teasing stick | logs | 10 | 🔜 | teasing stick |
-| 27 | Oak shield | 2 oak logs | 50 | 🔜 | oak shield |
-| 36 | Willow basket | 3 willow logs | 56 | 🔜 | basket (Farming produce) |
-| 42 | Willow shield | 2 willow logs | 83 | 🔜 | willow shield |
-| 57 | Maple shield | 2 maple logs | 116.5 | 🔜 | maple shield |
-| 72 | Yew shield | 2 yew logs | 150 | 🔜 | yew shield |
+| 12 | Noose pole | logs + linen thread | 20 | ✅ | noose wand |
+| 14 | Teasing stick | logs | 10 | ✅ | teasing stick |
+| 27 | Oak shield | 2 oak logs | 50 | ✅ | oak shield |
+| 36 | Willow basket | 3 willow logs | 56 | ✅ | basket (Farming produce) |
+| 42 | Willow shield | 2 willow logs | 83 | ✅ | willow shield |
+| 57 | Maple shield | 2 maple logs | 116.5 | ✅ | maple shield |
+| 72 | Yew shield | 2 yew logs | 150 | ✅ | yew shield |
 | 87/92 | Ember oak / starwood shields | | 183/216 | 🗺️ | magic / redwood shield |
+
+Done: shields need Defence 10/20/30/40 and give 3/4/6/8 defence. Noose pole and teasing stick wait for the Hunter tools (§9).
 
 ### 5f. Weaving and spinning (spinning wheel, loom)
 Existing ✅: yarn 1, linen thread 10, instrument strings 14, silk strings 42; wool cloth 1, caps and gloves 6, net 8,
@@ -447,13 +451,15 @@ silk cloth 60.
 
 | Lvl | Item | Inputs | Station | XP | Status | Feeds | OSRS item |
 |---|---|---|---|---|---|---|---|
-| 10 | Sinew string | cow sinew (new: beef on a fire, Cooking 1) | wheel | 15 | 🔜 | Fletching crossbows | crossbow string |
-| 20 | Rope | 3 linen thread | wheel | 25 | 🔜 | Sailing, Agility shortcuts, Spelunking | rope |
-| 21 | Sack | 4 linen thread | loom | 38 | 🔜 | Farming produce sacks | empty sack |
-| 24 | Bug net | 3 linen thread + logs | loom | 30 | 🔜 | Hunter (§9) | butterfly net |
-| 26 | Drift net | 2 linen cloth | loom | 55 | 🔜 | Fishing/Diving (catches shrimp while you dive) | drift net |
+| 10 | Sinew string | cow sinew (new: beef on a fire, Cooking 1) | wheel | 15 | ✅ | Fletching crossbows | crossbow string |
+| 20 | Rope | 3 linen thread | wheel | 25 | ✅ | Sailing, Agility shortcuts, Spelunking | rope |
+| 21 | Sack | 4 linen thread | loom | 38 | ✅ | Farming produce sacks | empty sack |
+| 24 | Bug net | 3 linen thread + logs | loom | 30 | ✅ | Hunter (§9) | butterfly net |
+| 26 | Drift net | 2 linen cloth | loom | 55 | ✅ | Fishing/Diving (catches shrimp while you dive) | drift net |
 | 40+ | Silk / mistweave / star-silk / tidecloth robes | | loom | | 🗺️ | (already planned) | splitbark etc. |
 | 73 | Cotton cloth | 2 cotton yarn | loom | 132 | 🗺️ cotton (Farming 40) | bolt of cotton |
+
+Done: the sinew string came in with Smithing (spin_cb_string). Bug net and drift net are made; catching with them waits for §9 and Diving.
 
 ### 5g. Pottery (Masonry, at the masonry bench)
 Decided: **Masonry owns pottery.** Pots are shaped and fired at the masonry bench, no new stations. Two **clay rocks**

@@ -352,7 +352,7 @@ XACT.cave = a => {
   addXp('spelunking', ob.xp); addXp('agility', ob.xp * .3); Sfx.play('get'); maybeMote('spelunking', ob.xp);
   // candles burn down in the deep places; lanterns and glowcap candles last
   const lt = ob.c.dark && lightHeld();
-  if (lt && lt !== 'lantern' && lt !== 'glow_candle' && Math.random() < .12) { removeItem(lt); msg(`Your ${ITEMS[lt].name.toLowerCase()} gutters out. ${lightHeld() ? 'You light another.' : 'You will need another light to go deeper.'}`); }
+  if (lt && lt !== 'lantern' && lt !== 'glow_candle' && !ITEMS[lt].lasts && Math.random() < .12) { removeItem(lt); msg(`Your ${ITEMS[lt].name.toLowerCase()} gutters out. ${lightHeld() ? 'You light another.' : 'You will need another light to go deeper.'}`); }
   const lap = (P.flags.caveLap && P.flags.caveLap.c === ob.cid) ? P.flags.caveLap : { c: ob.cid, n: 0 };
   lap.n = ob.i === lap.n ? lap.n + 1 : ob.i === 0 ? 1 : 0;
   if (lap.n >= ob.c.obs.length) { lap.n = 0; P.flags.caveLoop = 1; addXp('spelunking', ob.c.lap); fx(P.x, P.y, 'level', 16); Sfx.play('chime'); msg(`You finish a loop of the ${ob.c.name}! Bonus xp.`, 'quest'); }
