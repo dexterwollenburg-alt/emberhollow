@@ -152,6 +152,15 @@ function equipItem(i) {
     if (P.equip.ammo === s.id) P.ammo += s.n; else { const old = P.equip.ammo, on = P.ammo; P.equip.ammo = s.id; P.ammo = s.n; P.inv[i] = null; if (old) addItem(old, on); UI.dirty = true; Sfx.play('equip'); return; }
     P.inv[i] = null; UI.dirty = true; Sfx.play('equip'); return;
   }
+  // two hands: a greatsword takes the shield off, and a shield takes a two-handed weapon off
+  const two = id => id && ITEMS[id].equip.two;
+  if (e.slot === 'weapon' && e.two && P.equip.shield) {
+    if (P.equip.weapon && invFree() < 1) { msg('You need a free space in your inventory to take your shield off.'); return; }
+    const sh = P.equip.shield; delete P.equip.shield; if (P.equip.weapon) addItem(sh, 1); else { P.equip.weapon = s.id; P.inv[i] = { id: sh, n: 1 }; UI.dirty = true; Sfx.play('equip'); firstStep('wield'); qEvent('wear', s.id); return; }
+  }
+  if (e.slot === 'shield' && two(P.equip.weapon)) {
+    const w = P.equip.weapon; delete P.equip.weapon; P.equip.shield = s.id; P.inv[i] = { id: w, n: 1 }; UI.dirty = true; Sfx.play('equip'); qEvent('wear', s.id); return;
+  }
   const old = P.equip[e.slot]; P.equip[e.slot] = s.id; P.inv[i] = old ? { id: old, n: 1 } : null;
   UI.dirty = true; Sfx.play('equip'); if (e.slot === 'weapon') firstStep('wield'); qEvent('wear', s.id);
 }
@@ -160,7 +169,8 @@ function unequip(slot) {
   if (!canHold(id)) { msg('You have no room in your inventory.'); return; }
   delete P.equip[slot]; addItem(id, slot === 'ammo' ? P.ammo : 1); if (slot === 'ammo') P.ammo = 0; Sfx.play('equip');
 }
-const weaponBow = () => P.equip.weapon && ITEMS[P.equip.weapon].bow;
+// what you shoot with: the bow or crossbow in your hand, or (hands empty) the darts, javelins or knives in your ammo slot
+const weaponBow = () => { const w = P.equip.weapon && ITEMS[P.equip.weapon]; if (w) return w.bow; const a = P.equip.ammo && ITEMS[P.equip.ammo]; return a && a.throw ? a.throw : undefined; };
 function eat(i) {
   const s = P.inv[i], it = ITEMS[s.id];
   if (G.tick < P.eatAt) return;
@@ -171,7 +181,7 @@ function playerLook() {
   const c = s => P.equip[s] && ITEMS[P.equip[s]].col;
   const L = { skin: '#e3b58c', hair: '#6b4423', shirt: c('body') || '#3f6fb5', pants: c('legs') || '#5a4630' };
   if (c('head')) { if (ITEMS[P.equip.head].hat) L.hat = c('head'); else L.helm = c('head'); } if (c('feet')) L.boots = Art.shade(c('feet'), -.3);
-  if (weaponBow()) { L.bow = c('weapon'); L.bowLong = weaponBow().long; } else if (P.equip.weapon && ITEMS[P.equip.weapon].staff) L.staff = c('weapon'); else if (P.equip.weapon) L.weapon = c('weapon') || '#cfd5dd';
+  if (weaponBow() && P.equip.weapon) { L.bow = c('weapon'); L.bowLong = weaponBow().long; } else if (P.equip.weapon && ITEMS[P.equip.weapon].staff) L.staff = c('weapon'); else if (P.equip.weapon) L.weapon = c('weapon') || '#cfd5dd';
   if (c('shield')) L.shield = c('shield');
   for (const s of ['cape', 'neck']) if (P.equip[s] && ITEMS[P.equip[s]].sash) L.sash = ITEMS[P.equip[s]].sash;
   return L;
@@ -420,6 +430,7 @@ function startGather(o) {
   const tree = o.t === 'tree', rock = o.t === 'rock', forage = FORAGE[o.t];
   const skill = forage ? 'foraging' : tree ? 'woodcutting' : rock ? 'mining' : 'fishing', res = forage || (tree ? TREES[o.k] : rock ? ROCKS[o.k] : FISHING[o.k]);
   if (o.dead) { msg(forage ? 'There is nothing left to pick here right now. It will grow back.' : tree ? 'This tree has been cut down. It will grow back soon.' : 'There is no ore left in this rock right now.'); return; }
+  if (res.locked) { msg(res.locked); return; }
   const need = res.lvl || res.fish[0][1];
   if (lvl(skill) < need) { msg(`You need ${an(SKILL_NAME[skill])} level of ${need} to do that.`); return; }
   let mult = 1, toolItem;
@@ -624,8 +635,11 @@ function playerAttack(m, o = {}) {
 // one arrow off the stack in your ammo slot; false (and a message) when there are none
 function takeArrow() {
   const ammo = P.equip.ammo;
-  if (!ammo || P.ammo <= 0) { msg('You have no arrows. Wield some arrows to fire your bow.'); P.goal = null; return false; }
-  if (--P.ammo <= 0) { delete P.equip.ammo; P.ammo = 0; msg('That was your last arrow.'); }
+  const b = weaponBow(), want = b && b.thrown ? 'thrown' : b && b.xbow ? 'bolt' : 'arrow', has = ammo && (ITEMS[ammo].akind || 'arrow');
+  const nm = { arrow: 'arrow', bolt: 'bolt', thrown: 'throwing weapon' }[want];
+  if (!ammo || P.ammo <= 0) { msg(want === 'bolt' ? 'You have no bolts. Wield some bolts to fire your crossbow.' : 'You have no arrows. Wield some arrows to fire your bow.'); P.goal = null; return false; }
+  if (has !== want) { msg(want === 'bolt' ? 'Your crossbow fires bolts, not those.' : 'Your bow fires arrows, not those.'); P.goal = null; return false; }
+  if (--P.ammo <= 0) { delete P.equip.ammo; P.ammo = 0; msg(`That was your last ${nm}.`); }
   return true;
 }
 // o.fired: the arrow was loosed already and has just arrived (action combat: js/combat.js); o.mul / o.acc as for melee
@@ -1452,7 +1466,7 @@ function playerTick() {
   if (g && reached(g)) arrive(g);
   if (P.goal && P.goal.kind === 'mob') {
     const m = P.goal.mob;
-    if (reached(P.goal)) { face(P, m.x, m.y); if (P.atkCd <= 0) { const b = weaponBow(), sp = autoSpell(); if (sp) { castAt(m, sp); P.atkCd = 5; } else if (b) { shoot(m); P.atkCd = b.speed - (P.style === 'aggressive' ? 1 : 0); } else { playerAttack(m); P.atkCd = 4; } } }
+    if (reached(P.goal)) { face(P, m.x, m.y); if (P.atkCd <= 0) { const b = weaponBow(), sp = autoSpell(); if (sp) { castAt(m, sp); P.atkCd = 5; } else if (b) { shoot(m); P.atkCd = b.speed - (P.style === 'aggressive' ? 1 : 0); } else { playerAttack(m); P.atkCd = (P.equip.weapon && ITEMS[P.equip.weapon].equip.speed) || 4; } } }
     return;
   }
   const a = P.action;

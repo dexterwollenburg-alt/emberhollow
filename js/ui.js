@@ -331,7 +331,7 @@ const UI = {
     } else if (this.mode === 'make') {
       const o = this.station, verb = objVerb(o);
       head.innerHTML = `<b>${o.title || verb + ' - what would you like to make?'}</b>`;
-      let list = RECIPES.filter(r => r.station === stationOf(o)).map(r => ({ r, ok: canMake(r), have: r.in.some(([id]) => invCount(id) > 0) }));
+      let list = RECIPES.filter(r => r.station === stationOf(o) && (typeof makeShown !== 'function' || makeShown(r))).map(r => ({ r, ok: canMake(r), have: r.in.some(([id]) => invCount(id) > 0) }));
       // tabs by kind of thing (weapons, armour, tools...), shown when a bench makes more than one kind
       if (typeof makeTab === 'function') {
         const kinds = MAKE_TABS.filter(t => list.some(e => makeTab(e.r) === t));

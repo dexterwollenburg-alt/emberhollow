@@ -231,6 +231,15 @@ const World = (() => {
       if (v >= .92 || get(x, y) !== T.ROCKY || (x >= 55 && x <= 59) || rand() > .13) return;
       put(x, y, 'rock', (x < 55 ? x < 51 : (x * 7 + y * 3) % 2) ? 'copper' : 'tin');
     });
+    // one silver and one gold vein, too deep to mine on the island (js/crafts.js): the coach points them out
+    [[63, 11, 'silver'], [50, 16, 'gold']].forEach(([cx, cy, k]) => {
+      for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const x = cx + dx, y = cy + dy;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || (x >= 55 && x <= 59) || get(x, y) !== T.ROCKY) continue;
+        const o = objs[idx(x, y)]; if (o && o.t !== 'rock') continue;
+        put(x, y, 'rock', k); return;
+      }
+    });
     // --- fishing spots ---
     [53, 57, 61].forEach(x => { for (let y = 62; y < 80; y++) if (get(x, y) === T.WATER) { put(x, y, 'fish', 'net'); break; } });
     [75, 78, 81].forEach(y => { for (let x = 36; x < 60; x++) if (get(x, y) === T.WATER) { put(x, y, 'fish', 'net'); break; } });
@@ -656,7 +665,8 @@ const World = (() => {
     // (everything higher waits on the mainland, which will be its own map, reached by ship)
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const o = objs[idx(x, y)]; if (!o || o.t === 'agilpart') continue;
-      if (x >= 140 && !o.cave) continue; // the dungeon is left as it is, out of reach (it moves to the mainland)
+      if (x >= 140 && !o.cave) continue;
+      if (o.t === 'rock' && ROCKS[o.k] && ROCKS[o.k].locked) continue; // the silver and gold veins stay, shut until the mainland // the dungeon is left as it is, out of reach (it moves to the mainland)
       const l = typeof objLevel === 'function' ? objLevel(o) : 1; if (l <= 1) continue;
       if (o.t === 'tree') o.k = 'tree';
       else if (FORAGE[o.t]) { if ((x * 5 + y * 3) % 3 === 0) o.t = 'berrybush'; else objs[idx(x, y)] = null; }

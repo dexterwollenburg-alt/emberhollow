@@ -1478,7 +1478,14 @@ const Render = (() => {
     // moonsilver: long glowing needles bursting out in a spray
     moonsilver: { stone: ['#4a5468', '#3e4658'], size: [.95, 1.15], chunk(B) {
       for (const [x, y, l, rx, rz, c] of [[0, 0, .62, 0, 0, '#c8f4ff'], [.1, .05, .44, -.4, -.4, '#7fd8ea'], [-.1, .04, .48, -.3, .45, '#7fd8ea'], [.02, -.1, .4, .45, .1, '#a8ecf8'], [-.06, -.06, .3, .35, .6, '#c8f4ff']])
-        B.add(CONE, c, new THREE.Matrix4().compose(new V3(x, y, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(PI2 + rx, 0, rz)), new V3(1, 1, 1)).multiply(M(0, l / 2, 0, .11, l, .11))); } },
+        B.add(CONE, c, new THREE.Matrix4().compose(new V3(x, y, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(PI2 + rx, 0, rz)), new V3(1, 1, 1)).multiply(M(0, l / 2, 0, .11, l, .11))); } },    // silver: thin bright white veins and flecks running through a pale stone
+    silver: { stone: ['#a4a6ae', '#9a9ca6'], size: [1, 1], chunk(B) {
+      B.box('#e8ecf2', 0, 0, .12, .36, .06, .08, .3, .2, .1).box('#f6f8fc', .04, .1, .15, .26, .05, .07, -.5, .3, .2).box('#cfd4dc', -.1, -.1, .14, .22, .05, .07, .9, .1, .4)
+        .add(ICO, '#f2f4f8', M(.12, -.04, .2, .07, .06, .06)).add(ICO, '#e0e4ea', M(-.14, .08, .2, .06, .05, .05, 1)).add(ICO, '#ffffff', M(.02, .02, .22, .05, .04, .04, 2)); } },
+    // gold: rich yellow nuggets glinting out of a dark stone
+    gold: { stone: ['#6e6258', '#625850'], size: [1, 1], chunk(B) {
+      B.add(ICO, '#d9a52c', M(0, 0, .12, .26, .22, .22, .4)).add(ICO, '#f2c448', M(.12, .08, .18, .14, .12, .12, 1)).add(ICO, '#b8861e', M(-.12, -.06, .16, .15, .13, .13, 2))
+        .add(ICO, '#ffe58a', M(.03, .06, .26, .08, .07, .07)); } },
   };
   // set one chunk of ore into a rock at (x, y, z), standing out towards angle a (and tipped up by tilt), turned on its own
   // axis by roll and scaled by k
@@ -1493,7 +1500,7 @@ const Render = (() => {
       // each ore has its own rock and its own look: a smallish boulder with big chunks of the ore breaking out of it
       // (round copper nuggets, stacked tin plates, iron blocks, jagged coal, glowing moonsilver needles)
       const R = ROCKS_LOOK[k] || ROCKS_LOOK.copper, grey = R.stone[h % R.stone.length], [w, ht] = R.size;
-      const oreMat = () => o.k === 'moonsilver' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a6a78 }) : VC();
+      const oreMat = () => o.k === 'moonsilver' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a6a78 }) : o.k === 'gold' ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x3a2a00 }) : VC();
       if (World.get(o.x, o.y) === T.ROCKY) {
         // in the quarry the rock is part of the hillside: a heap of angular stones grown together with the rocks beside
         // it, the ore breaking out of three of its faces and its top

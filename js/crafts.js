@@ -1,0 +1,143 @@
+// ===================== Crafts: the fuller item lists for each trade (docs/CRAFTABLES.md) =====================
+// Loaded after js/woodwork.js. Each batch adds one trade's items and recipes, at Old School levels and xp.
+
+// ---------- the make menu only shows what is near your level ----------
+// Recipes you can make, and locked ones up to 15 levels above you (greyed out). The rest stay hidden until you are close,
+// so a bench with a hundred recipes does not show them all on day one.
+const MAKE_AHEAD = 15;
+const makeShown = r => !r.skill || !SKILL_NAME[r.skill] || lvl(r.skill) + MAKE_AHEAD >= r.lvl;
+
+// ---------- Smithing: the rest of the anvil, for every metal ----------
+// key, name, bars, level offset (from the metal's first smithing level), how many one go makes
+const GEAR2 = [['mace', 'mace', 1, 2, 1], ['gauntlets', 'gauntlets', 1, 2, 1], ['bolt_tips', 'bolt tips', 1, 3, 10], ['sabatons', 'sabatons', 1, 3, 1],
+  ['dart_tips', 'dart tips', 1, 4, 10], ['sabre', 'sabre', 2, 5, 1], ['spear', 'spear', 1, 5, 1], ['longsword', 'longsword', 2, 6, 1],
+  ['limbs', 'crossbow limbs', 1, 6, 1], ['javelin_heads', 'javelin heads', 1, 6, 5], ['tknife', 'throwing knives', 1, 7, 5],
+  ['warhammer', 'warhammer', 3, 9, 1], ['battleaxe', 'battleaxe', 3, 10, 1], ['plateskirt', 'plateskirt', 3, 11, 1], ['chainbody', 'chainbody', 3, 11, 1],
+  ['kiteshield', 'kiteshield', 3, 12, 1], ['greatsword', 'greatsword', 3, 13, 1]];
+// the icon each piece uses
+const GEAR2_ICON = { mace: 'mace', gauntlets: 'gauntlets', bolt_tips: 'bolttips', sabatons: 'sabatons', dart_tips: 'darttips', sabre: 'sabre', spear: 'spear',
+  longsword: 'longsword', limbs: 'limbs', javelin_heads: 'javheads', tknife: 'tknife', warhammer: 'warhammer', battleaxe: 'battleaxe', plateskirt: 'plateskirt',
+  chainbody: 'chainbody', kiteshield: 'kiteshield', greatsword: 'greatsword' };
+// melee weapons: attack and strength as a share of a sword of the same metal, and ticks between swings (a sword is 4).
+// Slower weapons hit harder, so each does about as much over a fight; they differ in how often they land and how it feels.
+const WEAPON2 = { mace: [.9, 1.05, 4], sabre: [1.1, 1.05, 4], spear: [1.1, 1.25, 5], longsword: [1.2, 1.25, 5],
+  warhammer: [.9, 1.35, 5], battleaxe: [1.15, 1.45, 5], greatsword: [1.5, 1.65, 6] };
+// armour: slot and defence as a multiple of the metal's defence step
+const ARMOUR2 = { gauntlets: ['hands', 1], sabatons: ['feet', 1], plateskirt: ['legs', 6], chainbody: ['body', 6.5], kiteshield: ['shield', 6.5] };
+// thrown weapons (in the ammo slot, thrown with empty hands): ticks between throws, reach, ranged strength and accuracy per metal
+const THROWN = { dart: [3, 4, [2, 4, 6, 9], [3, 5, 8, 12]], javelin: [5, 5, [6, 10, 16, 22], [5, 8, 12, 17]], tknife: [3, 4, [3, 4, 7, 10], [4, 6, 9, 13]] };
+
+TIERS.forEach((t, i) => {
+  const D = T_DEF[i];
+  GEAR2.forEach(([k, nm, bars, off, n]) => {
+    const id = t.id + '_' + k, ex = { col: t.col };
+    if (WEAPON2[k]) {
+      const [a, s, speed] = WEAPON2[k];
+      ex.equip = { slot: 'weapon', atk: Math.round(T_ATK[i] * a), str: Math.round(T_STR[i] * s), speed, req: { attack: t.lvl } };
+      if (k === 'greatsword') { ex.equip.two = true; ex.desc = 'A great two-handed blade. You cannot hold a shield with it.'; }
+    }
+    if (ARMOUR2[k]) ex.equip = { slot: ARMOUR2[k][0], def: Math.max(1, Math.round(ARMOUR2[k][1] * D)), req: { defence: t.lvl } };
+    if (k === 'tknife') {
+      const [speed, range, rs, ra] = THROWN.tknife;
+      Object.assign(ex, { stack: true, akind: 'thrown', equip: { slot: 'ammo', rng: ra[i], rstr: rs[i], req: { ranged: t.lvl } }, throw: { speed, range, long: false, thrown: true } });
+    }
+    if (n > 1 && k !== 'tknife') ex.stack = true;
+    const val = bars * t.bar * 1.3 / n;
+    def(id, t.name + ' ' + nm, [GEAR2_ICON[k], t.col], val, ex);
+    RECIPES.push({ id: 'smith_' + id, station: 'anvil', skill: 'smithing', lvl: t.smith + off, xp: bars * t.sxp,
+      in: k === 'spear' ? [[t.id + '_bar', 1], ['logs', 1]] : [[t.id + '_bar', bars]], out: [id, n], ticks: 5, verb: 'smith' });
+  });
+
+  // crossbows: a stock carved at the fletching bench, limbs from the anvil and a crossbow string
+  const stock = ['cb_stock', 'oak_cb_stock', 'willow_cb_stock', 'maple_cb_stock'][i];
+  def(t.id + '_crossbow', t.name + ' crossbow', ['crossbow', t.col, ITEMS[['logs', 'oak_logs', 'willow_logs', 'maple_logs'][i]].icon[1]], 40 + t.bar * 2.5,
+    { col: t.col, equip: { slot: 'weapon', rng: [10, 18, 26, 40][i], req: { ranged: t.lvl } }, bow: { speed: 6, range: 8, long: false, xbow: true },
+      desc: 'Slow to load, but its bolts hit hard.' });
+  RECIPES.push({ id: 'fletch_' + t.id + '_crossbow', station: 'fletch', skill: 'fletching', lvl: [9, 39, 46, 54][i], xp: [18, 66, 81, 96][i],
+    in: [[stock, 1], [t.id + '_limbs', 1], ['cb_string', 1]], out: [t.id + '_crossbow', 1], ticks: 4, verb: 'fletch' });
+  // bolts: bolt tips and a feather
+  def(t.id + '_bolts', t.name + ' bolts', ['bolts', t.col], t.bar / 7, { stack: true, akind: 'bolt', col: t.col, equip: { slot: 'ammo', rstr: [10, 16, 24, 34][i] } });
+  RECIPES.push({ id: 'fletch_' + t.id + '_bolts', station: 'fletch', skill: 'fletching', lvl: [9, 39, 46, 54][i], xp: [.5, 1.5, 3.5, 5][i], batch: 10,
+    in: [[t.id + '_bolt_tips', 1], ['feather', 1]], out: [t.id + '_bolts', 1], ticks: 3, verb: 'fletch' });
+  // darts: dart tips and a feather
+  {
+    const [speed, range, rs, ra] = THROWN.dart;
+    def(t.id + '_dart', t.name + ' darts', ['dart', t.col], t.bar / 9, { stack: true, akind: 'thrown', col: t.col,
+      equip: { slot: 'ammo', rng: ra[i], rstr: rs[i], req: { ranged: t.lvl } }, throw: { speed, range, long: false, thrown: true }, desc: 'Thrown by hand, very quickly.' });
+    RECIPES.push({ id: 'fletch_' + t.id + '_dart', station: 'fletch', skill: 'fletching', lvl: [10, 22, 37, 52][i], xp: [1.8, 3.8, 7.5, 11.2][i], batch: 10,
+      in: [[t.id + '_dart_tips', 1], ['feather', 1]], out: [t.id + '_dart', 1], ticks: 3, verb: 'fletch' });
+  }
+  // javelins: a javelin shaft and a head
+  {
+    const [speed, range, rs, ra] = THROWN.javelin;
+    def(t.id + '_javelin', t.name + ' javelins', ['javelin', t.col], t.bar / 4, { stack: true, akind: 'thrown', col: t.col,
+      equip: { slot: 'ammo', rng: ra[i], rstr: rs[i], req: { ranged: t.lvl } }, throw: { speed, range, long: false, thrown: true }, desc: 'Heavy, slow to throw, and they hit hard.' });
+    RECIPES.push({ id: 'fletch_' + t.id + '_javelin', station: 'fletch', skill: 'fletching', lvl: [3, 17, 32, 47][i], xp: [1, 2, 5, 8][i], batch: 5,
+      in: [['javelin_shaft', 1], [t.id + '_javelin_heads', 1]], out: [t.id + '_javelin', 1], ticks: 3, verb: 'fletch' });
+  }
+});
+// greatswords swing slowly with both hands; the description says so in the item's look-at
+TIERS.forEach(t => ITEMS[t.id + '_greatsword'].desc = ITEMS[t.id + '_greatsword'].desc || 'A great two-handed blade.');
+
+// crossbow stocks, carved from logs with a knife (Old School levels: wooden 9, oak 24, willow 39, maple 54)
+[['cb_stock', 'Crossbow stock', 'logs', 9, 6], ['oak_cb_stock', 'Oak crossbow stock', 'oak_logs', 24, 16], ['willow_cb_stock', 'Willow crossbow stock', 'willow_logs', 39, 22],
+ ['maple_cb_stock', 'Maple crossbow stock', 'maple_logs', 54, 32]].forEach(([id, n, log, l, xp]) => {
+  def(id, n, ['cbstock', ITEMS[log].icon[1]], 6 + ITEMS[log].value * 2);
+  RECIPES.push({ id: 'fletch_' + id, station: 'fletch', skill: 'fletching', lvl: l, xp, in: [[log, 1]], out: [id, 1], ticks: 3, verb: 'carve' });
+});
+def('javelin_shaft', 'Javelin shaft', ['jshaft'], 1, { stack: true });
+RECIPES.push({ id: 'fletch_javelin_shafts', station: 'fletch', skill: 'fletching', lvl: 3, xp: 5, in: [['logs', 1]], out: ['javelin_shaft', 15], ticks: 3, verb: 'carve' });
+// crossbow strings: sinew, dried over a fire from raw beef, then spun
+def('sinew', 'Sinew', ['sinew'], 4, { desc: 'Dried animal sinew. It can be spun into a crossbow string.' });
+def('cb_string', 'Crossbow string', ['cbstring'], 10, { desc: 'A tough string for a crossbow.' });
+RECIPES.push({ id: 'cook_sinew', station: 'range', skill: 'cooking', lvl: 1, xp: 3, in: [['raw_beef', 1]], out: ['sinew', 1], ticks: 4, stop: 1, verb: 'dry' });
+RECIPES.push({ id: 'spin_cb_string', station: 'spinwheel', skill: 'weaving', lvl: 10, xp: 15, in: [['sinew', 1]], out: ['cb_string', 1], ticks: 3, verb: 'spin' });
+
+// ---------- Smithing: one-off pieces other trades use ----------
+// (steel nails are the same nails as bronze and iron ones, just more of them from a bar)
+[['bronze_wire', 'Bronze wire', 'wire', '#b87a3d', 'bronze', 5, 4, 'Thin bronze wire, for jewellery and traps.'],
+ ['baking_tin', 'Baking tin', 'bakingtin', '#b87a3d', 'bronze', 8, 1, 'A tin for baking cakes in.'],
+ ['roasting_spit', 'Roasting spit', 'spit', '#8b8f99', 'iron', 17, 1, 'An iron spit for roasting meat over a fire.'],
+ ['lantern_frame', 'Lantern frame', 'lanternframe', '#8b8f99', 'iron', 26, 1, 'An iron frame. Glass and a wick make it a lantern.'],
+ ['nails', 'Nails', 'nails', '#cfd5dd', 'steel', 34, 35, ''],
+ ['steel_studs', 'Steel studs', 'studs', '#cfd5dd', 'steel', 36, 1, 'Steel studs, for studding leather armour.'],
+ ['hooded_lantern_frame', 'Hooded lantern frame', 'hoodframe', '#cfd5dd', 'steel', 49, 1, 'A steel frame with a hood to shutter the light.']]
+  .forEach(([id, n, ic, col, m, l, k, desc]) => {
+    const t = TIERS.find(t => t.id === m);
+    if (!ITEMS[id]) def(id, n, [ic, col], t.bar * 1.2 / k, { desc, stack: k > 1 || undefined });
+    RECIPES.push({ id: 'smith_' + (id === 'nails' ? 'steel_nails' : id), station: 'anvil', skill: 'smithing', lvl: l, xp: t.sxp, in: [[m + '_bar', 1]], out: [id, k], ticks: 5, verb: 'smith' });
+  });
+
+// ---------- silver and gold ----------
+// The island has one vein of each in the mine, too deep for island picks: the mining coach says what they are for,
+// and the jeweller lends you a few bars to learn with. More waits on the mainland.
+def('silver_ore', 'Silver ore', ['ore', '#d8dde6'], 30);
+def('gold_ore', 'Gold ore', ['ore', '#f2c448'], 60);
+def('silver_bar', 'Silver bar', ['bar', '#d8dde6'], 75, { desc: 'Soft, bright silver, for jewellery.' });
+def('gold_bar', 'Gold bar', ['bar', '#f2c448'], 150, { desc: 'Heavy gold, for jewellery.' });
+RECIPES.push({ id: 'smelt_silver', station: 'furnace', skill: 'smithing', lvl: 20, xp: 13.7, in: [['silver_ore', 1]], out: ['silver_bar', 1], ticks: 4, verb: 'smelt' });
+RECIPES.push({ id: 'smelt_gold', station: 'furnace', skill: 'smithing', lvl: 40, xp: 22.5, in: [['gold_ore', 1]], out: ['gold_bar', 1], ticks: 4, verb: 'smelt' });
+ROCKS.silver = { name: 'Silver rock', lvl: 20, xp: 40, item: 'silver_ore', base: 0.2, respawn: 50, col: '#d8dde6',
+  locked: 'The silver runs too deep here for an island pick. Jewellers buy silver on the mainland.' };
+ROCKS.gold = { name: 'Gold rock', lvl: 40, xp: 65, item: 'gold_ore', base: 0.15, respawn: 60, col: '#f2c448',
+  locked: 'The gold is buried too deep for an island pick. You will find workable gold on the mainland.' };
+
+// the mining coach says what the two veins are for
+if (TEACH.mining && Array.isArray(TEACH.mining[0])) {
+  const L = TEACH.mining[0];
+  L[0] = L[0].replace('Every rock in this mine is copper or tin', 'Nearly every rock in this mine is copper or tin');
+  const at = L.findIndex(s => typeof s === 'string' && /coal/i.test(s));
+  L.splice(at < 0 ? L.length : at + 1, 0,
+    'See the pale rock flecked with white, and the one with yellow glinting in it? That is silver and gold. Jewellers make rings, amulets and circlets from them.',
+    'But those veins run too deep for island picks. You cannot mine them here: that waits until you reach the mainland.');
+}
+
+// ---------- the make menu: new armour pieces go under Armour ----------
+{
+  const base = makeTab;
+  makeTab = function (r) {
+    const id = r.out[0], e = ITEMS[id] && ITEMS[id].equip;
+    if (e && e.def && /plateskirt|chainbody|kiteshield|gauntlets|sabatons/.test(id)) return 'Armour';
+    return base(r);
+  };
+}
