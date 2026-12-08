@@ -84,10 +84,14 @@ function liftTrap(o) {
   if (World.obj(o.x, o.y) === o) World.objs[World.idx(o.x, o.y)] = null;
   G.htraps.splice(G.htraps.indexOf(o), 1); traps().splice(traps().indexOf(o.tr), 1);
 }
+// any trap in TRAPS is laid the same way; mainland creatures (PREY[..].region) are only caught off the island
+const trapOf = id => Object.keys(TRAPS).find(k => TRAPS[k].item === id);
+const preyHere = (id, x, y) => !PREY[id].region || !onIsland(x, y);
 function layTrap(id) {
-  const k = id === 'snare' ? 'snare' : 'box', T = TRAPS[k];
+  const k = trapOf(id), T = TRAPS[k]; if (!T) return;
   if (agilBusy()) return;
   if (lvl('hunter') < T.lvl) { msg(`You need a Hunter level of ${T.lvl} to use a ${T.name}.`); return; }
+  if (!Object.keys(PREY).some(p => PREY[p].trap === k && preyHere(p, P.x, P.y))) { msg(`Nothing on the island takes to ${an(T.name)}. The creatures it is for live on the mainland.`); return; }
   if (traps().length >= maxTraps()) { msg(`You can only look after ${maxTraps()} trap${maxTraps() > 1 ? 's' : ''} at a time at your Hunter level.`); return; }
   if (!huntable(P.x, P.y)) { msg(inVillage(P.x, P.y) ? 'Nothing wild would wander in here. Try the woods or the open meadows.' : 'You cannot lay a trap here. Find a patch of open grass.'); return; }
   clearActivity(); P.path = []; P.action = { kind: 'lay', k, cd: 3 };
@@ -102,8 +106,8 @@ XACT.lay = a => {
   Sfx.play('make'); fx(P.x, P.y, 'leaf', 6); stepAside();
   msg(`You set the ${T.name}. Now leave it be and wait for something to wander in.`, 'dim');
 };
-function pickPrey(k) {
-  const ok = Object.keys(PREY).filter(id => PREY[id].trap === k && lvl('hunter') >= PREY[id].lvl);
+function pickPrey(k, x, y) {
+  const ok = Object.keys(PREY).filter(id => PREY[id].trap === k && lvl('hunter') >= PREY[id].lvl && (x == null || preyHere(id, x, y)));
   if (!ok.length) return null;
   return Math.random() < .6 ? ok[ok.length - 1] : ok[Math.floor(Math.random() * ok.length)];
 }
@@ -116,7 +120,7 @@ function hunterTick() {
     // wander too far and you gather your traps up as you go
     if (!near(o, 30)) { liftTrap(o); giveItem(TRAPS[tr.k].item); gathered++; continue; }
     if (tr.caught) continue;
-    const id = pickPrey(tr.k); if (!id) continue;
+    const id = pickPrey(tr.k, o.x, o.y); if (!id) continue;
     if (Math.random() < (onIsland(o.x, o.y) ? .3 : Math.min(.4, .08 + (lvl('hunter') - PREY[id].lvl) * .006))) {
       tr.caught = id; fx(o.x, o.y, 'leaf', 8); o.shook = performance.now();
       if (near(o, 12)) { msg(`Something has blundered into your ${TRAPS[tr.k].name}!`, 'dim'); Sfx.play('blip'); }
@@ -142,12 +146,13 @@ XACT.checktrap = a => {
   giveItem(TRAPS[tr.k].item); addXp('hunter', pr.xp); Sfx.play('get'); fx(o.x, o.y, 'leaf', 10); maybeMote('hunter', pr.xp);
   msg(`You take ${an(pr.name.toLowerCase())} from your ${TRAPS[tr.k].name}, and gather up the trap.`, 'dim');
 };
-XINV.push((s, i, out, nm) => { if (s.id === 'snare' || s.id === 'box_trap') out.push({ label: 'Lay', ...nm, fn: () => layTrap(s.id) }); });
+XINV.push((s, i, out, nm) => { if (trapOf(s.id)) out.push({ label: 'Lay', ...nm, fn: () => layTrap(s.id) }); });
 
 // ============================== SLAYER ==============================
 // A slayer master sets you a task: kill so many of one kind of monster. Task kills give Slayer xp (as much as the
 // monster's hitpoints), and finishing a task earns points to spend on rewards. Some monsters need Slayer to hurt.
-def('slayer_helm', 'Slayer helmet', ['helm', '#3a3a44'], 400, { equip: { slot: 'head', def: 5, req: { defence: 10 } }, col: '#3a3a44', slayhelm: true, desc: 'A close, dark helm. While you are on a slayer task you hit your task monsters harder and more often.' });
+def('slayer_helm', 'Slayer helmet', ['helm', '#3a3a44'], 400, { equip: { slot: 'head', def: 5, req: { defence: 10, slayer: 40 } }, col: '#3a3a44', slayhelm: true, desc: 'A close, dark helm. While you are on a slayer task you hit your task monsters harder and more often.' });
+(XUNLOCK.slayer = XUNLOCK.slayer || []).push([40, 'Slayer helmet, earned from Slayer Master Brask in Port Varrow']);
 def('slayer_ring', 'Slayer ring', ['amulet', '#a83c3c'], 120, { desc: 'A plain iron band set with a red stone. Rub it and the stone pulls towards the nearest beast on your task, and tells you how many are left.' });
 def('task_skip', 'Cancel your task', ['scroll'], 0, { desc: 'Vey will set you a different task.' });
 MOBS.crawler = { name: 'Gloom crawler', lvl: 19, hp: 28, att: 17, def: 14, max: 4, speed: 4, wander: 3, respawn: 35, slayer: 15,
@@ -181,7 +186,11 @@ function getTask() {
   }
   const n = first ? 5 : T.n[0] + Math.floor(Math.random() * (T.n[1] - T.n[0] + 1));
   P.flags.slay = { id: T.id, left: n, n }; UI.dirty = true;
-  UI.talk(N, [`Your new task: kill ${n} ${T.name}.`, first ? 'The practice pit beside me is full of them. They bite first, but not hard. More skulk along the lake shore south of the village.' : 'Your Quests tab keeps count for you. Off you go.'], () => questMsg(`Slayer task: kill ${n} ${T.name}.`));
+  // the slayer ring is Vey's gift to every new slayer, and she hands over another if yours is lost
+  const ring = !invCount('slayer_ring') && !(P.bank && P.bank.some(s => s && s.id === 'slayer_ring')) && canHold('slayer_ring');
+  if (ring) giveItem('slayer_ring');
+  UI.talk(N, [`Your new task: kill ${n} ${T.name}.`, first ? 'The practice pit beside me is full of them. They bite first, but not hard. More skulk along the lake shore south of the village.' : 'Your Quests tab keeps count for you. Off you go.',
+    ...(ring ? [first ? 'And take this ring. Rub it and the red stone pulls you towards your quarry. Every slayer I train gets one.' : 'Lost your ring? Here, have another. Try to hang on to this one.'] : [])], () => questMsg(`Slayer task: kill ${n} ${T.name}.`));
 }
 XKILL.push(m => {
   const t = task(); if (!t || !onTask(m)) return;
@@ -199,8 +208,7 @@ const slayReward = (id, cost, fn) => ({ id: 'slay_' + id, station: 'slayshop', s
   can: () => slayPts() >= cost, needsText: () => `<span class="${slayPts() >= cost ? '' : 'no'}">${cost} slayer points</span>`,
   run: () => { if (slayPts() < cost) { msg('You do not have enough slayer points.'); return; } if (fn() !== false) { P.flags.slayPts = slayPts() - cost; Sfx.play('coin'); UI.dirty = true; } } });
 RECIPES.push(
-  slayReward('slayer_helm', 60, () => { if (!canHold('slayer_helm')) { msg('You have no room for that.'); return false; } giveItem('slayer_helm'); msg('Vey hands you a slayer helmet.', 'quest'); }),
-  slayReward('slayer_ring', 25, () => { if (!canHold('slayer_ring')) { msg('You have no room for that.'); return false; } giveItem('slayer_ring'); msg('Vey hands you a slayer ring.', 'quest'); }),
+  // the slayer ring is a gift with your first task (getTask), and the helmet is earned on the mainland, not bought here
   slayReward('task_skip', 15, () => { if (!task()) { msg('You have no task to cancel.'); return false; } delete P.flags.slay; msg('Vey crosses your task off her list. Ask her for a new one.', 'quest'); }),
 );
 const slayShop = () => UI.openMake({ t: 'slayshop', get title() { return `Slayer rewards - you have ${slayPts()} points`; } });
@@ -382,7 +390,7 @@ Object.assign(NPCS, {
     act: [() => teach('huntsman'), () => UI.openShop('hunter'), () => UI.talk('Huntsman Brack', ['What walks into a trap depends on the trap and on you. A snare takes rabbits for a beginner; grouse come to it once you know how to set it.', 'Never lay a trap and walk off too far. You will come back to an empty patch of grass.', 'Here I only sell snares. Box traps can wait until you are good enough to use one.', 'Keep the bones from your catch. Bury them, or offer them at the chapel altar.'])] },
   slayer: { name: 'Slayer Master Vey', opts: ['Get-task', 'Rewards', 'Learn', 'Talk-to'], desc: 'A scar runs from her eyebrow to her jaw. She does not seem to mind it.',
     act: [() => getTask(), () => slayShop(), () => teach('slayer'), () => UI.talk('Slayer Master Vey', [task() ? `You are on ${TASK_BY[task().id].name}: ${task().left} left.` : 'You have no task. Tap me and pick Get-task.', `You have ${slayPts()} slayer points, and ${P.flags.slayN || 0} tasks done. Every tenth task earns extra.`,
-      'The tougher you are in a fight, the tougher the beasts I send you after. Goblins, then wolves and spiders, then worse.', 'A slayer helmet helps you hit your task monsters harder. It costs points, and you need some Defence to wear it.'])] },
+      'The tougher you are in a fight, the tougher the beasts I send you after. Goblins, then wolves and spiders, then worse.', 'A slayer helmet helps you hit your task monsters harder. I have none to give: Slayer Master Brask in Port Varrow hands them out, once you have the Slayer for one.', 'Points buy you a fresh task, if you cannot face the one you have.'])] },
   builder: { name: 'Builder Moss', opts: ['Learn', 'Trade', 'Saw-logs', 'Talk-to'], desc: 'Sawdust in his hair, a pencil behind his ear.',
     act: [() => teach('builder'), () => UI.openShop('builder'), () => sawLogs(), () => UI.talk('Builder Moss', ['Saw your own planks at the sawhorse, or bring me the logs and I will do it for a few coins.', 'Nails you hammer out at the anvil, fifteen from one bronze bar. A builder who cannot make their own nails is not much of a builder.', 'At your crafting bench you can make bookcases, beds, chests, curtains, rugs and more. Oak and maple ones need more skill.', 'On the mainland there is far more to build: whole houses one day.', 'Sit on a bench or chair you made and you get your breath back a little.'])] },
 });
@@ -397,8 +405,8 @@ Object.assign(OBJ_DESC, { lumber: 'Planks stacked to dry, ready for building.', 
     const L = lvl(s), nx = UI.nx(L);
     switch (s) {
       case 'runecraft': return 'Mine rune essence at the Rune Circle, west of the mine, and bind it at a runic altar to make runes. With more skill, each essence makes more than one rune. ' + nx([...Object.values(RC).map(r => [r.lvl, r.name + ' runes']), ...Object.values(RC).flatMap(r => [1, 2].map(m => [r.step * m, `${m + 1} ${r.name.toLowerCase()} runes per essence`]))]);
-      case 'hunter': return `Lay snares and box traps on open grass outside the village, wait, then check them. You can look after ${maxTraps()} trap${maxTraps() > 1 ? 's' : ''} at once. ` + nx([...Object.values(PREY).map(p => [p.lvl, p.name.toLowerCase() + 's']), [20, 'box traps, and a second trap'], [40, 'a third trap'], [60, 'a fourth trap'], [80, 'a fifth trap']]);
-      case 'slayer': return 'Get a task from Slayer Master Vey at the Practice Yard, and kill the monsters she names for Slayer xp and points. ' + nx(TASKS.filter(t => t.slayer).map(t => [t.slayer, t.name]));
+      case 'hunter': return `Lay snares and box traps on open grass outside the village, wait, then check them. You can look after ${maxTraps()} trap${maxTraps() > 1 ? 's' : ''} at once. ` + nx([...Object.values(PREY).map(p => [p.lvl, plural(p.name.toLowerCase())]), [20, 'box traps, and a second trap'], [40, 'a third trap'], [60, 'a fourth trap'], [80, 'a fifth trap']]);
+      case 'slayer': return 'Get a task from Slayer Master Vey at the Practice Yard, and kill the monsters she names for Slayer xp and points. ' + nx([[1, 'Rats, cows and goblins: Vey\'s first tasks'], ...TASKS.filter(t => t.slayer).map(t => [t.slayer, t.name[0].toUpperCase() + t.name.slice(1)])]);
       case 'construction': return 'Saw a crafting bench at the sawhorse in the building yard east of the village, set it down, then make furniture at it and place it where you like. Planks come from your own logs, nails from bronze bars at the anvil. Bookcases, beds, chests, curtains, tool racks and more come in plain wood, oak and maple. ' + nx([...Object.values(TIER).map(t => [t.lvl, t.name.toLowerCase()]), ...RECIPES.filter(r => r.station === 'craftbench').map(r => [r.lvl, ITEMS[r.out[0]].name.toLowerCase()])]);
     }
     return tips.call(this, s);

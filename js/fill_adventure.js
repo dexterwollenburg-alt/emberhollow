@@ -37,7 +37,7 @@ const ADVENTURE = {};
     tide: { name: 'The Drowned Deep Tide Course', lvl: 90, region: 'DD', lap: 540, twist: 'only runnable at low tide; half the obstacles are under water at high tide and need Diving 70 to swim',
       obs: [['Kelp-rope climb', 86], ['Sunken arch swim', 94], ['Coral spire leap', 98], ['Palace-roof run', 92], ['Whirlpool rope swing', 104]] },
   };
-  for (const k in ADVENTURE.courses) { const c = ADVENTURE.courses[k]; X('agility', c.lvl, `Course: ${c.name} (${c.obs.length} obstacles)`); }
+  for (const k in ADVENTURE.courses) { const c = ADVENTURE.courses[k]; X('agility', c.lvl, `Course: ${c.name.replace(/ Course$/, '').replace(/^The /, 'the ')} (${c.obs.length} obstacles)`); }
   // shortcuts: one-off obstacles that save a walk
   ADVENTURE.shortcuts = [
     [3, 'SR', 'Stepping stones over Larkford brook'], [5, 'SR', 'Gap in the Mistfen hedge'], [8, 'SR', 'Fallen-oak bridge in the Mistfen'],
@@ -59,7 +59,7 @@ const ADVENTURE = {};
     [95, 'DD', 'Swim the flooded vaults under the drowned palace'],
   ];
   for (const [l, r, n] of ADVENTURE.access) X('agility', l, `Reach: ${n[0].toLowerCase() + n.slice(1)} (${r})`);
-  X('agility', 1, 'Course: Pondside Course (5 obstacles, the island)');
+  X('agility', 1, 'Course: Pondside, on the island (5 obstacles)');
   // The Wayfarer's kit: gear for life out on the road, made by weavers and leatherworkers, worn by the light-footed.
   // Each piece eases a different part of a long journey; the whole kit makes the road itself a little kinder.
   const KIT = "Part of the wayfarer's kit. Wear all five and wild animals and road bandits weaker than you let you pass, and you can make camp by any road: a fire to cook on and rest beside.";
@@ -113,7 +113,7 @@ const ADVENTURE = {};
     archivist: { name: 'Starfall archivist', lvl: 85, xp: 214, coins: 150, hit: 5, region: 'SW', loot: [['star_notes', 2, 5, .2], ['torn_star_page', 1, 1, .04]], twist: 'what you lift may be a page of the lost star atlas: Astronomy charts it for big xp' },
     courtier: { name: 'Drowned courtier', lvl: 90, xp: 252, coins: 200, hit: 6, region: 'DD', loot: [['black_pearl', 1, 1, .03], ['drowned_coin', 2, 6, .2]], twist: 'ghost pockets: you need a lit ward (Warding) in your pack or your hand passes straight through' },
   };
-  for (const k in ADVENTURE.pockets) { const p = ADVENTURE.pockets[k]; X('thieving', p.lvl, `pickpocketing ${p.name.toLowerCase()}s (${p.region})`); }
+  for (const k in ADVENTURE.pockets) { const p = ADVENTURE.pockets[k]; X('thieving', p.lvl, `pickpocketing ${plural(nameCase(p.name))} (${p.region})`); }
   // locked chests to pick: lock level, xp, loot table (rolled once, like a casket), region
   ADVENTURE.chests = {
     tackle_box: { name: "Fisherman's tackle box", lvl: 7, xp: 18, region: 'SR' },
@@ -135,7 +135,7 @@ const ADVENTURE = {};
     archive_coffer: [['coins', 400, 1000, 40], ['torn_star_page', 1, 1, 15], ['star_notes', 5, 15, 20], ['uncut_voidstone', 1, 1, 5], ['starmetal_bar', 1, 1, 8]],
     drowned_vault: [['coins', 800, 2000, 40], ['drowned_coin', 10, 30, 20], ['black_pearl', 1, 2, 10], ['aetherite_bar', 1, 1, 6], ['uncut_heartgem', 1, 1, 3], ['drowned_signet', 1, 1, 1]],
   });
-  for (const k in ADVENTURE.chests) { const c = ADVENTURE.chests[k]; X('thieving', c.lvl, `Picklock: ${c.name.toLowerCase()} (${c.region})`); }
+  for (const k in ADVENTURE.chests) { const c = ADVENTURE.chests[k]; X('thieving', c.lvl, `Picklock: ${nameCase(c.name)} (${c.region})`); }
   // thieves' kit, each with its own trick
   D('velvet_gloves', 'Velvet gloves', ['gloves', '#3a2a4a'], 900, 'Soft as a whisper. A failed pick stuns you for half as long, and hot pockets do not burn.', { equip: { slot: 'hands', def: 1, req: { thieving: 50 } }, col: '#3a2a4a', stunHalf: 1 });
   D('whisper_pick', 'Whisper pick', ['lockpick', '#7fd8ea'], 1200, 'A moonsilver lockpick that hums near a trap. Better than a lockpick, and chest traps never go off on you.', { tool: { type: 'lockpick', req: 45 }, pickBonus: .3 });
@@ -213,13 +213,11 @@ const ADVENTURE = {};
   R({ id: 'hunt_net_trap', station: 'trapbench', skill: 'hunter', lvl: 19, xp: 30, in: [['rope', 1], ['logs', 2]], out: ['net_trap', 1], verb: 'make' });
   R({ id: 'hunt_deadfall_kit', station: 'trapbench', skill: 'hunter', lvl: 30, xp: 45, in: [['oak_logs', 3], ['rope', 1]], out: ['deadfall_kit', 1], tool: 'knife', verb: 'make' });
   R({ id: 'hunt_hawk_lure', station: 'trapbench', skill: 'hunter', lvl: 41, xp: 60, in: [['feather', 20], ['leather', 1], ['raw_rabbit', 1]], out: ['hawk_lure', 1], verb: 'tie' });
-  R({ id: 'hunt_hawking_glove', station: 'trapbench', skill: 'hunter', lvl: 42, xp: 70, in: [['leather', 3], ['hawk_talon', 1]], out: ['hawking_glove', 1], tool: 'needle', verb: 'stitch' });
+  R({ id: 'hunt_hawking_glove', station: 'trapbench', skill: 'hunter', lvl: 41, xp: 70, in: [['leather', 3], ['hawk_talon', 1]], out: ['hawking_glove', 1], tool: 'needle', verb: 'stitch' });
   R({ id: 'hunt_pit_stakes', station: 'trapbench', skill: 'hunter', lvl: 50, xp: 80, in: [['maple_logs', 2], ['steel_bar', 1]], out: ['pit_stakes', 1], tool: 'knife', verb: 'sharpen' });
   R({ id: 'hunt_glow_jar', station: 'trapbench', skill: 'hunter', lvl: 76, xp: 70, in: [['specimen_jar', 1], ['glowcap', 1]], out: ['glow_jar', 1], ticks: 3, verb: 'seal' });
   R({ id: 'hunt_eel_pot', station: 'trapbench', skill: 'hunter', lvl: 88, xp: 110, in: [['willow_basket', 1], ['moonsilver_bar', 1], ['rope', 2]], out: ['eel_pot', 1], verb: 'make' });
   if (typeof LIGHTS !== 'undefined') LIGHTS.push('firefly_lantern');
-  X('hunter', 5, 'Bug netting: swing a bug net at moths and fireflies');
-  X('hunter', 43, 'Hawking: catch hawks on the glove with a lure (SC)');
 
   // ======================================================================================== SLAYER
   // monsters (definitions only, region tagged). Each has a quirk that needs another skill or a bit of thought.
@@ -288,7 +286,7 @@ const ADVENTURE = {};
         T('heart_of_deep', 'the Heart of the Deep', ['heart_of_deep'], 120, 95, [1, 3]), 'rime_troll', 'smoke_drake'] },
   };
   for (const id of ['bog_leech', 'grave_moth', 'cave_lurker', 'barrow_ghoul', 'fenlurker', 'saltcliff_harpy', 'ash_wraith', 'rust_horror', 'smoke_drake', 'cinder_hound', 'frost_hag', 'rime_troll', 'glassback', 'crystal_stalker', 'tide_horror', 'deepscale_serpent', 'drowned_knight', 'drowned_king', 'heart_of_deep'])
-    X('slayer', MOBS[id].slayer, `${MOBS[id].name}${MOBS[id].boss ? ' (boss)' : 's'} (${MOBS[id].region})`);
+    X('slayer', MOBS[id].slayer, `${MOBS[id].boss ? MOBS[id].name + ', a boss' : plural(MOBS[id].name)} (${MOBS[id].region})`);
   X('slayer', 20, 'Slayer Master Brask, Port Varrow (combat 40)');
   X('slayer', 50, 'Ashen Mother Ilse, Cinderpeak (combat 70)');
   X('slayer', 70, 'Drowned Warden Teague, the Drowned Deep (combat 100)');
@@ -331,10 +329,11 @@ const ADVENTURE = {};
   }
   D('leviathan_bone', 'Leviathan bone', ['big_bones', '#e8e0d0'], 3000, 'A vertebra the size of a cartwheel. Builders make the grandest arches of it; priests say it is the holiest of bones.');
   // sea routes, charting coasts, and the work out at sea
-  ADVENTURE.seaRoutes = [[30, 'SC', 'Saltcliff Coast & Port Varrow', 'cutter'], [45, 'CP', 'Cinderpeak', 'sloop'], [55, 'FM', 'the Frostmere', 'brig'], [70, 'SW', 'Starfall Waste', 'galleon'], [80, 'DD', 'the Drowned Deep (and Diving 70)', 'deepship']];
-  for (const [l, , n, b] of ADVENTURE.seaRoutes) X('sailing', l, `Sea route to ${n} (needs a ${b} or better)`);
+  ADVENTURE.seaRoutes = [[30, 'SC', 'Saltcliff Coast & Port Varrow', 'cutter'], [45, 'CP', 'Cinderpeak', 'sloop'], [55, 'FM', 'the Frostmere', 'brig'], [70, 'SW', 'Starfall Waste', 'galleon'], [80, 'DD', 'the Drowned Deep', 'deepship']];
+  // (the Drowned Deep line says 'deep-hulled ship', not the boat's name, so the guide still shows the Deepship line at 80)
+  for (const [l, r, n, b] of ADVENTURE.seaRoutes) X('sailing', l, r === 'DD' ? `Sea route to ${n}: needs a deep-hulled ship and Diving 70` : `Sea route to ${n} (needs a ${b} or better)`);
   ADVENTURE.seaCharts = { SR: [15, 6], SC: [32, 8], CP: [47, 7], FM: [57, 8], SW: [72, 7], DD: [82, 9] };
-  for (const r in ADVENTURE.seaCharts) X('sailing', ADVENTURE.seaCharts[r][0], `Chart the ${r} coast (${ADVENTURE.seaCharts[r][1]} sea marks; a full coast gives a coastal map that halves sailing time there)`);
+  for (const r in ADVENTURE.seaCharts) { const c = ADVENTURE.seaCharts[r], n = REGION_NAME[r].replace(/ coast$/, ''); X('sailing', c[0], r === 'SR' ? `Chart the ${n} coast: find its ${c[1]} sea marks for a coastal map that halves sailing time there` : `Chart the ${n} coast`); }
   ADVENTURE.seaWork = [
     [8, 'Ferrying passengers between the Southreach coves (pay and a tip, more if you play them a shanty)'],
     [50, 'Sea fishing: trawl from your boat with a drift net for deep-water fish'],
@@ -379,13 +378,13 @@ const ADVENTURE = {};
     deep_chest: [['coins', 500, 1500, 40], ['drowned_coin', 10, 25, 25], ['black_pearl', 1, 1, 10], ['aetherite_bar', 1, 1, 8], ['uncut_heartgem', 1, 1, 2], ['frost_pearl', 1, 1, 10], ['drowned_signet', 1, 1, .3]],
   });
   X('diving', 20, 'Dive with a lantern: lit dives turn up more chests');
-  X('diving', 40, 'Twice as long under water with an otter-pelt hood (Leatherworking)');
 
   // ======================================================================================== SPELUNKING
   // cave systems for the mainland: their own table, as the old CAVES are laid out by the world builder
   ADVENTURE.caves = {
     smugglers: { name: "Smugglers' Hole", region: 'SR', obs: [['Sea-cave crawl', 5, 10], ['Barrel-stack climb', 7, 12], ['Tide-pool wade', 9, 14]], lap: 40, twist: 'a smuggler\'s stash appears somewhere new each loop' },
     sinkholes: { name: 'Mistfen sinkholes', region: 'SR', dark: 1, obs: [['Root ladder', 12, 18], ['Mud slide', 15, 20], ['Peat-cut squeeze', 17, 24]], lap: 60, twist: 'bog gas: an open flame here goes off with a bang; take a glass-shielded lantern' },
+    workings: { name: 'Larkford old workings', region: 'SR', dark: 1, obs: [['Collapsed adit', 28, 30], ['Ladder shaft', 32, 36], ['Flooded gallery', 36, 42]], lap: 100, twist: 'an abandoned mine: rotten props give way under a heavy pack, so carry less and the shaft holds' },
     seacaves: { name: 'Saltcliff sea caves', region: 'SC', dark: 1, obs: [['Blowhole climb', 50, 56], ['Tide-flooded passage', 53, 62], ['Gull-ledge traverse', 57, 64]], lap: 160, twist: 'the tide fills them twice a day: get out in time or swim for it (Diving)' },
     lavatubes: { name: 'Cinderpeak lava tubes', region: 'CP', dark: 0, obs: [['Crust crawl', 60, 70], ['Lava-fall ledge', 63, 76], ['Glass-floor run', 67, 80]], lap: 210, twist: 'lit by the lava itself, but hot: carry frost candles, or you lose 1 hp every few steps' },
     icecaves: { name: 'Frostmere ice caves', region: 'FM', dark: 1, obs: [['Ice chimney', 70, 84], ['Frozen sump', 73, 90], ['Icicle gallery', 77, 94]], lap: 260, twist: 'a candle melts the walls: use a cold light (fireflies, glow gland) or the roof drips and drops icicles' },
@@ -395,6 +394,7 @@ const ADVENTURE = {};
   for (const k in ADVENTURE.caves) { const c = ADVENTURE.caves[k]; X('spelunking', c.obs[0][1], `${c.name} (${c.region})`); c.obs.slice(1).forEach(([n, l]) => X('spelunking', l, `${c.name}: ${n.toLowerCase()}`)); }
   if (NODES.cavecrystal) Object.assign(NODES.cavecrystal.kinds, {
     dripstone: { name: 'Dripstone', lvl: 3, xp: 8, base: .5, deplete: .2, respawn: 50, region: 'SR', desc: 'Cave stone grown drop by drop.', loot: [['limestone', 1, 1, 80], ['cave_pearl', 1, 1, 20]] },
+    flowstone: { name: 'Flowstone', lvl: 33, xp: 30, base: .4, deplete: .2, respawn: 90, region: 'SR', desc: 'Stone poured down the wall like frozen wax, with old ore seams showing through.', loot: [['limestone', 1, 1, 55], ['iron_ore', 1, 1, 25], ['cave_pearl', 1, 1, 15], ['uncut_sapphire', 1, 1, 5]] },
     seageode: { name: 'Sea-cave geode', lvl: 50, xp: 48, base: .34, deplete: .2, respawn: 120, region: 'SC', desc: 'A hollow rock, lined with blue crystal.', loot: [['crystal_shard', 1, 2, 60], ['cave_pearl', 1, 2, 30], ['uncut_sapphire', 1, 1, 10]] },
     lavaglass: { name: 'Lava glass', lvl: 60, xp: 58, base: .32, deplete: .2, respawn: 130, region: 'CP', desc: 'Black glass where lava cooled too fast.', loot: [['lava_glass', 1, 1, 80], ['uncut_firegarnet', 1, 1, 6], ['emberite_ore', 1, 1, 14]] },
     rimecrystal: { name: 'Rime crystal', lvl: 70, xp: 68, base: .3, deplete: .2, respawn: 140, region: 'FM', desc: 'Crystals of ice that never melt.', loot: [['rime_crystal', 1, 1, 80], ['frost_pearl', 1, 1, 5], ['tidesteel_ore', 1, 1, 15]] },
@@ -406,6 +406,7 @@ const ADVENTURE = {};
   D('rime_crystal', 'Rime crystal', ['gem', '#bfe8ff', 1], 200, 'A crystal of ice that never melts. Keeps food fresh in a larder, and a brew cold in a cask.');
   D('heartroot_stone', 'Heartroot stone', ['stone', '#5ad0e8'], 600, 'It beats. Slowly. Builders set it in a hearth that never goes out.');
   X('spelunking', 3, 'Chip dripstone for limestone and cave pearls (SR)');
+  X('spelunking', 33, 'Chip flowstone for limestone, iron ore and the odd sapphire (SR)');
   for (const [k, l] of [['seageode', 50], ['lavaglass', 60], ['rimecrystal', 70], ['stargeode', 80], ['heartroot', 90]]) X('spelunking', l + 2, `Chip ${NODES.cavecrystal ? NODES.cavecrystal.kinds[k].name.toLowerCase() : k}`);
   D('caving_helmet', "Caver's helmet", ['helm', '#c8a040'], 800, 'A leather helmet with a candle-lantern on the brow. Hands free for climbing, and it counts as a light.', { equip: { slot: 'head', def: 3, req: { spelunking: 25 } }, col: '#c8a040', light: 1 });
   R({ id: 'spel_caving_helmet', station: 'workbench', skill: 'spelunking', lvl: 25, xp: 80, in: [['leather_cowl', 1], ['candle_lantern', 1], ['bronze_wire', 1]], out: ['caving_helmet', 1], ticks: 4, verb: 'fit' });
@@ -459,7 +460,7 @@ const ADVENTURE = {};
     .forEach(([k, id, n, perk]) => {
       D(id, n, ['trinket', DIGS[k].col], 500 + DIGS[k].lvl * 50, `Given for completing the ${DIGS[k].name.toLowerCase()} collection. ${perk}`, { equip: { slot: 'trinket', def: 1 }, perk });
       ADVENTURE.collections[k].reward = id;
-      X('archaeology', DIGS[k].lvl, `${DIGS[k].name} collection (${DIGS[k].region}): ${n.toLowerCase()}`);
+      X('archaeology', DIGS[k].lvl, `${DIGS[k].name}: collection reward, ${/^Heart of/.test(n) ? 'the ' + n : an(nameCase(n))} (${DIGS[k].region})`); // the guide's one line for the site
     });
   D('dig_brush', "Archaeologist's brush kit", ['chisel', '#c8a860'], 300, 'Soft brushes and fine picks. Cleaning a find with it gives more xp, and a fragile find never breaks.');
   R({ id: 'arch_dig_brush', station: 'workbench', skill: 'archaeology', lvl: 35, xp: 60, in: [['plank', 1], ['badger_fur', 1], ['steel_bar', 1]], out: ['dig_brush', 1], ticks: 4, verb: 'make' });
@@ -491,7 +492,7 @@ const ADVENTURE = {};
   D('bond_bell', 'Bond bell', ['trinket', '#c9a23a'], 1500, 'A little bell on a ribbon. Ring it and your companion comes to you from anywhere, even from the kennel.', { equip: { slot: 'trinket', def: 0, req: { beastcraft: 30 } } });
   R({ id: 'beast_treat', station: 'range', skill: 'beastcraft', lvl: 12, xp: 15, in: [['barley', 1], ['honeycomb', 1], ['raw_beef', 1]], out: ['beast_treat', 3], ticks: 3, verb: 'bake' });
   R({ id: 'beast_bond_bell', station: 'anvil', skill: 'beastcraft', lvl: 30, xp: 90, in: [['gold_bar', 1], ['silk_cloth', 1]], out: ['bond_bell', 1], ticks: 4, verb: 'cast' });
-  X('beastcraft', 25, 'Two companions in the kennel can be trained to swap in with a whistle');
+  X('beastcraft', 25, 'Keep two companions and swap them with a whistle');
 
   // ======================================================================================== PERFORMANCE
   // more instruments, put together at a luthier's bench (Performance) from other skills' work
@@ -525,11 +526,11 @@ const ADVENTURE = {};
   ADVENTURE.songs = [
     [3, 'Hearth song', 'fires you sit by burn twice as long'], [12, 'Rowing shanty', 'your boat sails a little faster while you play'],
     [26, 'Harvest reel', 'patches you play beside grow a touch quicker'], [35, 'Lullaby', 'a companion that hears it is fed as if you had fed it'],
-    [48, 'Mist-calling', 'fog rolls in for a while (thieves love fog)'], [58, 'Anvil song', 'smithing in time with it gives a little more xp'],
-    [68, 'Ember chant', 'hot places (Cinderpeak) hurt you less'], [78, 'Star hymn', 'the night sky clears for Astronomy'],
-    [88, 'Tide song', 'you hold your breath longer under water'], [95, 'Song of Waking', 'the capstone: the drowned dead lay down their arms while it plays'],
+    [48, 'Mist-calling', 'fog rolls in for a while, and thieves love fog'], [58, 'Anvil song', 'smithing in time with it gives a little more xp'],
+    [68, 'Ember chant', 'hot places like Cinderpeak hurt you less'], [78, 'Star hymn', 'the night sky clears for Astronomy'],
+    [88, 'Tide song', 'you hold your breath longer under water'], [95, 'Song of Waking', 'the drowned dead lay down their arms while it plays (the capstone)'],
   ];
-  for (const [l, n, e] of ADVENTURE.songs) X('performance', l, `Song: ${n} (${e})`);
+  for (const [l, n, e] of ADVENTURE.songs) X('performance', l, `${n}: ${e}`);
   X('performance', 50, "The Bards' College in Port Varrow, and the bigger crowds of the port");
   X('performance', 60, 'Write a song of your own: a crowd remembers it and tips more next time');
 

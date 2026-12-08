@@ -99,9 +99,12 @@ function harvestTick(a) {
 // Mix them anywhere from your inventory, or at the mixing bench in the herb garden.
 def('pestle', 'Pestle and mortar', ['pestle'], 4, { desc: 'For grinding herbs. You need one to mix potions.' });
 def('vial', 'Vial of water', ['vial', '#9ad0f0'], 3, { desc: 'A glass vial of clean water. Every potion starts with one of these.' });
+// level 1 is grinding, not potions: a wild herb ground to paste is the first thing an apothecary learns
+def('herb_paste', 'Herb paste', ['dust', '#6a9a48'], 6, { desc: 'A wild herb ground to a green paste. It keeps until a potion needs it: berries and paste in a vial make a mending draught.' });
+RECIPES.push({ id: 'grind_herb', station: 'mix', skill: 'herblore', lvl: 1, xp: 5, in: [['wild_herb', 1]], out: ['herb_paste', 1], ticks: 2, tool: 'pestle', verb: 'grind' });
 // id, name, colour, herblore level, xp, herb, second ingredient, what it does
 const POTIONS = [
-  ['mend_draught', 'Mending draught', '#e04848', 1, 25, 'wild_herb', 'berries', { heal: 7 }],
+  ['mend_draught', 'Mending draught', '#e04848', 15, 45, 'herb_paste', 'berries', { heal: 7 }],
   ['keen_tonic', 'Keen tonic', '#4aa8e0', 5, 37.5, 'wild_herb', 'wild_mushroom', { boost: ['attack'], b: 3, p: .1 }],
   ['ox_tonic', 'Ox tonic', '#d08a3a', 12, 50, 'wild_herb', 'hazelnuts', { boost: ['strength'], b: 3, p: .1 }],
   ['bark_tonic', 'Barkskin tonic', '#6a9a48', 20, 62.5, 'moonleaf', 'crab_apple', { boost: ['defence'], b: 3, p: .1 }],
@@ -122,6 +125,7 @@ function drink(i) {
   P.inv[i] = null; P.eatAt = G.tick + 3; P.atkCd = Math.max(P.atkCd, 2);
   const did = [];
   if (d.heal) { P.hp = Math.min(maxHp(), P.hp + d.heal); did.push('It heals some health.'); }
+  if (d.energy) { P.energy = Math.min(100, (P.energy || 0) + d.energy); did.push('Your legs feel fresh again.'); }
   if (d.pray) { P.pp = Math.min(lvl('prayer'), P.pp + d.pray + Math.floor(lvl('prayer') * d.pp)); did.push('Your prayer points are restored.'); }
   if (d.boost) { for (const sk of d.boost) P.boost[sk] = Math.max(P.boost[sk] || 0, d.b + Math.floor(lvl(sk) * d.p)); did.push(`You feel your ${d.boost.map(s => SKILL_NAME[s]).join(', ')} rise.`); }
   msg(`You drink the ${it.name.toLowerCase()}. ${did.join(' ')}`); Sfx.play('eat'); fx(P.x, P.y, 'level', 8, it.icon[1]); UI.dirty = true;
@@ -236,7 +240,7 @@ function castAt(m, sp, o = {}) {
     if (!hasRunes(sp)) { msg(`You do not have the runes to cast ${sp.name}.`); P.goal = null; return; }
     useRunes(sp);
   }
-  const b = bonuses(), L = Math.floor(boosted('magic'));
+  const b = bonuses(), L = Math.floor(boosted('magic') * pray('mag'));
   const xm = xMult(m), aRoll = (L + 8) * (b.mag + 64) * xm * (o.acc || 1), dRoll = (m.def.def + 9) * 64, hit = Math.random() < hitChance(aRoll, dRoll);
   let dmg = hit ? Math.floor(Math.random() * (Math.floor(sp.max * xm * (o.mul || 1)) + 1)) : 0;
   if (o.scale && dmg) dmg = sround(dmg * o.scale);
@@ -298,15 +302,16 @@ SHOPS.general.stock.push('vial', 'trowel');
 LESSONS.push(
   ['magic', 'mage', 'Practice Yard, west of the village', 'Cast Gale Spark at a warding post (pick it on the Magic tab).'],
   ['agility', 'runner', 'Pondside Course, west of the chapel', 'Run one whole lap of the course, starting at the balance log.'],
-  ['herblore', 'apothecary', 'Herb garden, beside the chapel', 'Mix a mending draught.'],
+  ['herblore', 'apothecary', 'Herb garden, beside the chapel', 'Grind a wild herb into herb paste.'],
   ['farming', 'gardener', 'The allotments, inside the farm off the main road', 'Plant a seed in a garden patch, then harvest what grows.'],
 );
 TEACH.magic = [['Magic is a third way to fight, and a handful of useful tricks besides. Every spell burns runes: each Gale Spark costs one gale rune and one spirit rune.', 'Open the Magic tab and pick Gale Spark. From then on, attacking casts it instead of swinging your weapon. Pick it again to go back to your weapon.', 'Try it on the warding posts here. They swallow spells harmlessly.', 'A staff helps your aim, and an elemental staff gives you its rune for free. I sell a plain oak staff and the runes you need here; the elemental staves are mainland work. Later on you will learn spells that weaken a foe, and handy ones too, like a little light to follow you about. Magic never carries you anywhere, though: prayers that take you home belong to Brother Oswin and his chapel.'], [['gale_rune', 30], ['spirit_rune', 30]]];
 TEACH.agility = [['This is the Pondside Course. Walk the log, climb the net, swing over the pond, hop the wall, walk the last log, and you are back where you started.', 'Start at the balance log just north of here: tap it and pick Walk-across. Then the next obstacle, and the next, in order.', 'Run me one whole lap and you have the way of it. Out in the world every obstacle gives you xp, and a lap done in order gives a bonus on top.', 'Better Agility makes you quicker on your feet, and opens harder courses with better rewards.'], []];
-TEACH.herblore = [['A potion needs three things: a vial of water, a herb, and one more ingredient to give it its strength. And a pestle and mortar to grind them. Here is all you need for a mending draught.',
-  'Tap my mixing bench and pick Mix, or mix anywhere you like: tap a herb or a vial in your pack and choose Mix. A wild herb and a handful of berries make a mending draught. Bring it to me when it is done.',
+TEACH.herblore = [['Before any potion comes the grinding. A herb has to be worked to a paste before it gives up anything at all. Here is a pestle and mortar and a wild herb.',
+  'Tap my mixing bench and pick Mix, or work anywhere you like: tap the herb in your pack and choose Mix, then Grind. Bring me the paste when it is done.',
+  'Potions come with practice. A keen tonic for your aim is the first you will manage, and a mending draught, paste and berries in a vial, takes a good deal more skill.',
   'To use a potion, tap it in your pack and pick Drink. Mending draughts heal. Tonics lift a skill for a while and then wear off: some your fighting, some your trades, like a steady hand for cutting gems.',
-  'Wild herbs grow out on the mainland, and a good farmer there can grow them from herb seeds. Moonleaf and bloodthistle make the stronger potions.'], [['pestle', 1], ['vial', 1], ['wild_herb', 1], ['berries', 1]]];
+  'Wild herbs grow out on the mainland, and a good farmer there can grow them from herb seeds. Moonleaf and bloodthistle make the stronger potions.'], [['pestle', 1], ['wild_herb', 1]]];
 TEACH.farming = [['Bramble seeds grow in any patch here. The other seeds you find want more Farming than the island can teach you. Here is a trowel and a few bramble seeds to start you off.',
   'Tap one of these patches and pick Plant. It grows on its own, even while you are away from the game. Tap it again to see how it is coming along.',
   'Here on the island my patches grow quick, a minute or so. Out on the mainland a crop takes real time: ten minutes for brambles, an hour for the best of them. When it is ripe, tap it and pick Harvest. You get a good handful, and now and then a seed back.',
@@ -319,7 +324,7 @@ Object.assign(NPCS, {
   runner: { name: 'Coach Pell', opts: ['Learn', 'Talk-to'], desc: 'She has never once been seen sitting down.',
     act: [() => teach('runner'), () => UI.talk('Coach Pell', ['Again! From the top! The log, the net, the rope, the wall, the log.', `You have run ${P.flags.laps || 0} lap${P.flags.laps === 1 ? '' : 's'} so far. Keep at it!`])] },
   apothecary: { name: 'Apothecary Sorrel', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'Smells of mint, and of something stronger underneath.',
-    act: [() => teach('apothecary'), () => UI.openShop('apothecary'), () => UI.talk('Apothecary Sorrel', ['Vials, pestles, and the rarer herbs. Bring me a steady hand and I will make an apothecary of you yet.', 'The herbs in my garden here are for my own brews. Buy what you need from me. On the mainland you can grow your own from herb seeds.', 'Every potion is the same three things: water, a herb, and something to wake it up. Berries for mending, a mushroom for a keen eye, hazelnuts for strength.', 'A tonic will not last. Your skill creeps back down, a level a minute, so drink it just before you need it.'])] },
+    act: [() => teach('apothecary'), () => UI.openShop('apothecary'), () => UI.talk('Apothecary Sorrel', ['Vials, pestles, and the rarer herbs. Bring me a steady hand and I will make an apothecary of you yet.', 'The herbs in my garden here are for my own brews. Buy what you need from me. On the mainland you can grow your own from herb seeds.', 'Every potion is the same three things: water, a herb, and something to wake it up. A mushroom for a keen eye, hazelnuts for strength, and paste and berries for mending, once you are good enough.', 'A tonic will not last. Your skill creeps back down, a level a minute, so drink it just before you need it.'])] },
   gardener: { name: 'Gardener Tamsin', opts: ['Learn', 'Trade', 'Talk-to'], desc: 'There is soil under every one of her fingernails.',
     act: [() => teach('gardener'), () => UI.openShop('seeds'), () => UI.talk('Gardener Tamsin', ['These patches are free for anyone who will tend them. Plant, wait, harvest. That is all there is to it.', 'Seeds turn up when you forage. I sell the commoner ones, and a trowel if you need one.', 'A patch gives you a few pickings and then it is bare. Dig it over and plant again.', 'Bramble seeds are what this soil is good for. Herbs, hazel and the rest want a better farmer, and better ground on the mainland.'])] },
 });

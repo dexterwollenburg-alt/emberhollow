@@ -124,7 +124,6 @@
   // silver and gold are 'locked' on the island, so the Mining guide skips them: list them here
   XU('mining', 20, 'Silver rock (mainland)'); XU('mining', 40, 'Gold rock (mainland)');
   XU('mining', 30, 'Coal seams show a second layer: 1 in 10 swings gives two coal');
-  XU('mining', 45, 'Prospect a rock (look-at) to see how many swings it has left');
   XU('mining', 60, "Miners' Hall in Port Varrow");
   XU('mining', 99, 'Mining mastery cloak');
   // an ember heart smelts five bars with no coal (and no rock salt for tidesteel: the heart boils its own brine)
@@ -164,7 +163,7 @@
   XU('smithing', 88, 'The Starforge in Starfall Waste: smith two bars at once');
   XU('smithing', 99, 'Smithing mastery cloak');
 
-  // masterwork tools (Smithing 60+): a finished tool reworked with a fine handle. 10% faster, and a 1 in 20 chance of a second log or ore
+  // masterwork tools (Smithing 60+): a finished tool reworked with a fine handle; you can use one 5 levels after the plain tool. 10% faster, and a 1 in 20 chance of a second log or ore
   TOOL_MULT[3.5] = TOOL_MULT[3] * 1.1;
   [['moonsilver', 3, 60, 'maple_plank'], ['emberite', 4, 70, 'maple_plank'], ['tidesteel', 5, 80, 'maple_plank'], ['starmetal', 6, 90, 'maple_plank'], ['aetherite', 7, 98, 'maple_plank']]
     .forEach(([m, i, l, plank]) => {
@@ -172,7 +171,7 @@
       ['axe', 'pickaxe'].forEach(k => {
         const id = 'masterwork_' + m + '_' + k;
         def(id, 'Masterwork ' + t.name.toLowerCase() + ' ' + (k === 'axe' ? 'axe' : 'pickaxe'), [k, t.col], ITEMS[m + '_' + k].value * 1.8,
-          { col: t.col, tool: { type: k, tier, req: t.lvl }, luck: .05, desc: 'Balanced and engraved by a master smith. It works a little faster, and now and then gives a second ' + (k === 'axe' ? 'log' : 'ore') + '.' });
+          { col: t.col, tool: { type: k, tier, req: t.lvl + 5 }, luck: .05, desc: 'Balanced and engraved by a master smith. It works a little faster, and now and then gives a second ' + (k === 'axe' ? 'log' : 'ore') + '.' });
         ANV(id, l, 2 * t.sxp + 40, [[m + '_' + k, 1], [m + '_bar', 1], [plank, 1]]);
       });
     });
@@ -275,6 +274,7 @@
   // ---------- Attack, Strength, Defence, Hitpoints: the things that are not items ----------
   XU('attack', 45, 'Port Varrow duelling ring (mainland)');
   XU('attack', 99, 'Attack mastery cloak');
+  XU('strength', 1, 'Bronze weapons hit harder as you grow stronger');
   XU('strength', 10, 'Shove aside the fallen trunk on the Southreach road (shortcut)');
   XU('strength', 30, 'Lift the Highland Quarry boulders (shortcut)');
   XU('strength', 50, 'Stone-mace weapons (granite maul)');

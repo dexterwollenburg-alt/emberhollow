@@ -68,7 +68,10 @@ const recipes = (station, skill, verb, tool, list) => list.forEach(([out, l, xp,
 const item = (id, name, icon, v, desc, extra) => def(id, name, icon, v, Object.assign({ desc }, extra));
 // the light you carry into the dark: a lantern, or a candle (which may burn down)
 const LIGHTS = ['lantern', 'glow_candle', 'storm_candle', 'beeswax_candle', 'tallow_candle'];
-const lightHeld = () => LIGHTS.find(owns);
+// XLIGHT: other things that light your way and are not carried candles (a caver's helmet, a glow; js/fill_hooks.js).
+// They return an item id, or 'glow' for a light with no item.
+const XLIGHT = [];
+const lightHeld = () => LIGHTS.find(owns) || XLIGHT.reduce((a, f) => a || f(), null);
 
 // ============================== GLASSBLOWING ==============================
 // Dig sand on the dunes and gather seaweed on the shore. Burn the weed to soda ash, melt both into glass at
@@ -298,7 +301,7 @@ gatherNode('divespot', { skill: 'diving', verb: 'Dive', start: 'You take a deep 
   can: (o, K) => { if (K.helmet && P.equip.head !== 'diving_helmet') { msg('It is too deep to dive here without a diving helmet. A tinker can make you one.'); return false; } return true; },
   // breath: every few tries you must come up for air (a helmet triples how long you can stay down)
   tick: (a) => { if (a.up > 0) { a.up--; if (!a.up) msg('You dive down again.', 'dim'); return false; }
-    if ((G.tick - a.start) % ((P.equip.head === 'diving_helmet' ? 36 : 12) + 2 * Math.floor(lvl('agility') / 10)) === 11) { a.up = 3; msg('You come up for a breath of air.', 'dim'); fx(a.obj.x, a.obj.y, 'water', 12); return false; } } });
+    if ((G.tick - a.start) % Math.round(((P.equip.head === 'diving_helmet' ? 36 : 12) + 2 * Math.floor(lvl('agility') / 10)) * (self.breathMult ? breathMult() : 1)) === 11) { a.up = 3; msg('You come up for a breath of air.', 'dim'); fx(a.obj.x, a.obj.y, 'water', 12); return false; } } });
 // the Diving lesson ends when you open an oyster; the first one you bring up says how
 LESSON_GATE.diving = () => !!P.flags.oysterOpened;
 { const ax = addXp; addXp = function (skill, amt) { const r = ax(skill, amt); if (skill === 'diving' && P.lessons.diving === 1 && owns('oyster') && !P.flags.oysterHint) { P.flags.oysterHint = 1; setTimeout(() => questMsg('Diving lesson: you have an oyster. Tap it in your pack and pick Open.'), 0); } return r; }; }
@@ -352,7 +355,7 @@ XACT.cave = a => {
   addXp('spelunking', ob.xp); addXp('agility', ob.xp * .3); Sfx.play('get'); maybeMote('spelunking', ob.xp);
   // candles burn down in the deep places; lanterns and glowcap candles last
   const lt = ob.c.dark && lightHeld();
-  if (lt && lt !== 'lantern' && lt !== 'glow_candle' && !ITEMS[lt].lasts && Math.random() < .12) { removeItem(lt); msg(`Your ${ITEMS[lt].name.toLowerCase()} gutters out. ${lightHeld() ? 'You light another.' : 'You will need another light to go deeper.'}`); }
+  if (lt && lt !== 'lantern' && lt !== 'glow_candle' && ITEMS[lt] && !ITEMS[lt].lasts && !ITEMS[lt].light && Math.random() < .12) { removeItem(lt); msg(`Your ${ITEMS[lt].name.toLowerCase()} gutters out. ${lightHeld() ? 'You light another.' : 'You will need another light to go deeper.'}`); }
   const lap = (P.flags.caveLap && P.flags.caveLap.c === ob.cid) ? P.flags.caveLap : { c: ob.cid, n: 0 };
   lap.n = ob.i === lap.n ? lap.n + 1 : ob.i === 0 ? 1 : 0;
   if (lap.n >= ob.c.obs.length) { lap.n = 0; P.flags.caveLoop = 1; addXp('spelunking', ob.c.lap); fx(P.x, P.y, 'level', 16); Sfx.play('chime'); msg(`You finish a loop of the ${ob.c.name}! Bonus xp.`, 'quest'); }
@@ -763,7 +766,7 @@ Object.assign(OBJ_NAME, { glassworks: 'Glassworks', haypile: 'Hay', gravestone: 
   const tips = UI.skillTips;
   UI.skillTips = function (s) {
     const L = lvl(s), nx = UI.nx(L);
-    const rec = st => RECIPES.filter(r => r.station === st).map(r => [r.lvl, ITEMS[r.out[0]].name.toLowerCase()]);
+    const rec = st => RECIPES.filter(r => r.station === st && r.skill === s).map(r => [r.lvl, ITEMS[r.out[0]].name.toLowerCase()]);
     switch (s) {
       case 'glassblowing': return 'Dig sand and gather seaweed on the dunes, make glass at the glassworks furnace and blow it at the bench. ' + nx(rec('glassbench'));
       case 'masonry': return 'Quarry stone in the Highland Quarry and dress it at the mason\'s bench with a chisel. Mine clay in the island mine, soften it with a pail of water from a well, and shape it into pots, bowls and pie dishes for the kitchen. ' + nx([...STONES.map(s => [s[2], s[1].toLowerCase()]), ...rec('masonbench')]);
@@ -772,9 +775,9 @@ Object.assign(OBJ_NAME, { glassworks: 'Glassworks', haypile: 'Hay', gravestone: 
       case 'tinkering': return 'Rummage the scrap heaps and build clockwork at the tinker\'s bench in Larkford. ' + nx(rec('tinkerbench'));
       case 'scribing': return 'Press reed paper, make ink from inkcaps, and write scrolls at a scribe\'s desk. Read a teleport scroll to travel. ' + nx(rec('scribedesk'));
       case 'candlemaking': return 'Render tallow and wax and dip candles at the Larkford chandlery. Candles light the caves. ' + nx(rec('dipvat'));
-      case 'diving': return 'Dive from the lagoon pier past the Glassworks. ' + nx(Object.values(DIVES).map(d => [d.lvl, d.name.toLowerCase() + (d.helmet ? ' (with a diving helmet)' : '')]));
+      case 'diving': return 'Dive from the lagoon pier past the Glassworks. ' + nx((() => { const firstHelm = Math.min(...Object.values(DIVES).filter(d => d.helmet).map(d => d.lvl)); return Object.values(DIVES).map(d => [d.lvl, nameCase(d.name) + (d.helmet && d.lvl === firstHelm ? ' (from here on, sites need a diving helmet)' : '')]); })());
       case 'spelunking': return 'Squeeze, climb and wade through the caves under the Highland Quarry. The lower and deep passages need a light. ' + nx(Object.values(CAVES).map(c => [c.lvl, c.name.toLowerCase()]));
-      case 'mycology': return 'Pick mushrooms in the Mistfen and grow them from spores in Thistle\'s beds. ' + nx(FUNGI.map(f => [f[2], f[1].toLowerCase() + 's']));
+      case 'mycology': return 'Pick mushrooms in the Mistfen and grow them from spores in Thistle\'s beds. ' + nx(FUNGI.map(f => [f[2], plural(nameCase(f[1]))]));
       case 'astronomy': return `Observe the night sky from the telescopes on Star Hill. ${Object.keys(stars()).length} of ${STARS.length} constellations charted. ` + nx(STARS.map(s => [s[2], s[1]]));
       case 'performance': return 'Play at the bandstand in Larkford square for xp and tips. ' + nx(INSTR.map(i => [i[2], 'the ' + i[1].toLowerCase()]));
       case 'warding': return 'Draw wards at the warden\'s table and banish the lights in the Hollows. ' + nx(Object.values(WISPS).map(w => [w[0], w[3].toLowerCase() + 's']));

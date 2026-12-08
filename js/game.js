@@ -715,7 +715,8 @@ const BURNABLE = new Set([World.T.GRASS, World.T.FLOWER, World.T.PATH, World.T.S
 const canBurn = (x, y) => BURNABLE.has(World.get(x, y)) && !World.obj(x, y);
 // a tinderbox, or anything else that strikes a fire (flint and pyrite strikers)
 const FIRE_STARTERS = ['tinderbox', 'flint_striker', 'pyrite_striker'];
-const hasFireStarter = () => FIRE_STARTERS.some(id => ITEMS[id] && invCount(id));
+// (P.kindle: the Kindle spell is lighting it, js/fill_hooks.js)
+const hasFireStarter = () => !!P.kindle || FIRE_STARTERS.some(id => ITEMS[id] && invCount(id));
 function lightFire(id) {
   const [need] = FIRE_LOGS[id];
   if (!hasFireStarter()) { msg('You need a tinderbox to light a fire.'); return; }

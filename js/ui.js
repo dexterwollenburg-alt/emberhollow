@@ -448,7 +448,7 @@ const UI = {
       grid.appendChild(d);
     });
     p.appendChild(grid);
-    if (this.castItem && !this.mode) { const c = el('div', 'hint cast', `<b>${TRANS_BY[this.castItem].name}:</b> tap an item to turn it into coins. <u>Cancel</u>`); c.onclick = () => { this.castItem = null; this.dirty = true; }; p.appendChild(c); }
+    if (this.castItem && !this.mode) { const ct = TRANS_BY[this.castItem], cs = !ct && SPELL_BY[this.castItem]; const c = el('div', 'hint cast', ct ? `<b>${ct.name}:</b> tap an item to turn it into coins. <u>Cancel</u>` : `<b>${cs.name}:</b> tap ${cs.kind === 'enchant' ? 'a piece of ' + cs.effect.gem + ' jewellery' : cs.id === 'forgeheart' ? 'an ore' : 'a glass orb'} in your bag. <u>Cancel</u>`); c.onclick = () => { this.castItem = null; this.dirty = true; }; p.appendChild(c); }
     p.appendChild(el('div', 'hint', this.mode === 'bank' ? 'Tap an item to deposit it.' : this.mode === 'shop' ? 'Tap an item to sell it.' : `${INV_SIZE - invFree()} / ${INV_SIZE} slots used. Hold your finger on an item for more options.`));
   },
   // ----- Skills: the old three-column stone grid, each cell the skill's icon and "level / level", total level last.
@@ -488,7 +488,7 @@ const UI = {
   },
   skillTips(s) {
     const L = lvl(s), nx = UI.nx(L);
-    const rec = st => RECIPES.filter(r => (Array.isArray(st) ? st : [st]).includes(r.station)).map(r => [r.lvl, ITEMS[r.out[0]].name]);
+    const rec = st => RECIPES.filter(r => r.skill === s && (Array.isArray(st) ? st : [st]).includes(r.station)).map(r => [r.lvl, ITEMS[r.out[0]].name]);
     switch (s) {
       case 'woodcutting': return 'Chop trees for logs. Better axes chop faster. ' + nx(Object.values(TREES).map(t => [t.lvl, t.name]));
       case 'mining': return 'Mine rocks for ore. Better pickaxes mine faster. ' + nx(Object.values(ROCKS).filter(t => !t.locked).map(t => [t.lvl, t.name]));
@@ -506,7 +506,7 @@ const UI = {
       case 'fletching': return 'Tap logs in your bag and pick Fletch to carve arrow shafts, bows, crossbow stocks and javelin shafts with a knife. Add feathers to shafts, then tips smithed at an anvil, to make arrows, bolts, darts and javelins. ' + nx(rec('fletch'));
       case 'foraging': return 'Pick what grows wild: berries, mushrooms, herbs, nuts and flowers. Plants are picked clean and grow back, and now and then a seed comes away for planting. ' + nx(Object.values(FORAGE).map(f => [f.lvl, f.name]));
       case 'farming': return 'Plant seeds in garden patches with a trowel. They grow in real time, even while you are away; come back and harvest them when they are ripe. On the island everything grows ten times as fast. ' + nx(Object.values(FARM).map(f => [f.lvl, f.name.toLowerCase()]));
-      case 'herblore': return 'Mix potions from a vial of water, a herb and one more ingredient, with a pestle and mortar. Tap a herb or vial in your pack and choose Mix, or use a mixing bench. Tap a potion and pick Drink to use it. ' + nx(RECIPES.filter(r => r.station === 'mix').map(r => [r.lvl, ITEMS[r.out[0]].name]));
+      case 'herblore': return 'Mix potions from a vial of water, a herb and one more ingredient, with a pestle and mortar. Tap a herb or vial in your pack and choose Mix, or use a mixing bench. Tap a potion and pick Drink to use it. ' + nx(RECIPES.filter(r => r.station === 'mix' && r.skill === s).map(r => [r.lvl, ITEMS[r.out[0]].name]));
       case 'agility': return 'Run laps of the Pondside Course, west of the chapel. Every obstacle gives xp, and a full lap in order gives a bonus. Higher Agility makes you quicker on your feet.';
       case 'magic': return 'Cast spells with runes. Pick a combat spell on the Magic tab and attacking casts it. A staff improves your aim. ' + nx(SPELLS.map(x => [x.lvl, x.name]));
       case 'thieving': return 'Steal from the market stalls in the square, or pick the pockets of villagers, farmers and guards. Get caught and you will be stunned and hurt. ' + nx([...Object.values(STALLS).map(t => [t.lvl, t.name]), ...Object.entries(POCKETS).map(([k, t]) => [t.lvl, 'pickpocketing ' + NPCS[k].name.toLowerCase() + 's'])]);
@@ -569,8 +569,8 @@ const UI = {
     const info = (name, lv, text, on) => { this.bookInfo = { tab: 'pray', html: `<b>${name}</b> <small>Level ${lv}</small><br>${text}` }; };
     PRAYERS.forEach(pr => {
       const locked = L < pr.lvl, on = P.prayers.includes(pr.id), t = tier[pr.stat] = (tier[pr.stat] || 0) + 1;
-      const what = pr.stat === 'mend' ? 'Heals twice as fast.' : pr.stat === 'ward' ? 'Halves damage from attacks.' : `+${Math.round(pr.amt * 100)}% ${PRAYER_TEXT[pr.stat]}.`;
-      const bt = el('button', 'bk' + (on ? ' on' : '') + (locked ? ' off' : ''), `${img(ICON[pr.stat] || ['ui_prayer'])}<i>${'•'.repeat(Math.min(3, t))}</i>`);
+      const what = pr.stat === 'mend' ? 'Heals twice as fast.' : pr.stat === 'ward' ? 'Halves damage from attacks.' : pr.desc ? pr.desc + (pr.mainland ? ' <i>(Mainland only.)</i>' : '') : `+${Math.round(pr.amt * 100)}% ${PRAYER_TEXT[pr.stat]}.`;
+      const bt = el('button', 'bk' + (on ? ' on' : '') + (locked || pr.mainland ? ' off' : ''), `${img(ICON[pr.stat] || ['ui_prayer'])}<i>${'•'.repeat(Math.min(3, t))}</i>`);
       bt.style.setProperty('--pc', PRAYER_COL[pr.stat] || '#f0e6c8'); bt.title = pr.name; bt.setAttribute('aria-label', pr.name);
       bt.onclick = () => { info(pr.name, pr.lvl, what); if (locked) { msg(`You need a Prayer level of ${pr.lvl} to use ${pr.name}.`); this.dirty = true; } else togglePrayer(pr.id); };
       g.appendChild(bt);
@@ -583,6 +583,14 @@ const UI = {
       bt.onclick = () => { info(t.name, t.lvl, `${t.desc} Costs ${t.pp} points.`); pickTransmute(t); this.dirty = true; };
       g.appendChild(bt);
     });
+    // recalls: pray yourself to a town's shrine (only the island's own places are open yet)
+    (window.RECALLS || []).forEach(r => {
+      const locked = L < r.lvl, open = recallOpen(r);
+      const bt = el('button', 'bk' + (locked || !open ? ' off' : ''), `${img(['ui_prayer'])}<i>&#8962;</i>`);
+      bt.style.setProperty('--pc', '#f0e6c8'); bt.title = r.name; bt.setAttribute('aria-label', r.name);
+      bt.onclick = () => { info(r.name, r.lvl, `Carries you to ${r.to}.${r.needs ? ' Needs ' + r.needs + '.' : ''} Costs ${r.pp} points.${open ? '' : ' <i>(Mainland only.)</i>'}`); castRecall(r); this.dirty = true; };
+      g.appendChild(bt);
+    });
     p.appendChild(g);
     const bi = this.bookInfo && this.bookInfo.tab === 'pray' ? this.bookInfo.html : 'Tap a prayer to turn it on or off. They drain points while on; pray at an altar to recharge. Bury bones to train Prayer.';
     p.appendChild(el('div', 'bookinfo', bi));
@@ -593,13 +601,13 @@ const UI = {
     p.appendChild(el('div', 'bookhead', `<b>Spellbook</b><small>Magic level ${L}</small>`));
     const g = el('div', 'iconbook');
     SPELLS.forEach(sp => {
-      const locked = L < sp.lvl, on = P.spell === sp.id, el0 = (sp.runes.find(([id]) => !/^(spirit|storm)_rune$/.test(id)) || sp.runes[0] || [])[0];
+      const locked = L < sp.lvl, on = P.spell === sp.id || this.castItem === sp.id, el0 = (sp.runes.find(([id]) => !/^(spirit|storm)_rune$/.test(id)) || sp.runes[0] || [])[0];
       const ok = !locked && sp.runes.every(([id, n]) => id === staffRune() || invCount(id) >= n);
       const bt = el('button', 'bk spellbk' + (on ? ' on' : '') + (locked ? ' off' : ok ? '' : ' norunes') + (/bolt/.test(sp.id) ? ' big' : ''), `${img(el0 ? ITEMS[el0].icon : ['ui_magic'])}`);
       bt.style.setProperty('--pc', sp.col || '#c494e6'); bt.title = sp.name; bt.setAttribute('aria-label', sp.name);
       bt.onclick = () => {
         const runes = sp.runes.map(([id, n]) => { const free = id === staffRune(), has = free || invCount(id) >= n; return `<span class="rn${has ? '' : ' no'}">${img(ITEMS[id].icon)}${free ? '∞' : n}</span>`; }).join('');
-        this.bookInfo = { tab: 'magic', html: `<b>${sp.name}</b> <small>Level ${sp.lvl}${sp.max != null ? ' · max hit ' + sp.max : ''}</small><div class="runes">${runes}</div>${sp.max == null && sp.desc ? sp.desc : ''}` };
+        this.bookInfo = { tab: 'magic', html: `<b>${sp.name}</b> <small>Level ${sp.lvl}${sp.max != null ? ' · max hit ' + sp.max : sp.kind ? ' · ' + sp.kind : ''}</small><div class="runes">${runes}</div>${sp.max == null && sp.desc ? sp.desc : ''}` };
         clickSpell(sp); this.dirty = true;
       };
       g.appendChild(bt);
@@ -736,12 +744,16 @@ function skillUnlocks(s) {
   UI._cap = [];
   try { UI.skillTips(s); } catch (e) { }
   const got = UI._cap; UI._cap = null;
-  // and everything the data says needs this skill: recipes, gear to wield or wear, tools, and anything a content file lists in XUNLOCK
-  for (const r of RECIPES) if (r.skill === s && r.lvl > 0 && r.out && ITEMS[r.out[0]] && !r.hide) got.push([r.lvl, ITEMS[r.out[0]].name]);
-  const gear = {}; // gear unlocked at the same level shares one line, so a new metal is one entry, not twenty
-  for (const id in ITEMS) { const it = ITEMS[id], q = it.equip && it.equip.req; if (q && q[s] > 1) { const g = gear[q[s]] = gear[q[s]] || []; g.push(it.name.toLowerCase()); if (it.equip.slot !== 'weapon' && it.equip.slot !== 'ammo') g.wear = 1; } if (it.tool && it.tool.req > 1 && TOOL_SKILL[it.tool.type] === s) got.push([it.tool.req, 'Use ' + it.name.toLowerCase()]); }
-  for (const l in gear) { const g = gear[l]; got.push([+l, (g.wear ? 'Wear ' : 'Wield ') + (g.length > 3 ? g.slice(0, 3).join(', ') + ` and ${g.length - 3} more` : g.join(', '))]); }
   if (XUNLOCK[s]) got.push(...XUNLOCK[s]);
+  // a line like 'Iron weapons' already covers every iron piece at that level, so those pieces are not listed again
+  const sums = got.map(([l, t]) => { const m = /^(.+?) (weapons|armour|armor|gear|tools|robes|set|bolts|arrows|darts|equipment|bows|staffs|staves|shields)( \(.*\))?$/i.exec(String(t)); return m && [l, m[1].toLowerCase() + ' ']; }).filter(Boolean);
+  // ...and a thing already named in a line at that level (say 'Slayer helmet, earned from ...') is not listed again either
+  const covered = (l, name) => { const n = String(name).toLowerCase(); return sums.some(([sl, p]) => sl === l && n.startsWith(p)) || got.some(([gl, t]) => gl === l && String(t).toLowerCase().includes(n)); };
+  // and everything the data says needs this skill: recipes, gear to wield or wear, tools
+  for (const r of RECIPES) if (r.skill === s && r.lvl > 0 && r.out && ITEMS[r.out[0]] && !r.hide && r.station !== 'slayshop' && r.station !== 'well' && !covered(r.lvl, ITEMS[r.out[0]].name)) got.push([r.lvl, ITEMS[r.out[0]].name]);
+  const gear = {}; // gear unlocked at the same level shares one line, so a new metal is one entry, not twenty
+  for (const id in ITEMS) { const it = ITEMS[id], q = it.equip && it.equip.req; if (q && q[s] > 1 && !covered(q[s], it.name)) { const wear = it.equip.slot !== 'weapon' && it.equip.slot !== 'ammo', k = q[s] + (wear ? 'w' : ''), g = gear[k] = gear[k] || []; const more = Object.entries(q).filter(([o, v]) => o !== s && v > q[s]); g.push(it.name.toLowerCase() + (more.length ? ` (needs ${more.map(([o, v]) => (SKILL_NAME[o] || o) + ' ' + v).join(', ')})` : '')); g.lv = q[s]; g.wear = wear; } if (it.tool && it.tool.req > 1 && TOOL_SKILL[it.tool.type] === s) got.push([it.tool.req, 'Use ' + it.name.toLowerCase()]); }
+  for (const k in gear) { const g = gear[k]; got.push([g.lv, (g.wear ? 'Wear ' : 'Wield ') + (g.length > 3 ? g.slice(0, 3).join(', ') + ` and ${g.length - 3} more` : g.join(', '))]); }
   for (let i = got.length; i--;) if (got[i][0] > 99) got.splice(i, 1);
   if (!ICON_BY_NAME) { ICON_BY_NAME = {}; for (const id in ITEMS) { const n = (ITEMS[id].name || '').toLowerCase(); if (n && !ICON_BY_NAME[n]) ICON_BY_NAME[n] = ITEMS[id].icon; } }
   const find = name => {
@@ -751,10 +763,12 @@ function skillUnlocks(s) {
     return null;
   };
   const seen = new Set(), out = [];
+  got.sort((a, b) => a[0] - b[0]); // a thing made more than one way shows once, at the lowest level
   for (const [lv, name] of got) {
-    if (typeof lv !== 'number' || !name) continue;
-    const k = lv + '|' + String(name).toLowerCase(); if (seen.has(k)) continue; seen.add(k);
-    out.push([lv, String(name), find(name)]);
+    if (typeof lv !== 'number' || lv < 1 || !name) continue;
+    // region codes the content files use, like '(SR)' or 'the SC coast', read as the region's name
+    const nm = String(name).replace(/\b(SR|SC|CP|FM|SW|DD|EH)\b/g, c => REGION_NAME[c]).replace(/coast coast/g, 'coast');
+    const k = nm.toLowerCase(); if (seen.has(k)) continue; seen.add(k); out.push([lv, nm[0].toUpperCase() + nm.slice(1), find(name)]);
   }
   return out.sort((a, b) => a[0] - b[0]);
 }

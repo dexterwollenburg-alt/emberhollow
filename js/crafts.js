@@ -311,6 +311,7 @@ RECIPES.push({ id: 'mason_soft_clay', station: 'masonbench', skill: 'masonry', l
     def(id, n, [ic, CLAY], 4 + l, { desc });
     RECIPES.push({ id: 'mason_' + id, station: 'masonbench', skill: 'masonry', lvl: l, xp, in: [['soft_clay', 1]], out: [id, 1], ticks: 4, verb: 'shape and fire' });
   });
+def('roof_tile', 'Roof tile', ['relic', '#b8603a'], 12, { desc: 'A fired clay roof tile. Builders want them by the stack.' }); // its own item: Archaeology's old relic is relic_roof_tile
 RECIPES.push({ id: 'mason_roof_tile', station: 'masonbench', skill: 'masonry', lvl: 40, xp: 60, in: [['soft_clay', 1]], out: ['roof_tile', 4], ticks: 4, verb: 'shape and fire' });
 
 // ---------- kitchen basics (at the range: milling, dough, churning) ----------
@@ -384,7 +385,7 @@ def('ground_fang', 'Ground fang', ['dust', '#e8e0c8'], 24, { desc: 'A crushed fa
 def('spider_eggs', 'Spider eggs', ['eggs', '#c8d0a0'], 30, { desc: 'A sticky clutch from a cave spider. Mix it into a restoring draught.' });
 RECIPES.push({ id: 'grind_fang', station: 'mix', skill: 'herblore', lvl: 1, xp: 1, in: [['fang', 1]], out: ['ground_fang', 1], ticks: 2, tool: 'pestle', verb: 'grind' });
 if (MOBS.spider && !MOBS.spider.drops.some(d => d[0] === 'spider_eggs')) MOBS.spider.drops.push(['spider_eggs', 1, 1, .3]);
-MIX_ITEMS.add('fang'); MIX_ITEMS.add('ground_fang'); MIX_ITEMS.add('spider_eggs');
+MIX_ITEMS.add('fang'); MIX_ITEMS.add('ground_fang'); MIX_ITEMS.add('herb_paste'); MIX_ITEMS.add('spider_eggs');
 // drinks can now also give run energy back and clear lowered stats
 const baseDrink = drink;
 drink = function (i) {
@@ -401,7 +402,7 @@ drink = function (i) {
   else msg(did.join(' '));
   UI.dirty = true;
 };
-[['hearthleaf_tea', 'Hearthleaf tea', '#a8c060', 8, 40, 'wild_herb', 'apple', { heal: 5 }, 'A warm cup. Heals 5.', null],
+[['hearthleaf_tea', 'Hearthleaf tea', '#a8c060', 8, 40, 'wild_herb', 'apple', { energy: 30 }, 'A warm cup. It heals nothing, but it chases the tiredness out of your legs: run energy comes back.', null],
  ['restoring_draught', 'Restoring draught', '#e07aa0', 22, 62.5, 'moonleaf', 'spider_eggs', { restore: 1 }, 'A potion. Brings back skills that have been lowered.'],
  ['second_wind', 'Second-wind tonic', '#e8c870', 26, 67.5, 'moonleaf', 'honeycomb', { energy: 15 }, 'A potion. Gives back some run energy.'],
  ['battle_tonic', 'Battle tonic', '#c8a040', 36, 84, 'moonleaf', 'ground_fang', { boost: ['attack', 'strength'], b: 3, p: .1 }],
@@ -490,7 +491,7 @@ const FURN_ROOM = {}, YARD_LOOK = {};
     FURN_ROOM[id] = room; YARD_LOOK[id] = [fam, col, col2];
   }));
 // rugs are woven, not sawn: three of them, still made at the bench
-[['f_rug', 'Woven rug', 13, 60, [['wool_cloth', 3]], '#b04a3a', '#e8c070'],
+[['f_rug', 'Rag rug', 13, 60, [['wool_cloth', 3]], '#b04a3a', '#e8c070'],
  ['f_fringed_rug', 'Fringed rug', 33, 150, [['woven_rug', 2], ['wool_cloth', 2]], '#3a6ab0', '#e8e0c8'],
  ['f_grand_rug', 'Grand rug', 53, 360, [['woven_rug', 2], ['silk_cloth', 1]], '#7a2a6a', '#e8b923']]
   .forEach(([id, name, l, xp, inp, col, col2]) => {

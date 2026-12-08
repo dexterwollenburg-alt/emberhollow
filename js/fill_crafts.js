@@ -156,7 +156,7 @@
   GL('emberglass_vial', 'Emberglass vial', ['vial', '#e06a3a'], 60, 75, [['obsidian_glass', 1], ['molten_glass', 1]], 'Dark glass that holds heat. Potions in it stay warm for a day.');
   GL('obsidian_mirror', 'Obsidian mirror', ['pane', '#2a2030'], 64, 90, [['obsidian_glass', 2], ['silver_bar', 1]], 'A black mirror. Wardens use them to see lights that hide from plain eyes.');
   GL('starglass', 'Starglass', ['molten', '#e0e8ff'], 68, 40, [['molten_glass', 1], ['star_moss', 1]], 'Glass melted with star moss. It glows faintly in the dark.', {}, 'glassfurnace');
-  GL('starglass_lens', 'Starglass lens', ['lens', '#e0e8ff'], 70, 95, [['starglass', 1]], 'A lens that gathers starlight. Through it, faint stars come out of hiding.');
+  GL('starglass_lens', 'Starglass eyepiece', ['lens', '#e0e8ff'], 70, 95, [['starglass', 1]], 'A lens that gathers starlight. Through it, faint stars come out of hiding.');
   GL('frost_bell', 'Frost bell', ['vase', '#d8f0ff'], 75, 110, [['molten_glass', 2], ['polished_frost_pearl', 1]], 'A glass bell with a frost pearl for a clapper. Its note carries across ice for miles.');
   GL('crystal_orb', 'Crystal orb', ['orb', '#d8f0ff'], 80, 125, [['molten_glass', 2], ['crystal_shard', 2]], 'Glass and cave crystal, fused into an orb. Staves of the far lands are crowned with these.');
   GL('storm_globe', 'Storm globe', ['orb', '#8a9ad8'], 84, 140, [['crystal_orb', 1], ['storm_rune', 10]], 'A tiny storm turns inside the glass. Hold it and your hair stands up.');
@@ -305,9 +305,8 @@
   F('f_heartwood_bookcase', 'Heartwood bookcase', 96, 4 * 300, [['heartwood_plank', 4], ['great_atlas', 1]], 'Great hall', ['bookcase', ...W.ht], 'Holds the Great Atlas and everything you have written.');
   if (typeof MAKE_TABS !== 'undefined') ["Bard's hall", 'Menagerie', 'Observatory', 'Boathouse', 'Great hall'].forEach(t => { if (!MAKE_TABS.includes(t)) MAKE_TABS.push(t); });
   // Construction rooms (the plan's milestones), for the Skills tab
-  U('construction', 65, "Bard's hall room (music stand, stage)"); U('construction', 70, 'Menagerie room (trough, beast pen)');
-  U('construction', 75, 'Observatory room (star desk, telescope)'); U('construction', 85, 'Boathouse room (boat rack, chart table)'); U('construction', 92, 'Great hall room (great table, throne)');
-  U('masonry', 60, 'Quarry basalt (Cinderpeak)'); U('masonry', 75, 'Quarry frostmarble (Frostmere)');
+  U('construction', 65, "Bard's hall room"); U('construction', 70, 'Menagerie room');
+  U('construction', 75, 'Observatory room'); U('construction', 85, 'Boathouse room'); U('construction', 92, 'Great hall room');
 
   // ===================== mastery cloaks =====================
   [['leatherworking', '#8f5c2e', 'Stitched from every hide you ever tanned.'], ['weaving', '#e8e0d0', 'Woven in one piece, with no seam anywhere.'],

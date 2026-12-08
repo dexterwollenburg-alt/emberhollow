@@ -49,9 +49,9 @@ def('ivy_leaves', 'Ivy leaves', ['herb', '#3a7a30'], 4, { desc: 'A tangle of ivy
   };
 }
 (XUNLOCK.woodcutting = XUNLOCK.woodcutting || []).push(
-  [40, 'Cut ivy from old walls (compost for Farming)'], [50, 'Mistbark weeps mist sap as you chop'],
+  [50, 'Mistbark weeps mist sap as you chop'],
   [55, 'Pine gives resin for pitch (Firemaking) and caulking (Sailing)'], [60, "The Woodsmen's Lodge in Cinderpeak's ember oak grove"],
-  [70, 'Ember oak logs smoulder: they light without a tinderbox'], [80, 'Storm-felled rimewood in the Frostmere storms'],
+  [80, 'Storm-felled rimewood in the Frostmere storms'],
   [92, 'The sunken heartwood grove in the Drowned Deep'], [99, 'Woodcutting mastery cloak']);
 
 // ---------- Firemaking ----------
@@ -176,7 +176,7 @@ RECIPES.push({ id: 'fletch_hazel_crossbow', station: 'fletch', skill: 'fletching
     RECIPES.push({ id: 'fletch_' + id, station: 'fletch', skill: 'fletching', lvl: l, xp, in: inp, out: [id, 1], ticks: 4, tool: 'needle', verb: 'make' });
   });
 (XUNLOCK.fletching = XUNLOCK.fletching || []).push([99, 'Fletching mastery cloak']);
-(XUNLOCK.ranged = XUNLOCK.ranged || []).push([99, 'Ranged mastery cloak']);
+(XUNLOCK.ranged = XUNLOCK.ranged || []).push([1, 'Shortbows and bronze arrows'], [99, 'Ranged mastery cloak']);
 
 // ---------- mastery cloaks (bought from the skill's teacher later) ----------
 [['woodcutting_cape', 'Woodcutting', '#4a7a30', '#a06a34', 'Bark-brown and leaf-green. Trees seem to lean toward you.'],

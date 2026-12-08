@@ -45,8 +45,7 @@
     { id: 'rc_spirit_lantern', station: 'runebench', skill: 'runecraft', lvl: 18, xp: 40, in: [['lantern', 1], ['spirit_rune', 10]], out: ['spirit_lantern', 1], ticks: 4, verb: 'kindle' },
     { id: 'rc_star_lens_staff', station: 'runebench', skill: 'runecraft', lvl: 78, xp: 260, in: [['starwood_staff', 1], ['star_lens', 1], ['star_rune', 40]], out: ['star_lens_staff', 1], ticks: 5, verb: 'charge' },
     { id: 'rc_tideheart_staff', station: 'runebench', skill: 'runecraft', lvl: 92, xp: 420, in: [['heartwood_staff', 1], ['heartgem', 1], ['deep_rune', 40], ['tide_rune', 200]], out: ['tideheart_staff', 1], ticks: 5, verb: 'charge' });
-  for (const [k, , , , l, , , region, where, quirk] of NEW_RUNES) XU('runecraft', l, `${RC[k].name} altar (${region}): ${where}. ${quirk}`);
-  XU('runecraft', 27, 'Bind circlets for the new altars (gold circlet + a rune of that altar)');
+  XU('runecraft', 27, "Bind circlets (a gold circlet and an altar's rune)");
   XU('runecraft', 99, 'Runecrafting mastery cloak');
 
   // ============================== MAGIC ==============================
@@ -121,7 +120,7 @@
     { id: 'grind_salamander_bones', station: 'mix', skill: 'prayer', lvl: 40, xp: 7, in: [['salamander_bones', 1]], out: ['bone_dust', 6], ticks: 2, tool: 'pestle', verb: 'grind' },
     { id: 'grind_elk_antlers', station: 'mix', skill: 'prayer', lvl: 55, xp: 10, in: [['elk_antlers', 1]], out: ['bone_dust', 8], ticks: 2, tool: 'pestle', verb: 'grind' },
     { id: 'grind_wyrm_bones', station: 'mix', skill: 'prayer', lvl: 80, xp: 16, in: [['wyrm_bones', 1]], out: ['bone_dust', 12], ticks: 2, tool: 'pestle', verb: 'grind' });
-  XU('prayer', 20, 'Boar bones (SR highland boars)'); XU('prayer', 40, 'Salamander bones (Cinderpeak)'); XU('prayer', 55, 'Frost-elk antlers (Frostmere)'); XU('prayer', 80, 'Wyrm bones (the Deep)');
+  XU('prayer', 20, 'Boar bones: bury or offer them'); XU('prayer', 40, 'Salamander bones: bury or offer them'); XU('prayer', 55, 'Frost-elk antlers: bury or offer them'); XU('prayer', 80, 'Wyrm bones: bury or offer them');
   // prayers that already work: they use the stats pray() knows (atk/str/def/rng), so they go straight into PRAYERS
   [['swift_strength', 'Swift Strength', 46, 'str', .18, 12], ['swift_aim', 'Swift Aim', 49, 'rng', .18, 12], ['swift_guard', 'Swift Guard', 51, 'def', .2, 12]]
     .forEach(([id, name, lvl, stat, amt, every]) => { if (PRAYER_BY[id]) return; const p = { id, name, lvl, stat, amt, drain: 1 / every }; PRAYERS.push(p); PRAYER_BY[id] = p; });
@@ -152,23 +151,24 @@
   ];
   // recalls: a prayer that carries you to a town's shrine, for points (no runes), with a level gate each
   window.RECALLS = [
-    { id: 'recall_emberhollow', name: 'Hearth Recall', lvl: 6, pp: 4, xp: 12, to: 'Emberhollow chapel', region: 'EH' },
+    { id: 'recall_emberhollow', name: 'Hearth Recall', lvl: 0, pp: 4, xp: 12, to: 'Emberhollow chapel', region: 'EH' },
     { id: 'recall_larkford', name: 'Larkford Recall', lvl: 18, pp: 6, xp: 24, to: 'Larkford shrine', region: 'SR' },
-    { id: 'recall_bank', name: 'Coffer Recall', lvl: 30, pp: 8, xp: 33, to: 'the nearest bank', region: 'any' },
     { id: 'recall_varrow', name: 'Port Varrow Recall', lvl: 45, pp: 10, xp: 48, to: 'Port Varrow abbey', region: 'SC' },
     { id: 'recall_slayer', name: 'Slayer Guild Recall', lvl: 50, pp: 10, xp: 52, to: 'the Slayer Guild', region: 'SC' },
+    { id: 'recall_bank', name: 'Coffer Recall', lvl: 55, pp: 8, xp: 33, to: 'the nearest bank', region: 'any' },
     { id: 'recall_cinderpeak', name: 'Cinderpeak Recall', lvl: 60, pp: 12, xp: 64, to: 'the Cinderpeak fire shrine', region: 'CP' },
     { id: 'recall_frostmere', name: 'Frostmere Recall', lvl: 66, pp: 12, xp: 70, to: "the Wardens' Keep chapel", region: 'FM' },
     { id: 'recall_starfall', name: 'Starfall Recall', lvl: 72, pp: 14, xp: 78, to: 'the Starwatch', region: 'SW' },
-    { id: 'recall_deep', name: 'Deep Recall', lvl: 88, pp: 18, xp: 96, to: 'the drowned chapel (needs Diving 70)', region: 'DD' },
+    { id: 'recall_deep', name: 'Deep Recall', lvl: 88, pp: 18, xp: 96, to: 'the drowned chapel', needs: 'Diving 70', region: 'DD' },
   ];
   for (const p of PRAYERS_LATER) XU('prayer', p.lvl, p.name);
-  for (const r of RECALLS) XU('prayer', r.lvl, `${r.name} (to ${r.to})`);
+  for (const r of RECALLS) if (r.lvl > 0) XU('prayer', r.lvl, `${r.name} (to ${r.to}${r.needs ? '; needs ' + r.needs : ''})`);
   XU('prayer', 99, 'Prayer mastery cloak');
 
   // ============================== WARDING ==============================
   // [id, name, level, xp, inputs, colour, ward strength]; the banish code reads WARDS and ITEMS[id].ward at run time
   [['bone_ward', 'Bone ward', 6, 14, [['bones', 1], ['chalk', 1]], '#ece2c6', 1],
+   ['barrow_ward', 'Barrow ward', 33, 40, [['bones', 2], ['rune_chalk', 1], ['tallow_candle', 1]], '#c8b890', 3],
    ['marsh_ward', 'Marsh ward', 18, 24, [['sea_salt', 1], ['rune_chalk', 1], ['paper', 1]], '#8ab89a', 2],
    ['silver_ward', 'Silver ward', 44, 55, [['silver_bar', 1], ['rune_chalk', 2]], '#d8dde6', 4],
    ['ash_ward', 'Ash ward', 55, 75, [['cinder_scale', 1], ['rune_chalk', 2], ['ember_rune', 5]], '#7a6a6a', 6],
@@ -186,6 +186,7 @@
   // new lights and spirits: [level, ward strength, xp, name, region, twist]. Definitions only, none placed.
   Object.assign(WISPS, {
     marsh: [18, 2, 36, 'Marsh light', 'SR', 'Leads walkers into the Mistfen bog; banished, it sometimes leaves a wild rune.'],
+    barrow: [30, 3, 52, 'Barrow light', 'SR', 'Hangs over the burial barrows and snuffs out your candle; it fades if you put your light away.'],
     ash: [55, 6, 105, 'Ash wraith', 'CP', 'Rises from cooling lava; it scatters if you pour water on its ash.'],
     frost: [65, 7, 130, 'Frost spirit', 'FM', 'Freezes the ground round it; walk the ice slowly or slip.'],
     star: [75, 8, 165, 'Star shade', 'SW', 'Only shows when its constellation is up; banished, it drops star notes.'],
@@ -216,7 +217,6 @@
     { id: 'astro_conjunction', station: 'stardesk', skill: 'astronomy', lvl: 95, xp: 600, in: [['comet_chart', 2], ['star_chart', 8], ['star_lens', 1], ['ink', 4]], out: ['conjunction_chart', 1], ticks: 6, verb: 'chart' });
   XU('astronomy', 70, 'The Starwatch (Starfall Waste): the great telescope and an astronomers\' guild');
   XU('astronomy', 80, 'Meteor tracking: meteor maps lead to starmetal in the craters');
-  XU('astronomy', 95, 'The Great Conjunction');
   XU('astronomy', 99, 'Astronomy mastery cloak');
 
   // ============================== MASTERY CLOAKS (bought from each teacher later) ==============================

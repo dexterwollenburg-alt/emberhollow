@@ -208,7 +208,7 @@ const DIGS = {
 // what each kind of find can turn out to be: id, name, icon, value
 const RELICS = {
   midden: [['clay_pipe', 'Clay pipe', ['relic', '#e8dcc8'], 18], ['bone_comb', 'Bone comb', ['bones'], 20], ['glass_bead', 'Glass bead', ['gem', '#6ab0c8', 1], 24], ['copper_ring', 'Copper ring', ['amulet', '#c8763a'], 30]],
-  footings: [['roof_tile', 'Old roof tile', ['relic', '#b8603a'], 40], ['iron_key', 'Iron key', ['key', '#7d7a80'], 55], ['painted_sherd', 'Painted sherd', ['relic', '#c8a03a'], 60], ['door_hinge', 'Door hinge', ['key', '#5a5a6a'], 45]],
+  footings: [['relic_roof_tile', 'Old roof tile', ['relic', '#b8603a'], 40], ['iron_key', 'Iron key', ['key', '#7d7a80'], 55], ['painted_sherd', 'Painted sherd', ['relic', '#c8a03a'], 60], ['door_hinge', 'Door hinge', ['key', '#5a5a6a'], 45]],
   barrow: [['bronze_torc', 'Bronze torc', ['amulet', '#b87a3d'], 120], ['burial_urn', 'Burial urn', ['relic', '#8a6a4a'], 140], ['antler_charm', 'Antler charm', ['fang'], 110], ['carved_figure', 'Carved figure', ['relic', '#5a4a3a'], 160]],
   cache: [['ships_bell', "Ship's bell", ['relic', '#c9a23a'], 220], ['brass_compass', 'Brass compass', ['gear'], 240], ['smugglers_ledger', "Smuggler's ledger", ['scroll'], 200], ['gilded_spyglass', 'Gilded spyglass', ['key', '#e8b923'], 300]],
   vault: [['moon_chalice', 'Moonsilver chalice', ['relic', '#7fd8ea'], 380], ['sealed_scroll', 'Sealed scroll', ['scroll'], 300], ['crowned_coin', 'Crowned coin', ['coins'], 260], ['rune_tablet', 'Rune tablet', ['rune', '#b080e0'], 420]],
@@ -264,7 +264,8 @@ XACT.clean = a => {
   else { const r = RELICS[k][Math.floor(Math.random() * 4)]; giveItem(r[0]); msg(`You clean the find: ${an(r[1].toLowerCase())}.`, museum()[r[0]] ? 'dim' : 'quest'); }
   addXp('archaeology', D.xp * .7); Sfx.play('make'); fx(a.obj.x, a.obj.y, 'puff', 6);
 };
-const museum = () => P.flags.museum || (P.flags.museum = {});
+// (the old roof tile relic was once the id 'roof_tile', which Masonry makes: a save that gave Fenn one keeps it as the relic)
+const museum = () => { const m = P.flags.museum || (P.flags.museum = {}); if (m.roof_tile) { m.relic_roof_tile = 1; delete m.roof_tile; } return m; };
 LESSON_GATE.archaeology = () => Object.keys(museum()).length > 0;
 def('explorer_hat', "Explorer's hat", ['hat', '#a8834a'], 400, { equip: { slot: 'head', def: 4 }, col: '#a8834a', desc: 'Antiquarian Fenn gave you this for completing her collection.' });
 function donate() {
@@ -662,11 +663,11 @@ Object.assign(OBJ_DESC, { hopbasket: 'A wicker basket heaped with fresh-picked h
   UI.skillTips = function (s) {
     const L = lvl(s), nx = UI.nx(L);
     switch (s) {
-      case 'sailing': return `Board your boat at the east dock. Salvage wrecks, chart buoys and cairns, and run cargo for Shipwright Odell. You sail ${boatTier() ? an(BOATS[boatTier()].name.toLowerCase()) : 'nothing yet'}. ` + nx([...Object.values(WRECKS).map(w => [w.lvl, w.name.toLowerCase()]), [20, 'the cutter, and the outer waters'], [40, 'the sloop, and the far reaches']]);
-      case 'archaeology': return 'Excavate the Barrow Field with a spade, clean your finds at the finds bench, and give them to Antiquarian Fenn. ' + nx(Object.values(DIGS).map(d => [d.lvl, d.name.toLowerCase()]));
+      case 'sailing': return `Board your boat at the east dock. Salvage wrecks, chart buoys and cairns, and run cargo for Shipwright Odell. You sail ${boatTier() ? an(BOATS[boatTier()].name.toLowerCase()) : 'nothing yet'}. ` + nx([...Object.values(WRECKS).map(w => [w.lvl, 'Salvage: ' + nameCase(w.name)]), [20, 'the cutter, and the outer waters'], [40, 'the sloop, and the far reaches']]);
+      case 'archaeology': return 'Excavate the Barrow Field with a spade, clean your finds at the finds bench, and give them to Antiquarian Fenn. ' + nx(Object.entries(DIGS).filter(([k]) => !(typeof ADVENTURE !== 'undefined' && ADVENTURE.collections && ADVENTURE.collections[k] && ADVENTURE.collections[k].reward)).map(([, d]) => [d.lvl, nameCase(d.name)]));
       case 'brewing': return 'Brew in the vats at the brewhouse north of the chapel. A brew takes a few minutes to work. ' + nx(BREWS.map(b => [b[2], b[1].toLowerCase()]));
       case 'husbandry': return 'Collect eggs from hen houses, milk cows with a milk pail and shear sheep with shears. Each hen house and cow needs a rest between visits.';
-      case 'beastcraft': return 'Raise companions in the nest box at the beast pens, and feed them raw meat and fish. ' + nx(Object.values(BEASTS).map(b => [b.lvl, b.name.toLowerCase() + 's']));
+      case 'beastcraft': return 'Raise companions in the nest box at the beast pens, and feed them raw meat and fish. ' + nx(Object.values(BEASTS).map(b => [b.lvl, plural(b.name.toLowerCase())]));
     }
     return tips.call(this, s);
   };

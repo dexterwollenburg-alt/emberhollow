@@ -1648,6 +1648,7 @@ Object.assign(ICON24_FOR, {
   clay_pipe: 'clay_pipe',
   find_footings: 'find_footings',
   roof_tile: 'roof_tile',
+  relic_roof_tile: 'roof_tile',
   painted_sherd: 'painted_sherd',
   find_barrow: 'find_barrow',
   burial_urn: 'burial_urn',

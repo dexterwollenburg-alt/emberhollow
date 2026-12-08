@@ -97,6 +97,7 @@ once('prize_ribbon', 'Prize ribbon', ['amulet', '#3a6ad8'], 500, { desc: 'Best i
 const FB = (id, l, xp, ins, out, verb) => RECIPES.push({ id: 'husb_' + id, station: 'feedbin', skill: 'husbandry', lvl: l, xp, in: ins, out, ticks: 3, verb: verb || 'mix' });
 FB('chicken_feed', 2, 5, [['barley', 2]], ['chicken_feed', 4], 'crack');
 FB('hatch_chick', 5, 14, [['egg', 1], ['chicken_feed', 2]], ['chick', 1], 'hatch');
+RECIPES[RECIPES.length - 1].hide = true; ADD('husbandry', 5, 'Hatch chicks from eggs'); // the guide shows the line, not a bare 'Chick'
 FB('cattle_mash', 10, 12, [['barley', 2], ['crab_apple', 1]], ['cattle_mash', 3]);
 FB('pig_swill', 13, 8, [['burnt_food', 2]], ['pig_swill', 1], 'scrape');
 FB('goat_browse', 18, 16, [['logs', 1], ['wild_herb', 1]], ['goat_browse', 3], 'bundle');
@@ -120,7 +121,7 @@ const HUSB_ANIMALS = {
   starfleece: { name: 'Starfleece sheep', lvl: 76, region: 'SW', feed: 'cattle_mash', gives: [['star_fleece', 1]], xp: 110, note: 'Only shearable at night, when the fleece glows.' },
   sea_cow: { name: 'Sea cow', lvl: 86, region: 'DD', feed: 'kelp_bale', gives: [['deep_cream', 1]], xp: 140, note: 'Milked from a diving bell. Hold your breath.' },
 };
-for (const k in HUSB_ANIMALS) { const A = HUSB_ANIMALS[k]; if (A.lvl > 1) ADD('husbandry', A.lvl, A.name + 's (' + A.gives.map(g => ITEMS[g[0]].name.toLowerCase()).join(', ') + ')'); }
+for (const k in HUSB_ANIMALS) { const A = HUSB_ANIMALS[k]; if (A.lvl > 1) ADD('husbandry', A.lvl, plural(A.name) + ' (' + A.gives.map(g => ITEMS[g[0]].name.toLowerCase()).join(', ') + ')'); }
 [[1, 'Hen houses (eggs)'], [1, 'Milk cows'], [1, 'Shear sheep'], [4, 'Fed hens lay more eggs'], [22, 'Raise calves into your own cows'],
  [26, 'Tend beehives (more honeycomb, fewer stings)'], [34, 'Mash-fed cows give cream-rich milk'], [50, 'A farmstead of your own (with Construction)'],
  [58, 'Breed pigs that find two truffles at a time'], [72, 'Yaks keep frost off your farming patches'], [82, 'Animals need feeding half as often'],
@@ -366,12 +367,12 @@ once('cooked_morel', 'Cooked ember morel', ['shroom', '#a8402a'], 80, { heal: 16
 KR('cooked_morel', 62, 180, [['ember_morel', 1]], ['cooked_morel', 1], { stop: 88 });
 once('truffle_butter', 'Truffle butter', ['butter', '#c8b070'], 160, { heal: 4, desc: 'Butter worked with ash truffle. Cooks in Port Varrow would trade a boat for a crock.' });
 KR('truffle_butter', 58, 60, [['butter', 1], ['ash_truffle', 1]], ['truffle_butter', 1], { verb: 'work', kitchen: 1 });
-ADD('mycology', 13, 'Pigs root up truffles for you (Husbandry 13)'); ADD('mycology', 99, 'Mycology mastery cloak');
+ADD('mycology', 99, 'Mycology mastery cloak');
 
 // ============================== HERBLORE ==============================
 // id, name, colour, level, xp, herb, second, effect, desc, ins override (no vial), tool null = a cup of tea
 const NEW_POTIONS = [
-  ['nettle_tea', 'Nettle tea', '#8ac060', 3, 30, 'nettles', 'honeycomb', { heal: 4, energy: 8 }, 'A cup of nettle tea. Heals 4 and gives back a little run energy.', null, null],
+  ['nettle_tea', 'Nettle tea', '#8ac060', 3, 30, 'nettles', 'honeycomb', { energy: 15 }, 'A cup of nettle tea. It heals nothing, but it puts some spring back in your step: run energy comes back.', null, null],
   ['hearthsmoke_tonic', 'Hearthsmoke tonic', '#c8803a', 16, 55, 'wild_herb', 'wild_garlic', { boost: ['cooking', 'firemaking'], b: 3, p: .04 }],
   ['rootfinder_tonic', 'Rootfinder tonic', '#8a6a3a', 30, 75, 'moonleaf', 'rosehips', { boost: ['foraging', 'mycology'], b: 3, p: .04 }],
   ['eelskin_draught', 'Eelskin draught', '#4a6a4a', 42, 95, 'moonleaf', 'eel_oil', { boost: ['agility', 'thieving'], b: 3, p: .05 }, 'A potion. You go slippery as an eel: Agility and Thieving rise.'],

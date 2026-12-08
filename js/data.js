@@ -9,6 +9,30 @@ const SKILLS = [
   ['smithing', 'Smithing'], ['leatherworking', 'Leatherworking'], ['firemaking', 'Firemaking'], ['fletching', 'Fletching'], ['thieving', 'Thieving'],
 ].map(([id, name]) => ({ id, name }));
 const SKILL_NAME = {}; SKILLS.forEach(s => SKILL_NAME[s.id] = s.name);
+// the plural of a name, for guide and tip lines: "fox" -> "foxes", "goose" -> "geese". It works on the last word, keeping case
+function plural(name) {
+  const s = String(name), m = /^(.*?)([A-Za-z]+)$/.exec(s); if (!m) return s;
+  const [, head, w] = m, lw = w.toLowerCase();
+  const SAME = { grouse: 1, sheep: 1, deer: 1, fish: 1, moose: 1, swine: 1, trout: 1, salmon: 1, cod: 1, bass: 1, pike: 1, carp: 1, shrimp: 1, squid: 1, elk: 1, bison: 1 };
+  const ODD = { goose: 'geese', man: 'men', woman: 'women', mouse: 'mice', louse: 'lice', tooth: 'teeth', foot: 'feet', child: 'children', ox: 'oxen', fungus: 'fungi', cactus: 'cacti', octopus: 'octopuses' };
+  let p;
+  if (SAME[lw]) p = w;
+  else if (ODD[lw]) p = ODD[lw];
+  else if (/(wife|knife|life)$/i.test(w)) p = w.slice(0, -2) + 'ves';
+  else if (/(shelf|wolf|calf|half|elf|leaf|loaf|thief)$/i.test(w)) p = w.slice(0, -1) + 'ves';
+  else if (/man$/i.test(w) && !/(human|shaman|talisman|german)$/i.test(w)) p = w.slice(0, -3) + 'men';
+  else if (/[^aeiou]y$/i.test(w)) p = w.slice(0, -1) + 'ies';
+  else if (/(s|x|z|ch|sh)$/i.test(w)) p = w + 'es';
+  else p = w + 's';
+  if (ODD[lw] && w[0] !== lw[0]) p = p[0].toUpperCase() + p.slice(1);
+  return head + p;
+}
+// a name for use inside a sentence: the first letter goes lower case ("The drop-off" -> "the drop-off"), unless the name holds a
+// proper noun: a place word first ("Larkford ruins") or a capital further in ("Port Varrow old quay", "Drowned Deep gates")
+// the mainland regions' short codes, as content files write them, and their names
+const REGION_NAME = { SR: 'Southreach', SC: 'Saltcliff coast', CP: 'Cinderpeak', FM: 'Frostmere', SW: 'Starfall wastes', DD: 'Drowned Deep', EH: 'Emberhollow' };
+const PLACE_WORDS = /^(Larkford|Port|Varrow|Ironhold|Cinderpeak|Frostmere|Starfall|Saltcliff|Southreach|Emberhollow|Mistfen|Pondside|Highland)\b/;
+function nameCase(name) { const s = String(name); return PLACE_WORDS.test(s) || /[A-Z]/.test(s.slice(1)) ? s : s.charAt(0).toLowerCase() + s.slice(1); }
 const SKILL_ICON = {
   attack: ['sword', '#cfd5dd'], strength: ['fist'], defence: ['shield', '#8b8f99'], hitpoints: ['heart'],
   woodcutting: ['axe', '#b87a3d'], mining: ['pickaxe', '#8b8f99'], fishing: ['fish', '#8fa7b8'],

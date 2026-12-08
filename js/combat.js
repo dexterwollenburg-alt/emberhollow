@@ -499,7 +499,8 @@ function combatFrame(dt, now) {
         while (m.route.length && Math.hypot(m.route[0][0] - m.fx, m.route[0][1] - m.fy) < .15) m.route.shift();
         if (m.route.length) { [gx, gy] = m.route[0]; gd = Math.hypot(gx - m.fx, gy - m.fy); } else m.route = null;
       }
-      const sp = MOB_SPEED * (now < (m.slowUntil || 0) ? .5 : 1);
+      // held by a Rootbind or Frostlock (js/fill_hooks.js), or slowed by a tidesteel edge
+      const sp = MOB_SPEED * (now < (m.bindUntil || 0) ? 0 : now < (m.slowUntil || 0) ? .5 : 1);
       const gl = Math.hypot(gx - m.fx, gy - m.fy) || 1, step = Math.min(gd, sp * dt), ux = (gx - m.fx) / gl * step, uy = (gy - m.fy) / gl * step;
       const ox = m.fx, oy = m.fy;
       // never walk into another monster: keep a little gap, so a pack spreads round you instead of stacking up

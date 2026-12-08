@@ -3416,7 +3416,8 @@ const Render = (() => {
     quill: () => toolGroup(new Builder().box('#f4efe0', 0, -.2, .05, .015, .2, .03, 0, .5).box('#3a3a44', 0, -.31, .0, .01, .04, .01, 0, .5)),
   };
   // which model a held thing uses: fishing gear by name, anything else that is a real tool by its own shape
-  const FISH_GEAR = { small_net: 'net', fishing_rod: 'rod', harpoon: 'harpoon', lobster_cage: 'cage', spade: 'spade' };
+  const FISH_GEAR = { small_net: 'net', fishing_rod: 'rod', harpoon: 'harpoon', lobster_cage: 'cage', spade: 'spade',
+    big_net: 'net', glass_net: 'net', ice_rod: 'rod', emberproof_rod: 'rod', deep_harpoon: 'harpoon' };
   function heldMesh(it) {
     if (it === 'hammer') return HAMMER();
     const k = typeof it === 'string' ? it : FISH_GEAR[it.id];
