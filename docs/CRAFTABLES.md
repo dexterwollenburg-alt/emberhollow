@@ -550,23 +550,25 @@ Bug catching (net + jar, a Hunter 15–60 strand like OSRS butterflies) would be
 ---
 
 ## 10. Construction
-Planks ✅: plank 1, oak 15, maple 40. Later 🗺️: hazel 35, pine 55, ember 70, rimewood 78, star 85, heartwood 92.
+Planks ✅: plank 1, oak 15, maple 40 (maple now at the sawhorse too). Later 🗺️: hazel 35, pine 55, ember 70, rimewood 78, star 85, heartwood 92.
 
 Existing furniture ✅: chairs/benches, tables, larders, hearths, workbenches, altars, portals, pool, nightstand.
 New families, three wood tiers each, mapped from OSRS rooms:
 
 | Family | Plank / Oak / Maple levels | Materials (plank tier) | Status | OSRS family |
 |---|---|---|---|---|
-| Bookcase | 4 / 29 / 45 | 4 planks + 4 nails | 🔜 | bookcase |
-| Bed | 20 / 30 / 40 | 3 planks + 3 nails + 2 wool cloth | 🔜 | beds |
-| Wardrobe | 27 / 39 / 51 | 3 planks + 3 nails | 🔜 | wardrobes |
-| Chest | 10 / 25 / 46 | 2 planks + 2 nails + 1 iron bar | 🔜 | treasure chests |
-| Rug | 13 / 33 / 53 | woven rug (Weaving ✅) | 🔜 | rugs |
-| Curtains | 18 / 38 / 54 | 3 planks + 2 linen cloth | 🔜 | curtains |
-| Lectern | 40 / 47 / 57 | 5 planks + 2 nails + ink | 🔜 (Scribing scrolls at home) | lecterns |
-| Armour stand | 28 / 44 / 55 | 3 planks + 2 steel bars | 🔜 | armour stand |
-| Tool rack | 15 / 35 / 50 | 2 planks + 2 nails | 🔜 (stores tools) | tool stores |
-| Repair stand | 45 / 52 / 60 | 3 planks + 2 iron bars | 🔜 | repair bench |
+| Bookcase | 4 / 29 / 45 | 4 planks + 4 nails | ✅ | bookcase |
+| Bed | 20 / 30 / 40 | 3 planks + 3 nails + 2 wool cloth | ✅ | beds |
+| Wardrobe | 27 / 39 / 51 | 3 planks + 3 nails | ✅ | wardrobes |
+| Chest | 10 / 25 / 46 | 2 planks + 2 nails + 1 iron bar | ✅ | treasure chests |
+| Rug | 13 / 33 / 53 | woven rug (Weaving ✅) | ✅ | rugs |
+| Curtains | 18 / 38 / 54 | 3 planks + 2 linen cloth | ✅ | curtains |
+| Lectern | 40 / 47 / 57 | 5 planks + 2 nails + ink | ✅ (scrolls at home later) | lecterns |
+| Armour stand | 28 / 44 / 55 | 3 planks + 2 steel bars | ✅ | armour stand |
+| Tool rack | 15 / 35 / 50 | 2 planks + 2 nails | ✅ (storing tools later) | tool stores |
+| Repair stand | 45 / 52 / 60 | 3 planks + 2 iron bars | ✅ | repair bench |
+
+Done: every piece is made at your crafting bench and set down in the building yard, like the bench and chair. XP is about 30 / 62 / 105 per plank by wood, plus a little for cloth, bars and ink. Beds give a rest (heals 2/3/4). Rugs are Woven / Fringed / Grand (woven rugs, wool cloth, silk cloth). The bench menu has tabs: Parlour, Bedroom, Study, Workshop. Chests, tool racks, lecterns, armour and repair stands are for show for now; storage, scrolls and repairs come later.
 
 Rooms beyond these (study 40, workshop 55, bard's hall 65...) are already in `PROGRESSION.md`.
 

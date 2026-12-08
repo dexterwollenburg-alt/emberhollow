@@ -466,3 +466,41 @@ RP('wood_willow_basket', 'workbench', 'woodworking', 36, 56, [['willow_logs', 3]
 // better logs give more arrow shafts per log, like OSRS
 [['willow', 30, 15, 45], ['maple', 45, 20, 60], ['yew', 60, 25, 75]].forEach(([w, l, xp, n]) =>
   RECIPES.push({ id: 'fletch_' + w + '_shafts', station: 'fletch', skill: 'fletching', lvl: l, xp, in: [[w + '_logs', 1]], out: ['arrow_shaft', n], ticks: 3, verb: 'carve' }));
+// ---------- Batch 8: Construction ----------
+// ten furniture families in three woods, made at your crafting bench and set down in the building yard
+RECIPES.push({ id: 'saw_maple_plank', station: 'sawhorse', skill: 'construction', lvl: 40, xp: 24, in: [['maple_logs', 1]], out: ['maple_plank', 1], tool: 'saw', ticks: 3, verb: 'saw' });
+const WOODS3 = [['plank', '', '#c9965a', '#8a5a2b', 30], ['oak_plank', 'Oak ', '#a8733a', '#6b4423', 62], ['maple_plank', 'Maple ', '#d8a860', '#9a6a3a', 105]];
+const FURN_ROOM = {}, YARD_LOOK = {};
+// family, names per tier, levels, icon, room tab, planks, extra materials per tier, xp for the extras, what it does
+[['bookcase', ['Wooden bookcase', 'Oak bookcase', 'Maple bookcase'], [4, 29, 45], 'bookcase', 'Study', 4, [[['nails', 4]], [['nails', 4]], [['nails', 4]]], 0],
+ ['bed', ['Wooden bed', 'Oak bed', 'Maple bed'], [20, 30, 40], 'bed', 'Bedroom', 3, [[['nails', 3], ['wool_cloth', 2]], [['nails', 3], ['wool_cloth', 2]], [['nails', 3], ['linen_cloth', 2], ['wool_cloth', 2]]], 30, { verb: 'Rest' }],
+ ['wardrobe', ['Wooden wardrobe', 'Oak wardrobe', 'Maple wardrobe'], [27, 39, 51], 'wardrobe', 'Bedroom', 3, [[['nails', 3]], [['nails', 3]], [['nails', 3]]], 0],
+ ['chest', ['Wooden chest', 'Oak chest', 'Maple chest'], [10, 25, 46], 'chest', 'Workshop', 2, [[['nails', 2], ['iron_bar', 1]], [['nails', 2], ['iron_bar', 1]], [['nails', 2], ['steel_bar', 1]]], 20],
+ ['curtains', ['Linen curtains', 'Oak-railed curtains', 'Maple-railed curtains'], [18, 38, 54], 'curtains', 'Bedroom', 3, [[['linen_cloth', 2]], [['linen_cloth', 2]], [['wool_cloth', 2], ['linen_cloth', 2]]], 40],
+ ['lectern', ['Wooden lectern', 'Oak lectern', 'Maple lectern'], [40, 47, 57], 'lectern', 'Study', 5, [[['nails', 2], ['ink', 1]], [['nails', 2], ['ink', 1]], [['nails', 2], ['ink', 2]]], 20],
+ ['armour_stand', ['Wooden armour stand', 'Oak armour stand', 'Maple armour stand'], [28, 44, 55], 'armourstand', 'Workshop', 3, [[['iron_bar', 2]], [['steel_bar', 2]], [['steel_bar', 2]]], 40],
+ ['tool_rack', ['Wooden tool rack', 'Oak tool rack', 'Maple tool rack'], [15, 35, 50], 'toolrack', 'Workshop', 2, [[['nails', 2]], [['nails', 2]], [['nails', 2]]], 0],
+ ['repair_stand', ['Wooden repair stand', 'Oak repair stand', 'Maple repair stand'], [45, 52, 60], 'repairstand', 'Workshop', 3, [[['iron_bar', 2]], [['iron_bar', 2]], [['steel_bar', 2]]], 40]]
+  .forEach(([fam, names, lvls, icon, room, planks, extra, exXp, use]) => WOODS3.forEach(([pl, pre, col, col2, per], i) => {
+    const id = 'f_' + (i ? pl.replace('_plank', '_') : '') + fam;
+    def(id, names[i], [icon, col, col2], 0, { desc: `Furniture for your building yard. Set it down on the paving.${use ? ' You can lie down on it for a rest.' : ''}` });
+    RECIPES.push({ id: 'furn_' + id.slice(2), station: 'craftbench', skill: 'construction', lvl: lvls[i], xp: planks * per + exXp * (i + 1), in: [[pl, planks]].concat(extra[i]), out: [id, 1], tool: 'saw', ticks: 5, verb: 'build' });
+    PIECES[id] = use ? { verb: use.verb, heal: i + 2 } : { verb: null };
+    FURN_ROOM[id] = room; YARD_LOOK[id] = [fam, col, col2];
+  }));
+// rugs are woven, not sawn: three of them, still made at the bench
+[['f_rug', 'Woven rug', 13, 60, [['woven_rug', 1]], '#b04a3a', '#e8c070'],
+ ['f_fringed_rug', 'Fringed rug', 33, 150, [['woven_rug', 2], ['wool_cloth', 2]], '#3a6ab0', '#e8e0c8'],
+ ['f_grand_rug', 'Grand rug', 53, 360, [['woven_rug', 2], ['silk_cloth', 1]], '#7a2a6a', '#e8b923']]
+  .forEach(([id, name, l, xp, inp, col, col2]) => {
+    def(id, name, ['rug', col, col2], 0, { desc: 'A rug for your building yard. Set it down on the paving.' });
+    RECIPES.push({ id: 'furn_' + id.slice(2), station: 'craftbench', skill: 'construction', lvl: l, xp, in: inp, out: [id, 1], tool: 'saw', ticks: 5, verb: 'lay out' });
+    PIECES[id] = { verb: null }; FURN_ROOM[id] = 'Parlour'; YARD_LOOK[id] = ['rug', col, col2];
+  });
+['f_bench', 'f_chair', 'f_nightstand'].forEach(id => FURN_ROOM[id] = id === 'f_nightstand' ? 'Bedroom' : 'Parlour');
+// the crafting bench's menu gets one tab per room
+['Parlour', 'Bedroom', 'Study', 'Workshop'].forEach(t => { if (!MAKE_TABS.includes(t)) MAKE_TABS.push(t); });
+{
+  const base = makeTab;
+  makeTab = function (r) { return FURN_ROOM[r.out[0]] || base(r); };
+}
