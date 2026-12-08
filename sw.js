@@ -5,7 +5,7 @@
 // fails to download is simply fetched again later. When online it always asks the network first.
 const CACHE = 'emberhollow'; // sw v2: offline copies matched by exact version first
 const FILES = ['./', 'index.html', 'css/style.css', 'css/hud.css', 'manifest.webmanifest', 'version.json', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/data.js', 'js/icons24.js', 'js/art.js', 'js/world.js', 'js/game.js', 'js/skills.js', 'js/skills2.js', 'js/skills3.js', 'js/skills4.js', 'js/links.js', 'js/woodwork.js', 'js/crafts.js', 'js/places.js', 'js/handin.js', 'js/music.js', 'js/ui.js', 'js/main.js', 'js/splash.js', 'js/render3d.js',
+  'js/data.js', 'js/icons24.js', 'js/art.js', 'js/world.js', 'js/game.js', 'js/skills.js', 'js/skills2.js', 'js/skills3.js', 'js/skills4.js', 'js/links.js', 'js/woodwork.js', 'js/crafts.js', 'js/places.js', 'js/handin.js', 'js/combat.js', 'js/fill_metals.js', 'js/fill_woods.js', 'js/fill_food.js', 'js/fill_arcane.js', 'js/fill_adventure.js', 'js/fill_crafts.js', 'js/music.js', 'js/ui.js', 'js/main.js', 'js/splash.js', 'js/render3d.js',
   'fonts/Tannenberg.ttf', 'lib/three.module.js', 'lib/three.core.js'];
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {

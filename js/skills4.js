@@ -441,7 +441,7 @@ XACT.observe = a => {
   if (!stars()[k]) {
     stars()[k] = 1; addXp('astronomy', xp * 6); questMsg(`You chart ${name} for the first time! Its light lifts your ${SKILL_NAME[sk]}.`); Sfx.play('chime');
     P.boost[sk] = Math.max(P.boost[sk] || 0, 2 + Math.floor(lvl(sk) * .05));
-    if (STARS.every(s => stars()[s[0]]) && !P.flags.starsDone) { P.flags.starsDone = 1; giveItem('stargazer_hat'); questMsg('Every constellation charted! Stargazer Orrin sends you his old star-spangled hat.'); }
+    if (STARS.slice(0, 8).every(s => stars()[s[0]]) && !P.flags.starsDone) { P.flags.starsDone = 1; giveItem('stargazer_hat'); questMsg('The eight home constellations charted! Stargazer Orrin sends you his old star-spangled hat.'); }
   } else msg(`You spot ${name} and jot it down.`, 'dim');
 };
 def('stargazer_hat', "Stargazer's hat", ['hat', '#3a4a8a'], 400, { equip: { slot: 'head', def: 2, mag: 4 }, col: '#3a4a8a', hat: true, desc: 'Pointed, dark blue and sewn with silver stars.' });

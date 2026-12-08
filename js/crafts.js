@@ -561,11 +561,11 @@ PYRE.forEach(([id, name, log, l, xp, col]) => {
 def('torch', 'Torch', ['torch', '#e8a040'], 6, { desc: 'A stick wrapped in tallow-soaked rag. A light for caves, but it burns down.' });
 RECIPES.push({ id: 'pyre_torch', station: 'tallowpot', skill: 'firemaking', lvl: 1, xp: 0, in: [['logs', 1], ['tallow', 1]], out: ['torch', 2], ticks: 2, verb: 'wrap' });
 LIGHTS.push('torch');
-const pyreBone = () => ['big_bones', 'bones'].find(id => invCount(id));
+const pyreBone = () => bestBone();
 XINV.push((s, i, out, nm) => { if (ITEMS[s.id].pyre) out.push({ label: 'Light-pyre', ...nm, fn: () => lightPyre(s.id) }); });
 function lightPyre(id) {
   const [l] = ITEMS[id].pyre;
-  if (!invCount('tinderbox')) { msg('You need a tinderbox to light a pyre.'); return; }
+  if (!hasFireStarter()) { msg('You need a tinderbox to light a pyre.'); return; }
   if (lvl('firemaking') < l) { msg(`You need a Firemaking level of ${l} to light ${ITEMS[id].name.toLowerCase()}.`); return; }
   if (!pyreBone()) { msg('A pyre is for laying bones to rest. Bring some bones.'); return; }
   if (!canBurn(P.x, P.y)) { msg("You can't light a pyre here."); return; }

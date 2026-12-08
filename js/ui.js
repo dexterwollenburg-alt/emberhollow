@@ -729,10 +729,20 @@ async function checkUpdate(btn) {
 // every unlock of a skill from 1 to 99, as [level, name, icon]. It asks the skill's tip text, which lists them for its
 // "next unlock" line (UI.nx keeps the list while _cap is set). The icon is the item of that name, when there is one
 let ICON_BY_NAME = null;
+// tools and the skill whose level lets you use them; content files add their own unlock lines to XUNLOCK[skill] as [level, text]
+const TOOL_SKILL = { axe: 'woodcutting', pickaxe: 'mining', harpoon: 'fishing' };
+const XUNLOCK = {};
 function skillUnlocks(s) {
   UI._cap = [];
   try { UI.skillTips(s); } catch (e) { }
   const got = UI._cap; UI._cap = null;
+  // and everything the data says needs this skill: recipes, gear to wield or wear, tools, and anything a content file lists in XUNLOCK
+  for (const r of RECIPES) if (r.skill === s && r.lvl > 0 && r.out && ITEMS[r.out[0]] && !r.hide) got.push([r.lvl, ITEMS[r.out[0]].name]);
+  const gear = {}; // gear unlocked at the same level shares one line, so a new metal is one entry, not twenty
+  for (const id in ITEMS) { const it = ITEMS[id], q = it.equip && it.equip.req; if (q && q[s] > 1) { const g = gear[q[s]] = gear[q[s]] || []; g.push(it.name.toLowerCase()); if (it.equip.slot !== 'weapon' && it.equip.slot !== 'ammo') g.wear = 1; } if (it.tool && it.tool.req > 1 && TOOL_SKILL[it.tool.type] === s) got.push([it.tool.req, 'Use ' + it.name.toLowerCase()]); }
+  for (const l in gear) { const g = gear[l]; got.push([+l, (g.wear ? 'Wear ' : 'Wield ') + (g.length > 3 ? g.slice(0, 3).join(', ') + ` and ${g.length - 3} more` : g.join(', '))]); }
+  if (XUNLOCK[s]) got.push(...XUNLOCK[s]);
+  for (let i = got.length; i--;) if (got[i][0] > 99) got.splice(i, 1);
   if (!ICON_BY_NAME) { ICON_BY_NAME = {}; for (const id in ITEMS) { const n = (ITEMS[id].name || '').toLowerCase(); if (n && !ICON_BY_NAME[n]) ICON_BY_NAME[n] = ITEMS[id].icon; } }
   const find = name => {
     let n = String(name).toLowerCase().replace(/^(the|an?|\d+) /, '').replace(/ \(.*\)$/, '').replace(/ per essence$/, '').replace(/^pickpocketing /, '');

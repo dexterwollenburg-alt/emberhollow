@@ -381,7 +381,7 @@ function optionsAt(tx, ty) {
     else if (v) out.push({ label: v, name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o }) });
     if (XOBJ[o.t] && XOBJ[o.t].more) XOBJ[o.t].more(o, out, name);
     if (o.t === 'fire' && bestFireLog()) out.push({ label: 'Add-logs', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'feed' }) });
-    if (o.t === 'altar' && (invCount('bones') || invCount('big_bones'))) out.push({ label: 'Offer-bones', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'offer' }) });
+    if (o.t === 'altar' && bestBone()) out.push({ label: 'Offer-bones', name, col: '#6fe0e8', fn: () => setGoal({ kind: 'obj', obj: o, opt: 'offer' }) });
     ex.push({ label: 'Examine', name, col: '#6fe0e8', fn: () => msg(examineText(o)) });
   }
   // the building yard's paving: set down furniture you are carrying (skills2.js)
@@ -404,7 +404,7 @@ function invOptions(i) {
     if (it.bury) o.push({ label: 'Bury', ...nm, fn: () => bury(i) });
     if (it.open) o.push({ label: it.open, ...nm, fn: () => openLoot(i) });
     XINV.forEach(f => f(s, i, o, nm));
-    if (FIRE_LOGS[s.id] && invCount('tinderbox')) o.push({ label: 'Light', ...nm, fn: () => lightFire(s.id) });
+    if (FIRE_LOGS[s.id] && hasFireStarter()) o.push({ label: 'Light', ...nm, fn: () => lightFire(s.id) });
     const fl = RECIPES.some(r => r.station === 'fletch' && r.in.some(([id]) => id === s.id)) || s.id === 'knife';
     if (fl) o.push({ label: 'Fletch', ...nm, fn: () => { if (!invCount('knife') && (FIRE_LOGS[s.id])) { msg('You need a knife to carve logs.'); return; } UI.openMake({ t: 'fletch' }); } });
     o.push({ label: 'Drop', ...nm, fn: () => { dropGround(s.id, s.n, P.x, P.y); P.inv[i] = null; UI.dirty = true; } });
@@ -435,7 +435,12 @@ function startGather(o) {
   if (lvl(skill) < need) { msg(`You need ${an(SKILL_NAME[skill])} level of ${need} to do that.`); return; }
   let mult = 1, toolItem;
   if (forage) toolItem = null;
-  else if (o.t === 'fish') { if (!invCount(res.tool)) { msg(`You need ${an(ITEMS[res.tool].name.toLowerCase())} to fish here.`); return; } toolItem = ITEMS[res.tool]; }
+  else if (o.t === 'fish') {
+    // metal harpoons (fill_metals) work anywhere a plain harpoon does, and catch a little faster
+    const ht = res.tool === 'harpoon' && bestTool('harpoon', 'fishing');
+    if (!ht && !invCount(res.tool)) { msg(`You need ${an(ITEMS[res.tool].name.toLowerCase())} to fish here.`); return; }
+    toolItem = ht || ITEMS[res.tool]; if (ht) mult = 1 + ((TOOL_MULT[ht.tool.tier] || 1) - 1) / 2;
+  }
   else {
     toolItem = bestTool(tree ? 'axe' : 'pickaxe', skill);
     if (!toolItem) { msg(`You need ${tree ? 'an axe' : 'a pickaxe'} that you have the level to use.`); return; }
@@ -708,9 +713,12 @@ function die() {
 // fires go on open ground: not on floors, cobbles or bridges, and not where something already stands
 const BURNABLE = new Set([World.T.GRASS, World.T.FLOWER, World.T.PATH, World.T.SAND, World.T.ROCKY, World.T.CAVE]);
 const canBurn = (x, y) => BURNABLE.has(World.get(x, y)) && !World.obj(x, y);
+// a tinderbox, or anything else that strikes a fire (flint and pyrite strikers)
+const FIRE_STARTERS = ['tinderbox', 'flint_striker', 'pyrite_striker'];
+const hasFireStarter = () => FIRE_STARTERS.some(id => ITEMS[id] && invCount(id));
 function lightFire(id) {
   const [need] = FIRE_LOGS[id];
-  if (!invCount('tinderbox')) { msg('You need a tinderbox to light a fire.'); return; }
+  if (!hasFireStarter()) { msg('You need a tinderbox to light a fire.'); return; }
   if (lvl('firemaking') < need) { msg(`You need a Firemaking level of ${need} to burn ${ITEMS[id].name.toLowerCase()}.`); return; }
   if (!canBurn(P.x, P.y)) { msg("You can't light a fire here."); return; }
   clearActivity(); P.path = [];
@@ -789,10 +797,12 @@ function prayAt(o, opt) {
   P.pp = lvl('prayer'); P.kneel = performance.now(); Sfx.play('chime'); fx(o.x, o.y, 'level', 16);
   msg('You kneel and pray. Your prayer points are restored.'); UI.dirty = true; firstStep('pray'); if (P.flags.pr_on) prayStep('kneel');
 }
+// the best bones you carry: any item that can be buried, highest xp first
+function bestBone() { let b = null; for (const s of P.inv) if (s && ITEMS[s.id] && ITEMS[s.id].bury && (!b || ITEMS[s.id].bury > ITEMS[b].bury)) b = s.id; return b; }
 // bones offered at an altar give twice the xp of burying them
 function offerTick(a) {
   P.anim = G.tick; if (--a.cd > 0) return; a.cd = 4;
-  const id = invCount('big_bones') ? 'big_bones' : invCount('bones') ? 'bones' : null;
+  const id = bestBone();
   if (!id) { msg('You have no more bones to offer.'); P.action = null; return; }
   removeItem(id, 1); addXp('prayer', ITEMS[id].bury * (a.mult || 2)); Sfx.play('chime'); fx(a.obj.x, a.obj.y, 'level', 10);
   msg(`You offer the ${ITEMS[id].name.toLowerCase()} at the altar.`, 'dim'); prayStep('offer');
@@ -802,7 +812,7 @@ function offerTick(a) {
 // has been on). Thieving: steal from a stall and pick a pocket.
 const LESSON_STEPS = {
   prayer: { f: 'pr_', steps: [['bury', 'bury a bone (tap it in your bag, pick Bury)'], ['offer', 'offer a bone at the altar (tap it, pick Offer-bones)'], ['on', 'turn on Stoneskin on the Prayer tab'], ['kneel', 'kneel at the altar to recharge (tap it, pick Pray)']],
-    more: left => !invCount('bones') && !invCount('big_bones') && left.some(([s]) => s === 'bury' || s === 'offer') ? ` ${NPCS.priest.name} will give you more bones.` : '' },
+    more: left => !bestBone() && left.some(([s]) => s === 'bury' || s === 'offer') ? ` ${NPCS.priest.name} will give you more bones.` : '' },
   foraging: { f: 'fo_', steps: [['pick', 'pick berries from a bramble (tap it, pick Pick)'], ['eat', 'eat a handful of berries (tap them in your bag, pick Eat)']] },
   thieving: { f: 'th_', steps: [['stall', 'steal an apple from a fruit stall (tap it, pick Steal-from)'], ['pocket', "pick a villager's pocket (tap them, pick Pickpocket)"]] },
 };
@@ -1430,7 +1440,7 @@ function isBusyWith(t) {
 function playerTick() {
   P.trail = [[P.x, P.y]];
   if (P.atkCd > 0) P.atkCd--;
-  if (G.tick % (P.prayers.includes('mend') ? 10 : 20) === 0 && P.hp < maxHp()) { P.hp++; UI.dirty = true; }
+  if (G.tick % (self.hpRegenTicks ? hpRegenTicks(P.prayers.includes('mend') ? 10 : 20) : (P.prayers.includes('mend') ? 10 : 20)) === 0 && P.hp < maxHp()) { P.hp++; UI.dirty = true; }
   prayerTick();
   const stunned = G.tick < P.stunUntil;
   let g = P.goal;
