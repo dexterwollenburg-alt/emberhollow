@@ -277,15 +277,15 @@ silver-tongue 44, mending brew 47 (saradomin-brew-like heal), ember elixir 55 (s
 
 | Lvl | Potion | Herb + secondary | XP | Effect | Status | OSRS potion |
 |---|---|---|---|---|---|---|
-| 8 | Hearthleaf tea | wild herb + berries + vial (no pestle) | 40 | heals 5, cures a cough (later: sickness) | 🔜 | guthix rest |
-| 22 | Restoring draught | moonleaf + spider eggs (new cave spider drop) | 62.5 | restores lowered combat stats | 🔜 | restore potion |
-| 26 | Second-wind tonic | moonleaf + honeycomb | 67.5 | +15% run energy | 🔜 | energy potion |
-| 36 | Battle tonic | moonleaf + ground fang | 84 | +Attack and Strength (small) | 🔜 | combat potion |
-| 45 | Greater keen tonic | bloodthistle + wild mushroom | 100 | +Attack (big) | 🔜 | super attack |
-| 50 | Angler's tonic | bloodthistle + seaweed | 112.5 | +3 Fishing | 🔜 | fishing potion |
-| 52 | Greater second wind | bloodthistle + honeycomb | 117.5 | +20% run energy | 🔜 | super energy |
-| 53 | Tracker's tonic | bloodthistle + fox fur | 120 | +3 Hunter | 🔜 | hunter potion |
-| 55 | Greater ox tonic | bloodthistle + hazelnuts | 125 | +Strength (big) | 🔜 | super strength |
+| 8 | Hearthleaf tea | wild herb + berries + vial (no pestle) | 40 | heals 5, cures a cough (later: sickness) | ✅ | guthix rest |
+| 22 | Restoring draught | moonleaf + spider eggs (new cave spider drop) | 62.5 | restores lowered combat stats | ✅ | restore potion |
+| 26 | Second-wind tonic | moonleaf + honeycomb | 67.5 | +15% run energy | ✅ | energy potion |
+| 36 | Battle tonic | moonleaf + ground fang | 84 | +Attack and Strength (small) | ✅ | combat potion |
+| 45 | Greater keen tonic | bloodthistle + wild mushroom | 100 | +Attack (big) | ✅ | super attack |
+| 50 | Angler's tonic | bloodthistle + seaweed | 112.5 | +3 Fishing | ✅ | fishing potion |
+| 52 | Greater second wind | bloodthistle + honeycomb | 117.5 | +20% run energy | ✅ | super energy |
+| 53 | Tracker's tonic | bloodthistle + fox fur | 120 | +3 Hunter | ✅ | hunter potion |
+| 55 | Greater ox tonic | bloodthistle + hazelnuts | 125 | +Strength (big) | ✅ | super strength |
 | 60 | Blade poison | mistbloom + ground fang | 137.5 | poisons a weapon | 🗺️⚙️ (poison) | weapon poison |
 | 63 | Full restore | mistbloom + spider eggs | 142.5 | restores all skills and prayer | 🗺️ | super restore |
 | 66 | Greater barkskin | mistbloom + crab apple | 150 | +Defence (big) | 🗺️ | super defence |
@@ -303,6 +303,8 @@ silver-tongue 44, mending brew 47 (saradomin-brew-like heal), ember elixir 55 (s
 New secondaries: **ground fang** (fang + pestle, 1 xp) and **spider eggs** (cave spider drop).
 
 ---
+
+Ground fang (fang crushed with the pestle, 1 xp) and spider eggs (cave spider drop, 30%) are in. Drinks can now give run energy back and clear lowered stats.
 
 ## 5. "Crafting", split by trade
 

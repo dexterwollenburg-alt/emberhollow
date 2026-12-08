@@ -377,3 +377,41 @@ KR('ember_curry', 60, 280, [['cooked_beef', 1], ['ember_root', 1], ['bowl_of_wat
 // roast hare: a rabbit turned on a roasting spit
 def('roast_hare', 'Roast hare', ['meat', '#8a5a2a'], 20, { heal: 7 });
 KR('roast_hare', 16, 70, [['raw_rabbit', 1]], ['roast_hare', 1], { stop: 50, tool: 'roasting_spit', verb: 'roast' });
+// ---------- Batch 5: Herblore ----------
+// two new secondaries: ground fang (crush a fang with the pestle) and spider eggs (cave spiders drop them)
+def('ground_fang', 'Ground fang', ['dust', '#e8e0c8'], 24, { desc: 'A crushed fang. Mix it into a battle tonic.' });
+def('spider_eggs', 'Spider eggs', ['eggs', '#c8d0a0'], 30, { desc: 'A sticky clutch from a cave spider. Mix it into a restoring draught.' });
+RECIPES.push({ id: 'grind_fang', station: 'mix', skill: 'herblore', lvl: 1, xp: 1, in: [['fang', 1]], out: ['ground_fang', 1], ticks: 2, tool: 'pestle', verb: 'grind' });
+if (MOBS.spider && !MOBS.spider.drops.some(d => d[0] === 'spider_eggs')) MOBS.spider.drops.push(['spider_eggs', 1, 1, .3]);
+MIX_ITEMS.add('fang'); MIX_ITEMS.add('ground_fang'); MIX_ITEMS.add('spider_eggs');
+// drinks can now also give run energy back and clear lowered stats
+const baseDrink = drink;
+drink = function (i) {
+  const s = P.inv[i], d = s && ITEMS[s.id] && ITEMS[s.id].drink;
+  if (!d || G.tick < P.eatAt || !(d.energy || d.restore)) return baseDrink(i);
+  const name = ITEMS[s.id].name.toLowerCase(), col = ITEMS[s.id].icon[1];
+  if (!d.heal && !d.boost && !d.pray) {
+    P.inv[i] = null; P.eatAt = G.tick + 3; P.atkCd = Math.max(P.atkCd, 2);
+  } else baseDrink(i);
+  const did = [];
+  if (d.energy) { P.energy = Math.min(100, (P.energy == null ? 100 : P.energy) + d.energy); P.tiredSaid = false; did.push('You get your breath back.'); }
+  if (d.restore) { let n = 0; for (const k in P.boost || {}) if (P.boost[k] < 0) { delete P.boost[k]; n++; } did.push(n ? 'Your weakened skills come back.' : 'You feel clear-headed.'); }
+  if (!d.heal && !d.boost && !d.pray) { msg(`You drink the ${name}. ${did.join(' ')}`); Sfx.play('eat'); fx(P.x, P.y, 'level', 8, col); }
+  else msg(did.join(' '));
+  UI.dirty = true;
+};
+[['hearthleaf_tea', 'Hearthleaf tea', '#a8c060', 8, 40, 'wild_herb', 'berries', { heal: 5 }, 'A warm cup. Heals 5.', null],
+ ['restoring_draught', 'Restoring draught', '#e07aa0', 22, 62.5, 'moonleaf', 'spider_eggs', { restore: 1 }, 'A potion. Brings back skills that have been lowered.'],
+ ['second_wind', 'Second-wind tonic', '#e8c870', 26, 67.5, 'moonleaf', 'honeycomb', { energy: 15 }, 'A potion. Gives back some run energy.'],
+ ['battle_tonic', 'Battle tonic', '#c8a040', 36, 84, 'moonleaf', 'ground_fang', { boost: ['attack', 'strength'], b: 3, p: .1 }],
+ ['greater_keen', 'Greater keen tonic', '#2a78d0', 45, 100, 'bloodthistle', 'wild_mushroom', { boost: ['attack'], b: 5, p: .15 }],
+ ['anglers_tonic', "Angler's tonic", '#40b0b0', 50, 112.5, 'bloodthistle', 'seaweed', { boost: ['fishing'], b: 3, p: 0 }],
+ ['greater_second_wind', 'Greater second wind', '#f0a840', 52, 117.5, 'bloodthistle', 'honeycomb', { energy: 20 }, 'A potion. Gives back a good deal of run energy.'],
+ ['trackers_tonic', "Tracker's tonic", '#a06a3a', 53, 120, 'bloodthistle', 'fox_fur', { boost: ['hunter'], b: 3, p: 0 }],
+ ['greater_ox', 'Greater ox tonic', '#b0601a', 55, 125, 'bloodthistle', 'hazelnuts', { boost: ['strength'], b: 5, p: .15 }]]
+  .forEach(([id, name, col, l, xp, herb, sec, d, desc, tool]) => {
+    const what = desc || `A potion. Raises your ${d.boost.map(k => SKILL_NAME[k]).join(' and ')} for a while.`;
+    def(id, name, [tool === null ? 'cup' : 'vial', col], 10 + l * 6, { drink: d, desc: what });
+    RECIPES.push({ id: 'mix_' + id, station: 'mix', skill: 'herblore', lvl: l, xp, in: [['vial', 1], [herb, 1], [sec, 1]], out: [id, 1], ticks: 2, tool: tool === null ? undefined : 'pestle', verb: tool === null ? 'brew' : 'mix' });
+    MIX_ITEMS.add(sec);
+  });
